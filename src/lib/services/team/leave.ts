@@ -5,11 +5,12 @@
  */
 import { HIDDEN_ABSENCE, seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { trouveMots } from "@/lib/format/sans-accent";
-import { and, asc, eq, gte, inArray, lte, notInArray } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { LectureParPortee } from "@/lib/cache/empreinte";
 import { CalculsGardes, MemesEntrees } from "@/lib/cache/memes-entrees";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { anyUuid } from "@/lib/db/uuid-list";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { addDays, mondayOf } from "@/lib/team/planning";
@@ -110,9 +111,11 @@ function groupByDay<T extends { employeeId: string | null }>(rows: readonly T[],
   const out = new Map<string, Map<string, T[]>>();
   for (const r of rows) {
     if (!r.employeeId) continue;
-    const days = out.get(r.employeeId) ?? new Map<string, T[]>();
-    days.set(dayOf(r), [...(days.get(dayOf(r)) ?? []), r]);
-    out.set(r.employeeId, days);
+    let days = out.get(r.employeeId);
+    if (!days) out.set(r.employeeId, (days = new Map()));
+    const day = days.get(dayOf(r));
+    if (day) day.push(r);
+    else days.set(dayOf(r), [r]);
   }
   return out;
 }
@@ -123,61 +126,77 @@ const KEPT_WORKED = new LectureParPortee<readonly (readonly [day: string, minute
   4000,
 );
 
+/** Une journée validée ne regarde que « validé ou non » (`chooseDayMinutes`) : la date exacte n'est pas relue. */
+const VALIDE = new Date(0);
+
 /**
  * Minutes travaillées de chaque jour depuis l'embauche, par salarié. Tout l'historique est nécessaire (C02-040) : il n'est
- * relu que pour un salarié dont un service ou un pointage a changé (audit vitesse 360°, C10-053).
+ * relu que pour un salarié dont un service ou un pointage a changé (audit vitesse 360°, C10-053). Les pointages d'une journée
+ * dont tous les services sont validés ne comptent pas (`chooseDayMinutes`) : ils restent dans la base, et les autres arrivent
+ * groupés par jour. Avec cinq ans d'historique, la page relisait plus de cent mille pointages (C10-165).
  */
 function workedDays(org: string, ids: string[], today: string, dbx: DB) {
-  return KEPT_WORKED.lire(dbx, org, today, ids, async (some) => {
-    const s = schema.shifts,
-      e = schema.clockEvents;
-    const [shifts, events] = await Promise.all([
-      dbx
-        .select({
-          employeeId: s.employeeId,
-          establishmentId: s.establishmentId,
-          date: s.date,
-          startTime: s.startTime,
-          endTime: s.endTime,
-          breakMinutes: s.breakMinutes,
-          actualStart: s.actualStart,
-          actualEnd: s.actualEnd,
-          actualBreakMinutes: s.actualBreakMinutes,
-          noShow: s.noShow,
-          validatedAt: s.validatedAt,
-        })
-        .from(s)
-        .where(and(eq(s.organizationId, org), inArray(s.employeeId, some), lte(s.date, today))),
-      dbx
-        .select({
-          employeeId: e.employeeId,
-          establishmentId: e.establishmentId,
-          day: e.day,
-          kind: e.kind,
-          at: e.at,
-          status: e.status,
-        })
-        .from(e)
-        .where(and(eq(e.organizationId, org), inArray(e.employeeId, some), lte(e.day, today)))
-        .orderBy(asc(e.at)),
-    ]);
-    const shiftsOf = groupByDay(shifts, (x) => x.date),
-      eventsOf = groupByDay(events, (x) => x.day);
-    return new Map(
-      some.map((id) => {
-        const mine = shiftsOf.get(id) ?? new Map<string, typeof shifts>(),
-          ev = eventsOf.get(id) ?? new Map<string, typeof events>();
-        const days = [...new Set([...mine.keys(), ...ev.keys()])].sort().flatMap((day) => {
-          const minutes = dayMinutesAcross(mine.get(day) ?? [], ev.get(day) ?? [], {
-            plannedFallback: "published",
-            published: false,
-          });
-          return minutes > 0 ? [[day, minutes] as const] : [];
-        });
-        return [id, days] as const;
-      }),
+  return KEPT_WORKED.lire(dbx, org, today, ids, (some) => lireJoursTravailles(org, some, today, dbx));
+}
+
+/** Lecture sans mémoire (exportée pour le test qui la compare aux lignes brutes). */
+export async function lireJoursTravailles(org: string, some: string[], today: string, dbx: DB) {
+  const s = schema.shifts,
+    e = schema.clockEvents;
+  const [shifts, clocked] = await Promise.all([
+    dbx
+      .select({
+        employeeId: s.employeeId,
+        establishmentId: s.establishmentId,
+        date: s.date,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        breakMinutes: s.breakMinutes,
+        actualStart: s.actualStart,
+        actualEnd: s.actualEnd,
+        actualBreakMinutes: s.actualBreakMinutes,
+        noShow: s.noShow,
+        valide: sql<boolean>`${s.validatedAt} is not null`,
+      })
+      .from(s)
+      .where(and(eq(s.organizationId, org), inArray(s.employeeId, some), lte(s.date, today))),
+    dbx.execute<{ employeeId: string; establishmentId: string; day: string; punches: [string, number][] }>(sql`
+      with fini as materialized (
+        select employee_id, establishment_id, date from ${s}
+        where organization_id = ${org} and ${anyUuid(sql`employee_id`, some)} and date <= ${today}::date
+        group by 1, 2, 3 having bool_and(validated_at is not null))
+      select p.employee_id as "employeeId", p.establishment_id as "establishmentId", to_char(p.day, 'YYYY-MM-DD') as "day",
+        json_agg(json_build_array(p.kind, extract(epoch from p.at) * 1000) order by p.at) as "punches"
+      from ${e} p
+      left join fini f on f.employee_id = p.employee_id and f.establishment_id = p.establishment_id and f.date = p.day
+      where p.organization_id = ${org} and ${anyUuid(sql`p.employee_id`, some)} and p.day <= ${today}::date
+        and p.status = 'ok' and f.date is null
+      group by 1, 2, 3`),
+  ]);
+  const shiftsOf = groupByDay(
+      shifts.map(({ valide, ...x }) => ({ ...x, validatedAt: valide ? VALIDE : null })),
+      (x) => x.date,
+    ),
+    eventsOf = groupByDay(
+      clocked.rows.flatMap(({ punches, ...x }) =>
+        punches.map(([kind, at]) => ({ ...x, kind, at: new Date(at), status: "ok" })),
+      ),
+      (x) => x.day,
     );
-  });
+  return new Map(
+    some.map((id) => {
+      const mine = shiftsOf.get(id),
+        ev = eventsOf.get(id);
+      const days = [...new Set([...(mine?.keys() ?? []), ...(ev?.keys() ?? [])])].sort().flatMap((day) => {
+        const minutes = dayMinutesAcross(mine?.get(day) ?? [], ev?.get(day) ?? [], {
+          plannedFallback: "published",
+          published: false,
+        });
+        return minutes > 0 ? [[day, minutes] as const] : [];
+      });
+      return [id, days] as const;
+    }),
+  );
 }
 
 /**
