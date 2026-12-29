@@ -17,7 +17,14 @@ const VERROU_NON_OBTENU = "55P03";
 const INTERBLOCAGE = "40P01";
 const VERROU_MIGRATIONS = 120_261_229;
 
-export type Reglages = { verrouMs?: number; essais?: number; pauseMs?: number; dire?: (m: string) => void };
+/** `tourMs` : attente entre deux demandes du tour, quand une autre mise en ligne migre déjà. */
+export type Reglages = {
+  verrouMs?: number;
+  essais?: number;
+  pauseMs?: number;
+  tourMs?: number;
+  dire?: (m: string) => void;
+};
 
 /** Index laissés invalides par une création sans blocage interrompue : `IF NOT EXISTS` les prendrait pour bons. */
 async function retirerIndexInvalides(c: PoolClient, sql: string): Promise<void> {
@@ -50,16 +57,36 @@ async function appliquer(c: PoolClient, m: MigrationMeta, verrouMs: number): Pro
   }
 }
 
+/** Au bout d'une heure, l'autre mise en ligne est perdue : celle-ci s'arrête et l'ancienne version reste en ligne. */
+const TOUR_MAX_MS = 3_600_000;
+
+/**
+ * Une seule mise en ligne à la fois : la seconde attend, puis ne trouve plus rien à faire. Elle redemande son tour au lieu de
+ * rester dans `pg_advisory_lock` : une requête qui attend garde sa vue de la base ouverte, et `CREATE INDEX CONCURRENTLY` de la
+ * première attend la fin de toutes les vues plus anciennes. Chacune attendait l'autre (contre-audit, CA12-03).
+ */
+async function prendreSonTour(c: PoolClient, tourMs: number, dire: (m: string) => void): Promise<void> {
+  const fin = Date.now() + TOUR_MAX_MS;
+  for (let n = 0; ; n++) {
+    const { rows } = await c.query<{ ok: boolean }>("SELECT pg_try_advisory_lock($1) AS ok", [VERROU_MIGRATIONS]);
+    if (rows[0]?.ok) return;
+    if (n === 0) dire("Une autre mise en ligne applique déjà les migrations : attente de sa fin");
+    if (Date.now() > fin) throw new Error("Une autre mise en ligne applique les migrations depuis une heure.");
+    await new Promise((r) => setTimeout(r, tourMs));
+  }
+}
+
 /** Applique les migrations qui manquent ; rend leur nombre. */
 export async function migrerSansBloquer(
   pool: Pool,
   dossier = "./drizzle",
-  { verrouMs = 2000, essais = 24, pauseMs = 5000, dire = console.log }: Reglages = {},
+  { verrouMs = 2000, essais = 24, pauseMs = 5000, tourMs = 1000, dire = console.log }: Reglages = {},
 ): Promise<number> {
   const c = await pool.connect();
+  let tenu = false;
   try {
-    // Une seule mise en ligne à la fois : la seconde attend, puis ne trouve plus rien à faire.
-    await c.query("SELECT pg_advisory_lock($1)", [VERROU_MIGRATIONS]);
+    await prendreSonTour(c, tourMs, dire);
+    tenu = true;
     await c.query(`CREATE SCHEMA IF NOT EXISTS drizzle`);
     await c.query(
       `CREATE TABLE IF NOT EXISTS drizzle.__drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)`,
@@ -86,7 +113,7 @@ export async function migrerSansBloquer(
     }
     return faites;
   } finally {
-    await c.query("SELECT pg_advisory_unlock($1)", [VERROU_MIGRATIONS]).catch(() => {});
+    if (tenu) await c.query("SELECT pg_advisory_unlock($1)", [VERROU_MIGRATIONS]).catch(() => {});
     c.release();
   }
 }
