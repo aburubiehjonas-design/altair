@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { expect, it } from "vitest";
-import { hasTrackedChanges } from "@/lib/pdf-engine/office";
+import { hasTrackedChanges } from "@/lib/pdf-engine/office-hidden";
 import { printedOnly } from "@/lib/pdf-engine/printed-cells";
 
 const book = (sheet: string, names = "", state = "") =>

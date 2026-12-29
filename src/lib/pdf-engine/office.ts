@@ -16,20 +16,19 @@ import { logged } from "@/lib/fallback";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { strFromU8, strToU8 } from "fflate";
-import {
-  compteur,
-  parMorceaux,
-  remplacerMotif,
-  remplacerParMorceaux,
-  zipParMorceaux,
-  type Morceaux,
-} from "@/lib/files/par-morceaux";
+import { compteur, parMorceaux, remplacerMotif, zipParMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
-import { balisesSeules } from "@/lib/files/balises";
 import { PdfEngineError, engineFailed, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { withoutDeadReferences } from "./dead-references";
 import { withoutExternalLinks } from "./external-links";
+import {
+  hasTrackedChanges,
+  hiddenSlides,
+  mayHide,
+  withoutHiddenShapes,
+  withoutHiddenText,
+  wordComments,
+} from "./office-hidden";
 import { garbledNote, refuseTooManyWords } from "./helpers";
 import { putInput } from "./inspect";
 import { oneWordPerLine } from "./parse";
@@ -463,61 +462,33 @@ async function roomyBook(dir: string, i: number, book: string): Promise<string> 
   return putInput(inside, "large.xlsx", wide);
 }
 
-/** Diapositives masquées d'un .pptx : PowerPoint ne les imprime pas. Règle pure. */
-export function hiddenSlides(bytes: Uint8Array): number {
+/** Document texte sous sa forme .docx, pour savoir ce qu'il cache ; null si c'est inutile ou impossible. */
+async function asWord(dir: string, i: number, src: string, ext: string, bytes: Uint8Array): Promise<Uint8Array | null> {
+  if (/^doc[xm]$/.test(ext)) return bytes;
+  return mayHide(ext, bytes) ? renewed(dir, i, src, "docx") : null;
+}
+
+/** Ancien format récrit par LibreOffice dans le format actuel, pour le lire ; null s'il n'y arrive pas. */
+async function renewed(dir: string, i: number, src: string, ext: "docx" | "pptx"): Promise<Uint8Array | null> {
+  const to = join(dir, `${ext}-${i}`);
   try {
-    let size = 0;
-    const slides = openZip(bytes, {
-      filter: (f) => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) && (size += f.originalSize) <= MAX_UNZIPPED,
-    });
-    return Object.values(slides).filter((x) => {
-      const [root] = balisesSeules(new TextDecoder().decode(x.subarray(0, 4096)), "p:sld");
-      return /\sshow="(0|false)"/.test(root ?? "");
-    }).length;
-  } catch {
-    return 0;
+    await soffice(dir, ["--convert-to", ext, src], to);
+    return new Uint8Array(await readFile(await onlyFile(to, ext)));
+  } catch (e) {
+    return logged("pdf-engine:office", null)(e);
   }
 }
 
-/** Corrections suivies de Word : elles s'impriment, texte supprimé compris. Règle pure. */
-export function hasTrackedChanges(bytes: Uint8Array): boolean {
-  try {
-    const doc = openZip(bytes, {
-      filter: (f) => f.name === "word/document.xml" && f.originalSize < 200 * 1024 * 1024,
-    });
-    return /<w:(ins|del|moveFrom)\s/.test(new TextDecoder().decode(doc["word/document.xml"]));
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Document Word sans ses passages masqués (Police, « Masqué »), que Word n'imprime pas ; null s'il n'en a pas. Sert au seul
- * contrôle du PDF, qui les croyait perdus. Règle pure.
- */
-export const withoutHiddenText = (bytes: Uint8Array) => parMorceaux(visibleText(bytes));
-
-function* visibleText(bytes: Uint8Array): Morceaux<Uint8Array | null> {
-  const main = "word/document.xml";
-  try {
-    let size = 0;
-    const files = openZip(bytes, { filter: (f) => (size += f.originalSize) <= 200 * 1024 * 1024 });
-    const xml = strFromU8(files[main]!);
-    if (!xml.includes("<w:vanish")) return null;
-    // Un passage qui en contient d'autres (zone de texte) reste entier.
-    const fatigue = compteur();
-    const shown = yield* remplacerParMorceaux(xml, "w:r", fatigue, function* (run, open) {
-      if (fatigue(run.length)) yield;
-      return /<w:vanish(\s+w:val="(1|true|on)")?\s*\/>/.test(run) && !/<w:r[ >]/.test(run.slice(open.length))
-        ? ""
-        : run;
-    });
-    if (shown === xml) return null;
-    files[main] = strToU8(shown);
-    return yield* zipParMorceaux(files);
-  } catch {
-    return null;
-  }
+/** Ce que le PDF montre ou laisse de côté sans que la page le dise. */
+function wordNotes(name: string, word: Uint8Array): string[] {
+  const notes: string[] = [];
+  if (hasTrackedChanges(word))
+    notes.push(
+      `${name} contient des corrections suivies : le PDF les montre, texte supprimé compris. Pour les cacher, acceptez-les dans Word (Révision, « Accepter toutes les modifications »), puis recommencez.`,
+    );
+  const comments = wordComments(word);
+  if (comments) notes.push(`${name} : ${pluriel(comments, "commentaire non repris", "commentaires non repris")}.`);
+  return notes;
 }
 
 /** Texte de la source, exporté par LibreOffice lui-même (texte brut ou CSV de toutes les feuilles). */
@@ -544,7 +515,9 @@ async function sourceTextOf(
   let sourceText = "";
   if (fmt.family === "texte") {
     const t = join(dir, `texte-${i}`);
-    const shown = fmt.ext.startsWith("doc") ? await withoutHiddenText(bytes) : null;
+    const word = await asWord(dir, i, src, fmt.ext, bytes);
+    if (word) notes.push(...wordNotes(name, word));
+    const shown = word ? await withoutHiddenText(word) : null;
     if (shown)
       notes.push(`${name} contient du texte masqué : il n'est pas dans le PDF, comme à l'impression dans Word.`);
     const read = shown ? await putInput(inside, "visible.docx", shown) : src;
@@ -611,6 +584,28 @@ const slidesCheck = (shown: number | null, pages: number): QcCheck =>
         detail: `${pluriel(shown, "diapositive")}, ${pluriel(pages, "page")}`,
       };
 
+const slidesLeft = (name: string, hidden: number) =>
+  `${name} : ${pluriel(hidden, "diapositive masquée non reprise", "diapositives masquées non reprises")}, comme à l'impression dans PowerPoint.`;
+
+/** Diapositives à retrouver dans le PDF. Un .ppt ou un .odp est relu en .pptx pour les compter. */
+async function shownSlides(
+  dir: string,
+  i: number,
+  src: string,
+  fmt: OfficeFormat,
+  hidden: number,
+  name: string,
+  notes: string[],
+): Promise<number | null> {
+  if (fmt.slides !== null) return fmt.slides - hidden;
+  const deck = await renewed(dir, i, src, "pptx");
+  const slides = deck && detectOffice("a.pptx", deck)?.slides;
+  if (!slides) return null;
+  const left = hiddenSlides(deck);
+  if (left) notes.push(slidesLeft(name, left));
+  return slides - left;
+}
+
 async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string, string> = {}): Promise<Run> {
   const outputs: Out[] = [];
   const notes: string[] = [];
@@ -626,15 +621,8 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
       throw new PdfEngineError(
         `${f.name} : ${hidden ? "toutes les diapositives sont masquées" : "aucune diapositive"}, rien à convertir.`,
       );
-    if (hidden)
-      notes.push(
-        `${f.name} : ${pluriel(hidden, "diapositive masquée non reprise", "diapositives masquées non reprises")}, comme à l'impression dans PowerPoint.`,
-      );
+    if (hidden) notes.push(slidesLeft(f.name, hidden));
     if (fmt.macros) notes.push(`${f.name} contient des macros : elles n'ont pas été exécutées.`);
-    if (fmt.family === "texte" && fmt.ext.startsWith("doc") && hasTrackedChanges(bytes))
-      notes.push(
-        `${f.name} contient des corrections suivies : le PDF les montre, texte supprimé compris. Pour les cacher, acceptez-les dans Word (Révision, « Accepter toutes les modifications »), puis recommencez.`,
-      );
     // Le nom du document : LibreOffice l'imprime en haut des feuilles d'un CSV.
     const inside = join(dir, `entree-${i}`);
     await mkdir(inside);
@@ -643,6 +631,12 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
     if (alone.removed)
       notes.push(
         `${f.name} : ${pluriel(alone.removed, "élément")} à aller chercher dans un autre fichier ou sur un site (image liée, par exemple) : non repris. Pour l'avoir dans le PDF, insérez-le dans le document.`,
+      );
+    const visible = await withoutHiddenShapes(fmt.ext, alone.bytes);
+    alone.bytes = visible.bytes;
+    if (visible.removed)
+      notes.push(
+        `${f.name} : ${pluriel(visible.removed, "objet masqué non repris", "objets masqués non repris")}, comme à l'impression dans ${fmt.label}.`,
       );
     if (/^doc[xm]$/.test(fmt.ext)) alone.bytes = (await withoutDeadReferences(alone.bytes)) ?? alone.bytes;
     const src = await putInput(inside, `${label}.${fmt.ext}`, alone.bytes);
@@ -691,7 +685,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
       );
     const checks = await checkPdf(dir, pdf, { textMayChange: true });
     if (fmt.family === "presentation") {
-      checks.push(slidesCheck(fmt.slides === null ? null : fmt.slides - hidden, await pageCount(dir, pdf)));
+      checks.push(slidesCheck(await shownSlides(dir, i, src, fmt, hidden, f.name, notes), await pageCount(dir, pdf)));
     } else
       checks.push(
         ...(fmt.family === "tableur"

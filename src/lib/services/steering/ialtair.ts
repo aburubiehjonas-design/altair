@@ -7,7 +7,13 @@
  * - Historique : `ai_conversations` et `ai_messages`, visible par son auteur seul, effacé après 12 mois sans question.
  */
 
-import { demandesDatees, questionsEntieres, sansHesitations, sansRecit } from "@/lib/ialtair/phrases-parlees";
+import {
+  dangerEtDemande,
+  demandesDatees,
+  questionsEntieres,
+  sansHesitations,
+  sansRecit,
+} from "@/lib/ialtair/phrases-parlees";
 import { Money, formatEUR } from "@/lib/finance";
 import { enClair } from "@/lib/ialtair/cuisine-dictee";
 import { autreLangue } from "@/lib/search/autre-langue";
@@ -131,6 +137,14 @@ async function parlee(
     if (!recit.montant || !b || b.certitude === "absente") return r;
     const ecrit = formatEUR(Money.of(recit.montant.replace(",", ".")));
     return { ...r, blocs: [{ ...b, texte: `Vous écrivez ${ecrit}. Dans vos données : ${b.texte}` }, ...reste] };
+  }
+  // « Je me suis coupé, et le CA d'hier ? » : la consigne d'abord, puis le chiffre s'il est lu.
+  const mele = dangerEtDemande(brut);
+  if (mele) {
+    const secours = await repondre(ctx, mele.danger, vue, null, now);
+    const chiffre = mele.demande ? await repondre(ctx, mele.demande, vue, null, now) : null;
+    const lu = chiffre?.blocs.filter((x) => !["incompris", "page"].includes(x.sujet)) ?? [];
+    return lu.length ? { ...chiffre!, blocs: [...secours.blocs, ...lu] } : secours;
   }
   // « Le CA d'hier et qui travaille demain ? » : chaque demande garde sa date (C15-2577).
   const demandes = demandesDatees(brut, todayParis(now), !!avant?.sujets.length);

@@ -8,6 +8,11 @@
 - [x] Marketing, tour 147 (v0.3372.0) : C04-405, accueil et connexion Meta.
 - [x] v0.3373.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
 - [x] v0.24500.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
+- [x] v0.3382.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
+- [x] v0.24700.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
+- [x] v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.
+- [x] v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
+- [x] Marketing, tour 147 (v0.3372.0) : C04-405, accueil et connexion Meta.
 - [x] v0.3353.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
 - [x] v0.3357.0 : l'aide explique les étiquettes d'état (« Sans commande », « Non fiable », « En échec »), audit 360°, chantier 17, tours 213 à 215.
 - [x] v0.3337.0 : aide, tours 204 à 206 (urgences et questions de l'équipe comprises en sept autres langues).
@@ -22,6 +27,7 @@
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
+- [x] v0.3381.0 (audit 360°, chantier 20, tour 122) : AltairPDF, « Office en PDF » ne montre plus les objets masqués, accepte tout document avec du texte masqué et signale les corrections suivies partout (CA20-274 à CA20-276)
 - [x] v0.3366.0 (audit 360°, chantier 20, tour 121) : AltairPDF, factures électroniques (Factur-X) et PDF d'archivage gardés conformes, ou signalés quand ils ne le sont plus (CA20-271 à CA20-273)
 - [x] v0.3350.0 (audit 360°, chantier 20, tours 119 et 120) : AltairPDF, « Comparer » voit un chiffre changé dans un scan qui porte aussi du texte ; noms de fichiers longs, à émojis ou en double (CA20-268 à CA20-270)
 - [x] v0.3336.0 (audit 360°, chantier 20, tours 117 et 118) : AltairPDF, « Réparer » retrouve les pages d'un PDF reçu incomplet et nomme celles où du contenu manque ; « Vérifier une facture » lit tous les tableaux de TVA (CA20-263 à CA20-266)
@@ -1134,7 +1140,7 @@
 - [x] Chantier appli Planning, tours 165 à 167 (v0.3335) : plusieurs contrats ou restaurants, heures complémentaires et supplémentaires dans « Mes heures ».
 - [x] Chantier appli Planning, tours 162 à 164 (v0.3321) : demande refusée puis accordée, absence saisie après coup annoncée, soldes et heures vérifiés.
 - [x] Chantier appli Planning, tours 159 à 161 (v0.3310) : heures de nuit, fériés travaillés et semaines de paie dans « Mes heures ».
-- [x] Chantier appli Planning, tours 156 à 158 (v0.22400) : changement de poste ou de durée en cours de mois, le planning déjà publié reste visible et les rappels suivent.
+- [x] Chantier appli Planning, tours 156 à 158 (v0.3381) : changement de poste ou de durée en cours de mois, le planning déjà publié reste visible et les rappels suivent.
 - [x] Chantier appli Planning, tours 153 à 155 (v0.3284) : pointer même si l'appli s'ouvre sans réseau, pointage en double signalé, date d'arrivée d'un nouveau salarié.
 - [x] Chantier appli Planning, tours 149 à 152 (v0.3273) : mêmes heures en paie et dans Mes heures (deux restaurants, changement d'heure), jours de congés vraiment décomptés.
 - [x] Chantier appli Planning, tours 145 à 148 (v0.3262) : boutons du responsable nommés au lecteur d'écran.

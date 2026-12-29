@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { insecable } from "@/lib/format/espaces";
 import {
   answerLang,
   foundText,
@@ -231,7 +232,7 @@ export default async function MyHelpPage({
           data-help-missing
           lang={answerLang(hits.missing)}
         >
-          {hits.missing}
+          {insecable(hits.missing)}
           {!urgent && <CallNumbers text={hits.missing} />}
         </p>
       )}
@@ -255,7 +256,7 @@ export default async function MyHelpPage({
             {hits.terms.map((t) => (
               <div key={t.slug}>
                 <dt className="font-semibold">{t.term}</dt>
-                <dd>{t.text}</dd>
+                <dd>{insecable(t.text)}</dd>
               </div>
             ))}
           </dl>
