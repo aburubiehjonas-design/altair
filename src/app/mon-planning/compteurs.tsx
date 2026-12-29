@@ -64,9 +64,9 @@ export function Compteurs({ tiles }: { tiles: Tuile[] }) {
         {tiles.map((t) => (
           <span
             key={t.label}
-            className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2 @max-[20rem]:px-2 shadow-xs hover:border-border-strong"
+            className="min-w-0 rounded-2xl border border-border bg-surface px-2.5 py-2 @max-[20rem]:px-2 shadow-xs hover:border-border-strong"
           >
-            <span className="block truncate text-xs font-medium text-muted">{t.label}</span>
+            <span className="block truncate text-xs font-medium tracking-[-0.02em] text-muted">{t.label}</span>
             <span
               className={cn(
                 "num block whitespace-nowrap text-lg font-bold leading-tight tracking-[-0.02em] @max-[20rem]:text-base",

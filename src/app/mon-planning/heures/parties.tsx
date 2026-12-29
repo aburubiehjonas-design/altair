@@ -153,7 +153,7 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
             : `${m.unpublished} semaines ${past ? "non" : "pas encore"} publiées : seules les heures déjà pointées ou validées y sont comptées.`}
         </p>
       )}
-      <SemaineParSemaine weeks={m.weeks} today={today} />
+      {m.weeks.length > 0 && <SemaineParSemaine weeks={m.weeks} today={today} />}
       <AuDelaDuContrat m={m} />
       <PaieDuMois m={m} />
     </section>
