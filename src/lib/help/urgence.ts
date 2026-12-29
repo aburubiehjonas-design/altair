@@ -31,9 +31,14 @@ const MALAISE = / (?:un |eu |fait |fai )malaise | (?:a|ai|avoir) (?:tre )?mal au
  * (tour 222). « En cas de », « si un client … un jour » et ce qui est passé n'en sont pas.
  */
 const RIGHT_NOW =
-  / (?:client|cliente|salarie|salariee|employe|employee|cuisinier|cuisiniere|serveur|serveuse|commi|plongeur|plongeuse|chef|cheffe|collegue|enfant|bebe|personne|quelqu un|il|elle) (?:s etouffe|saigne|fait un malaise|fait une crise|ne respire|respire (?:plu|pas|mal)|ne bouge plu|ne reagit plu|ne repond plu(?! au telephone| a me | sur )|convulse|perd connaissance|est inconscient\w*) /;
+  / (?:client|cliente|salarie|salariee|employe|employee|cuisinier|cuisiniere|serveur|serveuse|commi|plongeur|plongeuse|chef|cheffe|collegue|enfant|bebe|personne|quelqu un|il|elle) (?:s etouffe|saigne|fait un malaise|fait une crise|ne respire|respire (?:plu|pas|mal)|ne bouge plu|ne reagit plu|ne repond plu|convulse|perd connaissance|est inconscient\w*) /;
 const NOT_NOW =
   / (?:en cas de?|autrefoi|hier|(?:l an|la semaine|le moi) (?:dernier|derniere)|exercice|formation|affich\w*) /;
+
+/** « Il ne répond plus à mes mails », « … depuis 3 jours » : un silence, pas un malaise (CA17-20). */
+const SILENT =
+  / ne repond plu (?:.* )?(?:telephone|tel|mail|email|message|sm|appel|whatsapp|messenger|instagram|courrier|relance|avi?|reservation|devi|facture|sur|depui (?:\S+ ){1,2}(?:jour|semaine|moi|an)) /;
+const BODY = / (?:tombe\w*|par terre|respire\w*|bouge|saigne|yeux|malaise|conscien\w*|inconscient\w*|sol) /;
 
 /** Les seuls guides utiles à côté d'une urgence : ce qu'il faudra faire ensuite. */
 const AFTERWARDS: readonly string[] = [
@@ -63,7 +68,8 @@ export function helpEmergency(q: string): Emergency | null {
 function consigne(written: string): Emergency | null {
   const q = withoutSmokedFood(written);
   const asked = ` ${searchKey(q)} `;
-  const now = RIGHT_NOW.test(asked) && !NOT_NOW.test(asked);
+  const silent = SILENT.test(asked) && !BODY.test(asked);
+  const now = RIGHT_NOW.test(asked) && !NOT_NOW.test(asked) && !silent;
   if ((PAPER.test(asked) && !now) || stolen.test(asked) || unreachable.test(asked) || SMOKER.test(asked)) return null;
   // « Mon commis s'est brûlé la main », « un malaise » : la consigne générale, qui dit quand appeler.
   const hurt = now || MALAISE.test(asked) || someoneHurt(asked) === "oui";

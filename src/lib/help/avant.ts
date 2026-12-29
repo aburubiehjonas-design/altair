@@ -33,8 +33,17 @@ const EACH_ACCESS =
 const NO_TRIAL =
   "Il n'y a pas de mode d'essai : ce que vous enregistrez compte vraiment. Mais vous pouvez préparer sans risque. Un planning non publié et un brouillon restent chez vous, et une newsletter s'essaie avec « M'envoyer un test ».";
 
+/** « Supprimer un shift d'un serveur », « le retirer du planning de demain » : un horaire part, pas la personne (CA17-19). */
+const OFF_PLANNING =
+  / (?:supprim|efface|enleve|retire|vire)\w* (?:(?:(?!salarie|employe|serveu|cuisin|equipe|collegue)\S+ ){0,2}(?:shift|horaire|service|creneau) |(?:\S+ ){1,3}(?:du|de la) (?:planning|semaine) )/;
+
 /** Dans l'ordre : la plus précise d'abord. */
 export const BEFORE_ACTING: readonly Before[] = [
+  {
+    asks: [OFF_PLANNING, either(STAFF, / (?:planning|shift|horaire) /)],
+    text: "Seul cet horaire part : le salarié reste dans l'équipe, avec ses papiers. Touchez l'horaire dans le planning, puis « Supprimer ». S'il quitte vraiment le restaurant, enregistrez plutôt son départ.",
+    guide: "supprimer-des-shifts-en-masse",
+  },
   {
     asks: [DROP, STAFF, / (?:planning|horaire|shift|service) /],
     text: "Ses services déjà prévus après son dernier jour ne partent pas tout seuls. En enregistrant son départ, ALTAIR vous les montre : touchez « Ouvrir cette semaine » et donnez-les à quelqu'un d'autre.",
@@ -64,6 +73,11 @@ export const BEFORE_ACTING: readonly Before[] = [
     asks: [DROP, / (?:frigo|congelateur|chambre froide|equipement) /, either(LOSE, NEXT)],
     text: "Ses anciens relevés restent dans les registres. Il revient en service ? Touchez « Retirés », puis « Réactiver ».",
     guide: "retirer-un-frigo",
+  },
+  {
+    asks: [/ (?:planning|horaire) (?:de|du|des) (?:(?:se|le|l|autre) )*(?:autre|collegue|equipe) /, STAFF, SEE],
+    text: "Oui, une fois la semaine publiée. Dans Mon espace, « L'équipe » montre à chacun les horaires de toute l'équipe. Il ne voit ni les salaires, ni les papiers des autres.",
+    guide: "publier-le-planning",
   },
   { asks: [/ planning /, STAFF, either(SEE, TOLD)], text: PLANNING_SEEN, guide: "publier-le-planning" },
   {

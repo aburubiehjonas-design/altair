@@ -179,7 +179,7 @@ const PLACES: readonly Place[] = [
     about: /stock|produit/,
     from: "src/app/(app)/stocks/tableau.tsx",
     states: [
-      ["Rupture", "Le stock compté ou calculé est à zéro."],
+      ["Rupture", "Le stock compté ou calculé est à zéro.", "regler-les-seuils-de-stock"],
       ["Sous le minimum", "Il en reste, mais moins que le seuil que vous avez fixé.", "regler-les-seuils-de-stock"],
     ],
   },
@@ -614,6 +614,8 @@ export function statesAsked(written: string, states: readonly Known[] = STATES):
   // « Alors que je l'ai payée », « j'ai validé » : ce que la personne a fait, pas ce qui est écrit.
   if (/ (?:ai|a|avon|ont|avez) $/.test(before)) return null;
   const means = MEANING.test(asked);
+  // « Quels produits sont en rupture » demande une liste (CA17-18).
+  if (!means && /^ (?:quel\w*|combien|qui|lesquel\w*|ou) /.test(asked)) return null;
   // « Il y a écrit pas venu alors qu'il était là » : le mot est cité, la suite raconte.
   const quoted = / (?:ecrite?|marquee?|affichee?|indique) $/.test(before) && !ORDINARY.has(first.s.key);
   if (placed || quoted ? !means && !(IS.test(before) && ENDS.test(after.trimEnd())) : !means) return null;

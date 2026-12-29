@@ -13,6 +13,9 @@ describe("tour 222 : une urgence passe avant un mot de papier", () => {
     "est-ce que je risque quelque chose si un client fait un malaise",
     "un client s'étouffe il faut noter où",
     "mon cuisinier saigne, comment déclarer",
+    "un client ne répond plus, je dois noter quoi",
+    "il ne répond plus et il est par terre, j'ai envoyé un message",
+    "elle ne répond plus depuis 3 minutes",
     "une personne ne respire plus, quel registre remplir",
   ])("« %s » : la consigne de secours", (q) => expect(lifeAtRisk(helpEmergency(q))).toBe(true));
 
@@ -22,6 +25,11 @@ describe("tour 222 : une urgence passe avant un mot de papier", () => {
     "un client a fait un malaise hier, comment déclarer",
     "afficher les consignes si un client s'étouffe",
     "mon collègue ne répond plus au téléphone, noter son absence",
+    "un client ne répond plus à mes mails",
+    "il ne répond plus aux messages",
+    "elle ne répond plus depuis 3 jours, je note l'absence où",
+    "le client ne répond plus au mail de réservation",
+    "le client ne répond plus à mes relances",
   ])("« %s » : pas d'alarme", (q) => expect(helpEmergency(q)).toBeNull());
 });
 
@@ -89,4 +97,28 @@ describe("tour 223 : la recherche rapide répond comme l'aide", () => {
     "« %s » reste une recherche",
     (q) => expect(missingAnswer(q)).toBeNull(),
   );
+});
+
+describe("tour 224 : contre-audit CA17-18 et CA17-19", () => {
+  it.each([
+    "est-ce que je peux supprimer un shift d'un serveur",
+    "est-ce que je peux supprimer un salarié du planning de demain",
+  ])("« %s » : un horaire, pas un départ", (q) => {
+    expect(gerant(q).missing).toMatch(/^Seul cet horaire part/);
+    expect(gerant(q).guides[0]?.slug).toBe("supprimer-des-shifts-en-masse");
+  });
+
+  it("supprimer quelqu'un reste un départ", () => {
+    expect(gerant("si je supprime un salarié ses horaires partent").guides[0]?.slug).toBe("enregistrer-un-depart");
+  });
+
+  it("le planning des autres", () => {
+    expect(gerant("est-ce qu'un salarié peut voir le planning des autres").missing).toMatch(/^Oui, une fois/);
+  });
+
+  it("« quels produits sont en rupture » demande une liste", () => {
+    expect(gerant("quels produits sont en rupture").states).toBeUndefined();
+    expect(gerant("quels produits sont en rupture").guides.length).toBeGreaterThan(0);
+    expect(gerant("mon produit est en rupture").guides[0]?.slug).toBe("regler-les-seuils-de-stock");
+  });
 });
