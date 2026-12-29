@@ -17,6 +17,8 @@ import { PageHeader } from "@/components/ui/primitives";
 import { menuCategories } from "../menu-categories";
 import { AccueilAide } from "./aide-accueil";
 import { ApresUrgence, reponsesAide } from "./aide-reponses";
+import type { NavCategory } from "@/lib/shell/categories";
+import type { KnownRule } from "@/lib/help/regle-connue";
 
 /** Le titre suit la question : c'est lui que lit un lecteur d'écran quand la page de réponses s'ouvre. */
 export async function generateMetadata({
@@ -26,6 +28,73 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { q } = await searchParams;
   return { title: typeof q === "string" && q.trim() ? `Réponses à « ${q.trim().slice(0, 100)} »` : "Aide" };
+}
+
+/** La page d'aide et la réponse trouvée. */
+async function AideView({
+  from,
+  q,
+  danger,
+  found,
+  hits,
+  s,
+  ask,
+  search,
+  categories,
+  other,
+  away,
+  own,
+  locked,
+  rule,
+  app,
+  guides,
+}: {
+  from: string | null;
+  q: string;
+  danger: Awaited<ReturnType<typeof helpEmergency>>;
+  found: string | null;
+  hits: Awaited<ReturnType<typeof searchHelp>> | null;
+  s: Awaited<ReturnType<typeof requirePage>>;
+  ask: string;
+  search: boolean;
+  categories: NavCategory[];
+  other: Awaited<ReturnType<typeof otherModuleGuide>> | null;
+  away: Awaited<ReturnType<typeof elsewhereGuide>> | null;
+  own: Awaited<ReturnType<typeof ownGuide>> | null;
+  locked: null | Awaited<ReturnType<typeof lockedGuide>>;
+  rule: KnownRule | null;
+  app: Awaited<ReturnType<typeof storeAppFromUserAgent>>;
+  guides: Awaited<ReturnType<typeof guidesOf>>;
+}) {
+  return (
+    <>
+      {from && from !== "/aide" && (
+        <Link
+          href={from}
+          className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg"
+          data-help-back
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          Revenir où j&apos;étais
+        </Link>
+      )}
+      <PageHeader title="Aide" />
+      <HelpSearch q={q} from={from} found={danger ? "Une consigne d'urgence, juste en dessous." : found} />
+      {danger && (
+        <div className="mb-6 max-w-3xl">
+          <EmergencyNotice e={danger} />
+        </div>
+      )}
+      {lifeAtRisk(danger) ? (
+        <ApresUrgence guides={guidesAfter(hits?.guides ?? [])} missing={hits?.missing ?? null} />
+      ) : hits ? (
+        await reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked, rule })
+      ) : (
+        // Les applis des stores n'ont pas la loupe : l'accueil de l'aide ne la conseille pas.
+        <AccueilAide s={s} from={from} ask={ask} search={search && !app} guides={guides} categories={categories} />
+      )}
+    </>
+  );
 }
 
 /**
@@ -62,33 +131,23 @@ export default async function AidePage({
   // Audit du 23/12 (CO-01) : la recherche suit le même droit que la loupe de l'en-tête (sinon « Accès refusé »).
   const search = !s.tablet && canSearch(s.ctx);
   const ask = `/idees?${new URLSearchParams({ ...(from ? { depuis: from } : {}), type: "question", ...(q ? { sujet: q } : {}) })}`;
-  return (
-    <>
-      {from && from !== "/aide" && (
-        <Link
-          href={from}
-          className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg"
-          data-help-back
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          Revenir où j&apos;étais
-        </Link>
-      )}
-      <PageHeader title="Aide" />
-      <HelpSearch q={q} from={from} found={danger ? "Une consigne d'urgence, juste en dessous." : found} />
-      {danger && (
-        <div className="mb-6 max-w-3xl">
-          <EmergencyNotice e={danger} />
-        </div>
-      )}
-      {lifeAtRisk(danger) ? (
-        <ApresUrgence guides={guidesAfter(hits?.guides ?? [])} missing={hits?.missing ?? null} />
-      ) : hits ? (
-        await reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked, rule })
-      ) : (
-        // Les applis des stores n'ont pas la loupe : l'accueil de l'aide ne la conseille pas.
-        <AccueilAide s={s} from={from} ask={ask} search={search && !app} guides={guides} categories={categories} />
-      )}
-    </>
-  );
+  // Appelée comme une fonction, pas comme un composant : la page est rendue d'un seul tenant.
+  return AideView({
+    from,
+    q,
+    danger,
+    found,
+    hits,
+    s,
+    ask,
+    search,
+    categories,
+    other,
+    away,
+    own,
+    locked,
+    rule,
+    app,
+    guides,
+  });
 }

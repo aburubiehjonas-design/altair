@@ -524,6 +524,97 @@ function* visibleText(bytes: Uint8Array): Morceaux<Uint8Array | null> {
   }
 }
 
+/** Texte de la source, exporté par LibreOffice lui-même (texte brut ou CSV de toutes les feuilles). */
+async function sourceTextOf(
+  dir: string,
+  i: number,
+  {
+    src,
+    inside,
+    bytes,
+    fmt,
+    infilter,
+    name,
+  }: {
+    src: string;
+    inside: string;
+    bytes: Uint8Array;
+    fmt: NonNullable<ReturnType<typeof detectOffice>>;
+    infilter: string[];
+    name: string;
+  },
+  notes: string[],
+): Promise<string> {
+  let sourceText = "";
+  if (fmt.family === "texte") {
+    const t = join(dir, `texte-${i}`);
+    const shown = fmt.ext.startsWith("doc") ? await withoutHiddenText(bytes) : null;
+    if (shown)
+      notes.push(`${name} contient du texte masqué : il n'est pas dans le PDF, comme à l'impression dans Word.`);
+    const read = shown ? await putInput(inside, "visible.docx", shown) : src;
+    await soffice(dir, ["--convert-to", "txt:Text (encoded):UTF8", read], t);
+    sourceText = await readFile(await onlyFile(t, "txt"), "utf8");
+  } else if (fmt.family === "tableur") {
+    const t = join(dir, `csv-${i}`);
+    const shown = fmt.ext === "csv" ? null : await printedBook(dir, i, src, fmt, name, notes);
+    await soffice(
+      dir,
+      [
+        ...infilter,
+        "--convert-to",
+        "csv:Text - txt - csv (StarCalc):59,34,76,1,,0,false,true,true,false,false,-1",
+        await roomyBook(dir, i, shown ?? src),
+      ],
+      t,
+    );
+    for (const c of (await readdir(t)).filter((x) => x.endsWith(".csv")))
+      sourceText += (await readFile(join(t, c), "utf8")).replace(/;/g, " ") + "\n";
+  }
+  return sourceText;
+}
+
+/** Colonnes trop étroites : élargies juste ce qu'il faut, une seconde fois si une date longue ne tient toujours pas. */
+async function widerColumns(
+  dir: string,
+  i: number,
+  {
+    src,
+    label,
+    fmt,
+    infilter,
+  }: { src: string; label: string; fmt: NonNullable<ReturnType<typeof detectOffice>>; infilter: string[] },
+  first: { pdf: string; fitted: number; sourceText: string; resultText: string },
+) {
+  let { pdf, fitted, resultText } = first;
+  const { sourceText } = first;
+  let widened = false;
+  for (const chars of [14, 26]) {
+    const cut = hasHashes(resultText) && !hasHashes(sourceText);
+    if (!cut && (widened || (await wordRetention(sourceText, resultText)) >= 0.98)) break;
+    const wider = await fittedBook(dir, `${i}-${chars}`, src, label, fmt, infilter, chars);
+    if (!wider) break;
+    const to = join(dir, `pdf-${i}-${chars}`);
+    await soffice(dir, ["--convert-to", "pdf", wider.path], to);
+    [pdf, fitted, widened] = [await onlyFile(to, "pdf"), wider.fitted, true];
+    resultText = await pdfText(dir, pdf);
+  }
+  return { pdf, fitted, resultText, widened };
+}
+
+/** Autant de pages que de diapositives montrées ? `null` : nombre illisible (ancien format). */
+const slidesCheck = (shown: number | null, pages: number): QcCheck =>
+  shown === null
+    ? {
+        label: "Diapositives",
+        status: "attention",
+        detail: "Nombre de diapositives non lisible (ancien format).",
+      }
+    : {
+        label: "Diapositives",
+        status: pages === shown ? "ok" : "echec",
+        detail: `${pluriel(shown, "diapositive")}, ${pluriel(pages, "page")}`,
+      };
+
 async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string, string> = {}): Promise<Run> {
   const outputs: Out[] = [];
   const notes: string[] = [];
@@ -583,47 +674,17 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
       // Regardé après l'essai : un vieil Excel « en lecture seule » est chiffré avec un mot de passe connu de tous, et s'ouvre.
       throw officeLocked(bytes) ? new PdfEngineError(officeRefusal(f.name, bytes)) : e;
     }
-    // Texte de la source, exporté par LibreOffice lui-même (texte brut ou CSV de toutes les feuilles).
-    let sourceText = "";
-    if (fmt.family === "texte") {
-      const t = join(dir, `texte-${i}`);
-      const shown = fmt.ext.startsWith("doc") ? await withoutHiddenText(alone.bytes) : null;
-      if (shown)
-        notes.push(`${f.name} contient du texte masqué : il n'est pas dans le PDF, comme à l'impression dans Word.`);
-      const read = shown ? await putInput(inside, "visible.docx", shown) : src;
-      await soffice(dir, ["--convert-to", "txt:Text (encoded):UTF8", read], t);
-      sourceText = await readFile(await onlyFile(t, "txt"), "utf8");
-    } else if (fmt.family === "tableur") {
-      const t = join(dir, `csv-${i}`);
-      const shown = fmt.ext === "csv" ? null : await printedBook(dir, i, src, fmt, f.name, notes);
-      await soffice(
-        dir,
-        [
-          ...infilter,
-          "--convert-to",
-          "csv:Text - txt - csv (StarCalc):59,34,76,1,,0,false,true,true,false,false,-1",
-          await roomyBook(dir, i, shown ?? src),
-        ],
-        t,
-      );
-      for (const c of (await readdir(t)).filter((x) => x.endsWith(".csv")))
-        sourceText += (await readFile(join(t, c), "utf8")).replace(/;/g, " ") + "\n";
-    }
+    const sourceText = await sourceTextOf(
+      dir,
+      i,
+      { src, inside, bytes: alone.bytes, fmt, infilter, name: f.name },
+      notes,
+    );
     let resultText = await pdfText(dir, pdf);
     if (fmt.family === "tableur" && o.feuilles !== "origine") {
-      // Colonnes trop étroites : élargies juste ce qu'il faut, une seconde fois si une date longue ne tient toujours pas.
-      let widened = false;
-      for (const chars of [14, 26]) {
-        const cut = hasHashes(resultText) && !hasHashes(sourceText);
-        if (!cut && (widened || (await wordRetention(sourceText, resultText)) >= 0.98)) break;
-        const wider = await fittedBook(dir, `${i}-${chars}`, src, label, fmt, infilter, chars);
-        if (!wider) break;
-        const to = join(dir, `pdf-${i}-${chars}`);
-        await soffice(dir, ["--convert-to", "pdf", wider.path], to);
-        [pdf, fitted, widened] = [await onlyFile(to, "pdf"), wider.fitted, true];
-        resultText = await pdfText(dir, pdf);
-      }
-      if (widened)
+      const wider = await widerColumns(dir, i, { src, label, fmt, infilter }, { pdf, fitted, sourceText, resultText });
+      ({ pdf, fitted, resultText } = wider);
+      if (wider.widened)
         notes.push(
           `${f.name} : colonnes trop étroites élargies, pour que les montants, les dates et les textes se lisent en entier.`,
         );
@@ -634,19 +695,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
       );
     const checks = await checkPdf(dir, pdf, { textMayChange: true });
     if (fmt.family === "presentation") {
-      const pages = await pageCount(dir, pdf);
-      if (fmt.slides !== null)
-        checks.push({
-          label: "Diapositives",
-          status: pages === fmt.slides - hidden ? "ok" : "echec",
-          detail: `${pluriel(fmt.slides - hidden, "diapositive")}, ${pluriel(pages, "page")}`,
-        });
-      else
-        checks.push({
-          label: "Diapositives",
-          status: "attention",
-          detail: "Nombre de diapositives non lisible (ancien format).",
-        });
+      checks.push(slidesCheck(fmt.slides === null ? null : fmt.slides - hidden, await pageCount(dir, pdf)));
     } else
       checks.push(
         ...(fmt.family === "tableur"
@@ -814,41 +863,119 @@ async function drawnSigns(dir: string, pdf: string): Promise<boolean> {
   return / Type 3 /.test(r.stdout.toString("utf8"));
 }
 
-/** @internal Mode forcé pour les tests ; « auto » en production. */
-export async function pdfVersOffice(
+/** Un essai de Word modifiable : le fichier, son resserrement (1 = aucun) et sa relecture. */
+type EditableTry = { file: string; tight: number; checks: Reread };
+type EditableWord = Awaited<ReturnType<typeof editableWord>>;
+
+/** L'essai qui prend le moins de pages : colonnes mises l'une sous l'autre, puis texte resserré d'un rien. */
+async function fewestPages(
+  word: EditableWord,
+  first: Reread | null,
+  look: (path: string, tag: string) => Promise<Reread>,
+  info: { pages: number },
+): Promise<EditableTry> {
+  let best = { file: word.file, tight: 1, checks: first ?? ([] as Reread) };
+  // Colonnes trop imbriquées : trop lourdes à ouvrir, ou bien plus de pages que le PDF. L'une sous l'autre, elles passent.
+  const messy = !first || failed(first) || first.pages! > info.pages + Math.max(1, 0.3 * info.pages);
+  if (word.beside && messy) {
+    const path = await word.again(1, true);
+    const seen = await look(path, "simple");
+    if (!first || failed(first) || (!failed(seen) && seen.pages! < first.pages!))
+      best = { file: path, tight: 1, checks: seen };
+  }
+  const simple = best.file !== word.file;
+  // Une page très remplie déborde d'une ligne : tout y est resserré d'un rien, comme « Réduire d'une page » dans Word.
+  // Trois pages de trop ne se rattrapent pas ainsi.
+  const far = best.checks.pages! > info.pages + Math.max(1, 0.3 * info.pages);
+  const tries = simple || far || info.pages > TIGHTEN_MAX_PAGES || failed(best.checks) ? [] : [0.96, 0.92, 0.88];
+  for (const tight of tries) {
+    if (best.checks.pages! <= info.pages) break;
+    const path = await word.again(tight);
+    const seen = await look(path, `serre-${tight * 100}`);
+    if (!failed(seen) && seen.pages! < best.checks.pages!) best = { file: path, tight, checks: seen };
+  }
+  return best;
+}
+
+/** Le Word modifiable et ce que la personne doit en savoir. */
+function editableRun(
+  p: Awaited<ReturnType<typeof preparePdf>>,
+  word: EditableWord,
+  best: EditableTry,
+  again: Set<number>,
+  straight: string[],
+): Run {
+  const over = best.checks.pages! > p.info.pages;
+  const photos = word.scans - p.info.garbledPages.filter((n) => again.has(n)).length;
+  return {
+    outputs: [{ name: `${stem(p.name)}.docx`, path: best.file, mime: MIME.docx, checks: best.checks }],
+    notes: [
+      `Paragraphes${word.tables ? `, ${pluriel(word.tables, "tableau", "tableaux")}` : ""}${word.images ? `, ${pluriel(word.images, "image")}` : ""}${word.drawings ? `, ${pluriel(word.drawings, "dessin repris", "dessins repris")} en image` : ""} : tout se modifie comme dans un document Word ordinaire. Pour garder l'aspect exact, choisissez « Même mise en page ».`,
+      ...(best.tight < 1
+        ? [`Texte et espaces réduits de ${Math.round(100 - best.tight * 100)} % pour garder le même nombre de pages.`]
+        : []),
+      ...(over
+        ? [
+            `Dans Word, le document peut prendre plus de pages que le PDF (${best.checks.pages} au lieu de ${p.info.pages}).`,
+          ]
+        : []),
+      ...(photos
+        ? [
+            `${pluriel(photos, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
+          ]
+        : []),
+      ...straight,
+      ...garbledNote(p.info, again),
+      ...(word.left
+        ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
+        : []),
+      ...(word.vast
+        ? [
+            `${pluriel(word.vast, "page trop grande", "pages trop grandes")} : texte repris, sans les dessins ni les traits des tableaux.`,
+          ]
+        : []),
+    ],
+    engines: ["Poppler", "LibreOffice", "qpdf"],
+  };
+}
+
+/** Les liens cliquables du PDF, remis dans les diapositives ; le fichier d'origine si c'est impossible. */
+async function withSlideLinks(
   dir: string,
-  inputs: InputFile[],
+  file: string,
+  linked: LinkedPage[],
+  layout: Parameters<typeof linkedSlides>[2],
+): Promise<string> {
+  const made = await parMorceaux(linkedSlides(await readFile(file), linked, layout)).catch(
+    logged("altair-pdf-liens", null),
+  );
+  if (!made) return file;
+  const path = join(dir, "avec-liens.pptx");
+  await writeFile(path, made);
+  return path;
+}
+
+/** Ce qui se lit dans l'image des pages : le PDF préparé, son texte et le nombre de pages lues ainsi. */
+async function readInImages(
+  dir: string,
+  p: Awaited<ReturnType<typeof preparePdf>>,
   target: "docx" | "pptx",
-  mode: "auto" | "texte" | "modifiable" = "auto",
-): Promise<Run> {
-  const received = await preparePdf(dir, 0, inputs[0]!);
-  requirePdfPermission(received, "copy");
-  // « Même mise en page » garde la page penchée telle qu'elle est.
-  const { p, notes: straight } =
-    mode === "modifiable" ? await levelPdf(dir, received) : { p: received, notes: [] as string[] };
-  const scanned = !p.info.textPages.length && !p.info.textChars.some((n) => n >= 20);
+  auto: boolean,
+) {
   let scans = 0;
   /** Scans cherchables gardés en image : trop nombreux pour être relus, ou presque sans mot. */
   let images = 0;
   let tooMany = false;
-  const refuse = () => {
-    // Une page de photo, même sans un mot, fait une diapositive : elle n'est pas refusée.
-    if (scanned && target === "docx")
-      throw new PdfEngineError(
-        "Ce PDF est scanné (aucun texte) : choisissez « Facile à modifier », qui lit le texte de l'image.",
-      );
-  };
   let sourceText = p.seenText.join("\n");
   let from = p.viewPath;
   // Un scan rendu cherchable : LibreOffice dessinerait son texte invisible par-dessus l'image, chaque mot paraîtrait deux fois.
   // Un texte aux signes sans sens se lit lui aussi dans l'image.
-  const searchable =
-    mode === "auto"
-      ? new Set([
-          ...(await searchableScans(p.viewPath).catch(logged("altair-pdf-scans-cherchables", new Set<number>()))),
-          ...p.info.garbledPages,
-        ])
-      : new Set<number>();
+  const searchable = auto
+    ? new Set([
+        ...(await searchableScans(p.viewPath).catch(logged("altair-pdf-scans-cherchables", new Set<number>()))),
+        ...p.info.garbledPages,
+      ])
+    : new Set<number>();
   if (target === "pptx" || searchable.size) {
     const upright = await uprightText(dir, p.viewPath);
     const written =
@@ -863,6 +990,31 @@ export async function pdfVersOffice(
       sourceText = `${kept.join("\n")}\n${written.read}`;
     }
   }
+  return { scans, images, tooMany, searchable, from, sourceText };
+}
+
+/** @internal Mode forcé pour les tests ; « auto » en production. */
+export async function pdfVersOffice(
+  dir: string,
+  inputs: InputFile[],
+  target: "docx" | "pptx",
+  mode: "auto" | "texte" | "modifiable" = "auto",
+): Promise<Run> {
+  const received = await preparePdf(dir, 0, inputs[0]!);
+  requirePdfPermission(received, "copy");
+  // « Même mise en page » garde la page penchée telle qu'elle est.
+  const { p, notes: straight } =
+    mode === "modifiable" ? await levelPdf(dir, received) : { p: received, notes: [] as string[] };
+  const scanned = !p.info.textPages.length && !p.info.textChars.some((n) => n >= 20);
+  const refuse = () => {
+    // Une page de photo, même sans un mot, fait une diapositive : elle n'est pas refusée.
+    if (scanned && target === "docx")
+      throw new PdfEngineError(
+        "Ce PDF est scanné (aucun texte) : choisissez « Facile à modifier », qui lit le texte de l'image.",
+      );
+  };
+  const { tooMany, searchable, ...seen } = await readInImages(dir, p, target, mode === "auto");
+  let { from, sourceText, scans, images } = seen;
   if (mode !== "modifiable") refuse();
   let file = "";
   let resized = 0;
@@ -987,6 +1139,51 @@ export async function pdfVersOffice(
     const read = await reread(dir, made, p.info.pages, sourceText, target, `cadres-${tag}`);
     return { file: made, checks: read, tables: 0, left: 0 };
   };
+  /** Tel quel, puis réécrit dans une police ordinaire si du texte manque. */
+  const convertDirect = async (
+    pdf: string,
+  ): Promise<[done: Awaited<ReturnType<typeof convert>>, rewritten: boolean]> => {
+    const done = await convert(pdf, "direct").catch((e: unknown): Awaited<ReturnType<typeof convert>> => {
+      // Word : le texte suivi prend le relais. PowerPoint n'a pas d'autre rendu, la raison est dite.
+      if (target === "pptx" || !(e instanceof PdfEngineError)) throw e;
+      return {
+        file: "",
+        checks: [{ label: "Pages", status: "echec", detail: e.message } as QcCheck],
+        tables: 0,
+        left: 0,
+      };
+    });
+    // Des signes dessinés un à un (police « Type 3 » d'une page imprimée depuis Chrome) : LibreOffice les laisse de côté.
+    const drawn = target === "pptx" && !failed(done.checks) && (await drawnSigns(dir, pdf));
+    const lost = drawn ? ((await done.checks.missing?.()) ?? 0) : 0;
+    if (failed(done.checks) || lost) {
+      const plain = await rewrittenText(dir, pdf, p.info.pages).catch(logged("altair-pdf-reecrit", null));
+      const again = plain && (await convert(plain, "reecrit").catch(logged("altair-pdf-reecrit", null)));
+      if (again && !failed(again.checks) && (!lost || (await again.checks.missing!()) < lost)) return [again, true];
+    }
+    return [done, false];
+  };
+  /** Une présentation : ses textes sont écrits dans les formes et autour des graphiques, une page suivie les en sépare. */
+  const asSlides = async (word: EditableWord): Promise<Run | null> => {
+    if (!isSlides(await layoutOf(p.viewPath), word)) return null;
+    const slides = await framesFrom();
+    const written = (await layoutOf(slides)).map((page) => page.blocks.flat(2));
+    const picture = written.length === p.info.pages ? await drawnAsPictures(dir, slides, written) : null;
+    const framed =
+      picture &&
+      (await convert(picture, "diapos", SLIDES_MS).catch((e: unknown) => {
+        if (e instanceof PdfEngineError) return null;
+        throw e;
+      }));
+    if (!framed || failed(framed.checks) || framed.checks.pages !== p.info.pages) return null;
+    return {
+      outputs: [{ name: `${stem(p.name)}.docx`, path: framed.file, mime: MIME.docx, checks: framed.checks }],
+      notes: [
+        "Ce PDF est une présentation : chaque texte garde sa place, dans un cadre qui se modifie, les dessins et les traits de la page sont repris en image. Pour retravailler les diapositives et leurs tableaux, « PDF en PowerPoint » convient mieux.",
+      ],
+      engines: ["LibreOffice", "Ghostscript", "Poppler", "qpdf"],
+    };
+  };
   if (mode === "modifiable") {
     refuseTooManyWords(p.seenText, "word");
     const word = await editableWord(dir, p, stem(p.name));
@@ -994,85 +1191,17 @@ export async function pdfVersOffice(
     const again = new Set(word.reread);
     const kept = again.size ? p.seenText.filter((_, i) => !again.has(i + 1)).join("\n") : sourceText;
     const text = `${kept}\n${word.read}`;
-    // Une présentation : ses textes sont écrits dans les formes et autour des graphiques, une page suivie les en sépare.
-    if (!word.scans && isSlides(await layoutOf(p.viewPath), word)) {
-      const slides = await framesFrom();
-      const written = (await layoutOf(slides)).map((page) => page.blocks.flat(2));
-      const picture = written.length === p.info.pages ? await drawnAsPictures(dir, slides, written) : null;
-      const framed =
-        picture &&
-        (await convert(picture, "diapos", SLIDES_MS).catch((e: unknown) => {
-          if (e instanceof PdfEngineError) return null;
-          throw e;
-        }));
-      if (framed && !failed(framed.checks) && framed.checks.pages === p.info.pages)
-        return {
-          outputs: [{ name: `${stem(p.name)}.docx`, path: framed.file, mime: MIME.docx, checks: framed.checks }],
-          notes: [
-            "Ce PDF est une présentation : chaque texte garde sa place, dans un cadre qui se modifie, les dessins et les traits de la page sont repris en image. Pour retravailler les diapositives et leurs tableaux, « PDF en PowerPoint » convient mieux.",
-          ],
-          engines: ["LibreOffice", "Ghostscript", "Poppler", "qpdf"],
-        };
-    }
+    const slides = word.scans ? null : await asSlides(word);
+    if (slides) return slides;
     const look = (path: string, tag: string, most?: number) =>
       reread(dir, path, p.info.pages, text, "docx", tag, word.drawn, word.signed, most);
     const first = await look(word.file, "modifiable", word.beside ? BESIDE_MS : undefined).catch((e: unknown) => {
       if (word.beside && e instanceof PdfEngineError) return null;
       throw e;
     });
-    let best = { file: word.file, tight: 1, checks: first ?? ([] as Awaited<ReturnType<typeof look>>) };
-    // Colonnes trop imbriquées : trop lourdes à ouvrir, ou bien plus de pages que le PDF. L'une sous l'autre, elles passent.
-    const messy = !first || failed(first) || first.pages! > p.info.pages + Math.max(1, 0.3 * p.info.pages);
-    if (word.beside && messy) {
-      const path = await word.again(1, true);
-      const seen = await look(path, "simple");
-      if (!first || failed(first) || (!failed(seen) && seen.pages! < first.pages!))
-        best = { file: path, tight: 1, checks: seen };
-    }
-    const simple = best.file !== word.file;
-    // Une page très remplie déborde d'une ligne : tout y est resserré d'un rien, comme « Réduire d'une page » dans Word.
-    // Trois pages de trop ne se rattrapent pas ainsi.
-    const far = best.checks.pages! > p.info.pages + Math.max(1, 0.3 * p.info.pages);
-    const tries = simple || far || p.info.pages > TIGHTEN_MAX_PAGES || failed(best.checks) ? [] : [0.96, 0.92, 0.88];
-    for (const tight of tries) {
-      if (best.checks.pages! <= p.info.pages) break;
-      const path = await word.again(tight);
-      const seen = await look(path, `serre-${tight * 100}`);
-      if (!failed(seen) && seen.pages! < best.checks.pages!) best = { file: path, tight, checks: seen };
-    }
+    const best = await fewestPages(word, first, look, p.info);
     checks = best.checks;
-    const over = best.checks.pages! > p.info.pages;
-    const photos = word.scans - p.info.garbledPages.filter((n) => again.has(n)).length;
-    const run: Run = {
-      outputs: [{ name: `${stem(p.name)}.docx`, path: best.file, mime: MIME.docx, checks }],
-      notes: [
-        `Paragraphes${word.tables ? `, ${pluriel(word.tables, "tableau", "tableaux")}` : ""}${word.images ? `, ${pluriel(word.images, "image")}` : ""}${word.drawings ? `, ${pluriel(word.drawings, "dessin repris", "dessins repris")} en image` : ""} : tout se modifie comme dans un document Word ordinaire. Pour garder l'aspect exact, choisissez « Même mise en page ».`,
-        ...(best.tight < 1
-          ? [`Texte et espaces réduits de ${Math.round(100 - best.tight * 100)} % pour garder le même nombre de pages.`]
-          : []),
-        ...(over
-          ? [
-              `Dans Word, le document peut prendre plus de pages que le PDF (${best.checks.pages} au lieu de ${p.info.pages}).`,
-            ]
-          : []),
-        ...(photos
-          ? [
-              `${pluriel(photos, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
-            ]
-          : []),
-        ...straight,
-        ...garbledNote(p.info, again),
-        ...(word.left
-          ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
-          : []),
-        ...(word.vast
-          ? [
-              `${pluriel(word.vast, "page trop grande", "pages trop grandes")} : texte repris, sans les dessins ni les traits des tableaux.`,
-            ]
-          : []),
-      ],
-      engines: ["Poppler", "LibreOffice", "qpdf"],
-    };
+    const run = editableRun(p, word, best, again, straight);
     if (!failed(checks)) return run;
     attempts.push({ checks: best.checks, run });
   }
@@ -1085,34 +1214,11 @@ export async function pdfVersOffice(
       const same = await onePageSize(dir, from).catch(logged("altair-pdf-formats", null));
       if (same) ({ path: from, changed: resized } = same);
     }
-    let done = await convert(from, "direct").catch((e: unknown): Awaited<ReturnType<typeof convert>> => {
-      // Word : le texte suivi prend le relais. PowerPoint n'a pas d'autre rendu, la raison est dite.
-      if (target === "pptx" || !(e instanceof PdfEngineError)) throw e;
-      return {
-        file: "",
-        checks: [{ label: "Pages", status: "echec", detail: e.message } as QcCheck],
-        tables: 0,
-        left: 0,
-      };
-    });
-    // Des signes dessinés un à un (police « Type 3 » d'une page imprimée depuis Chrome) : LibreOffice les laisse de côté.
-    const drawn = target === "pptx" && !failed(done.checks) && (await drawnSigns(dir, from));
-    const lost = drawn ? ((await done.checks.missing?.()) ?? 0) : 0;
-    if (failed(done.checks) || lost) {
-      const plain = await rewrittenText(dir, from, p.info.pages).catch(logged("altair-pdf-reecrit", null));
-      const again = plain && (await convert(plain, "reecrit").catch(logged("altair-pdf-reecrit", null)));
-      if (again && !failed(again.checks) && (!lost || (await again.checks.missing!()) < lost))
-        [done, rewritten] = [again, true];
-    }
+    const [done, plain] = await convertDirect(from);
+    rewritten = plain;
     ({ file, checks, tables: slideTables, left: slidesLeft } = done);
     if (target === "pptx" && linked.some((page) => page.links.length) && file) {
-      const made = await parMorceaux(linkedSlides(await readFile(file), linked, await layoutOf(from))).catch(
-        logged("altair-pdf-liens", null),
-      );
-      if (made) {
-        file = join(dir, "avec-liens.pptx");
-        await writeFile(file, made);
-      }
+      file = await withSlideLinks(dir, file, linked, await layoutOf(from));
     }
   }
   const asRun = (texte: boolean): Run => ({

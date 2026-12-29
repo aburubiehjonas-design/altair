@@ -22,7 +22,7 @@ const GARNISH = /\s(?:aux?|a la|a l|sauce|et|avec|facon|servie?s?)\s/;
 export function dishImage(name: string): string {
   const n = normalizeProductName(name);
   const dish = DISHES.find(([re]) => re.test(n));
-  if (dish) return `/produits/${dish[1]}.svg`;
+  if (dish) return `/produits/${dish[1]}.webp`;
   const head = n.split(GARNISH)[0]!.trim();
   // Plat inconnu : l'assiette neutre plutôt que l'image de sa garniture.
   return head === n || knownProductIcon(head) ? productImage(head, null, "food") : productImage("", null, "food");

@@ -40,6 +40,69 @@ type Personne = LecturesPaie["people"][number];
 type Contrat = LecturesPaie["contracts"][number];
 type Part = { date: string; establishmentId: string; minutes: number };
 
+type DayMinutes = ReturnType<typeof chooseDayMinutes>;
+
+/** Journée rangée selon ce qui la prouve : validée, pointée, ou seulement prévue. */
+function countDay(
+  row: PayrollRow,
+  method: DayMinutes["method"],
+  worked: number,
+  day: string,
+  today: string,
+  halfAbsent: () => boolean,
+) {
+  if (worked <= 0) return;
+  if (method === "validated") row.days.validated++;
+  else if (method === "clock") row.days.clock++;
+  else if (method === "planning") {
+    row.days.planned++;
+    if (halfAbsent()) row.halfAbsentDays.push(day);
+    if (day < today) {
+      row.days.plannedPast++;
+      if (!row.days.firstPlannedPast || day < row.days.firstPlannedPast) row.days.firstPlannedPast = day;
+    } else row.upcomingMin += worked;
+  }
+}
+
+/** Heures de nuit et jours fériés, un service qui finit après minuit la veille d'un férié compris. */
+function nightAndHolidays(
+  row: PayrollRow,
+  mine: Parameters<typeof dayNightMinutes>[0],
+  ev: Parameters<typeof dayNightMinutes>[1],
+  h: DayMinutes,
+  day: string,
+  department: MoisDePaie["department"],
+) {
+  const worked = h.minutes;
+  row.nightMin += dayNightMinutes(mine, ev, h);
+  const holiday = publicHolidayOn(day, department);
+  const late = dayMinutesAfterMidnight(day, mine, ev, h);
+  if (holiday)
+    row.holidays.push({
+      date: day,
+      label: holiday,
+      minutes: worked,
+      ...(late > 0 ? { afterMidnight: late } : {}),
+    });
+  const next = addDays(day, 1);
+  const nextHoliday = late > 0 ? publicHolidayOn(next, department) : null;
+  if (nextHoliday) row.holidays.push({ date: next, label: nextHoliday, minutes: late, eve: day });
+}
+
+function hoursElsewhere(m: MoisDePaie, p: Personne, day: string, row: PayrollRow, parts: Part[]) {
+  const { siblings, servicesDe, pointagesDe } = m;
+  // Heures des autres établissements : validées ou pointées seulement (un planning non validé ailleurs, par exemple un
+  // shift resté après une mutation, ne déplace pas le seuil des heures supplémentaires ; il est signalé).
+  for (const est of siblings) {
+    const o = chooseDayMinutes(servicesDe(est, p.id, day), pointagesDe(est, p.id, day), { plannedFallback: "any" });
+    if (o.minutes <= 0) continue;
+    if (o.method === "validated" || o.method === "clock") {
+      parts.push({ date: day, establishmentId: est, minutes: o.minutes });
+      row.elsewhereMin += o.minutes;
+    } else row.elsewherePendingMin += o.minutes;
+  }
+}
+
 /** Une journée : complète la ligne, les heures par restaurant et les journées faites ; rend les minutes comptées ici. */
 function compterJournee(
   m: MoisDePaie,
@@ -56,7 +119,6 @@ function compterJournee(
     monthLast,
     today,
     department,
-    siblings,
     legalSites,
     halfAbsentShifts,
     servicesDe,
@@ -87,16 +149,7 @@ function compterJournee(
     day < today
   )
     row.incompleteDays.push(day);
-  if (worked > 0 && h.method === "validated") row.days.validated++;
-  else if (worked > 0 && h.method === "clock") row.days.clock++;
-  else if (worked > 0 && h.method === "planning") {
-    row.days.planned++;
-    if (halfAbsentShifts.size && mine.some((s) => halfAbsentShifts.has(s.id))) row.halfAbsentDays.push(day);
-    if (day < today) {
-      row.days.plannedPast++;
-      if (!row.days.firstPlannedPast || day < row.days.firstPlannedPast) row.days.firstPlannedPast = day;
-    } else row.upcomingMin += worked;
-  }
+  countDay(row, h.method, worked, day, today, () => mine.some((s) => halfAbsentShifts.has(s.id)));
   if (
     worked > 0 &&
     workRegime(own.filter((x) => isActiveOn(x, day)).at(-1)) !== "dirigeant" &&
@@ -109,32 +162,9 @@ function compterJournee(
     row.dayRate.halves += n;
     if (h.method === "planning" && day >= today) row.dayRate.upcoming += n;
   }
-  if (worked > 0) {
-    row.nightMin += dayNightMinutes(mine, ev, h);
-    const holiday = publicHolidayOn(day, department);
-    const late = dayMinutesAfterMidnight(day, mine, ev, h);
-    if (holiday)
-      row.holidays.push({
-        date: day,
-        label: holiday,
-        minutes: worked,
-        ...(late > 0 ? { afterMidnight: late } : {}),
-      });
-    const next = addDays(day, 1);
-    const nextHoliday = late > 0 ? publicHolidayOn(next, department) : null;
-    if (nextHoliday) row.holidays.push({ date: next, label: nextHoliday, minutes: late, eve: day });
-  }
+  if (worked > 0) nightAndHolidays(row, mine, ev, h, day, department);
   if (worked > 0) parts.push({ date: day, establishmentId, minutes: worked });
-  // Heures des autres établissements : validées ou pointées seulement (un planning non validé ailleurs, par exemple un
-  // shift resté après une mutation, ne déplace pas le seuil des heures supplémentaires ; il est signalé).
-  for (const est of siblings) {
-    const o = chooseDayMinutes(servicesDe(est, p.id, day), pointagesDe(est, p.id, day), { plannedFallback: "any" });
-    if (o.minutes <= 0) continue;
-    if (o.method === "validated" || o.method === "clock") {
-      parts.push({ date: day, establishmentId: est, minutes: o.minutes });
-      row.elsewhereMin += o.minutes;
-    } else row.elsewherePendingMin += o.minutes;
-  }
+  hoursElsewhere(m, p, day, row, parts);
   const d = doneDay(
     day,
     own,

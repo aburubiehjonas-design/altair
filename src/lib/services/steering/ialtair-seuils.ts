@@ -257,10 +257,8 @@ export async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | 
 export const SOURCE_VENTES = ["Ventes importées dans ALTAIR (la caisse reste la référence)"];
 export const lienVentes = (d: Demande, p: PeriodeLue) => [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)];
 
-/** « Les samedis soirs au-dessus de 6 000 € » : chaque soir seul, et non sa journée. */
-export async function serviceA(d: Demande, c: De<"service_a">): Promise<Bloc> {
-  const p = d.periode ? periodeDe(d, "ca") : c.rangs || c.derniere ? douzeMois(d) : periodeDe(d, "ca");
-  const xs = await lireServices(d, p, c.service, c.rangs);
+/** Au-dessus, en dessous, ou impossible à dire quand des ventes n'ont pas leur heure. */
+function trierServices(xs: Service[], c: De<"service_a">) {
   const enCouverts = c.mesure === "couverts";
   const mesure = (x: Service) => (enCouverts ? toDecimal(String(x.couverts)) : x.ht.amount);
   /** Ce que vaudrait le service si toutes les ventes sans heure en étaient ; null : on ne sait pas. */
@@ -286,6 +284,15 @@ export async function serviceA(d: Demande, c: De<"service_a">): Promise<Bloc> {
       (!!de && haut !== null && !dansLaBorne(haut, { de, ...(compris || a ? { compris: true as const } : {}) }));
     (dedans || assez ? oui : jamais ? non : flous).push(x);
   }
+  return { oui, non, flous };
+}
+
+/** « Les samedis soirs au-dessus de 6 000 € » : chaque soir seul, et non sa journée. */
+export async function serviceA(d: Demande, c: De<"service_a">): Promise<Bloc> {
+  const p = d.periode ? periodeDe(d, "ca") : c.rangs || c.derniere ? douzeMois(d) : periodeDe(d, "ca");
+  const xs = await lireServices(d, p, c.service, c.rangs);
+  const enCouverts = c.mesure === "couverts";
+  const { oui, non, flous } = trierServices(xs, c);
   if (c.derniere) oui.reverse();
   const jourDit = c.rangs?.map((i) => JOURS_NOMS[i]!) ?? [];
   const [un, plusieurs] =

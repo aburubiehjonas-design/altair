@@ -505,7 +505,11 @@ export async function runPlanningNotices(
           missed: string[] = [];
         const people = [
           ...week.emps
-            .filter((e) => !e.archivedAt && (!w.teams || w.teams.includes(e.team)))
+            // Changé d'équipe depuis la publication : il a reçu cette semaine, ses changements lui sont dits (tour 157).
+            .filter(
+              (e) =>
+                !e.archivedAt && (!w.teams || w.teams.includes(e.team) || notices.some((x) => x.employeeId === e.id)),
+            )
             .map((e) => ({ e, place: null, cur: employeeWeek(w.weekStart, e, shifts, absences) })),
           ...week.guests.map((e) => ({ e, place: week.place, cur: guestWeek(w.weekStart, e, shifts, w.teams) })),
         ];

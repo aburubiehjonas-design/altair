@@ -1,5 +1,5 @@
 /** Registre des accidents bénins : inscription, correction, annulation, effacement au terme de la durée légale. */
-import { and, eq, desc, lt, asc, inArray, isNotNull, sql, isNull } from "drizzle-orm";
+import { and, eq, desc, gte, lt, lte, ne, or, asc, inArray, isNotNull, sql, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -9,6 +9,8 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { NotFoundError } from "@/lib/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { employeeTransfers } from "@/lib/services/team/employee-homes";
+import { addDays } from "@/lib/team/planning";
 import { parisTime } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
 import {
@@ -144,6 +146,48 @@ export async function eraseOldAccidents(
   });
 }
 
+/** Un accident se note dans les jours qui suivent : au-delà d'un an, la personne prêtée s'écrit à la main. */
+const GUEST_DAYS = 365;
+
+/**
+ * Salariés d'un autre restaurant qui ont travaillé ici : prêtés au planning, ou mutés depuis (C06-383). Leur accident s'inscrit
+ * au registre du lieu où il est arrivé, mais la liste et le contrôle ne connaissaient que l'équipe actuelle : il fallait écrire
+ * le nom à la main, et l'accident manquait ensuite au dossier du salarié.
+ */
+export async function guestStaff(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const E = schema.employees,
+    S = schema.shifts;
+  const moved = (await employeeTransfers(ctx.organizationId, dbx))
+    .filter((t) => t.from === establishmentId)
+    .map((t) => t.employeeId);
+  const lent = dbx
+    .select({ id: S.employeeId })
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        isNotNull(S.employeeId),
+        gte(S.date, addDays(today, -GUEST_DAYS)),
+        lte(S.date, today),
+      ),
+    );
+  return dbx
+    .select({ id: E.id, first: E.firstName, last: E.lastName })
+    .from(E)
+    .where(
+      and(
+        eq(E.organizationId, ctx.organizationId),
+        ne(E.establishmentId, establishmentId),
+        isNull(E.archivedAt),
+        or(inArray(E.id, lent), moved.length ? inArray(E.id, moved) : undefined),
+      ),
+    )
+    .orderBy(asc(E.lastName), asc(E.firstName));
+}
+
 /** Saisie contrôlée d'un accident : date et heure passées, une personne et une seule. */
 async function readAccident(
   ctx: AccessContext,
@@ -172,7 +216,7 @@ async function readAccident(
   let personName = d.personName;
   if (d.employeeId) {
     const E = schema.employees;
-    const [e] = await dbx
+    const [mine] = await dbx
       .select({ first: E.firstName, last: E.lastName })
       .from(E)
       .where(
@@ -182,6 +226,7 @@ async function readAccident(
           d.employeeId === known ? undefined : eq(E.establishmentId, d.establishmentId),
         ),
       );
+    const e = mine ?? (await guestStaff(ctx, d.establishmentId, today, dbx)).find((x) => x.id === d.employeeId);
     if (!e) throw new NotFoundError("Salarié introuvable dans cet établissement.");
     personName = `${e.first} ${e.last}`;
   }

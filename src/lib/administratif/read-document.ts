@@ -464,6 +464,39 @@ const NEVER_EXPIRES = new Set(["paie", "z", "rel"]);
 /** « Vérification du 25 au 26 août 2027 » : le dernier jour porte la date. */
 const DAY_RANGE = new RegExp(String.raw`\bdu \d{1,2}(?:er)? au (?=\d{1,2} (?:${MONTHS.join("|")}) \d{4})`, "g");
 
+/** La pièce dont les mots reviennent le plus, dans le nom du fichier puis dans le texte. */
+function bestPiece(body: string, name: string): { piece: string; score: number } | null {
+  const title = titlePiece(body),
+    named = NAME_WORDS.find(([, p]) => p.test(name))?.[0];
+  let best: { piece: string; score: number } | null = null;
+  const leased = LEASED.test(body) && !PREMISES.test(body);
+  for (const [piece, patterns] of WORDS) {
+    if (piece === "bail" && leased) continue;
+    const score = patterns.reduce(
+      (a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0),
+      (piece === title ? 5 : 0) + (piece === named ? 4 : 0),
+    );
+    if (score && (!best || score > best.score)) best = { piece, score };
+  }
+  return best;
+}
+
+/** La date d'établissement, cherchée là où cette pièce l'écrit. */
+function issueDate(piece: string | null, body: string, text: string): string | null {
+  return piece && CONTROLS.has(piece)
+    ? controlDate(body, text)
+    : (placedDate(text) ??
+        dateAfter(body, SIGNED) ??
+        dateAfter(body, ISSUED) ??
+        labelledDate(body) ??
+        // Accusé de réception d'une déclaration.
+        dateAfter(body, "\\brecue le") ??
+        ownDate(piece ?? undefined, body, text) ??
+        (piece === "fact" ? dateAfter(body, String.raw`\bfacture (?:n ?[°o] ?[\w/-]+ )?du\b`) : null) ??
+        // Pièce inconnue : au moins la date de la visite ou de l'intervention.
+        (piece ? null : controlDate(body, text)));
+}
+
 export function guessDocument(raw: string, fileName: string): DocumentGuess {
   const text = columnsPaired(raw);
   // « 2027-05-04 », la date des logiciels : remise dans l'ordre français, sauf dans un numéro (« F-2026-12-01 »).
@@ -476,19 +509,8 @@ export function guessDocument(raw: string, fileName: string): DocumentGuess {
       .replace(DAY_RANGE, "du ")
       .trim(),
     name = plain(fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_.]+/g, " ")).trim();
-  const title = titlePiece(body),
-    named = NAME_WORDS.find(([, p]) => p.test(name))?.[0];
-  let best: { piece: string; score: number } | null = null;
-  const leased = LEASED.test(body) && !PREMISES.test(body);
   if (onlyNames(text, name)) return { piece: null, issuedOn: placedDate(text) ?? labelledDate(body), expiresOn: null };
-  for (const [piece, patterns] of WORDS) {
-    if (piece === "bail" && leased) continue;
-    const score = patterns.reduce(
-      (a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0),
-      (piece === title ? 5 : 0) + (piece === named ? 4 : 0),
-    );
-    if (score && (!best || score > best.score)) best = { piece, score };
-  }
+  const best = bestPiece(body, name);
   const yearly = !!best && YEARLY.has(best.piece),
     bill = best?.piece === "fact",
     // Un bail et un contrat de travail disent leur fin en toutes lettres ; une durée y est celle d'une assurance ou d'un essai.
@@ -506,19 +528,7 @@ export function guessDocument(raw: string, fileName: string): DocumentGuess {
     dateAfter(rights, EXPIRY) ??
     (best?.piece === "hyg" ? null : endOfPeriod(rights)) ??
     nextMonth(rights, bill);
-  const issuedOn =
-    best && CONTROLS.has(best.piece)
-      ? controlDate(body, text)
-      : (placedDate(text) ??
-        dateAfter(body, SIGNED) ??
-        dateAfter(body, ISSUED) ??
-        labelledDate(body) ??
-        // Accusé de réception d'une déclaration.
-        dateAfter(body, "\\brecue le") ??
-        ownDate(best?.piece, body, text) ??
-        (best?.piece === "fact" ? dateAfter(body, String.raw`\bfacture (?:n ?[°o] ?[\w/-]+ )?du\b`) : null) ??
-        // Pièce inconnue : au moins la date de la visite ou de l'intervention.
-        (best ? null : controlDate(body, text)));
+  const issuedOn = issueDate(best?.piece ?? null, body, text);
   const expiresOn =
     best && NEVER_EXPIRES.has(best.piece)
       ? null

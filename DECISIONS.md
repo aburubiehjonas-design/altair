@@ -1130,3 +1130,16 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - Conséquence : une invitation cherche son adresse dans tout ALTAIR, donc hors cloisonnement (`inviteMember`, `grantEmployeeAccess`) : un compte d'un autre restaurant, invisible, donnait une panne au lieu d'un refus.
 - `auth_throttle` reste sans barrière : ses lignes ne portent pas de restaurant.
 - Retour arrière : `ALTER TABLE sessions DISABLE ROW LEVEL SECURITY` et de même pour `account_invites` ; aucune donnée modifiée.
+
+## ADR-530 : aucun lien demandé en avance au serveur (C10-151, 28/12/2026)
+- **Constat** : `next/link` interroge le serveur deux fois pour chaque lien qui passe à l'écran. Nos pages sont calculées à la demande, sans `loading.tsx` (ADR-324) : la réponse ne contient rien de la page, et le toucher la redemande en entier. Dans un vrai Chrome : 8,6 demandes par page et plus de la moitié du calcul du serveur, invisibles pour les essais de charge, qui ne demandaient que les pages.
+- **Décision** : `prefetch` vaut `false` par défaut, par un correctif d'une ligne de Next (`patches/next@16.5.3.patch`), avec un test qui vérifie la version visée.
+- **Écarté** : `resolveAlias` de Turbopack et `paths` de TypeScript (sans effet, Next remplace `next/link` avant) ; un composant maison importé dans 514 fichiers (conflits avec tous les travaux en cours, et un oubli ne se verrait pas).
+- **À revoir** si des pages deviennent statiques ou reçoivent un `loading.tsx` : écrire alors `prefetch` sur ces liens.
+## ADR-521 : trois copies du serveur dans le même plafond (v0.3307, 29/12/2026)
+- Contexte : à 300 personnes, 95 % des demandes prenaient de 289 à 424 ms avec 2 copies ; l'attente vient des calculs qui se suivent dans une même copie, pas de la base.
+- Décision : 3 copies, 2,5 cœurs et 3 Go pour l'application. Le plafond de tout ALTAIR (3 cœurs, 6 Go, `user-<uid>.slice`) ne change pas : Klencio garde la même place. Complète ADR-277.
+- Conséquences : jusqu'à 30 connexions à la base au lieu de 20 ; budget Sentry par copie ramené de 75 à 50 erreurs par jour pour rester dans l'offre gratuite.
+- Écarté : relais qui choisit la copie la moins occupée (une pièce de plus à surveiller) ; dépasser le plafond du serveur.
+- Retour arrière : `ALTAIR_APP_WORKERS=2`, `ALTAIR_APP_CPUS=2.0`, `ALTAIR_APP_MEM=2g` dans `.env`, gardés par les mises en ligne suivantes.
+- Même version : `random_page_cost` à 1,1 au lieu de 4, posé par l'application à l'ouverture d'une connexion (`poolLimits`) plutôt que dans la commande de PostgreSQL : pas de redémarrage de la base, et le retour arrière se fait avec le code.

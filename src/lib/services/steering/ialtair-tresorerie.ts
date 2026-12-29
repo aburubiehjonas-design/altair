@@ -439,27 +439,17 @@ async function facturesFaceAuSolde(d: Demande, ids: string[], solde: Figure) {
   return { texte, aSavoir };
 }
 
-export const tresorerie: Reponseur = async (d) => {
-  if (DERNIER_RELEVE.test(d.texte)) return dernierReleve(d);
-  if (/(?<= |^)operations?(?= |$)/.test(d.texte) && A_CLASSER.test(d.texte)) return operationsAClasser(d);
-  if (RENTREES_PREVUES.test(d.texte)) {
-    const b = await rentreesPrevues(d);
-    if (b) return b;
-  }
-  // « Combien d'argent est sorti ce mois-ci ? » : ce qui est déjà parti, et non ce qui reste à payer (C15-946).
-  if (
+/** « Combien d'argent est sorti ce mois-ci ? » : ce qui est déjà parti, et non ce qui reste à payer (C15-946). */
+function dejaSorti(d: Demande) {
+  return (
     /(?<= |^)(?:est|sont|a) (?:deja )?(?:sortie?s?|partie?s?)(?= |$)/.test(normaliser(`${d.ecrit} ${d.texte}`)) &&
-    d.periode &&
+    !!d.periode &&
     d.periode.entiere.from <= d.today
-  )
-    return mouvements(d);
-  if (SORTIES_PREVUES.test(d.texte)) {
-    const b = await sortiesPrevues(d);
-    if (b) return b;
-  }
-  if (MOUVEMENTS.test(d.texte) && !(d.periode && d.periode.entiere.from > d.today)) return mouvements(d);
-  // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
-  // « À la fin du mois » : le solde prévu ce jour-là, en plus de la prévision de la page.
+  );
+}
+
+/** Jusqu'où regarder : la durée ou la date dites, sinon la prévision de la page. */
+function jusquOu(d: Demande) {
   // « Dans 30 jours » est la prévision de la page elle-même : un jour plus loin, la réponse la contredisait (C19-163).
   // « Assez pour tenir 2 mois ? » : une durée sans « dans » dit aussi jusqu'où regarder (C19-355).
   const duree = /(?<= |^)(?:tenir|assez) (?:\w+ ){0,4}?(\d{1,2} (?:jours?|semaines?|mois))(?= |$)/.exec(d.texte)?.[1];
@@ -471,6 +461,106 @@ export const tresorerie: Reponseur = async (d) => {
   const quandSousZero = !demandee && /^quand .*(?<= )decouvert(?= |$)/.test(d.texte);
   const horizon =
     rond ?? (quandSousZero ? 90 : (CASH_HORIZONS.find((h) => !visee || addDaysIso(d.today, h - 1) >= visee) ?? 90));
+  return { demandee, rond, visee, horizon };
+}
+
+type Compte = { s: { id: string; name: string }; t: Awaited<ReturnType<typeof cashPosition>> };
+
+/** Ce qu'il resterait après une dépense, ou le premier jour à découvert ; vide si la question n'en parle pas. */
+function decisionDite(
+  texte: string,
+  { connus, fin, horizon, manquants }: { connus: Compte[]; fin: Figure; horizon: number; manquants: number },
+) {
+  // « Est-ce que je peux me verser 3 000 € ? » : ce qu'il resterait, sans décider à sa place (CA15-36).
+  const retire =
+    /(?<= |^)(?:(?:me |nous )(?:verser?|prendre|payer|sortir|retirer)|achet\w*|depenser?|investir|mettre|financer) (?:\w+ ){0,6}?(\d{3,7})(?= |$)/.exec(
+      texte,
+    )?.[1];
+  const reste = retire && fin.value !== null ? Money.of(fin.value).sub(Money.of(retire)) : null;
+  // « Quand serai-je à découvert ? » : le premier jour prévu sous zéro.
+  const decouvert = /(?<= |^)decouvert(?= |$)/.test(texte)
+    ? connus.map((x) => ({ s: x.s, jour: x.t.series.find((j) => Money.of(j.balance).isNegative())?.date ?? null }))
+    : [];
+  const sousZero = decouvert.filter((x) => x.jour);
+  return reste
+    ? `Je ne peux pas décider pour vous. Avec ${formatEUR(Money.of(retire!))} de moins, il resterait environ ${formatEUR(reste)} dans ${horizon} jours. `
+    : decouvert.length
+      ? sousZero.length
+        ? `${sousZero.map((x) => `${x.s.name} passerait sous zéro le ${frDate(x.jour!)}`).join(", ")}. `
+        : `Aucun découvert prévu dans les ${horizon} jours${manquants ? ", sur les comptes connus" : ""}. `
+      : "";
+}
+
+/** « Assez pour tenir 2 mois ? » : le premier jour prévu sous zéro d'ici là, ou aucun (C19-355). */
+function suffitDit(connus: Compte[], jusqua: string | null, tropLoin: boolean) {
+  if (!jusqua) return tropLoin ? "Je ne peux pas le dire : ma prévision s'arrête à 90 jours. " : "";
+  const manque = connus.flatMap((x) => {
+    const jour = x.t.series.find((j) => j.date <= jusqua && Money.of(j.balance).isNegative())?.date;
+    return jour ? [`${x.s.name} passerait sous zéro le ${frDate(jour)}`] : [];
+  });
+  return manque.length
+    ? `Non, d'après la prévision : ${manque.join(", ")}. `
+    : `Oui, d'après la prévision : aucun compte connu ne passe sous zéro d'ici le ${frDate(jusqua)}. `;
+}
+
+/** Le solde face aux charges, aux salaires et aux factures, selon la question. */
+async function faceAuSolde(d: Demande, connus: Compte[], solde: Figure) {
+  const tenir =
+    TENIR.test(d.texte) && hasPermission(d.ctx, "finance.view")
+      ? await autonomie(
+          d,
+          connus.map((x) => ({ id: x.s.id, nom: x.s.name, solde: x.t.figures.balance.value! })),
+        )
+      : [];
+  // « Assez pour payer les salaires ? » : le solde face aux salaires du dernier mois fini.
+  const paie =
+    (APRES_LES_SALAIRES.test(d.texte) ||
+      /(?<= |^)(?:assez|payer|verser|regler|couvr\w*)(?= ).*(?<= )(?:salaires?|payes?|paies?|equipe)(?= |$)/.test(
+        d.texte,
+      )) &&
+    hasPermission(d.ctx, "finance.view")
+      ? await salairesFaceAuSolde(
+          d,
+          connus.map((x) => x.s.id),
+          solde,
+        )
+      : "";
+  const factures =
+    APRES_LES_FACTURES.test(d.texte) && !absent(solde) && hasPermission(d.ctx, "finance.view")
+      ? await facturesFaceAuSolde(
+          d,
+          connus.map((x) => x.s.id),
+          solde,
+        )
+      : null;
+  return { tenir, paie, factures };
+}
+
+/** « Combien j'avais en banque le 1er décembre ? » : la réponse commence par dire que ce n'est pas ce jour-là (C15-906). */
+function dUnJourPasse(d: Demande) {
+  return (
+    !!d.periode &&
+    d.periode.entiere.to < d.today &&
+    !/(?<= |^)(?:compte rendu|point|bilan|resume|journee|semaine a ete|assez|payer|regler|verser)(?= |$)/.test(d.texte)
+  );
+}
+
+export const tresorerie: Reponseur = async (d) => {
+  if (DERNIER_RELEVE.test(d.texte)) return dernierReleve(d);
+  if (/(?<= |^)operations?(?= |$)/.test(d.texte) && A_CLASSER.test(d.texte)) return operationsAClasser(d);
+  if (RENTREES_PREVUES.test(d.texte)) {
+    const b = await rentreesPrevues(d);
+    if (b) return b;
+  }
+  if (dejaSorti(d)) return mouvements(d);
+  if (SORTIES_PREVUES.test(d.texte)) {
+    const b = await sortiesPrevues(d);
+    if (b) return b;
+  }
+  if (MOUVEMENTS.test(d.texte) && !(d.periode && d.periode.entiere.from > d.today)) return mouvements(d);
+  // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
+  // « À la fin du mois » : le solde prévu ce jour-là, en plus de la prévision de la page.
+  const { demandee, rond, visee, horizon } = jusquOu(d);
   const lus = await Promise.all(
     d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, horizon) })),
   );
@@ -507,74 +597,10 @@ export const tresorerie: Reponseur = async (d) => {
   const prevu = visee && ceJour.every((b) => b !== null) ? Money.sum(ceJour.map((b) => Money.of(b!))) : null;
   const alertes = connus.filter((x) => x.t.breach);
   const manquants = d.sites.length - connus.length;
-  // « Est-ce que je peux me verser 3 000 € ? » : ce qu'il resterait, sans décider à sa place (CA15-36).
-  const retire =
-    /(?<= |^)(?:(?:me |nous )(?:verser?|prendre|payer|sortir|retirer)|achet\w*|depenser?|investir|mettre|financer) (?:\w+ ){0,6}?(\d{3,7})(?= |$)/.exec(
-      d.texte,
-    )?.[1];
-  const reste = retire && fin.value !== null ? Money.of(fin.value).sub(Money.of(retire)) : null;
-  // « Quand serai-je à découvert ? » : le premier jour prévu sous zéro.
-  const decouvert = /(?<= |^)decouvert(?= |$)/.test(d.texte)
-    ? connus.map((x) => ({ s: x.s, jour: x.t.series.find((j) => Money.of(j.balance).isNegative())?.date ?? null }))
-    : [];
-  const sousZero = decouvert.filter((x) => x.jour);
-  const decision = reste
-    ? `Je ne peux pas décider pour vous. Avec ${formatEUR(Money.of(retire!))} de moins, il resterait environ ${formatEUR(reste)} dans ${horizon} jours. `
-    : decouvert.length
-      ? sousZero.length
-        ? `${sousZero.map((x) => `${x.s.name} passerait sous zéro le ${frDate(x.jour!)}`).join(", ")}. `
-        : `Aucun découvert prévu dans les ${horizon} jours${manquants ? ", sur les comptes connus" : ""}. `
-      : "";
-  // « Assez pour tenir 2 mois ? » : le premier jour prévu sous zéro d'ici là, ou aucun (C19-355).
-  const jusqua = demandee && prevuPour(d.texte) && (rond || prevu) ? demandee : null;
-  const manque = jusqua
-    ? connus.flatMap((x) => {
-        const jour = x.t.series.find((j) => j.date <= jusqua && Money.of(j.balance).isNegative())?.date;
-        return jour ? [`${x.s.name} passerait sous zéro le ${frDate(jour)}`] : [];
-      })
-    : [];
-  const suffit = !jusqua
-    ? visee && !prevu && prevuPour(d.texte)
-      ? "Je ne peux pas le dire : ma prévision s'arrête à 90 jours. "
-      : ""
-    : manque.length
-      ? `Non, d'après la prévision : ${manque.join(", ")}. `
-      : `Oui, d'après la prévision : aucun compte connu ne passe sous zéro d'ici le ${frDate(jusqua)}. `;
-  const tenir =
-    TENIR.test(d.texte) && hasPermission(d.ctx, "finance.view")
-      ? await autonomie(
-          d,
-          connus.map((x) => ({ id: x.s.id, nom: x.s.name, solde: x.t.figures.balance.value! })),
-        )
-      : [];
-  // « Assez pour payer les salaires ? » : le solde face aux salaires du dernier mois fini.
-  const paie =
-    (APRES_LES_SALAIRES.test(d.texte) ||
-      /(?<= |^)(?:assez|payer|verser|regler|couvr\w*)(?= ).*(?<= )(?:salaires?|payes?|paies?|equipe)(?= |$)/.test(
-        d.texte,
-      )) &&
-    hasPermission(d.ctx, "finance.view")
-      ? await salairesFaceAuSolde(
-          d,
-          connus.map((x) => x.s.id),
-          solde,
-        )
-      : "";
-  const factures =
-    APRES_LES_FACTURES.test(d.texte) && !absent(solde) && hasPermission(d.ctx, "finance.view")
-      ? await facturesFaceAuSolde(
-          d,
-          connus.map((x) => x.s.id),
-          solde,
-        )
-      : null;
-  // « Combien j'avais en banque le 1er décembre ? » : la réponse commence par dire que ce n'est pas ce jour-là (C15-906).
-  const passe =
-    !!d.periode &&
-    d.periode.entiere.to < d.today &&
-    !paie &&
-    !decision &&
-    !/(?<= |^)(?:compte rendu|point|bilan|resume|journee|semaine a ete|assez|payer|regler|verser)(?= |$)/.test(d.texte);
+  const decision = decisionDite(d.texte, { connus, fin, horizon, manquants });
+  const suffit = !prevuPour(d.texte) ? "" : suffitDit(connus, rond || prevu ? demandee : null, !!visee && !prevu);
+  const { tenir, paie, factures } = await faceAuSolde(d, connus, solde);
+  const passe = !paie && !decision && dUnJourPasse(d);
   return blocChiffres("tresorerie", d, null, {
     texte: `${passe ? "Je ne garde pas les soldes passés : voici celui d'aujourd'hui. " : ""}${factures?.texte ?? ""}${paie}${decision}${suffit}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(

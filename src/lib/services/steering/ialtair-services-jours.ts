@@ -52,6 +52,44 @@ async function mesurer(d: Demande, p: PeriodeLue, service: NomDuService, jours: 
 }
 type Mesure = Awaited<ReturnType<typeof mesurer>>;
 
+/** Plusieurs services : le plus fort (ou le plus calme, quand c'est la question) face à l'autre bout, ou ce qui manque. */
+function classerLesServices({
+  d,
+  lues,
+  connus,
+  complet,
+  flous,
+  auMoins,
+  valeurDe,
+  dire,
+}: {
+  d: Demande;
+  lues: Mesure[];
+  connus: (Mesure & { x: D })[];
+  complet: boolean;
+  flous: boolean;
+  auMoins: string;
+  valeurDe: (m: Mesure) => D | null;
+  dire: (x: D) => string;
+}): string {
+  const haut = connus[0],
+    bas = connus.at(-1);
+  const duMoins = /(?<= |^)(?:moins|pire|calmes?|faibles?|creux|vides?)(?= |$)/.test(d.texte);
+  const ecart = haut && bas && !bas.x.isZero() ? haut.x.minus(bas.x).div(bas.x).times(100) : null;
+  return complet && haut && bas && haut !== bas && duMoins && lues.length > 2
+    ? `${flous ? `Sur les seules ventes rangées par service, ${bas.dit}` : majuscule(bas.dit)} fait le moins : ${dire(bas.x)} en moyenne, contre ${dire(haut.x)} ${haut.dit}, le plus fort.`
+    : complet && haut && bas && haut !== bas
+      ? `${flous ? `Sur les seules ventes rangées par service, ${haut.dit}` : majuscule(haut.dit)} fait ${lues.length > 2 ? "le plus" : "plus"} : ${dire(haut.x)} en moyenne, contre ${dire(bas.x)} ${bas.dit}${ecart ? `, soit +${pct(ecart)}` : ""}.`
+      : lues.every((m) => !m.n)
+        ? `Aucune vente n'est rangée ${lues.map((m) => m.dit).join(" ni ")} : ce service n'a pas vendu, ou votre caisse ne donne ni le service ni l'heure.`
+        : haut
+          ? `${connus.map((m) => `${majuscule(m.dit)} : ${auMoins}${dire(m.x)} en moyenne`).join(". ")}. Je n'ai pas de chiffre pour ${lues
+              .filter((m) => valeurDe(m) === null)
+              .map((m) => m.dit)
+              .join(" ni ")} : aucune vente n'y est rangée, ou il manque les couverts.`
+          : "Je ne peux pas le calculer : votre caisse ne donne pas les couverts de ce service.";
+}
+
 const DU_MONDE = /(?<= |^)(?:monde|clients?|couverts?|personnes)(?= |$)/;
 export async function ventesDesServices(d: Demande, q: ServicesDesJours, id: "ca" | "couverts"): Promise<Bloc> {
   const sujet = DU_MONDE.test(d.texte) ? "couverts" : id;
@@ -76,8 +114,6 @@ export async function ventesDesServices(d: Demande, q: ServicesDesJours, id: "ca
       return x ? [{ ...m, x }] : [];
     })
     .sort((a, b) => b.x.comparedTo(a.x));
-  const haut = connus[0],
-    bas = connus.at(-1);
   // Sept jours comparés : un jour sans aucune vente de ce service est fermé, il ne se classe pas.
   const semaine = lues.length === 7;
   const complet = connus.length === (semaine ? lues.filter((m) => m.n) : lues).length;
@@ -96,24 +132,11 @@ export async function ventesDesServices(d: Demande, q: ServicesDesJours, id: "ca
         : ` ${flous ? "Sur ces seules ventes, c'est" : "C'est"} ${pct(e.abs())} de ${e.isNegative() ? "moins" : "plus"} qu'avant (${dire(avant)}, ${periodeTexte(ref.avant)}).`;
     } else evolue = ` Je n'ai pas de quoi comparer avec avant (${periodeTexte(ref.avant)}).`;
   }
-  const duMoins = /(?<= |^)(?:moins|pire|calmes?|faibles?|creux|vides?)(?= |$)/.test(d.texte);
-  const ecart = haut && bas && !bas.x.isZero() ? haut.x.minus(bas.x).div(bas.x).times(100) : null;
   const total = seul && sujet === "ca" ? ` En tout : ${formatEUR(seul.ht)} HT.` : "";
   const texte = seul
     ? `${majuscule(`${auMoins}${dire(seul.x)}`)} en moyenne ${seul.dit}, sur ${pluriel(seul.n, "jour")} de vente.${total}${evolue}`
-    : complet && haut && bas && haut !== bas && duMoins && lues.length > 2
-      ? `${flous ? `Sur les seules ventes rangées par service, ${bas.dit}` : majuscule(bas.dit)} fait le moins : ${dire(bas.x)} en moyenne, contre ${dire(haut.x)} ${haut.dit}, le plus fort.`
-      : complet && haut && bas && haut !== bas
-        ? `${flous ? `Sur les seules ventes rangées par service, ${haut.dit}` : majuscule(haut.dit)} fait ${lues.length > 2 ? "le plus" : "plus"} : ${dire(haut.x)} en moyenne, contre ${dire(bas.x)} ${bas.dit}${ecart ? `, soit +${pct(ecart)}` : ""}.`
-        : lues.every((m) => !m.n)
-          ? `Aucune vente n'est rangée ${lues.map((m) => m.dit).join(" ni ")} : ce service n'a pas vendu, ou votre caisse ne donne ni le service ni l'heure.`
-          : haut
-            ? `${connus.map((m) => `${majuscule(m.dit)} : ${auMoins}${dire(m.x)} en moyenne`).join(". ")}. Je n'ai pas de chiffre pour ${lues
-                .filter((m) => valeurDe(m) === null)
-                .map((m) => m.dit)
-                .join(" ni ")} : aucune vente n'y est rangée, ou il manque les couverts.`
-            : "Je ne peux pas le calculer : votre caisse ne donne pas les couverts de ce service.";
-  const repond = Boolean(haut);
+    : classerLesServices({ d, lues, connus, complet, flous, auMoins, valeurDe, dire });
+  const repond = connus.length > 0;
   return blocChiffres(sujet, d, p, {
     titre: semaine
       ? `${majuscule(ditDuService("tous les jours", q.services[0]!))}, jour par jour`

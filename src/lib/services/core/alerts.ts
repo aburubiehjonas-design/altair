@@ -33,6 +33,65 @@ import { type AlertItem, type AlertScope } from "./alerts-common";
 
 export { type AlertItem } from "./alerts-common";
 
+async function lowPayAlerts({ ctx, establishmentIds, today, dbx }: AlertScope, out: AlertItem[]) {
+  for (const x of await belowMinimumEmployees(ctx, establishmentIds, today, dbx))
+    out.push({
+      kind: "equipe",
+      severity: "danger",
+      title: `${x.name} : taux horaire sous le ${x.source === "smic" ? "SMIC" : x.source === "hcr" ? "minimum HCR" : x.source === "apprenti" ? "minimum d'un apprenti" : "minimum d'un contrat de professionnalisation"}`,
+      detail: `${x.rate.replace(".", ",")} € brut de l'heure pour ${x.source === "smic" ? "un SMIC" : x.source === "hcr" ? `un minimum HCR (niveau ${x.level})` : x.source === "apprenti" ? `un minimum HCR d'apprenti (${x.level})` : `un minimum en contrat de professionnalisation (${x.level})`} à ${x.minimum.replace(".", ",")} € : à vérifier avec l'expert-comptable.`,
+      href: `/equipe/${x.id}?onglet=contrats`,
+      date: null,
+    });
+}
+
+async function laborCostAlerts({ ctx, establishmentIds, today, dbx, estList }: AlertScope, out: AlertItem[]) {
+  const thresholds = await laborAlertThresholds(ctx, establishmentIds, closedDaysPeriod(today).to, dbx);
+  const names = thresholds.size ? new Map((await estList()).map((r) => [r.e.id, r.e.name])) : new Map<string, string>();
+  for (const [id, t] of thresholds) {
+    const period = await ratioAlertPeriod(ctx, id, today, dbx);
+    if (!period) continue;
+    const r = await getOperatingResult(ctx, [id], period, dbx);
+    const ratio = r.laborCostRatio;
+    if (
+      ratio.value === null ||
+      r.revenueHt.value === null ||
+      ratio.reliability === "none" ||
+      !new D(ratio.value).gt(t.pct)
+    )
+      continue;
+    const fr = (v: string) => new D(v).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",");
+    const loaded = r.payrollLoaded.value;
+    const day = (d: string) => d.split("-").reverse().join("/");
+    const during = `du ${day(period.from)} au ${day(period.to)}`;
+    const est = r.payrollMethod.detail.find((d) => d.establishmentId === id);
+    // K-109 : montant et heures masqués quand ils révéleraient le salaire d'une seule personne (rôle sans « team.view »).
+    const hidden = est?.confidential === true;
+    const hours = hidden ? undefined : est?.hours;
+    out.push({
+      kind: "masse_salariale",
+      severity: "warning",
+      title: `${names.get(id) ?? "Établissement"} : masse salariale ${fr(ratio.value)} % du CA (seuil ${fr(t.pct)} %)`,
+      detail: [
+        hidden
+          ? `Masse salariale chargée estimée ${during} : montant non communiqué (moins de deux salariés)`
+          : loaded
+            ? `Masse salariale chargée estimée ${formatEUR(Money.of(loaded))} HT ${during}`
+            : "Charges « salaires et cotisations » saisies (pas de masse salariale estimée)",
+        hours
+          ? `heures : ${fmtPayrollHours(hours.validated + hours.clock)} validées ou pointées, ${fmtPayrollHours(hours.planning)} planifiées`
+          : null,
+        t.source === "budget" ? "seuil : objectif coût du personnel du budget" : "seuil : paramètre de masse salariale",
+        "estimation, pas la paie",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      href: `/finance/resultat?e=${id}&from=${period.from}&to=${period.to}`,
+      date: null,
+    });
+  }
+}
+
 export async function listAlerts(
   ctx: AccessContext,
   establishmentIds: string[],
@@ -76,72 +135,13 @@ export async function listAlerts(
 
   if (can("recipes.view")) await recipeMarginAlerts(scope, out);
   // Équipe : contrat en cours payé sous le SMIC ou sous le minimum HCR de son niveau.
-  if (can("team.manage")) {
-    for (const x of await belowMinimumEmployees(ctx, establishmentIds, today, dbx))
-      out.push({
-        kind: "equipe",
-        severity: "danger",
-        title: `${x.name} : taux horaire sous le ${x.source === "smic" ? "SMIC" : x.source === "hcr" ? "minimum HCR" : x.source === "apprenti" ? "minimum d'un apprenti" : "minimum d'un contrat de professionnalisation"}`,
-        detail: `${x.rate.replace(".", ",")} € brut de l'heure pour ${x.source === "smic" ? "un SMIC" : x.source === "hcr" ? `un minimum HCR (niveau ${x.level})` : x.source === "apprenti" ? `un minimum HCR d'apprenti (${x.level})` : `un minimum en contrat de professionnalisation (${x.level})`} à ${x.minimum.replace(".", ",")} € : à vérifier avec l'expert-comptable.`,
-        href: `/equipe/${x.id}?onglet=contrats`,
-        date: null,
-      });
-  }
+  if (can("team.manage")) await lowPayAlerts(scope, out);
   // Conformité RH (ADR-095) : dates saisies dans les fiches (fin de validité du titre de travail, prochaine visite médicale) et DPAE
   // enregistrée ou non. Réservé à team.sensitive ; jamais transmis à l'assistant IA ; aucun délai légal affiché sans validation.
   if (can("team.view") && can("team.sensitive"))
     out.push(...(await hrComplianceAlerts(ctx, establishmentIds, today, dbx)));
   // Masse salariale / CA (FIN-PAYROLL-004) : jours clos et vendus du mois, par établissement, seuil paramétré ou objectif du budget.
-  if (canReadResult(ctx)) {
-    const thresholds = await laborAlertThresholds(ctx, establishmentIds, closedDaysPeriod(today).to, dbx);
-    const names = thresholds.size
-      ? new Map((await estList()).map((r) => [r.e.id, r.e.name]))
-      : new Map<string, string>();
-    for (const [id, t] of thresholds) {
-      const period = await ratioAlertPeriod(ctx, id, today, dbx);
-      if (!period) continue;
-      const r = await getOperatingResult(ctx, [id], period, dbx);
-      const ratio = r.laborCostRatio;
-      if (
-        ratio.value === null ||
-        r.revenueHt.value === null ||
-        ratio.reliability === "none" ||
-        !new D(ratio.value).gt(t.pct)
-      )
-        continue;
-      const fr = (v: string) => new D(v).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",");
-      const loaded = r.payrollLoaded.value;
-      const day = (d: string) => d.split("-").reverse().join("/");
-      const during = `du ${day(period.from)} au ${day(period.to)}`;
-      const est = r.payrollMethod.detail.find((d) => d.establishmentId === id);
-      // K-109 : montant et heures masqués quand ils révéleraient le salaire d'une seule personne (rôle sans « team.view »).
-      const hidden = est?.confidential === true;
-      const hours = hidden ? undefined : est?.hours;
-      out.push({
-        kind: "masse_salariale",
-        severity: "warning",
-        title: `${names.get(id) ?? "Établissement"} : masse salariale ${fr(ratio.value)} % du CA (seuil ${fr(t.pct)} %)`,
-        detail: [
-          hidden
-            ? `Masse salariale chargée estimée ${during} : montant non communiqué (moins de deux salariés)`
-            : loaded
-              ? `Masse salariale chargée estimée ${formatEUR(Money.of(loaded))} HT ${during}`
-              : "Charges « salaires et cotisations » saisies (pas de masse salariale estimée)",
-          hours
-            ? `heures : ${fmtPayrollHours(hours.validated + hours.clock)} validées ou pointées, ${fmtPayrollHours(hours.planning)} planifiées`
-            : null,
-          t.source === "budget"
-            ? "seuil : objectif coût du personnel du budget"
-            : "seuil : paramètre de masse salariale",
-          "estimation, pas la paie",
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        href: `/finance/resultat?e=${id}&from=${period.from}&to=${period.to}`,
-        date: null,
-      });
-    }
-  }
+  if (canReadResult(ctx)) await laborCostAlerts(scope, out);
   // Trésorerie (v0.144) : prévision Pennylane sous le seuil, factures en retard, TVA proche, synchronisation ancienne.
   if (can("bank.view")) {
     for (const a of await treasuryAlerts(ctx, establishmentIds, today, dbx))

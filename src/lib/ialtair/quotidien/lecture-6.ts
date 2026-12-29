@@ -1,7 +1,7 @@
 import { MOIS, quand, jours, A_PAYER } from "./mots";
 
-/** L'essai d'un salarié, les livraisons, la trésorerie à venir et les règles d'hygiène. La première règle reconnue répond. */
-export function lecture6(texte: string): string | null {
+/** L'essai d'un salarié, les parts des ventes, la trésorerie à venir et les simulations. */
+function essaiEtSimulations(texte: string): string | null {
   // « C'était comment hier soir niveau monde » : les couverts de ce moment.
   const monde =
     /^(?:c etait comment|ca a donne quoi|comment c etait) (.+?) (?:niveau|cote|question) (?:monde|couverts?|clients?|frequentation)$/.exec(
@@ -84,7 +84,11 @@ export function lecture6(texte: string): string | null {
     )
   )
     return "comment gagner plus d argent";
+  return null;
+}
 
+/** Un jour faible, les tables, les livraisons en retard et les règles d'hygiène. */
+function joursEtLivraisons(texte: string): string | null {
   // « Pourquoi samedi dernier était faible ? » : les ventes de ce jour, avec d'où vient l'écart.
   const faible = new RegExp(
     `^pourquoi (?:(?:le |ce )?((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: dernier)?|hier|avant hier|(?:la )?semaine derniere|mois dernier|(?:mois de )?(?:${MOIS}))) (?:etait|a ete|fut)(?: si| aussi| tres| trop)? (?:faible|calme|mauvaise?|nulle?|mou|bas|basse|vide|bonne?|fort|forte)$`,
@@ -160,4 +164,9 @@ export function lecture6(texte: string): string | null {
     return "quand est ce que je serai a decouvert";
 
   return null;
+}
+
+/** L'essai d'un salarié, les livraisons, la trésorerie à venir et les règles d'hygiène. La première règle reconnue répond. */
+export function lecture6(texte: string): string | null {
+  return essaiEtSimulations(texte) ?? joursEtLivraisons(texte);
 }

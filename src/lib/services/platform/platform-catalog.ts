@@ -585,6 +585,28 @@ const sameSupplier = (a: SupplierValues, b: SupplierValues) =>
   SHARED_SUPPLIER_FIELDS.every((f) => sameField(f, a[f], b[f]));
 const refOf = (r: string | null | undefined) => (r ?? "").trim().toLowerCase();
 
+/** Produit déjà connu : le fichier complète la fiche, il n'efface rien. */
+function mergeProduct(c: CatalogRow, v: Values): Values {
+  return {
+    ...v,
+    name: c.name,
+    family: v.family ?? c.family,
+    packLabel: v.packLabel ?? c.packLabel,
+    packSize: v.packSize ?? c.packSize,
+    category: c.category,
+  };
+}
+
+/** Produit absent du fichier : retiré de la base et des restaurants ; rend le nombre de fiches retirées chez eux. */
+async function removeProduct(tx: Tx, c: CatalogRow, userId: string) {
+  const offers = await archiveOffersOfItem(tx, c.id, userId);
+  await tx
+    .update(T())
+    .set({ archivedAt: new Date(), updatedBy: userId, updatedAt: new Date() })
+    .where(eq(T().id, c.id));
+  return offers + (await propagateDelete(tx, c, userId));
+}
+
 /**
  * Import dans la base (v0.226, étendu v0.227) : produits, fournisseurs (export fournisseurs, planning) et prix (références,
  * articles). Ajoute et met à jour, chez les abonnés aussi ; « remplacer » supprime les produits absents et, pour chaque
@@ -627,14 +649,7 @@ export async function importCatalogUnscoped(
         byKey.set(k, row!);
         continue;
       }
-      const next: Values = {
-        ...v,
-        name: c.name,
-        family: v.family ?? c.family,
-        packLabel: v.packLabel ?? c.packLabel,
-        packSize: v.packSize ?? c.packSize,
-        category: c.category,
-      };
+      const next = mergeProduct(c, v);
       if (same(next, c)) continue;
       await tx
         .update(T())
@@ -643,18 +658,12 @@ export async function importCatalogUnscoped(
       restaurantsUpdated += await propagateUpdate(tx, c, next, userId);
       updated++;
     }
-    if (opts.replace && rows.length) {
+    if (opts.replace && rows.length)
       for (const c of current) {
         if (seen.has(itemKey(c.name, c.unit))) continue;
-        restaurantsRemoved += await archiveOffersOfItem(tx, c.id, userId);
-        await tx
-          .update(T())
-          .set({ archivedAt: new Date(), updatedBy: userId, updatedAt: new Date() })
-          .where(eq(T().id, c.id));
-        restaurantsRemoved += await propagateDelete(tx, c, userId);
+        restaurantsRemoved += await removeProduct(tx, c, userId);
         removed++;
       }
-    }
     // 2. Fournisseurs (numéro client et contact du fichier jamais partagés)
     const S = schema.platformCatalogSuppliers,
       O = schema.platformCatalogOffers;

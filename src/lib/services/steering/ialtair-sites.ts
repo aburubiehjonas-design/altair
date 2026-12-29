@@ -111,6 +111,56 @@ function nomEntier(texte: string, sites: readonly { name: string }[]): string {
 /** « Le café gagne plus que la brasserie ? » : leurs résultats côte à côte, sinon leurs ventes. */
 const coteACote = (texte: string) =>
   `${/(?<= )(?:rentable|argent|benefices?|gagne|rapporte)(?= )/.test(texte) ? "resultat" : "ca"} par restaurant`;
+/** « CA du café contre la brasserie » : chaque adresse nommée, l'une à côté de l'autre. */
+function chacunDesDeux(texte: string, deux: { id: string; nom: string }[]) {
+  if (
+    / (?:plus|moins|mieux)(?: \w+){0,3} que /.test(texte) &&
+    !lireQuestion(texte).intentions.some(
+      (i) => i !== "ca" && i !== "meilleures_ventes" && i !== "resultat" && i !== "rentabilite",
+    )
+  )
+    return { id: null, tous: true, texte: coteACote(texte), plusieurs: deux.map((x) => x.id) };
+  const sans = deux.reduce(
+    (t, x) => t.replace(new RegExp(` (?:(?:a|au|chez|de|du|pour|la|le|entre) )*${x.nom} `), " "),
+    ` ${texte} `,
+  );
+  const mots = sans
+    .replace(/ (?:contre|vs|ou|et|face a|par rapport a)(?= )/g, " ")
+    .split(" ")
+    .filter(Boolean);
+  return {
+    id: null,
+    tous: true,
+    texte: `${[...new Set(mots)].join(" ")} par restaurant`,
+    plusieurs: deux.map((x) => x.id),
+  };
+}
+
+/** « Le café est-il rentable ? », « qui travaille au café demain » : la tournure dit une adresse, et non le produit. */
+const lieuDit = (texte: string) =>
+  /^(?:est ce que )?(?:le|la|l) ([a-z]{3,}) (?:(?:est|n est)(?: t)?(?: il| elle)?(?: pas)? (?:rentable|beneficiaire|deficitaire)|(?:gagne|perd)(?: t)?(?: il| elle)? de l argent)/.exec(
+    texte,
+  )?.[1] ??
+  /^(?:les |la |mes |le )?(?:qui|combien de personnes|planning|equipe|avis|note|retards?|horaires?|reservations?|conges?|absences?|effectif|masse salariale|salaires?|resultats?|benefices?|objectifs?|rentabilite|tresorerie|charges|heures?)(?: \w+){0,3} (?:au|a la|a l|du|de la|de l) ([a-z]{3,})(?= |$)/.exec(
+    texte,
+  )?.[1] ??
+  // « Glace au café » reste un dessert.
+  /(?<!(?<= |^)(?:glace|mousse|tiramisu|eclair|gateau|creme|biscuit|dessert|macaron|opera|sirop|yaourt|religieuse|sorbet)s?) (?:au|a la) ([a-z]{3,})(?= |$)/.exec(
+    texte,
+  )?.[1];
+
+/** « Le café est-il plus rentable que la brasserie ? » : les deux adresses, quand chaque mot n'en désigne qu'une. */
+function faceAFace(texte: string, portent: (dit: string) => { s: { id: string } }[]) {
+  const [, un, deuxieme] =
+    /^(?:est ce que )?(?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2}?) (?:est|vend|gagne|marche|rapporte|fait|travaille)(?: t)?(?: il| elle)? (?:plus|moins|mieux)(?: \w+){0,3} que (?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2})$/.exec(
+      texte,
+    ) ?? [];
+  const cotes = un && deuxieme ? [portent(un), portent(deuxieme)] : [];
+  if (cotes.length && cotes.every((c) => c.length === 1) && cotes[0]![0] !== cotes[1]![0])
+    return cotes.map((c) => c[0]!.s.id);
+  return null;
+}
+
 /** L'établissement nommé dans la question (nom entier, ou mot qui n'appartient qu'à lui) ; retiré de la phrase lue. */
 export function trouverSite(
   ecrit: string,
@@ -123,41 +173,18 @@ export function trouverSite(
   const noms = sites.map((s) => ({ s, nom: normaliser(s.name) }));
   const portent = (dit: string) => noms.filter((x) => dit.split(" ").every((w) => x.nom.split(" ").includes(w)));
   // « Le café est-il plus rentable que la brasserie ? » : les deux adresses, l'une à côté de l'autre.
-  const [, un, deuxieme] =
-    /^(?:est ce que )?(?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2}?) (?:est|vend|gagne|marche|rapporte|fait|travaille)(?: t)?(?: il| elle)? (?:plus|moins|mieux)(?: \w+){0,3} que (?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2})$/.exec(
-      texte,
-    ) ?? [];
-  const cotes = un && deuxieme ? [portent(un), portent(deuxieme)] : [];
-  if (cotes.length && cotes.every((c) => c.length === 1) && cotes[0]![0] !== cotes[1]![0])
-    return { id: null, tous: true, texte: coteACote(texte), plusieurs: cotes.map((c) => c[0]!.s.id) };
+  const face = faceAFace(texte, portent);
+  if (face) return { id: null, tous: true, texte: coteACote(texte), plusieurs: face };
   const entier = noms
     .filter((x) => x.nom && ` ${texte} `.includes(` ${x.nom} `))
     .sort((a, b) => b.nom.length - a.nom.length)[0];
   // « CA du café contre la brasserie » : les deux noms demandent chaque adresse, et non la dernière nommée.
   const deux = noms.filter((x) => x.nom && ` ${texte} `.includes(` ${x.nom} `));
-  if (deux.length > 1 && deux.every((x) => x === entier || !entier!.nom.includes(x.nom))) {
-    if (
-      / (?:plus|moins|mieux)(?: \w+){0,3} que /.test(texte) &&
-      !lireQuestion(texte).intentions.some(
-        (i) => i !== "ca" && i !== "meilleures_ventes" && i !== "resultat" && i !== "rentabilite",
-      )
-    )
-      return { id: null, tous: true, texte: coteACote(texte), plusieurs: deux.map((x) => x.s.id) };
-    const sans = deux.reduce(
-      (t, x) => t.replace(new RegExp(` (?:(?:a|au|chez|de|du|pour|la|le|entre) )*${x.nom} `), " "),
-      ` ${texte} `,
+  if (deux.length > 1 && deux.every((x) => x === entier || !entier!.nom.includes(x.nom)))
+    return chacunDesDeux(
+      texte,
+      deux.map((x) => ({ id: x.s.id, nom: x.nom })),
     );
-    const mots = sans
-      .replace(/ (?:contre|vs|ou|et|face a|par rapport a)(?= )/g, " ")
-      .split(" ")
-      .filter(Boolean);
-    return {
-      id: null,
-      tous: true,
-      texte: `${[...new Set(mots)].join(" ")} par restaurant`,
-      plusieurs: deux.map((x) => x.s.id),
-    };
-  }
   // « Le CA sans le café » : les autres adresses, et non celle qu'on écarte.
   const ecarte = entier
     ? new RegExp(` (?:sans|hors|sauf|hormis|excepte)(?: compter)?(?: (?:le|la|l|au|a|chez))* ${entier.nom} `).exec(
@@ -215,18 +242,7 @@ export function trouverSite(
         .trim()} par restaurant`,
       plusieurs: [x![0]!.s.id, y![0]!.s.id],
     };
-  // « Le café est-il rentable ? », « qui travaille au café demain » : la tournure dit une adresse, et non le produit.
-  const endroit =
-    /^(?:est ce que )?(?:le|la|l) ([a-z]{3,}) (?:(?:est|n est)(?: t)?(?: il| elle)?(?: pas)? (?:rentable|beneficiaire|deficitaire)|(?:gagne|perd)(?: t)?(?: il| elle)? de l argent)/.exec(
-      texte,
-    )?.[1] ??
-    /^(?:les |la |mes |le )?(?:qui|combien de personnes|planning|equipe|avis|note|retards?|horaires?|reservations?|conges?|absences?|effectif|masse salariale|salaires?|resultats?|benefices?|objectifs?|rentabilite|tresorerie|charges|heures?)(?: \w+){0,3} (?:au|a la|a l|du|de la|de l) ([a-z]{3,})(?= |$)/.exec(
-      texte,
-    )?.[1] ??
-    // « Glace au café » reste un dessert.
-    /(?<!(?<= |^)(?:glace|mousse|tiramisu|eclair|gateau|creme|biscuit|dessert|macaron|opera|sirop|yaourt|religieuse|sorbet)s?) (?:au|a la) ([a-z]{3,})(?= |$)/.exec(
-      texte,
-    )?.[1];
+  const endroit = lieuDit(texte);
   const la = endroit ? noms.filter((x) => x.nom.split(" ").includes(endroit)) : [];
   if (la.length === 1)
     return {

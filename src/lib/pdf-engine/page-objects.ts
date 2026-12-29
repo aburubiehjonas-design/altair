@@ -224,6 +224,64 @@ export function stringBytes(b: Uint8Array, at: number): number[] {
 /** Lettres suivies une par une dans une page (un journal entier en compte 100 000). */
 export const MAX_GLYPHS = 300_000;
 
+/** Réglages du texte au fil d'un contenu de page. */
+type TextState = {
+  ctm: Matrix;
+  lead: number;
+  key: string;
+  font: Widths | null;
+  size: number;
+  letter: number;
+  word: number;
+  stretch: number;
+};
+/** Interligne, espacements et police ; `false` : l'opérateur règle autre chose. */
+function setState(g: TextState, o: Operator, fonts: (name: string) => Widths | null): boolean {
+  const one = () => numbers(o, 1)?.[0];
+  if (o.name === "TL") g.lead = one() ?? g.lead;
+  else if (o.name === "Tc") g.letter = one() ?? g.letter;
+  else if (o.name === "Tw") g.word = one() ?? g.word;
+  else if (o.name === "Tz") g.stretch = (one() ?? 100) / 100;
+  else if (o.name === "Tf") {
+    g.key = o.args.at(-2)?.s.slice(1) ?? "";
+    g.font = fonts(g.key);
+    g.size = one() ?? 0;
+  } else return false;
+  return true;
+}
+
+/** Chaque lettre d'un texte, à sa place, et le point où il s'arrête. */
+function lettersOf(
+  b: Uint8Array,
+  o: Operator,
+  g: TextState & { font: Widths },
+  start: Matrix,
+): [parts: NonNullable<TextShow["parts"]>, end: Matrix] {
+  const { font, size } = g;
+  let at = start;
+  const parts: NonNullable<TextShow["parts"]> = [];
+  const shift = (kern: number) => (at = mul([1, 0, 0, 1, (-kern / 1000) * size * g.stretch, 0], at));
+  for (const a of o.name === "TJ" ? o.args : o.args.slice(-1)) {
+    if (a.s !== "()" && a.s !== "<>") {
+      const kern = Number(a.s) || 0;
+      parts.push({ kern });
+      shift(kern);
+      continue;
+    }
+    const codes = stringBytes(b, a.at);
+    for (let i = 0; i + font.bytes <= codes.length; i += font.bytes) {
+      const code = font.bytes === 2 ? codes[i]! * 256 + codes[i + 1]! : codes[i]!;
+      const width = font.map.get(code) ?? font.dflt;
+      const space = font.bytes === 1 && code === 32 ? g.word : 0;
+      const middle = mul([1, 0, 0, 1, (width / 2000) * size * g.stretch, 0], mul(at, g.ctm));
+      const gap = -width - ((g.letter + space) * 1000) / size;
+      parts.push({ hex: code.toString(16).padStart(font.bytes * 2, "0"), x: middle[4], y: middle[5], gap });
+      shift(gap);
+    }
+  }
+  return [parts, at];
+}
+
 /**
  * Textes écrits par un contenu de page, avec leur point de départ. `fonts` : chasses de chaque police de la page, pour
  * suivre aussi chaque lettre, jusqu'à `MAX_GLYPHS` : un petit fichier peut en cacher des millions (C13-114). Règle pure.
@@ -231,14 +289,13 @@ export const MAX_GLYPHS = 300_000;
 export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null = () => null): TextShow[] {
   const out: TextShow[] = [];
   let left = MAX_GLYPHS;
-  const start = { ctm: ID, lead: 0, key: "", font: null as Widths | null, size: 0, letter: 0, word: 0, stretch: 1 };
-  const stack: (typeof start)[] = [];
+  const start: TextState = { ctm: ID, lead: 0, key: "", font: null, size: 0, letter: 0, word: 0, stretch: 1 };
+  const stack: TextState[] = [];
   let g = { ...start };
   let line = ID;
   let at = ID;
   const down = (x: number, y: number) => (at = line = mul([1, 0, 0, 1, x, y], line));
   for (const o of operators(b)) {
-    const one = () => numbers(o, 1)?.[0];
     if (o.name === "q") stack.push({ ...g });
     else if (o.name === "Q") g = stack.pop() ?? g;
     else if (o.name === "cm") {
@@ -246,15 +303,8 @@ export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null 
       if (m) g.ctm = mul(m as Matrix, g.ctm);
     } else if (o.name === "BT") at = line = ID;
     else if (o.name === "Tm") at = line = (numbers(o, 6) as Matrix | null) ?? line;
-    else if (o.name === "TL") g.lead = one() ?? g.lead;
-    else if (o.name === "Tc") g.letter = one() ?? g.letter;
-    else if (o.name === "Tw") g.word = one() ?? g.word;
-    else if (o.name === "Tz") g.stretch = (one() ?? 100) / 100;
-    else if (o.name === "Tf") {
-      g.key = o.args.at(-2)?.s.slice(1) ?? "";
-      g.font = fonts(g.key);
-      g.size = one() ?? 0;
-    } else if (o.name === "Td" || o.name === "TD") {
+    else if (setState(g, o, fonts)) continue;
+    else if (o.name === "Td" || o.name === "TD") {
       const two = numbers(o, 2);
       if (!two) continue;
       if (o.name === "TD") g.lead = -two[1]!;
@@ -275,26 +325,7 @@ export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null 
       const { font, size } = g;
       let parts: TextShow["parts"] = null;
       if (font && size && (left -= Math.ceil((o.end - o.start) / 2)) > 0) {
-        parts = [];
-        const shift = (kern: number) => (at = mul([1, 0, 0, 1, (-kern / 1000) * size * g.stretch, 0], at));
-        for (const a of o.name === "TJ" ? o.args : o.args.slice(-1)) {
-          if (a.s !== "()" && a.s !== "<>") {
-            const kern = Number(a.s) || 0;
-            parts.push({ kern });
-            shift(kern);
-            continue;
-          }
-          const codes = stringBytes(b, a.at);
-          for (let i = 0; i + font.bytes <= codes.length; i += font.bytes) {
-            const code = font.bytes === 2 ? codes[i]! * 256 + codes[i + 1]! : codes[i]!;
-            const width = font.map.get(code) ?? font.dflt;
-            const space = font.bytes === 1 && code === 32 ? g.word : 0;
-            const middle = mul([1, 0, 0, 1, (width / 2000) * size * g.stretch, 0], mul(at, g.ctm));
-            const gap = -width - ((g.letter + space) * 1000) / size;
-            parts.push({ hex: code.toString(16).padStart(font.bytes * 2, "0"), x: middle[4], y: middle[5], gap });
-            shift(gap);
-          }
-        }
+        [parts, at] = lettersOf(b, o, { ...g, font }, at);
       }
       const em = size * g.stretch * Math.hypot(from[0], from[1]);
       out.push({ start: o.start, end: o.end, x: from[4], y: from[5], leave, em, font: g.key, parts });

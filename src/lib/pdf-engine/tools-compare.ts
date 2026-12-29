@@ -16,6 +16,9 @@ import { pairPages, splitMoved, lineDiff } from "./diff";
 
 // ───────────────────────────── Comparer ─────────────────────────────
 
+/** Texte de chaque page. Un filigrane ajouté est une ligne de plus, pas dix morceaux de mot au milieu du tableau. */
+const writtenTexts = async (dir: string, p: PreparedPdf) => [...(await textsAside(dir, p.viewPath, p.seenText)).texts];
+
 export async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const a = await preparePdf(dir, 0, inputs[0]!);
   const b = await preparePdf(dir, 1, inputs[1]!);
@@ -28,9 +31,7 @@ export async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRu
   const count = bare.flat().length;
   const tooMany = count > OCR_MAX_PAGES_PER_JOB;
   if (count && !tooMany) await assertLang(dir, "fra+eng");
-  // Un filigrane ajouté est une ligne de plus, pas dix morceaux de mot au milieu du tableau.
-  const texts: string[][] = [];
-  for (const p of [a, b]) texts.push([...(await textsAside(dir, p.viewPath, p.seenText)).texts]);
+  const texts = [await writtenTexts(dir, a), await writtenTexts(dir, b)];
   // Page restée la même d'une version à l'autre : lue une seule fois, et jamais de deux façons.
   const known = new Map<string, string>();
   // Même scan réenregistré : ses points ont un peu bougé, ses chiffres non. Relu, il montrerait des différences de lecture.

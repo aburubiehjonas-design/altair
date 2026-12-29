@@ -125,6 +125,79 @@ function rulesFor(
   return pageRules(words, page, width, height);
 }
 
+/** Le classeur relu, et ce qui reste à vérifier à l'œil. */
+async function bookChecks({
+  lost,
+  sheets,
+  native,
+  written,
+  tables,
+  odd,
+  scanned,
+}: {
+  lost: number;
+  sheets: number;
+  native: string;
+  written: string;
+  tables: number;
+  odd: string[];
+  scanned: number;
+}): Promise<QcCheck[]> {
+  const checks: QcCheck[] = [
+    {
+      label: "Classeur relu",
+      status: lost ? "echec" : "ok",
+      detail: lost ? `${pluriel(lost, "case")} mal écrite` : pluriel(sheets, "feuille"),
+    },
+    // Un document entièrement scanné n'a pas de texte à comparer : la lecture OCR est alors signalée à relire.
+    ...(native.trim() ? await contentChecks(native, written, 0.98) : []),
+    tables
+      ? {
+          label: "Tableaux",
+          status: "ok",
+          detail: `${pluriel(tables, "tableau", "tableaux")} reconnu${tables > 1 ? "s" : ""}`,
+        }
+      : {
+          label: "Tableaux",
+          status: "attention",
+          detail: "Aucun tableau reconnu : le texte est rangé ligne par ligne.",
+        },
+  ];
+  if (odd.length)
+    checks.push({
+      label: "Montants lus en négatif",
+      status: "attention",
+      detail: `${pluriel(odd.length, "montant écrit", "montants écrits")} entre parenthèses ou avec un moins à la fin : ${odd.slice(0, 5).join(" · ")}`,
+    });
+  if (scanned)
+    checks.push({
+      label: "Pages scannées",
+      status: "attention",
+      detail: `${pluriel(scanned, "page lue", "pages lues")} par OCR : vérifiez les chiffres avant de les utiliser.`,
+    });
+  return checks;
+}
+
+/** Adresses cliquables : rattachées à la ligne elle-même, qui reste la même une fois les pages mises bout à bout. */
+async function linksByRow(
+  grids: ReturnType<typeof pageGrid>[],
+  pages: PlacedWord[][],
+  scanned: number[],
+  linked: { links: Parameters<typeof cellLinks>[2] }[] | null,
+) {
+  const links = new Map<string[], CellLinks>();
+  let lostLinks = 0;
+  for (const [i, g] of grids.entries()) {
+    const own = scanned.includes(i + 1) ? [] : (linked?.[i]?.links ?? []);
+    if (!own.length) continue;
+    await setImmediate();
+    const seen = cellLinks(g.grid, pages[i]!, own);
+    lostLinks += seen.lost;
+    for (const [row, at] of seen.found) links.set(row, at);
+  }
+  return { links, lostLinks };
+}
+
 export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const received = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(received, "copy");
@@ -206,17 +279,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const order = await parMorceaux(dateOrder(eachCell(sheets)));
   const { style, unsure } = await parMorceaux(numberStyle(eachCell(sheets)));
   const habits = { order, style };
-  // Adresses cliquables : rattachées à la ligne elle-même, qui reste la même une fois les pages mises bout à bout.
-  const links = new Map<string[], CellLinks>();
-  let lostLinks = 0;
-  for (const [i, g] of grids.entries()) {
-    const own = scanned.includes(i + 1) ? [] : (linked?.[i]?.links ?? []);
-    if (!own.length) continue;
-    await setImmediate();
-    const seen = cellLinks(g.grid, pages[i]!, own);
-    lostLinks += seen.lost;
-    for (const [row, at] of seen.found) links.set(row, at);
-  }
+  const { links, lostLinks } = await linksByRow(grids, pages, scanned, linked);
   const cells: BookSheet[] = [];
   for (const s of sheets)
     cells.push({
@@ -236,39 +299,16 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const native = seenText.filter((_, i) => !scanned.includes(i + 1)).join("\n");
   // Texte lu page par page : ce qui se répète et n'est écrit qu'une fois n'est pas du texte perdu.
   const written = grids.flatMap((g) => g.grid.map((r) => r.join(" "))).join("\n");
-  const checks: QcCheck[] = [
-    {
-      label: "Classeur relu",
-      status: lost ? "echec" : "ok",
-      detail: lost ? `${pluriel(lost, "case")} mal écrite` : pluriel(cells.length, "feuille"),
-    },
-    // Un document entièrement scanné n'a pas de texte à comparer : la lecture OCR est alors signalée à relire.
-    ...(native.trim() ? await contentChecks(native, written, 0.98) : []),
-    tables
-      ? {
-          label: "Tableaux",
-          status: "ok",
-          detail: `${pluriel(tables, "tableau", "tableaux")} reconnu${tables > 1 ? "s" : ""}`,
-        }
-      : {
-          label: "Tableaux",
-          status: "attention",
-          detail: "Aucun tableau reconnu : le texte est rangé ligne par ligne.",
-        },
-  ];
   const odd = sheets.flatMap((s) => s.rows.flat()).filter(isOddNegative);
-  if (odd.length)
-    checks.push({
-      label: "Montants lus en négatif",
-      status: "attention",
-      detail: `${pluriel(odd.length, "montant écrit", "montants écrits")} entre parenthèses ou avec un moins à la fin : ${odd.slice(0, 5).join(" · ")}`,
-    });
-  if (scanned.length)
-    checks.push({
-      label: "Pages scannées",
-      status: "attention",
-      detail: `${pluriel(scanned.length, "page lue", "pages lues")} par OCR : vérifiez les chiffres avant de les utiliser.`,
-    });
+  const checks = await bookChecks({
+    lost,
+    sheets: cells.length,
+    native,
+    written,
+    tables,
+    odd,
+    scanned: scanned.length,
+  });
   checks.push(...unreadCheck(unread));
   return {
     outputs: [

@@ -102,7 +102,7 @@ describe("rappels de pannes et d'entretien", () => {
       .select({ name: schema.users.displayName })
       .from(schema.users)
       .where(eq(schema.users.id, chef.userId));
-    expect([...seen]).toEqual([[small, { by: me!.name, at: expect.any(Date) }]]);
+    expect([...seen]).toEqual([[small, { by: me!.name, gone: false, at: expect.any(Date) }]]);
     await setIssueStatus(chef, { id: issue, status: "en_cours" });
     // Prise en charge ou non, un équipement à l'arrêt reste en tête.
     expect((await maintenanceTodos(chef, est, o)).map((t) => t.title)).toEqual(["Panne bloquante : Four"]);

@@ -325,18 +325,12 @@ export async function importCatalogue(
   return out;
 }
 
-/**
- * Complète une fiche existante avec les champs vides seulement (e-mails de commande, numéro client, minimum, contact, téléphone, famille).
- * Le planning fournisseurs (v0.225), lui, remplace la règle de commande, le franco, le cas particulier et les jours de livraison.
- */
-async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandidate, dbx: DB): Promise<boolean> {
-  const T = schema.suppliers;
-  const [cur] = await dbx
-    .select()
-    .from(T)
-    .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!cur) return false;
-  const patch: Partial<typeof T.$inferInsert> = {};
+type SupplierRow = typeof schema.suppliers.$inferSelect;
+type SupplierPatch = Partial<typeof schema.suppliers.$inferInsert>;
+
+/** Champs vides de la fiche que le fichier sait remplir. */
+function emptyFields(cur: SupplierRow, s: SupplierCandidate): SupplierPatch {
+  const patch: SupplierPatch = {};
   if (!cur.orderEmail && s.orderEmails.length) patch.orderEmail = s.orderEmails.join(", ");
   if (!cur.email && s.email) patch.email = s.email;
   if (!cur.customerRef && s.customerRef) patch.customerRef = s.customerRef.slice(0, 60);
@@ -357,20 +351,38 @@ async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandi
     if (!cur.orderCutoff && d.orderCutoff) patch.orderCutoff = d.orderCutoff;
     if (!cur.deliveryDays.length && d.deliveryDays.length) patch.deliveryDays = d.deliveryDays;
   }
-  if (s.planning) {
-    const p = s.planning;
-    if (p.leadTimeDays !== null && p.leadTimeDays !== cur.leadTimeDays) patch.leadTimeDays = p.leadTimeDays;
-    if (p.orderCutoff !== null && p.orderCutoff !== cur.orderCutoff) patch.orderCutoff = p.orderCutoff;
-    if (p.deliveryDays.length && p.deliveryDays.join() !== [...cur.deliveryDays].sort((a, b) => a - b).join())
-      patch.deliveryDays = p.deliveryDays;
-    if ((p.orderNote ?? null) !== (cur.orderNote ?? null)) patch.orderNote = p.orderNote;
-    if (p.minOrderHt && !(cur.minOrderHt && new D(cur.minOrderHt).eq(p.minOrderHt))) {
-      patch.minOrderHt = p.minOrderHt;
-      // Le planning remplace le franco : l'ancien, en bouteilles ou en litres, l'emporterait sinon sur celui-ci.
-      patch.minOrderQuantity = null;
-      patch.minOrderUnit = null;
-    } else if (!p.minOrderHt && cur.minOrderHt && !/^franco/i.test(p.orderNote ?? "")) patch.minOrderHt = null;
-  }
+  return patch;
+}
+
+/** Planning fournisseurs : ce qu'il dit remplace la fiche. */
+function planningFields(cur: SupplierRow, p: NonNullable<SupplierCandidate["planning"]>): SupplierPatch {
+  const patch: SupplierPatch = {};
+  if (p.leadTimeDays !== null && p.leadTimeDays !== cur.leadTimeDays) patch.leadTimeDays = p.leadTimeDays;
+  if (p.orderCutoff !== null && p.orderCutoff !== cur.orderCutoff) patch.orderCutoff = p.orderCutoff;
+  if (p.deliveryDays.length && p.deliveryDays.join() !== [...cur.deliveryDays].sort((a, b) => a - b).join())
+    patch.deliveryDays = p.deliveryDays;
+  if ((p.orderNote ?? null) !== (cur.orderNote ?? null)) patch.orderNote = p.orderNote;
+  if (p.minOrderHt && !(cur.minOrderHt && new D(cur.minOrderHt).eq(p.minOrderHt))) {
+    patch.minOrderHt = p.minOrderHt;
+    // Le planning remplace le franco : l'ancien, en bouteilles ou en litres, l'emporterait sinon sur celui-ci.
+    patch.minOrderQuantity = null;
+    patch.minOrderUnit = null;
+  } else if (!p.minOrderHt && cur.minOrderHt && !/^franco/i.test(p.orderNote ?? "")) patch.minOrderHt = null;
+  return patch;
+}
+
+/**
+ * Complète une fiche existante avec les champs vides seulement (e-mails de commande, numéro client, minimum, contact, téléphone, famille).
+ * Le planning fournisseurs (v0.225), lui, remplace la règle de commande, le franco, le cas particulier et les jours de livraison.
+ */
+async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandidate, dbx: DB): Promise<boolean> {
+  const T = schema.suppliers;
+  const [cur] = await dbx
+    .select()
+    .from(T)
+    .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
+  if (!cur) return false;
+  const patch = { ...emptyFields(cur, s), ...(s.planning ? planningFields(cur, s.planning) : {}) };
   if (!Object.keys(patch).length) return false;
   await dbx.transaction(async (tx) => {
     await tx

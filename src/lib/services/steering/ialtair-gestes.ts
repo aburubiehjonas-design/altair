@@ -237,9 +237,25 @@ export async function repondreLimite(e: Echange, c: Cloture, a: Aides): Promise<
   return null;
 }
 
+/** « Combien gagne Lou ? », « et Alex ? » : la rémunération d'une seule personne. */
+function salaireVoulu({ avant, personnes, l }: Echange) {
+  return (
+    salaireDUnePersonne(l.texte) ||
+    // « Combien coûte Lou ? », puis « et Alex ? » : le même refus.
+    (avant?.refus?.titre === SALAIRE_DE &&
+      personnes?.cites.length &&
+      /^(?:et )?(?:(?:pour|de|d|celui|celle|le|salaire|combien|a) )*[a-z]+(?: [a-z]+)?$/.test(l.texte)) ||
+    // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
+    (personnes?.cites.length === 1 &&
+      /^(?:combien|que) (?:(?:me |nous |m a |nous a )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?|(?:j ai |on a |nous avons )(?:paye|verse)(?: a)?|(?:a |ont )coute) (?!le |la |les |l )/.test(
+        l.texte,
+      ))
+  );
+}
+
 /** Les données jamais données (coordonnées, salaire d'une personne) ou jamais reçues (ventes par serveur, pourboires). */
 export async function refuserDonnee(e: Echange, c: Cloture): Promise<Reponse | null> {
-  const { ctx, vue, today, tousSites, site, avant, personnes, l } = e;
+  const { ctx, vue, today, tousSites, site, personnes, l } = e;
   const { fin, refuser } = c;
   if (donneePersonnelle(l.texte))
     return refuser(
@@ -259,18 +275,7 @@ export async function refuserDonnee(e: Echange, c: Cloture): Promise<Reponse | n
       }),
       [],
     );
-  if (
-    salaireDUnePersonne(l.texte) ||
-    // « Combien coûte Lou ? », puis « et Alex ? » : le même refus.
-    (avant?.refus?.titre === SALAIRE_DE &&
-      personnes?.cites.length &&
-      /^(?:et )?(?:(?:pour|de|d|celui|celle|le|salaire|combien|a) )*[a-z]+(?: [a-z]+)?$/.test(l.texte)) ||
-    // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
-    (personnes?.cites.length === 1 &&
-      /^(?:combien|que) (?:(?:me |nous |m a |nous a )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?|(?:j ai |on a |nous avons )(?:paye|verse)(?: a)?|(?:a |ont )coute) (?!le |la |les |l )/.test(
-        l.texte,
-      ))
-  )
+  if (salaireVoulu(e))
     return refuser(
       bloc({
         sujet: "page",

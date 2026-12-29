@@ -214,6 +214,7 @@ async function avisRelu(
         author: g.author,
         text: g.text,
         createdAt: g.createdAt,
+        changedAt: g.externalUpdatedAt,
         hasReply: !!same.assignedBy,
       });
   }

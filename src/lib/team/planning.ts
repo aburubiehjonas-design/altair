@@ -356,49 +356,47 @@ function partTimeSplit(services: readonly { start: number; end: number }[]): str
   return Math.max(...lengths) < 2 * 60 ? "moins de 2 h de travail d'affilée dans la journée" : null;
 }
 
-/**
- * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) et le lundi suivant pour le repos de 11 h.
- */
-export function checkEmployeeWeek(
-  employeeId: string,
-  team: string,
-  monday: string,
-  shifts: PlannedShift[],
-  absences: PlannedAbsence[],
-  opts: WeekCheckOptions = {},
-): ComplianceAlert[] {
+/** La semaine d'un salarié, telle que chaque contrôle la lit. */
+interface SemaineControlee {
+  employeeId: string;
+  team: string;
+  monday: string;
+  absences: PlannedAbsence[];
+  opts: WeekCheckOptions;
+  /** Règles d'un mineur le lundi, puis un jour donné. */
+  minor: ReturnType<typeof minorRules>;
+  minorOn: (day: string) => ReturnType<typeof minorRules>;
+  days: string[];
+  intern: boolean;
+  hourLimits: boolean;
+  employed: boolean;
+  nextMonday: string;
+  mine: PlannedShift[];
+  /** Services comptés, dans l'ordre ; minutes depuis le lundi. */
+  own: ServicePose[];
+  inWeek: ServicePose[];
+  total: number;
+  restMinutes: (from: number, to: number) => number;
+  planned: string;
+}
+interface ServicePose {
+  s: PlannedShift;
+  start: number;
+  end: number;
+}
+
+/** 48 h par semaine, et la durée d'une journée selon le métier ou l'âge. */
+function dureesMax({
+  employeeId,
+  team,
+  minorOn,
+  days,
+  hourLimits,
+  inWeek,
+  total,
+  planned,
+}: SemaineControlee): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
-  // L'âge se lit le jour du service : à partir de son anniversaire, les règles changent en pleine semaine (C02-149).
-  /** Durée et repos de la semaine entière : l'âge du lundi, le plus protecteur. */
-  const minor = minorRules(opts.birthDate, monday);
-  // Majeur le lundi, il le reste : son âge n'est pas recalculé à chaque service (vitesse, C10-140).
-  const minorOn = (day: string) => minor && minorRules(opts.birthDate, day);
-  const days = weekDates(monday);
-  // Un dirigeant non salarié n'a ni durée maximale ni repos imposés ; un cadre au forfait en jours garde ses repos, sans
-  // limite d'heures (L3121-62). Ils recevaient les alertes d'un salarié aux heures (C02-211).
-  const intern = opts.regime === "stage",
-    hourLimits = intern || (opts.regime ?? "heures") === "heures",
-    employed = opts.regime !== "dirigeant";
-  const nextMonday = addDays(monday, 7);
-  const mine = shifts.filter((s) => s.employeeId === employeeId);
-  const weekStart = Date.parse(`${monday}T00:00:00Z`);
-  const own = mine
-    .filter((s) => !opts.idle?.has(s.id))
-    .map((s) => {
-      const sp = span(s);
-      const base = (Date.parse(`${s.date}T00:00:00Z`) - weekStart) / 60_000;
-      return { s, start: base + sp.start, end: base + sp.end };
-    })
-    .sort((a, b) => a.start - b.start);
-  const inWeek = own.filter((x) => days.includes(x.s.date));
-  const total = inWeek.reduce((n, x) => n + workedMinutes(x.s), 0);
-  // Changement d'heure du dimanche : un repos qui le traverse dure une heure de moins fin mars, une de plus fin octobre,
-  // comme à la fin de mois. Compté à la montre, 11 h fin mars passaient pour bonnes, et valaient 10 h (C02-298).
-  const spring = days[6]!.slice(5, 7) === "03";
-  const change = isDstWeekendDay(days[6]!) ? 6 * 1440 + (spring ? 120 : 180) : null;
-  const restMinutes = (from: number, to: number) =>
-    to - from + (change !== null && from <= change && to > change ? (spring ? -60 : 60) : 0);
-  const planned = `${fmtHours(total)} planifiées${new Set(inWeek.map((x) => x.s.establishmentId)).size > 1 ? " (tous restaurants compris)" : ""}`;
   if (hourLimits && total > HCR_WEEKLY_MAX_MIN)
     out.push({
       employeeId,
@@ -420,6 +418,20 @@ export function checkEmployeeWeek(
         ...(young ? {} : { rule: "jour_max" as const }),
       });
   }
+  return out;
+}
+
+/** Services qui se chevauchent, et repos entre deux journées de travail. */
+function reposQuotidien({
+  employeeId,
+  minorOn,
+  days,
+  employed,
+  nextMonday,
+  own,
+  restMinutes,
+}: SemaineControlee): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
   for (let i = 1; i < own.length; i++) {
     const prev = own[i - 1]!,
       cur = own[i]!;
@@ -447,6 +459,12 @@ export function checkEmployeeWeek(
         ...(young ? {} : { rule: "repos_quotidien" as const }),
       });
   }
+  return out;
+}
+
+/** Repos hebdomadaire : 35 h d'affilée et deux jours. */
+function reposHebdo({ employeeId, minor, employed, inWeek, restMinutes }: SemaineControlee): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
   // Audit ChatGPT JUR-04 (v0.565) : repos hebdomadaire CONTINU de 35 h (24 h + 11 h de repos quotidien, C. trav.
   // L3132-2), mesuré sur les horaires et pas seulement en jours sans shift. La semaine est supposée se répéter (l'écart
   // entre le dernier shift et le premier de la semaine suivante est pris sur cette semaine), pour ne rien inventer.
@@ -475,6 +493,19 @@ export function checkEmployeeWeek(
         rule: "repos_hebdo",
       });
   }
+  return out;
+}
+
+/** Coupures d'un temps partiel. */
+function coupuresTempsPartiel({
+  employeeId,
+  opts,
+  days,
+  intern,
+  hourLimits,
+  inWeek,
+}: SemaineControlee): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
   if (opts.partTime && hourLimits && !intern)
     for (const d of days) {
       const why = partTimeSplit(inWeek.filter((x) => x.s.date === d));
@@ -487,6 +518,12 @@ export function checkEmployeeWeek(
           rule: "temps_partiel",
         });
     }
+  return out;
+}
+
+/** Services hors des disponibilités déclarées. */
+function horsDisponibilites({ employeeId, monday, opts, days, inWeek }: SemaineControlee): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
   // Audit 60 métiers A-15 (v0.559) : disponibilités déclarées (par le salarié ou sa fiche), simple rappel, jamais bloquant.
   for (const av of opts.availability ?? []) {
     const d = days[av.weekday - 1];
@@ -514,6 +551,19 @@ export function checkEmployeeWeek(
         });
     }
   }
+  return out;
+}
+
+/** Heures au-delà du contrat : stage, puis temps partiel. */
+function heuresAuContrat({
+  employeeId,
+  opts,
+  intern,
+  hourLimits,
+  total,
+  planned,
+}: SemaineControlee): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
   // Audit RH v0.631 (P1-1) : temps partiel, heures complémentaires au-delà du dixième (permises jusqu'au tiers en HCR,
   // avenant n° 2 art. 13.4, dans la limite écrite au contrat, L3123-6 ; C02-274), et jamais jusqu'à la durée légale (L3123-9). Alerte seulement : le porteur planifie librement.
   const cm = opts.contractMinutes ?? null;
@@ -553,6 +603,12 @@ export function checkEmployeeWeek(
         rule: "heures_complementaires",
       });
   }
+  return out;
+}
+
+/** Titre de travail expiré ou inconnu le jour du service. */
+function titreDeTravail({ employeeId, opts, inWeek }: SemaineControlee): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
   // Audit RH v0.631 (P1-2) : titre de travail expiré ou inconnu le jour du shift (L8251-1).
   if (opts.workPermitExpiry !== undefined && opts.workPermitExpiry !== null) {
     const exp = opts.workPermitExpiry;
@@ -569,6 +625,12 @@ export function checkEmployeeWeek(
         rule: "titre_travail",
       });
   }
+  return out;
+}
+
+/** Amplitude de la journée. */
+function amplitudes({ employeeId, minorOn, days, employed, inWeek }: SemaineControlee): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
   // Audit RH v0.631 : amplitude (début du premier service → fin du dernier) au-delà de 13 h dans la journée ; moins avant
   // 18 ans, dont le repos est plus long (C02-267).
   for (const d of days) {
@@ -586,6 +648,12 @@ export function checkEmployeeWeek(
         ...(young ? {} : { rule: "amplitude" as const }),
       });
   }
+  return out;
+}
+
+/** Services posés un jour d'absence. */
+function malgreAbsence({ employeeId, absences, days, mine }: SemaineControlee): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
   // Audit RH v0.631 : absence d'une demi-journée et shift le même jour, à vérifier (pas de chevauchement connu des heures).
   const ownAbsences = absences.filter((x) => x.employeeId === employeeId && days.includes(x.date));
   const allDay = new Set(days.filter((d) => absentAllDay(ownAbsences.filter((x) => x.date === d).map((x) => x.part))));
@@ -606,6 +674,82 @@ export function checkEmployeeWeek(
         message: `Shift planifié le ${shortDate(a.date)} malgré : ${absenceLabel(a.kind)}`,
       });
   }
+  return out;
+}
+
+/**
+ * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) et le lundi suivant pour le repos de 11 h.
+ */
+export function checkEmployeeWeek(
+  employeeId: string,
+  team: string,
+  monday: string,
+  shifts: PlannedShift[],
+  absences: PlannedAbsence[],
+  opts: WeekCheckOptions = {},
+): ComplianceAlert[] {
+  // L'âge se lit le jour du service : à partir de son anniversaire, les règles changent en pleine semaine (C02-149).
+  /** Durée et repos de la semaine entière : l'âge du lundi, le plus protecteur. */
+  const minor = minorRules(opts.birthDate, monday);
+  // Majeur le lundi, il le reste : son âge n'est pas recalculé à chaque service (vitesse, C10-140).
+  const minorOn = (day: string) => minor && minorRules(opts.birthDate, day);
+  const days = weekDates(monday);
+  // Un dirigeant non salarié n'a ni durée maximale ni repos imposés ; un cadre au forfait en jours garde ses repos, sans
+  // limite d'heures (L3121-62). Ils recevaient les alertes d'un salarié aux heures (C02-211).
+  const intern = opts.regime === "stage",
+    hourLimits = intern || (opts.regime ?? "heures") === "heures",
+    employed = opts.regime !== "dirigeant";
+  const nextMonday = addDays(monday, 7);
+  const mine = shifts.filter((s) => s.employeeId === employeeId);
+  const weekStart = Date.parse(`${monday}T00:00:00Z`);
+  const own = mine
+    .filter((s) => !opts.idle?.has(s.id))
+    .map((s) => {
+      const sp = span(s);
+      const base = (Date.parse(`${s.date}T00:00:00Z`) - weekStart) / 60_000;
+      return { s, start: base + sp.start, end: base + sp.end };
+    })
+    .sort((a, b) => a.start - b.start);
+  const inWeek = own.filter((x) => days.includes(x.s.date));
+  const total = inWeek.reduce((n, x) => n + workedMinutes(x.s), 0);
+  // Changement d'heure du dimanche : un repos qui le traverse dure une heure de moins fin mars, une de plus fin octobre,
+  // comme à la fin de mois. Compté à la montre, 11 h fin mars passaient pour bonnes, et valaient 10 h (C02-298).
+  const spring = days[6]!.slice(5, 7) === "03";
+  const change = isDstWeekendDay(days[6]!) ? 6 * 1440 + (spring ? 120 : 180) : null;
+  const restMinutes = (from: number, to: number) =>
+    to - from + (change !== null && from <= change && to > change ? (spring ? -60 : 60) : 0);
+  const planned = `${fmtHours(total)} planifiées${new Set(inWeek.map((x) => x.s.establishmentId)).size > 1 ? " (tous restaurants compris)" : ""}`;
+  const semaine: SemaineControlee = {
+    employeeId,
+    team,
+    monday,
+    absences,
+    opts,
+    minor,
+    minorOn,
+    days,
+    intern,
+    hourLimits,
+    employed,
+    nextMonday,
+    mine,
+    own,
+    inWeek,
+    total,
+    restMinutes,
+    planned,
+  };
+  const out = [
+    ...dureesMax(semaine),
+    ...reposQuotidien(semaine),
+    ...reposHebdo(semaine),
+    ...coupuresTempsPartiel(semaine),
+    ...horsDisponibilites(semaine),
+    ...heuresAuContrat(semaine),
+    ...titreDeTravail(semaine),
+    ...amplitudes(semaine),
+    ...malgreAbsence(semaine),
+  ];
   if (employed)
     out.push(
       ...legalChecks(

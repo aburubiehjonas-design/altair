@@ -308,6 +308,48 @@ export const PERIODE_VOISINE = new RegExp(
   `^(?:(?:le|la|l|au|a|du|de) )*(?:(?:mois|semaine|trimestre|annee|an|week end|${JOURS.join("|")}) (?:d apres|suivante?)|(?:celui|celle) (?:d avant|d apres|precedente?|suivante?)|lendemain|precedente?|suivante?)$`,
 );
 
+/** « Et les 7 d'avant ? » : la même durée, en jours ou en mois entiers, juste avant. */
+function memeDureeAvant(autant: number, base: PeriodeLue): string | null {
+  const { from, to } = base.entiere;
+  const entiers = monthOf(from).from === from && monthOf(to).to === to;
+  const n =
+    (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
+  if (autant !== (entiers ? n : nbJours(base.entiere))) return null;
+  let debut = from;
+  if (entiers) for (let i = 0; i < n; i++) debut = monthOf(addDaysIso(debut, -1)).from;
+  else debut = addDaysIso(from, -nbJours(base.entiere));
+  const dite = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+  return `du ${dite(debut)} au ${dite(addDaysIso(from, -1))}`;
+}
+
+/** La période de la réponse, décalée d'un jour, d'une semaine, d'un mois ou d'un an. */
+function decalee(unite: string, sens: 1 | -1, base: PeriodeLue): string | null {
+  const { from } = base.entiere;
+  const jourDit = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+  const semaineDite = (d: string) => `semaine du ${jourDit(weekOf(d).from)}`;
+  const moisDit = (d: string) => `${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+  if (unite === "annee") {
+    const y = String(Number(from.slice(0, 4)) + sens);
+    if (base.nature === "annee") return y;
+    if (base.nature === "mois") return moisDit(`${y}${from.slice(4)}`);
+    if (base.nature === "semaine") return semaineDite(addDaysIso(from, sens * 364));
+    // « De janvier à mars », puis « et l'an dernier ? » : les mêmes dates, un an plus tôt (C19-287).
+    if (base.nature === "plage" && nbJours(base.entiere) < 366) {
+      const decale = (d: string) => jourDit(`${Number(d.slice(0, 4)) + sens}${d.slice(4).replace("02-29", "02-28")}`);
+      return `du ${decale(from)} au ${decale(base.entiere.to)}`;
+    }
+    return base.nature === "jour" && from.slice(5) !== "02-29" ? jourDit(`${y}${from.slice(4)}`) : null;
+  }
+  if (unite === "jour") return base.nature === "jour" ? jourDit(addDaysIso(from, sens)) : null;
+  // « De lundi à mercredi », puis « et la semaine d'avant ? » : les mêmes jours, sept jours plus tôt.
+  if (unite === "semaine" && base.nature === "plage" && addDaysIso(from, 6) >= base.entiere.to)
+    return `du ${jourDit(addDaysIso(from, sens * 7))} au ${jourDit(addDaysIso(base.entiere.to, sens * 7))}`;
+  if (unite === "semaine")
+    return base.nature === "jour" || base.nature === "semaine" ? semaineDite(addDaysIso(from, sens * 7)) : null;
+  if (unite !== "mois" || base.nature === "annee" || base.nature === "plage") return null;
+  return moisDit(addDaysIso(sens < 0 ? monthOf(from).from : monthOf(from).to, sens));
+}
+
 /**
  * « Et la semaine d'avant ? », « et l'an dernier ? » après une réponse : le décalage part de la période de cette réponse, pas
  * d'aujourd'hui. Rend une période écrite en toutes lettres, relisible plus tard ; `null` si la phrase n'est pas un décalage.
@@ -335,18 +377,7 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
   // « Les 7 derniers jours », « les 3 derniers mois », puis « et les 7 d'avant ? » : la même durée, juste avant (C19-367).
   const autant =
     /^(?:et |puis )?(?:pour |sur )?(?:les |des )?(\d{1,3}) (?:jours? |mois )?(?:d avant|precedents?)$/.exec(texte)?.[1];
-  if (autant && base.nature === "plage") {
-    const { from, to } = base.entiere;
-    const entiers = monthOf(from).from === from && monthOf(to).to === to;
-    const n =
-      (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
-    if (Number(autant) !== (entiers ? n : nbJours(base.entiere))) return null;
-    let debut = from;
-    if (entiers) for (let i = 0; i < n; i++) debut = monthOf(addDaysIso(debut, -1)).from;
-    else debut = addDaysIso(from, -nbJours(base.entiere));
-    const dite = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
-    return `du ${dite(debut)} au ${dite(addDaysIso(from, -1))}`;
-  }
+  if (autant && base.nature === "plage") return memeDureeAvant(Number(autant), base);
   if (/(?<= |^)trimestre (?:d apres|suivant)(?= |$)/.test(texte) && base.nature === "plage") {
     const debut = addDaysIso(base.entiere.to, 1);
     const fin = monthOf(addDaysIso(monthOf(addDaysIso(monthOf(debut).to, 1)).to, 1)).to;
@@ -384,30 +415,7 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
   )
     return periodeRelative(`les ${longueur} d avant`, base);
   const unite = m[3] ? "jour" : m[4] || pareil === "an" ? "annee" : pareil!;
-  const { from } = base.entiere;
-  const jourDit = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
-  const semaineDite = (d: string) => `semaine du ${jourDit(weekOf(d).from)}`;
-  const moisDit = (d: string) => `${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
-  if (unite === "annee") {
-    const y = String(Number(from.slice(0, 4)) + sens);
-    if (base.nature === "annee") return y;
-    if (base.nature === "mois") return moisDit(`${y}${from.slice(4)}`);
-    if (base.nature === "semaine") return semaineDite(addDaysIso(from, sens * 364));
-    // « De janvier à mars », puis « et l'an dernier ? » : les mêmes dates, un an plus tôt (C19-287).
-    if (base.nature === "plage" && nbJours(base.entiere) < 366) {
-      const decale = (d: string) => jourDit(`${Number(d.slice(0, 4)) + sens}${d.slice(4).replace("02-29", "02-28")}`);
-      return `du ${decale(from)} au ${decale(base.entiere.to)}`;
-    }
-    return base.nature === "jour" && from.slice(5) !== "02-29" ? jourDit(`${y}${from.slice(4)}`) : null;
-  }
-  if (unite === "jour") return base.nature === "jour" ? jourDit(addDaysIso(from, sens)) : null;
-  // « De lundi à mercredi », puis « et la semaine d'avant ? » : les mêmes jours, sept jours plus tôt.
-  if (unite === "semaine" && base.nature === "plage" && addDaysIso(from, 6) >= base.entiere.to)
-    return `du ${jourDit(addDaysIso(from, sens * 7))} au ${jourDit(addDaysIso(base.entiere.to, sens * 7))}`;
-  if (unite === "semaine")
-    return base.nature === "jour" || base.nature === "semaine" ? semaineDite(addDaysIso(from, sens * 7)) : null;
-  if (unite !== "mois" || base.nature === "annee" || base.nature === "plage") return null;
-  return moisDit(addDaysIso(sens < 0 ? monthOf(from).from : monthOf(from).to, sens));
+  return decalee(unite, sens, base);
 }
 
 /**

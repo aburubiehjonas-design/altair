@@ -26,7 +26,7 @@ describe("Icônes des familles de produits (v0.306)", () => {
     await setFamilyIcon(ADMIN.userId, { family: "Snacking", icon: "beer-mug" });
     const map = await listFamilyIcons();
     // Même famille écrite autrement (casse, accents) : même icône.
-    expect(familyIcon("snacking", map)).toBe("/produits/beer-mug.svg");
+    expect(familyIcon("snacking", map)).toBe("/produits/beer-mug.webp");
     expect(familyIcon("Crèmerie", map)).toBe("/produits/categories/cremerie.webp");
     await setFamilyIcon(ADMIN.userId, { family: "Sans famille", icon: "takeout-box" });
     await setFamilyIcon(ADMIN.userId, { family: "Snacking", icon: "" });

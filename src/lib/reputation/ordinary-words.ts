@@ -48,7 +48,7 @@ const LISTS = [
   `plat menu carte formule repas dejeuner diner souper manger mange mangee manges mangeable immangeable cuisine cuisson cuit cuite cuisine* recette nourriture
    bouffe produit ingredient qualite gout gouteux gustatif saveur savoureux savoureuse fade insipide sel sale poivre epice* sucre* acide gras grasse huileux sec seche dur
    dure caoutchouteu* mou molle tiede rechauffe* surgele* congele* industriel* boite micro ondes onde maison frais fraiche fraicheur moelleux croustillant croquant
-   tendre delicieu* bon nerf* nerveuse excellent* correct correcte moyen moyenne mediocre mauvais mauvaise passable quelconque banal banale basique ordinaire simple decevant* deception
+   tendre delicieu* delice delices tuerie bijou papille* emoi havre pur bon nerf* nerveuse excellent* correct correcte moyen moyenne mediocre mauvais mauvaise passable quelconque banal banale basique ordinaire simple decevant* deception
    decu* decevoir nul catastroph* horrible affreux degoutant ecoeurant infect infecte lamentable minable pitoyable inadmissible inacceptable honteux honte scandaleux
    entrecote steak frites frite burger hamburger viande boeuf veau agneau canard poulet poisson saumon thon cabillaud moules moule pizza pates pate risotto riz
    legume salade tomate avocat fromage camembert oeuf oeufs omelette croque monsieur madame tartare jambon saucisse soupe oignon gratin dauphinois puree sauce mayonnaise ketchup

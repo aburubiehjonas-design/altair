@@ -37,7 +37,7 @@ import { schedulePushFlush, scheduleMailFlush } from "@/lib/services/core/notifi
 import { TEMPLATE_PERMISSION } from "@/lib/services/core/notification-modeles";
 import { rappelDe } from "@/lib/services/core/notification-rappel";
 import { REPEAT_MS, dejaPrevenus } from "@/lib/services/core/notification-doublons";
-import { onLeave, reglagesDeLEnvoi } from "@/lib/services/core/notification-reglages";
+import { onLeave, reglagesDeLEnvoi, type Destinataire } from "@/lib/services/core/notification-reglages";
 import { parEmail, parSms, parTelephone, type Envoi } from "@/lib/services/core/notification-canaux";
 
 export { untilMorning };
@@ -168,6 +168,63 @@ export async function leavePlan(
   return covering.size ? { resting: new Set(resting), covering } : none;
 }
 
+/** Une personne : sa cloche, puis son e-mail, son téléphone et son SMS selon ses réglages. */
+async function prevenir(envoi: Envoi, p: Destinataire, notices: (typeof N.$inferInsert)[], mark: string) {
+  const { organizationId, orgName, n, cat, kind, title, body, href, base, deliveries, res } = envoi;
+  const { cfg, mailByCentre, mailedToday, resting, want } = envoi.reglages;
+  let noticeId: string | null = null;
+  const sentBefore = res.email + res.push;
+  let trace: (typeof deliveries)[number] | null = null;
+  const link = href ? `${cfg?.appUrl ?? appUrlFallback() ?? ""}${href}` : null;
+  const vars: TemplateVars = {
+    prenom: firstName(p.name),
+    titre: title,
+    message: body,
+    lien: link ?? "",
+    organisation: orgName ?? "",
+    expediteur: cfg?.senderName ?? "ALTAIR",
+  };
+  // Cloche
+  if (want(p.id, "in_app")) {
+    noticeId = randomUUID();
+    notices.push({ id: noticeId, organizationId, userId: p.id, kind, title, body: body || null, href });
+    deliveries.push({
+      ...base,
+      userId: p.id,
+      channel: "in_app",
+      status: "envoye",
+      notificationId: noticeId,
+      payload: n.rappel ? { body: "", href: null, rappel: n.rappel } : null,
+      sentAt: new Date(),
+    });
+    res.inApp++;
+  } else {
+    trace = { ...base, userId: p.id, channel: "in_app", status: "desactive" };
+    deliveries.push(trace);
+  }
+  if (resting(p.id)) {
+    for (const channel of ["email", "push"] as const)
+      if (want(p.id, channel))
+        deliveries.push({
+          ...base,
+          userId: p.id,
+          channel,
+          status: "desactive",
+          error: n.bellOnly?.includes(p.id) ? "Gardée dans la cloche." : "Absence : gardée dans la cloche.",
+        });
+    return;
+  }
+  const personne = { p, noticeId, vars, link };
+  // E-mail (seulement si le centre le gère pour ce sujet)
+  if (mailByCentre && !mailedToday.has(p.id)) await parEmail(envoi, personne);
+  if (cat.channels.push.mode !== "none" && cat.channels.push.mode !== "elsewhere" && want(p.id, "push"))
+    parTelephone(envoi, personne);
+  if (cat.channels.sms.mode === "choice" && want(p.id, "sms") && p.phone) await parSms(envoi, personne, p.phone);
+  // Rien n'est parti pour cette personne : la même alerte, plus tard, n'est pas un doublon.
+  if (trace && res.email + res.push > sentBefore)
+    trace.payload = { body: "", href, kind, mark, ...(n.rappel && { rappel: n.rappel }) };
+}
+
 /**
  * Envoie une notification à des membres de l'organisation (les autres identifiants sont ignorés), dans la transaction
  * de l'action qui la provoque. Ne lève pas d'erreur pour un canal indisponible : l'historique le dit.
@@ -264,8 +321,6 @@ export async function dispatchNotification(
     isDemo: org?.isDemo,
     now,
   });
-  const { cfg, mailByCentre, mailedToday, resting, want } = reglages;
-
   const base = { organizationId, category: cat.code, title };
 
   // Écrites ensemble à la fin : publier le planning de 100 personnes faisait 300 écritures l'une après l'autre.
@@ -287,61 +342,8 @@ export async function dispatchNotification(
     res,
   };
   for (const p of people) {
-    let noticeId: string | null = null;
-    if (repeated.has(p.id)) {
-      res.repeated = (res.repeated ?? 0) + 1;
-      continue;
-    }
-    const sentBefore = res.email + res.push;
-    let trace: (typeof deliveries)[number] | null = null;
-    const link = href ? `${cfg?.appUrl ?? appUrlFallback() ?? ""}${href}` : null;
-    const vars: TemplateVars = {
-      prenom: firstName(p.name),
-      titre: title,
-      message: body,
-      lien: link ?? "",
-      organisation: org?.name ?? "",
-      expediteur: cfg?.senderName ?? "ALTAIR",
-    };
-    // Cloche
-    if (want(p.id, "in_app")) {
-      noticeId = randomUUID();
-      notices.push({ id: noticeId, organizationId, userId: p.id, kind, title, body: body || null, href });
-      deliveries.push({
-        ...base,
-        userId: p.id,
-        channel: "in_app",
-        status: "envoye",
-        notificationId: noticeId,
-        payload: n.rappel ? { body: "", href: null, rappel: n.rappel } : null,
-        sentAt: new Date(),
-      });
-      res.inApp++;
-    } else {
-      trace = { ...base, userId: p.id, channel: "in_app", status: "desactive" };
-      deliveries.push(trace);
-    }
-    if (resting(p.id)) {
-      for (const channel of ["email", "push"] as const)
-        if (want(p.id, channel))
-          deliveries.push({
-            ...base,
-            userId: p.id,
-            channel,
-            status: "desactive",
-            error: n.bellOnly?.includes(p.id) ? "Gardée dans la cloche." : "Absence : gardée dans la cloche.",
-          });
-      continue;
-    }
-    const personne = { p, noticeId, vars, link };
-    // E-mail (seulement si le centre le gère pour ce sujet)
-    if (mailByCentre && !mailedToday.has(p.id)) await parEmail(envoi, personne);
-    if (cat.channels.push.mode !== "none" && cat.channels.push.mode !== "elsewhere" && want(p.id, "push"))
-      parTelephone(envoi, personne);
-    if (cat.channels.sms.mode === "choice" && want(p.id, "sms") && p.phone) await parSms(envoi, personne, p.phone);
-    // Rien n'est parti pour cette personne : la même alerte, plus tard, n'est pas un doublon.
-    if (trace && res.email + res.push > sentBefore)
-      trace.payload = { body: "", href, kind, mark, ...(n.rappel && { rappel: n.rappel }) };
+    if (repeated.has(p.id)) res.repeated = (res.repeated ?? 0) + 1;
+    else await prevenir(envoi, p, notices, mark);
   }
   for (let k = 0; k < notices.length; k += 500) await dbx.insert(N).values(notices.slice(k, k + 500));
   for (let k = 0; k < deliveries.length; k += 500) await dbx.insert(D).values(deliveries.slice(k, k + 500));

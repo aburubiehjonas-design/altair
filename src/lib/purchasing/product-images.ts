@@ -3,7 +3,7 @@ import { cleNom } from "@/lib/format/sans-accent";
  * Image automatique de chaque produit (v0.203, demandes du porteur du 05/12/2026 : « je rajoute des tomates, il y a déjà
  * l'image de la tomate », puis « image des vrais produits pas logo ») : aucune saisie. Le nom du produit (puis sa famille)
  * est rapproché d'un mot connu ; la vraie photo de ce mot vient de Wikipédia (route `/produits/photo/<mot>`, mise en cache),
- * et l'illustration livrée avec ALTAIR (`public/produits/*.svg`, Microsoft Fluent Emoji, licence MIT) sert de secours.
+ * et l'illustration livrée avec ALTAIR (`public/produits/*.webp`, Microsoft Fluent Emoji, licence MIT) sert de secours.
  * Seuls les logos des fournisseurs restent déposés par l'établissement.
  */
 import { valeurDe } from "@/lib/format/dictionnaire";
@@ -305,7 +305,7 @@ export function productIcon(name: string, family?: string | null, category?: str
 
 /** Illustration de secours (fichier livré avec ALTAIR). */
 export function productIllustration(name: string, family?: string | null, category?: string | null): string {
-  return `/produits/${productIcon(name, family, category)}.svg`;
+  return `/produits/${productIcon(name, family, category)}.webp`;
 }
 
 /**
@@ -564,7 +564,7 @@ export const categoryImageIcon = (family: string): string | null =>
 export const iconSrc = (icon: string) =>
   icon.startsWith("categorie-")
     ? `/produits/categories/${icon.slice("categorie-".length)}.webp`
-    : `/produits/${icon}.svg`;
+    : `/produits/${icon}.webp`;
 
 /**
  * Nom de l'icône d'une famille : l'image de catégorie livrée avec ALTAIR pour ce nom (v0.367), sinon celle choisie par

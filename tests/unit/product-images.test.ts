@@ -52,7 +52,7 @@ describe("image automatique des produits", () => {
     expect(productIcon("Réf. 4471", "Fruits rouges")).toBe("blueberries");
     expect(productIcon("Réf. 4471", null, "beverage")).toBe("beverage-box");
     expect(productIcon("Réf. 4471")).toBe("takeout-box");
-    expect(productImage("Réf. 4471", null, "beverage")).toBe("/produits/beverage-box.svg");
+    expect(productImage("Réf. 4471", null, "beverage")).toBe("/produits/beverage-box.webp");
   });
 
   it("cherche la vraie photo d'un mot reconnu, jamais d'un texte libre", () => {
@@ -70,7 +70,7 @@ describe("image automatique des produits", () => {
 
   it("chaque illustration utilisée existe dans public/produits", () => {
     for (const icon of PRODUCT_ICONS)
-      expect(existsSync(join(process.cwd(), "public", "produits", `${icon}.svg`)), icon).toBe(true);
+      expect(existsSync(join(process.cwd(), "public", "produits", `${icon}.webp`)), icon).toBe(true);
   });
 });
 
@@ -295,7 +295,7 @@ describe("images de catégorie fournies par le porteur (v0.367)", () => {
     expect(familyIconName("Fruits et légumes", { [familyKey("Fruits et légumes")]: "tomato" })).toBe(
       "categorie-fruits-et-legumes",
     );
-    expect(familyIcon("Épicerie fine")).toMatch(/\.svg$/);
-    expect(iconSrc("tomato")).toBe("/produits/tomato.svg");
+    expect(familyIcon("Épicerie fine")).toMatch(/\.webp$/);
+    expect(iconSrc("tomato")).toBe("/produits/tomato.webp");
   });
 });

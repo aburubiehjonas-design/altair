@@ -11,6 +11,7 @@
  * - document à signer : demande annulée, déjà signée ou refusée, expirée, ou lien remplacé par un plus récent ;
  * - invitation et nouveau mot de passe : lien déjà utilisé, remplacé ou expiré ;
  * - dossier de contrôle : l'accès du contrôleur a été coupé ou a expiré ; celui qui l'a donné l'apprend (C16-183) ;
+ * - newsletter : restée deux jours en file, elle attend qu'une personne la renvoie (C07-222) ;
  * - code de signature : il n'est plus valable, et le salarié en a redemandé un.
  */
 import { and, eq, inArray, isNull, like, lte, or, sql, type SQL } from "drizzle-orm";
@@ -36,9 +37,14 @@ export const PAST_REASON = {
     "Une facture n'est plus notée payée : l'avis n'est pas parti. Les autres factures payées en auront un nouveau.",
   absence: "Demande d'absence déjà traitée ou retirée avant l'envoi.",
   link: "Lien déjà utilisé, remplacé ou expiré avant l'envoi : l'e-mail n'aurait plus servi.",
+  campaign:
+    "Newsletter restée plus de 2 jours en attente : elle ne part plus toute seule. Relisez-la, puis renvoyez-la depuis sa page.",
   code: "Code expiré avant l'envoi : la personne doit en redemander un.",
 } as const;
 export const PAST_REASONS: readonly string[] = Object.values(PAST_REASON);
+
+/** Boîte rebranchée des jours plus tard : des centaines de clients recevaient d'un coup une offre peut-être finie (C07-222). */
+const CAMPAIGN_WAIT_MS = 2 * 86_400_000;
 
 // Même empreinte que hashToken (auth.ts) : le lien lui-même n'est jamais gardé ailleurs que dans l'e-mail.
 const linkHash = sql`encode(sha256(convert_to(substring(${O.text} from '#jeton=([A-Za-z0-9_-]+)'), 'UTF8')), 'hex')`;
@@ -233,6 +239,14 @@ export async function dropPastMails(organizationId: string, dbx: DB, now: Date):
       ),
       PAST_REASON.link,
       { text: "(lien expiré)" },
+    )) +
+    // Renvoyée par une personne, elle a une heure de reprise toute fraîche.
+    (await drop(
+      and(
+        eq(O.kind, "campagne"),
+        sql`coalesce(${O.nextAttemptAt}, ${O.createdAt}) < ${new Date(now.getTime() - CAMPAIGN_WAIT_MS).toISOString()}::timestamptz`,
+      ),
+      PAST_REASON.campaign,
     )) +
     (await drop(
       and(eq(O.kind, "signature_code"), lte(O.createdAt, new Date(now.getTime() - CODE_MINUTES * 60_000))),

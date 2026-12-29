@@ -17,6 +17,28 @@ import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { one } from "./benefice-commun";
 
+/** Le bénéfice raconté en quelques phrases. */
+function phrasesDuBenefice(
+  data: ProfitBreakdown,
+  dishes: Awaited<ReturnType<typeof getDishProfits>> | null,
+  compare: (typeof PROFIT_COMPARE_MODES)[number]["code"],
+  partial: boolean,
+) {
+  return explainProfit({
+    total: data.total.line,
+    // Période comparée incomplète : la phrase « plus que … » ne mesurerait que l'ouverture (C19-299).
+    compare:
+      data.total.compare && data.comparePeriod && !partial
+        ? {
+            line: data.total.compare.line,
+            label: PROFIT_COMPARE_MODES.find((m) => m.code === compare)!.label.toLowerCase(),
+          }
+        : null,
+    rows: data.hourly ? [] : data.rows,
+    dishes,
+  });
+}
+
 /** Page Bénéfice : tout ce qu'elle affiche, lu une seule fois. */
 export async function profitPageData(
   s: Awaited<ReturnType<typeof requirePage>>,
@@ -97,21 +119,7 @@ export async function profitPageData(
   const n1Label = yearOf(y1?.comparePeriod),
     n2Label = yearOf(y2?.comparePeriod);
 
-  const explained = data
-    ? explainProfit({
-        total: data.total.line,
-        // Période comparée incomplète : la phrase « plus que … » ne mesurerait que l'ouverture (C19-299).
-        compare:
-          data.total.compare && data.comparePeriod && !partial
-            ? {
-                line: data.total.compare.line,
-                label: PROFIT_COMPARE_MODES.find((m) => m.code === compare)!.label.toLowerCase(),
-              }
-            : null,
-        rows: data.hourly ? [] : data.rows,
-        dishes,
-      })
-    : [];
+  const explained = data ? phrasesDuBenefice(data, dishes, compare, partial) : [];
   const q = (over: Record<string, string>) =>
     `/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, cmp: compare, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
   const cmpLabel = PROFIT_COMPARE_MODES.find((m) => m.code === compare)!;

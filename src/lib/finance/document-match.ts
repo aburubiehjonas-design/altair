@@ -624,6 +624,20 @@ const dec = (v: string | null | undefined) => {
   }
 };
 
+/** Prix par unité de stock : montant de ligne ÷ quantité si possible (le plus fiable), sinon prix unitaire du document. */
+function prixParUnite(
+  d: DocumentLine,
+  rawQ: D | null,
+  docQ: D | null,
+  lineHt: D | null,
+  unitPrice: D | null,
+): D | null {
+  if (lineHt !== null && docQ !== null && docQ.gt(0)) return lineHt.div(docQ);
+  if (unitPrice !== null && rawQ !== null && docQ !== null && rawQ.gt(0) && docQ.gt(0))
+    return unitPrice.times(rawQ).div(docQ);
+  return unitPrice !== null && !d.unit ? unitPrice : null;
+}
+
 /** Compare une ligne attendue à la ligne du document qui lui correspond (ou à rien). */
 export function compareLine(
   e: ExpectedLine | null,
@@ -664,14 +678,9 @@ export function compareLine(
     docQ = c.q;
     if (c.why) notes.push(c.why);
   }
-  // Prix par unité de stock : montant de ligne ÷ quantité si possible (le plus fiable), sinon prix unitaire du document.
-  let price: D | null = null;
   const lineHt = dec(d.lineHt),
     unitPrice = dec(d.unitPriceHt);
-  if (lineHt !== null && docQ !== null && docQ.gt(0)) price = lineHt.div(docQ);
-  else if (unitPrice !== null && rawQ !== null && docQ !== null && rawQ.gt(0) && docQ.gt(0))
-    price = unitPrice.times(rawQ).div(docQ);
-  else if (unitPrice !== null && !d.unit) price = unitPrice;
+  const price = prixParUnite(d, rawQ, docQ, lineHt, unitPrice);
   const expQ = new D(e.quantity),
     expP = new D(e.unitPriceHt);
   const quantityGap = docQ === null ? null : docQ.minus(expQ);

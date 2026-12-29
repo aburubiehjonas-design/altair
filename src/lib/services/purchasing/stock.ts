@@ -188,39 +188,20 @@ async function derniersAchatsUncached(
   return { rows, rec };
 }
 
-/**
- * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
- * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
- * Avec `preferNewerCatalog` (coût des fiches techniques), un prix catalogue daté du jour du dernier achat ou plus récent
- * (mercuriale importée) l'emporte : on chiffre au prix du jour. La valorisation du stock reste aux prix payés.
- * Une entrée par transfert entre établissements (FIN-STOCK-008), plus récente que la dernière facture ou réception, donne le
- * dernier prix de l'établissement d'arrivée (source « transfert »), sauf avec `excludeTransfers` (détection des hausses,
- * mercuriale, comparatif d'offres, coût des fiches techniques à l'échelle de l'organisation : un transfert n'est pas un prix
- * fournisseur, et en FIFO il est valorisé aux couches les plus anciennes).
- * Ne vérifie aucun droit (AC-19, audit Achats du 18/12/2026) : l'appelant contrôle la permission et le périmètre.
- */
-export async function lastPricesUnchecked(
+type LastPrices = Map<
+  string,
+  { price: string; date: string; supplier: string; source: PriceSource; supplierId?: string | null }
+>;
+
+/** Dernière facture saisie dans ALTAIR, ou réception plus récente. */
+async function purchasePrices(
+  out: LastPrices,
   ctx: AccessContext,
   establishmentIds: string[],
   asOf: string | null,
-  itemIds?: string[],
-  dbx: DB = defaultDb,
-  opts: {
-    preferNewerCatalog?: boolean;
-    excludeTransfers?: boolean;
-    /**
-     * La quantité à chiffrer est dans l'unité actuelle du produit. Passé du fût au litre après `asOf`, son prix de ce jour-là est un
-     * prix par fût : le prix converti de la fiche le remplace, sinon 60 L comptés la veille valaient 60 fûts (CMD-324).
-     */
-    currentUnit?: boolean;
-  } = {},
+  itemIds: string[] | undefined,
+  dbx: DB,
 ) {
-  /** supplierId : fournisseur du prix retenu (null pour un transfert ou un prix catalogue sans fournisseur), ajout v0.88. */
-  const out = new Map<
-    string,
-    { price: string; date: string; supplier: string; source: PriceSource; supplierId?: string | null }
-  >();
-  if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
   const { rows, rec } = await derniersAchats(ctx, establishmentIds, asOf ?? parisToday(), asOf !== null, itemIds, dbx);
   for (const r of rows)
     if (r.itemId && !out.has(r.itemId))
@@ -246,6 +227,17 @@ export async function lastPricesUnchecked(
         supplierId: r.supplierId,
       });
   }
+}
+
+/** Factures lues dans Pennylane, quand elles sont plus récentes. */
+async function pennylanePrices(
+  out: LastPrices,
+  ctx: AccessContext,
+  establishmentIds: string[],
+  asOf: string | null,
+  itemIds: string[] | undefined,
+  dbx: DB,
+) {
   // Factures fournisseurs lues dans Pennylane : ligne reliée à l'article, prix ramené à l'unité de stock (v0.148).
   const P = schema.pennylaneItemPrices;
   const pl = await dbx
@@ -281,12 +273,51 @@ export async function lastPricesUnchecked(
         supplierId: null,
       });
   }
-  if (!opts.excludeTransfers) {
-    for (const [id, tr] of await lastTransferPricesUnchecked(ctx, establishmentIds, asOf, itemIds, dbx)) {
-      const cur = out.get(id);
-      if (!cur || cur.date < tr.date) out.set(id, { ...tr, source: "transfert", supplierId: null });
-    }
-  }
+}
+
+/** Produits dont le prix de fiche a été posé à la création, le jour même d'un achat. */
+async function typedOnCreationDay(
+  out: LastPrices,
+  catalog: { id: string; date: string | null; createdAt: Date }[],
+  ctx: AccessContext,
+  opts: { preferNewerCatalog?: boolean },
+  dbx: DB,
+) {
+  // Prix posé à la création du produit, le jour même d'un achat : l'achat est forcément venu après, son prix l'emporte (C03-038).
+  const sameDay = opts.preferNewerCatalog
+    ? catalog.filter((c) => c.date && out.get(c.id)?.date === c.date && parisDate(c.createdAt) === c.date)
+    : [];
+  const H = schema.catalogPriceChanges;
+  const changed = new Set(
+    sameDay.length
+      ? (
+          await dbx
+            .selectDistinct({ id: H.itemId })
+            .from(H)
+            .where(
+              and(
+                eq(H.organizationId, ctx.organizationId),
+                anyUuid(
+                  H.itemId,
+                  sameDay.map((c) => c.id),
+                ),
+              ),
+            )
+        ).map((r) => r.id)
+      : [],
+  );
+  return new Set(sameDay.filter((c) => !changed.has(c.id)).map((c) => c.id));
+}
+
+/** Prix de la fiche produit, à la date demandée : à défaut d'achat, ou quand il est plus récent. */
+async function catalogPrices(
+  out: LastPrices,
+  ctx: AccessContext,
+  asOf: string | null,
+  itemIds: string[] | undefined,
+  opts: { preferNewerCatalog?: boolean; currentUnit?: boolean },
+  dbx: DB,
+) {
   const catalog = await dbx
     .select({
       id: schema.purchaseItems.id,
@@ -316,30 +347,7 @@ export async function lastPricesUnchecked(
     catalog.filter((c) => c.date && c.date > day).map((c) => c.id),
     dbx,
   );
-  // Prix posé à la création du produit, le jour même d'un achat : l'achat est forcément venu après, son prix l'emporte (C03-038).
-  const sameDay = opts.preferNewerCatalog
-    ? catalog.filter((c) => c.date && out.get(c.id)?.date === c.date && parisDate(c.createdAt) === c.date)
-    : [];
-  const H = schema.catalogPriceChanges;
-  const changed = new Set(
-    sameDay.length
-      ? (
-          await dbx
-            .selectDistinct({ id: H.itemId })
-            .from(H)
-            .where(
-              and(
-                eq(H.organizationId, ctx.organizationId),
-                anyUuid(
-                  H.itemId,
-                  sameDay.map((c) => c.id),
-                ),
-              ),
-            )
-        ).map((r) => r.id)
-      : [],
-  );
-  const typedAtCreation = new Set(sameDay.filter((c) => !changed.has(c.id)).map((c) => c.id));
+  const typedAtCreation = await typedOnCreationDay(out, catalog, ctx, opts, dbx);
   for (const c of catalog) {
     if (opts.currentUnit && c.convertedAt && parisDate(c.convertedAt) > day) {
       out.set(c.id, {
@@ -377,6 +385,47 @@ export async function lastPricesUnchecked(
         supplierId: c.supplierId,
       });
   }
+}
+
+/**
+ * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
+ * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
+ * Avec `preferNewerCatalog` (coût des fiches techniques), un prix catalogue daté du jour du dernier achat ou plus récent
+ * (mercuriale importée) l'emporte : on chiffre au prix du jour. La valorisation du stock reste aux prix payés.
+ * Une entrée par transfert entre établissements (FIN-STOCK-008), plus récente que la dernière facture ou réception, donne le
+ * dernier prix de l'établissement d'arrivée (source « transfert »), sauf avec `excludeTransfers` (détection des hausses,
+ * mercuriale, comparatif d'offres, coût des fiches techniques à l'échelle de l'organisation : un transfert n'est pas un prix
+ * fournisseur, et en FIFO il est valorisé aux couches les plus anciennes).
+ * Ne vérifie aucun droit (AC-19, audit Achats du 18/12/2026) : l'appelant contrôle la permission et le périmètre.
+ */
+export async function lastPricesUnchecked(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  asOf: string | null,
+  itemIds?: string[],
+  dbx: DB = defaultDb,
+  opts: {
+    preferNewerCatalog?: boolean;
+    excludeTransfers?: boolean;
+    /**
+     * La quantité à chiffrer est dans l'unité actuelle du produit. Passé du fût au litre après `asOf`, son prix de ce jour-là est un
+     * prix par fût : le prix converti de la fiche le remplace, sinon 60 L comptés la veille valaient 60 fûts (CMD-324).
+     */
+    currentUnit?: boolean;
+  } = {},
+) {
+  /** supplierId : fournisseur du prix retenu (null pour un transfert ou un prix catalogue sans fournisseur), ajout v0.88. */
+  const out: LastPrices = new Map();
+  if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
+  await purchasePrices(out, ctx, establishmentIds, asOf, itemIds, dbx);
+  await pennylanePrices(out, ctx, establishmentIds, asOf, itemIds, dbx);
+  if (!opts.excludeTransfers) {
+    for (const [id, tr] of await lastTransferPricesUnchecked(ctx, establishmentIds, asOf, itemIds, dbx)) {
+      const cur = out.get(id);
+      if (!cur || cur.date < tr.date) out.set(id, { ...tr, source: "transfert", supplierId: null });
+    }
+  }
+  await catalogPrices(out, ctx, asOf, itemIds, opts, dbx);
   return out;
 }
 

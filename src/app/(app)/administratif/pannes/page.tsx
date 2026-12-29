@@ -99,6 +99,10 @@ export default async function IssuesPage({
   // Proposés tant qu'il en manque plusieurs : ensuite, le formulaire simple suffit.
   const missing = missingCommon(equipment.map((r) => r.equipment));
   const common = missing.length >= COMMON_EQUIPMENT.length / 2 ? missing : [];
+  const takerOf = (id: string) => {
+    const t = taken.get(id);
+    return t && (t.gone ? `${t.by} (accès retiré)` : t.by);
+  };
   return (
     <AdminShell
       path="/administratif/pannes"
@@ -138,7 +142,7 @@ export default async function IssuesPage({
           {open.length ? (
             <LongList
               rows={open.map((i) => (
-                <IssueRow key={i.id} i={i} taken={taken.get(i.id)?.by} news={newsOf(i.id)} />
+                <IssueRow key={i.id} i={i} taken={takerOf(i.id)} news={newsOf(i.id)} />
               ))}
             />
           ) : (

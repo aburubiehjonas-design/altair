@@ -113,9 +113,9 @@ const moyenneDite = (n: D, poste: MoisClasses["poste"]) =>
     ? `${n.toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber().toLocaleString("fr-FR")} couverts`
     : `${formatEUR(Money.of(n.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)))}${poste === "personnel" || poste === "tva" || poste === "resultat" ? "" : " HT"}`;
 
-export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
+/** La période découpée : celle de la question, sinon les douze derniers mois ou les huit dernières semaines. */
+function periodesDuClassement(d: Demande, c: MoisClasses, taille: 3 | 6 | null) {
   const parSemaine = c.pas === "semaine";
-  const taille = c.pas === "trimestre" ? 3 : c.pas === "semestre" ? 6 : null;
   // « Charges moyennes par mois », puis « et en novembre ? » : ce mois seul, et non les douze derniers (C19-424).
   const seul =
     c.sens === "moyenne" &&
@@ -138,6 +138,48 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
     (taille
       ? anneeDecoupee(d.texte, d.today, taille)
       : lirePeriode(parSemaine ? "8 dernieres semaines" : "12 derniers mois", d.today)!);
+  return { seul, longue, p };
+}
+
+type Classe = { n: D; dit: string; nom: string };
+
+/** Le plus haut et le plus bas, ou la raison de ne pas les donner. */
+function phraseDuClassement({
+  c,
+  seul,
+  un,
+  dernier,
+  enMoyenne,
+}: {
+  c: MoisClasses;
+  seul: boolean;
+  un?: Classe;
+  dernier?: Classe;
+  enMoyenne: string;
+}) {
+  const parSemaine = c.pas === "semaine";
+  const pas = c.pas ?? "mois";
+  const e = parSemaine ? "e" : "";
+  const du = parSemaine ? "du " : "";
+  const haut = c.sens !== "bas";
+  const unite = c.poste === "couverts" ? " couverts" : c.poste === "ticket" ? " TTC par couvert" : "";
+  return un && dernier && un !== dernier
+    ? un.n.equals(dernier.n)
+      ? `Le même montant chaque ${pas} : ${un.dit}${unite}.`
+      : `${parSemaine ? "La semaine la" : `Le ${pas} le`} plus ${parSemaine ? "haute" : haut ? "haut" : "bas"} : ${du}${un.nom}, ${un.dit}${unite}. ${parSemaine ? "La" : "Le"} plus ${parSemaine ? "basse" : haut ? "bas" : "haut"} : ${du}${dernier.nom}, ${dernier.dit}${unite}.${ecart(un.n.minus(dernier.n).abs(), c.poste === "couverts")}`
+    : seul && un
+      ? "Un seul mois n'a pas de moyenne : demandez plusieurs mois."
+      : enMoyenne
+        ? `Aucun${e} autre ${pas} compl${parSemaine ? "ète" : "et"} et connu${e} pour comparer.`
+        : c.sens === "moyenne"
+          ? `Aucun${e} ${pas} compl${parSemaine ? "ète" : "et"} et connu${e} sur cette période : je ne peux pas faire de moyenne.`
+          : `Il faut au moins deux ${c.pas ? `${c.pas}s` : "mois"} complets et connus : je ne peux pas les classer.`;
+}
+
+export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
+  const parSemaine = c.pas === "semaine";
+  const taille = c.pas === "trimestre" ? 3 : c.pas === "semestre" ? 6 : null;
+  const { seul, longue, p } = periodesDuClassement(d, c, taille);
   const tranches = parSemaine ? semainesDe(p.period) : taille ? partsDe(p.period, taille) : moisDe(p.period);
   const pas = c.pas ?? "mois";
   const pasPluriel = c.pas ? `${c.pas}s` : "mois";
@@ -161,11 +203,8 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
     .sort((a, b) => (c.sens === "bas" ? a.n.comparedTo(b.n) : b.n.comparedTo(a.n)));
   const dite = c.poste === "charges" ? chargeDite(d.texte) : null;
   const nom = dite ? `Charge « ${dite[2]} »` : TITRES[c.poste];
-  const unite = c.poste === "couverts" ? " couverts" : c.poste === "ticket" ? " TTC par couvert" : "";
   const un = classes[0],
     dernier = classes.at(-1);
-  const haut = c.sens !== "bas";
-  const du = parSemaine ? "du " : "";
   const enMoyenne =
     c.sens === "moyenne" && un && !seul
       ? `${moyenneDite(D.sum(...classes.map((x) => x.n)).div(classes.length), c.poste)} par ${pas} en moyenne, sur ${pluriel(classes.length, `${pas} fini${e}`, `${pasPluriel} fini${e}s`)}. `
@@ -174,17 +213,7 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
     titre: `${nom}, ${pas} par ${pas}`,
     texte:
       (seul && un ? `${moyenneDite(un.n, c.poste)} en ${un.nom}. ` : enMoyenne) +
-      (un && dernier && un !== dernier
-        ? un.n.equals(dernier.n)
-          ? `Le même montant chaque ${pas} : ${un.dit}${unite}.`
-          : `${parSemaine ? "La semaine la" : `Le ${pas} le`} plus ${parSemaine ? "haute" : haut ? "haut" : "bas"} : ${du}${un.nom}, ${un.dit}${unite}. ${parSemaine ? "La" : "Le"} plus ${parSemaine ? "basse" : haut ? "bas" : "haut"} : ${du}${dernier.nom}, ${dernier.dit}${unite}.${ecart(un.n.minus(dernier.n).abs(), c.poste === "couverts")}`
-        : seul && un
-          ? "Un seul mois n'a pas de moyenne : demandez plusieurs mois."
-          : enMoyenne
-            ? `Aucun${e} autre ${pas} compl${parSemaine ? "ète" : "et"} et connu${e} pour comparer.`
-            : c.sens === "moyenne"
-              ? `Aucun${e} ${pas} compl${parSemaine ? "ète" : "et"} et connu${e} sur cette période : je ne peux pas faire de moyenne.`
-              : `Il faut au moins deux ${pasPluriel} complets et connus : je ne peux pas les classer.`),
+      phraseDuClassement({ c, seul: !!seul, un, dernier, enMoyenne }),
     chiffres: [],
     certitude: seul && un ? "sure" : classes.length < 2 ? "absente" : classes.length < xs.length ? "partielle" : "sure",
     sources: un?.sources ?? [],

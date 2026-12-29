@@ -126,6 +126,23 @@ async function loadContext(ctx: AccessContext, dbx: DB) {
   return { items, recipes };
 }
 
+/** Ingrédient qui est une préparation du compte (`sub`) ou du fichier (`inFile`) : dosée en portion ou dans l'unité de son rendement. */
+function preparationMatch(
+  sub: ExistingRecipe | null,
+  inFile: { name: string; yieldUnit: string | null } | null,
+  unit: string,
+): Pick<PlannedLine, "match" | "problem"> {
+  const yu = sub ? (sub.yieldQuantity ? sub.yieldUnit : null) : inFile!.yieldUnit;
+  const ok = unit === PORTION_UNIT || (yu ? compatibleUnits(yu).includes(unit) : false);
+  const name = sub?.name ?? inFile!.name;
+  return {
+    match: { kind: sub ? "recipe" : "file", id: sub?.id ?? null, name, unit: yu ?? PORTION_UNIT },
+    problem: ok
+      ? null
+      : `« ${name} » est une préparation : dosez-la en portion${yu ? ` ou en ${compatibleUnits(yu).join(", ")}` : " (ou indiquez son rendement)"}`,
+  };
+}
+
 /** Aperçu : rien n'est écrit. `createMissing` : un ingrédient introuvable devient un produit à créer au lieu de bloquer la fiche. */
 export async function planRecipeImport(
   ctx: AccessContext,
@@ -195,16 +212,7 @@ export async function planRecipeImport(
           ? null
           : only(notSelf(findInFile.starts(l.ingredient)).filter((r) => r.yieldUnit)));
       if (sub || inFile) {
-        const yu = sub ? (sub.yieldQuantity ? sub.yieldUnit : null) : inFile!.yieldUnit;
-        const ok = unit === PORTION_UNIT || (yu ? compatibleUnits(yu).includes(unit) : false);
-        const name = sub?.name ?? inFile!.name;
-        return {
-          ...base,
-          match: { kind: sub ? "recipe" : "file", id: sub?.id ?? null, name, unit: yu ?? PORTION_UNIT },
-          problem: ok
-            ? null
-            : `« ${name} » est une préparation : dosez-la en portion${yu ? ` ou en ${compatibleUnits(yu).join(", ")}` : " (ou indiquez son rendement)"}`,
-        };
+        return { ...base, ...preparationMatch(sub, inFile, unit) };
       }
       if (!createMissing)
         return {

@@ -61,8 +61,8 @@ const EUROS_DE_PRIME =
   /(?<= |^)(\d{2,5}(?:,\d{1,2})?) ?(?:€|euros?) (?:nets? |brute?s? )?(?:de |en )primes?(?! cost)(?= |$)/;
 const PAS_UNE_PRIME = /(?<= |^)(?:assurances?|recue?s?|touche\w*|energie|cee|embaucher?|par mois|chaque mois)(?= |$)/;
 
-/** `nommee` : une personne de l'équipe est citée, « je veux augmenter Lou de 100 € ». */
-export function embaucheDemandee(texte: string, nommee = false): Embauche | null {
+/** « Estimation du net au smic », « une prime de 200 € » : la somme et ce qu'elle est sont dits. */
+function netOuPrime(texte: string): Embauche | null {
   const recu = /^estimation du net (?:au smic|pour (\d{3,5}(?:,\d{1,2})?) euros brut)(?: a (\d{1,2}) heures)?$/.exec(
     texte,
   );
@@ -92,21 +92,33 @@ export function embaucheDemandee(texte: string, nommee = false): Embauche | null
       pourTous: POUR_TOUS.test(texte),
       parAn: false,
     };
-  // « Une augmentation de 150 € » d'une seule personne, même sans son métier ; jamais celle du loyer ou d'un prix.
-  const augmentation = AUGMENTATION.test(texte);
-  if (augmentation && PAS_UN_SALAIRE.test(texte)) return null;
+  return null;
+}
+
+/** Une augmentation dont le coût est demandé, même sans le mot. */
+function coutEvident(texte: string, nommee: boolean): boolean {
   // « Une augmentation d'un euro de l'heure pour tout le monde » : le coût est demandé, même sans le mot.
   // « Je peux augmenter tout le monde ? » demande un avis : la règle du métier y répond.
   const avis =
     POUR_TOUS.test(texte) && /^(?:est ce qu ?e? ?)?(?:je |on )?(?:peux|peut|puis|dois|doit)(?= )/.test(texte);
-  const evident =
-    augmentation &&
+  return (
     !avis &&
     (nommee ||
       demandeUneAugmentation(texte) ||
       POUR_TOUS.test(texte) ||
       HORAIRE.test(texte) ||
-      new RegExp(`(?<= )${METIER}(?= |$)`).test(texte));
+      new RegExp(`(?<= )${METIER}(?= |$)`).test(texte))
+  );
+}
+
+/** `nommee` : une personne de l'équipe est citée, « je veux augmenter Lou de 100 € ». */
+export function embaucheDemandee(texte: string, nommee = false): Embauche | null {
+  const autre = netOuPrime(texte);
+  if (autre) return autre;
+  // « Une augmentation de 150 € » d'une seule personne, même sans son métier ; jamais celle du loyer ou d'un prix.
+  const augmentation = AUGMENTATION.test(texte);
+  if (augmentation && PAS_UN_SALAIRE.test(texte)) return null;
+  const evident = augmentation && coutEvident(texte, nommee);
   if ((!COUT.test(texte) && !evident) || AUTRE.test(augmentation ? texte.replace(/^(?:et )?si /, "") : texte))
     return null;
   if (!augmentation && !new RegExp(`(?<= |^)${METIER}(?= |$)`).test(texte)) return null;

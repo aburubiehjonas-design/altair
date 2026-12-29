@@ -9,6 +9,7 @@ import { createCustomer, setConsent } from "@/lib/services/reservations/customer
 import { createCampaign, getCampaign, sendCampaign } from "@/lib/services/marketing/marketing";
 import { resendCampaign, unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
 import { marketingToday } from "@/lib/services/marketing/today";
+import { PAST_REASON, dropPastMails } from "@/lib/services/core/mail-perimes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Newsletter dont des e-mails ne sont pas partis (C04-276). */
@@ -120,5 +121,19 @@ describe("newsletter non partie : dite, puis renvoyée", () => {
       "Newsletter « Menu de fête » : 2 e-mails non partis, boîte Gmail à relier.",
     );
     await expect(resendCampaign(A.ctx, camp)).rejects.toThrow(/Boîte d'envoi non configurée/);
+  });
+
+  it("C07-222 : boîte reliée des jours plus tard, la newsletter attend une personne au lieu de partir d'un coup", async () => {
+    const jours = (n: number) => new Date(Date.now() + n * 86_400_000);
+    await dropPastMails(A.ctx.organizationId, db, jours(1));
+    expect((await mails()).filter((m) => m.status === "en_attente")).toHaveLength(2);
+    await dropPastMails(A.ctx.organizationId, db, jours(3));
+    expect((await mails()).filter((m) => m.lastError === PAST_REASON.campaign)).toHaveLength(2);
+    const I = schema.integrationConnections;
+    await db.update(I).set({ status: "connected" }).where(eq(I.organizationId, A.ctx.organizationId));
+    // Renvoyée d'un geste, elle repart vraiment.
+    expect(await resendCampaign(A.ctx, camp, db, jours(3))).toEqual({ requeued: 2 });
+    expect(await dropPastMails(A.ctx.organizationId, db, jours(3))).toBe(0);
+    expect((await mails()).filter((m) => m.status === "en_attente")).toHaveLength(2);
   });
 });

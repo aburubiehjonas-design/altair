@@ -44,7 +44,7 @@ describe("catégories proposées (v0.419)", () => {
     expect(CATEGORY_PRESETS).toContain("Consommables");
     expect(familyIconName("Vins et champagne")).toBe("bottle-with-popping-cork");
     expect(familyIconName("Consommables")).toBe("roll-of-paper");
-    expect(familyVisual("Consommables")).toBe("/produits/roll-of-paper.svg");
+    expect(familyVisual("Consommables")).toBe("/produits/roll-of-paper.webp");
     expect(familyIconName("Boissons")).toBe("categorie-boissons");
   });
   it("ne propose pas une catégorie déjà présente, même écrite autrement", () => {

@@ -65,10 +65,12 @@ export function alertesSemaine(
       for (const s of r.shifts) {
         // Shift émargé : sa dernière modification est la validation des heures réelles, pas un changement d'horaire.
         if (s.validatedAt) continue;
+        // Chez lui, sa semaine est publiée avec l'équipe de sa fiche, même un jour posé dans une autre équipe (tour 157).
+        const team = s.establishmentId === r.employee.establishmentId ? r.employee.team : s.team;
         const left = shortNoticeDays(
           s.date,
           s.updatedAt ?? s.createdAt,
-          publishedForTeam(week, s.team) ? week!.publishedAt : null,
+          publishedForTeam(week, team) ? week!.publishedAt : null,
         );
         if (left !== null)
           alerts.push({

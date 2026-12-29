@@ -20,6 +20,98 @@ import { TableauEquipe } from "./equipe";
 
 export const metadata: Metadata = { title: "Personnel et hygiène" };
 
+/** Attestations de l'équipe. */
+function EquipeCard({
+  board,
+  gereEquipe,
+  s,
+  q,
+  today,
+  met,
+  canManage,
+  canRecord,
+  est,
+}: {
+  board: NonNullable<Awaited<ReturnType<typeof personnelBoard>> | null>;
+  gereEquipe: boolean;
+  s: Awaited<ReturnType<typeof requirePage>>;
+  q: string;
+  today: string;
+  met: boolean;
+  canManage: boolean;
+  canRecord: boolean;
+  est: { id: string; name: string; companyName: string; city: string | null; postalCode: string | null };
+}) {
+  return (
+    <Card>
+      <CardTitle>Équipe</CardTitle>
+      {!board.rows.length ? (
+        <EmptyState title="Aucun salarié">
+          {gereEquipe
+            ? "Ajoutez votre équipe ci-dessous : chacun touchera son prénom sur la tablette."
+            : s.tablet || equipeDansHaccp(viewOf(s.org!))
+              ? "Demandez à votre responsable d'ajouter l'équipe."
+              : "Ajoutez d'abord vos salariés dans Équipe."}
+        </EmptyState>
+      ) : (
+        <TableauEquipe
+          {...{ board, q, today, met, canManage, canRecord, gereEquipe }}
+          estId={est.id}
+          tablet={!!s.tablet}
+        />
+      )}
+    </Card>
+  );
+}
+
+/** Ajouter une attestation de formation. */
+function AjouterAttestation({
+  canManage,
+  board,
+  est,
+  today,
+}: {
+  canManage: boolean;
+  board: NonNullable<Awaited<ReturnType<typeof personnelBoard>> | null>;
+  est: { id: string; name: string; companyName: string; city: string | null; postalCode: string | null };
+  today: string;
+}) {
+  return (
+    <div
+      className={
+        canManage && board.rows.length > 0 ? "grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start" : undefined
+      }
+    >
+      {canManage && board.rows.length > 0 && (
+        <Card id="attestation" className="scroll-mt-20">
+          <CardTitle>
+            <span className="inline-flex items-center gap-2">
+              <GraduationCap className="h-5 w-5 text-accent" aria-hidden />
+              Ajouter une attestation
+            </span>
+          </CardTitle>
+          <ProofForm
+            establishmentId={est.id}
+            staff={board.rows.map((r) => ({ id: r.employeeId, name: r.name }))}
+            today={today}
+          />
+        </Card>
+      )}
+
+      <Card>
+        <CardTitle hint={`Version ${board.version}`}>Règles d&apos;hygiène</CardTitle>
+        <ol className="list-decimal space-y-1 pl-5 text-sm">
+          {HYGIENE_RULES.map((r) => (
+            <li key={r.title}>
+              <span className="font-medium">{r.title} :</span> <span className="text-muted">{r.text}</span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+    </div>
+  );
+}
+
 /**
  * HACCP › Personnel (v0.387) : ce que le contrôleur demande (au moins une personne formée, l'attestation) et ce que
  * l'équipe fait (lire et signer les règles d'hygiène). Sur la tablette : la liste des noms à signer d'abord.
@@ -133,24 +225,17 @@ export default async function HaccpPersonnelPage({
             </Card>
           </PhoneFold>
 
-          <Card>
-            <CardTitle>Équipe</CardTitle>
-            {!board.rows.length ? (
-              <EmptyState title="Aucun salarié">
-                {gereEquipe
-                  ? "Ajoutez votre équipe ci-dessous : chacun touchera son prénom sur la tablette."
-                  : s.tablet || equipeDansHaccp(viewOf(s.org!))
-                    ? "Demandez à votre responsable d'ajouter l'équipe."
-                    : "Ajoutez d'abord vos salariés dans Équipe."}
-              </EmptyState>
-            ) : (
-              <TableauEquipe
-                {...{ board, q, today, met, canManage, canRecord, gereEquipe }}
-                estId={est.id}
-                tablet={!!s.tablet}
-              />
-            )}
-          </Card>
+          <EquipeCard
+            board={board}
+            gereEquipe={gereEquipe}
+            s={s}
+            q={q}
+            today={today}
+            met={met}
+            canManage={canManage}
+            canRecord={canRecord}
+            est={est}
+          />
 
           {gereEquipe && (
             <Card data-ajouter-personne>
@@ -177,38 +262,7 @@ export default async function HaccpPersonnelPage({
             </Card>
           )}
 
-          <div
-            className={
-              canManage && board.rows.length > 0 ? "grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start" : undefined
-            }
-          >
-            {canManage && board.rows.length > 0 && (
-              <Card id="attestation" className="scroll-mt-20">
-                <CardTitle>
-                  <span className="inline-flex items-center gap-2">
-                    <GraduationCap className="h-5 w-5 text-accent" aria-hidden />
-                    Ajouter une attestation
-                  </span>
-                </CardTitle>
-                <ProofForm
-                  establishmentId={est.id}
-                  staff={board.rows.map((r) => ({ id: r.employeeId, name: r.name }))}
-                  today={today}
-                />
-              </Card>
-            )}
-
-            <Card>
-              <CardTitle hint={`Version ${board.version}`}>Règles d&apos;hygiène</CardTitle>
-              <ol className="list-decimal space-y-1 pl-5 text-sm">
-                {HYGIENE_RULES.map((r) => (
-                  <li key={r.title}>
-                    <span className="font-medium">{r.title} :</span> <span className="text-muted">{r.text}</span>
-                  </li>
-                ))}
-              </ol>
-            </Card>
-          </div>
+          <AjouterAttestation canManage={canManage} board={board} est={est} today={today} />
           <p className="text-xs text-muted">{HYGIENE_TRAINING_SOURCE}</p>
         </div>
       )}

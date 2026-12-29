@@ -4,6 +4,7 @@
  * moments de l'année (calendrier fixe), extrait d'avis anonymisé, lecture prudente d'une suggestion de l'IA.
  * Aucune valeur inventée : une source sans donnée est simplement ignorée.
  */
+import { isQuotable, withoutStaffNames } from "@/lib/reputation/quotable";
 import { aLieu, chezLieu, displayName, unSeulPoint } from "@/lib/format/lieu";
 import { ALCOHOL_WARNING } from "@/lib/marketing/alcohol";
 import {
@@ -667,6 +668,7 @@ export const isShowableReview = (r: { rating: number; text: string }) => {
   const lang = reviewLanguage(original);
   return (
     !sensitiveTopics(r.text).length &&
+    isQuotable(original ?? r.text) &&
     !VERSUS.test(original ?? r.text) &&
     !reviewFeel(original, r.rating).regretted.length &&
     (lang === null ? !isOtherLanguage(original) : !isForeign(lang)) &&
@@ -699,6 +701,7 @@ export function anonymizeReviewExcerpt(text: string, author: string | null, max 
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, CONTACT)
     .replace(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g, CONTACT)
     .replace(RELATIVE, "$1");
+  t = withoutStaffNames(t);
   // Les particules d'un nom (« Marie de la Tour ») ne désignent personne : les retirer mangerait tous les « de », « la ».
   const PARTICLES = /^(?:de|du|des|la|le|les|el|al|van|von|den|der|da|di|dos|et|and|the|en|au|un|une)$/i;
   for (const w of (author ?? "").split(/[\s.,'’-]+/).filter((x) => x.length >= 2 && !PARTICLES.test(x)))

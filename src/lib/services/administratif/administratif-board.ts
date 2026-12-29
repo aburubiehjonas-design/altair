@@ -404,6 +404,44 @@ export async function loadActivity(
   };
 }
 
+/** Bulletins de RH ou factures d'Achats que ce rôle n'a pas le droit de lire. */
+const keptElsewhere = (ctx: AccessContext, code: string, modules: { rh: boolean; achats: boolean }) =>
+  (code === "paie" && modules.rh && !canReadPayslips(ctx)) ||
+  (code === "fact" && modules.achats && !canReadPurchases(ctx));
+
+const fitsSlot = (d: PieceDef, code: string | null) =>
+  !!code && d.slots.includes(code.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : code);
+
+/** Registre tenu dans ALTAIR. Audit 360°, C06-042 : un contrôle non conforme ou en retard n'est jamais annoncé « Prêt » avant une visite. */
+function registerVerdict(last: string | null, toReopen: string | null): Verdict {
+  if (toReopen !== null) return v("verifier", toReopen);
+  return last
+    ? v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(last)}`)
+    : v("verifier", "Travaux notés, aucun contrôle ni exercice");
+}
+
+/** La liste des achats aide, elle ne remplace pas les originaux : jamais « Prêt » sans fichier déposé. */
+function purchasesVerdict(verdict: Verdict, invoices: number, withFiles: boolean): Verdict {
+  const list = `liste de ${pluriel(invoices, "facture")} reprise d'Achats`;
+  return withFiles
+    ? { ...verdict, detail: `${verdict.detail}, avec la ${list}` }
+    : v("verifier", `${list.charAt(0).toUpperCase()}${list.slice(1)}, originaux à joindre`);
+}
+
+function pieceHref(
+  establishmentId: string,
+  d: PieceDef,
+  verdict: Verdict,
+  at: { register: boolean; toStart: boolean; live: boolean },
+) {
+  if (at.register) return `/administratif/securite?e=${establishmentId}`;
+  if (at.toStart) return `/administratif/securite?e=${establishmentId}#noter`;
+  if (at.live) return `${d.href}?e=${establishmentId}`;
+  return verdict.undated
+    ? undatedHref(establishmentId, verdict.undated)
+    : `/administratif/documents?e=${establishmentId}&piece=${d.code}#deposer`;
+}
+
 /**
  * Toutes les pièces d'un établissement (ou seulement `only`, pour un contrôle : les autres modules ne sont pas lus).
  */
@@ -553,30 +591,20 @@ export async function adminBoard(
     const oldRegister = allDocs.some((x) => !!x.fileName && d.slots.includes(x.checklistCode ?? ""));
     const kept = d.code === "secu" && !!register?.count && !oldRegister;
     const source: PieceSource = isLive ? d.source : kept ? "registre" : "document";
-    const mine = isLive
-      ? []
-      : allDocs.filter((x) => {
-          const code = x.checklistCode;
-          return !!code && d.slots.includes(code.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : code);
-        });
+    const mine = isLive ? [] : allDocs.filter((x) => fitsSlot(d, x.checklistCode));
     const docs = can.docs ? mine.filter((x) => canReadSensitivity(ctx, x.sensitivity)) : [];
-    const withRegister = d.code === "secu" && !kept && docs.length > 0 && !!register?.count;
+    const filed = d.code === "secu" && !kept;
+    const withRegister = filed && docs.length > 0 && !!register?.count;
     const toFix = withRegister && reopen.length > 0;
     // Restaurant tout neuf : le registre se tient dans ALTAIR, « À déposer » demandait un PDF qu'il n'a pas (C06-179).
-    const toStart = d.code === "secu" && !kept && !allDocs.some((x) => d.slots.includes(x.checklistCode ?? ""));
+    const toStart = filed && !allDocs.some((x) => d.slots.includes(x.checklistCode ?? ""));
     const notedOn = !isLive && !kept ? notedSince(d, docs, noted) : null;
     let verdict: Verdict;
     // Hotte déposée : son ancien certificat ne demande plus rien, même s'il est toujours rangé (C06-342).
     if (!concerned(d.flag, activity) && (d.recurring || !docs.length))
       verdict = v("na", "Pas concerné d'après votre activité");
     else if (isLive) verdict = liveVerdict(d);
-    else if (kept)
-      // Audit 360°, C06-042 : un contrôle non conforme ou en retard n'est jamais annoncé « Prêt » avant une visite.
-      verdict = reopen.length
-        ? v("verifier", toReopen)
-        : register!.last
-          ? v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(register!.last)}`)
-          : v("verifier", "Travaux notés, aucun contrôle ni exercice");
+    else if (kept) verdict = registerVerdict(register!.last, reopen.length ? toReopen : null);
     else if (toStart && can.docs) verdict = v("manquant", "À commencer dans ALTAIR, ou ancien registre à déposer");
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
     else {
@@ -586,17 +614,11 @@ export async function adminBoard(
       else if (withRegister) verdict = { ...verdict, detail: `${verdict.detail}, avec le registre tenu dans ALTAIR` };
     }
     const mineSlips = d.code === "paie" ? payslips : [];
-    if (mineSlips.length) verdict = payslipVerdict(mineSlips, docs.length, period, today);
-    // Bulletins peut-être rangés dans RH, que ce rôle ne voit pas : « Réservé », jamais « À déposer ».
-    else if (d.code === "paie" && modules.rh && !docs.length && !canReadPayslips(ctx)) verdict = RESERVED;
     const mineBuys = d.code === "fact" ? purchases : [];
-    // La liste aide, elle ne remplace pas les originaux : jamais « Prêt » sans fichier déposé.
-    if (mineBuys.length) {
-      const list = `liste de ${pluriel(mineBuys.length, "facture")} reprise d'Achats`;
-      verdict = docs.length
-        ? { ...verdict, detail: `${verdict.detail}, avec la ${list}` }
-        : v("verifier", `${list.charAt(0).toUpperCase()}${list.slice(1)}, originaux à joindre`);
-    } else if (d.code === "fact" && modules.achats && !docs.length && !canReadPurchases(ctx)) verdict = RESERVED;
+    if (mineSlips.length) verdict = payslipVerdict(mineSlips, docs.length, period, today);
+    else if (mineBuys.length) verdict = purchasesVerdict(verdict, mineBuys.length, docs.length > 0);
+    // Pièces peut-être rangées dans RH ou Achats, que ce rôle ne voit pas : « Réservé », jamais « À déposer ».
+    else if (!docs.length && keptElsewhere(ctx, d.code, modules)) verdict = RESERVED;
     return {
       code: d.code,
       label: pieceLabel(d, activity),
@@ -605,16 +627,11 @@ export async function adminBoard(
       source,
       sourceLabel: SOURCE_LABEL[source],
       ...verdict,
-      href:
-        kept || (toFix && verdict.detail === toReopen)
-          ? `/administratif/securite?e=${est.id}`
-          : toStart
-            ? `/administratif/securite?e=${est.id}#noter`
-            : isLive
-              ? `${d.href}?e=${est.id}`
-              : verdict.undated
-                ? undatedHref(est.id, verdict.undated)
-                : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
+      href: pieceHref(est.id, d, verdict, {
+        register: kept || (toFix && verdict.detail === toReopen),
+        toStart,
+        live: isLive,
+      }),
       docs,
       payslips: mineSlips,
       purchases: mineBuys,
