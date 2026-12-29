@@ -75,7 +75,7 @@ export function NavProgress() {
       role="progressbar"
       aria-label="Ouverture de la page"
       data-nav-progress
-      className="nav-progress print:hidden pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-[100] h-1 bg-surface"
+      className="nav-progress print:hidden pointer-events-none fixed inset-x-0 top-[var(--encoche-haut,env(safe-area-inset-top))] z-[100] h-1 bg-surface"
     >
       <div className="h-full origin-left bg-accent" />
     </div>
