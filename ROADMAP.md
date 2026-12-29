@@ -3,8 +3,6 @@
 **29/12/2026 (v0.3419.0)** : Marketing, tours 160 à 162 : publicité Meta renouvelée sans perdre le compte choisi, compte Google d'avant proposé d'office et suites d'un changement dites (C04-420, C04-421).
 v0.3420.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
 
-v0.25800.0 (29/12/2026) : aide, tours 229 à 231 : une question de tous les jours n'est plus prise pour une notification (CA17-21).
-
 **29/12/2026 (v0.3411.0)** : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
 
 **29/12/2026 (v0.3412.0)** : HACCP, tours 134 à 138 : questions de cuisine qui s'enchaînent dans IA.LTAIR, œufs, lait cru, glaçons, coiffe et poubelle, frigos comptés par type, équipement en double et date à la mauvaise année refusés (C01-514 à C01-526).
