@@ -17,6 +17,7 @@ import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
   CLUB_PROVIDER,
   CLUB_SYNC_MINUTES,
+  ClubLoginError,
   ClubReadError,
   clubReader,
   clubUnavailableReason,
@@ -52,6 +53,8 @@ import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 export class GroupBookingError extends DomainError {}
+/** Le Club refuse l'identifiant ou le mot de passe. */
+class ClubRefuse extends GroupBookingError {}
 export type GroupOrigin = "compte" | "pdf";
 
 const G = schema.groupBookings;
@@ -636,7 +639,7 @@ async function connectClubUneFois(
     );
   const secretEnc = seal(JSON.stringify({ login, password }));
   const cfg = { connectedBy: ctx.userId };
-  await dbx.transaction(async (tx) => {
+  const avant = await dbx.transaction(async (tx) => {
     const c = await connectionOf(tx, ctx.organizationId, establishmentId);
     if (c)
       await tx
@@ -668,8 +671,66 @@ async function connectClubUneFois(
       entityType: "establishment",
       entityId: establishmentId,
     });
+    return c;
   });
-  return syncClub(ctx, establishmentId, now, dbx, reader, "manual");
+  try {
+    return await syncClub(ctx, establishmentId, now, dbx, reader, "manual");
+  } catch (e) {
+    if (!(e instanceof ClubRefuse)) throw e;
+    const garde = await remettreClub(ctx, establishmentId, secretEnc, avant, dbx);
+    throw new GroupBookingError(
+      `Le Club refuse cet identifiant ou ce mot de passe. ${garde ? "Le compte déjà relié reste en place." : "Rien n'a été relié."} Vérifiez-les, puis recommencez.`,
+    );
+  }
+}
+
+/**
+ * Identifiant refusé dès la première lecture (C04-417) : une faute de frappe remplaçait le mot de passe qui marchait, et le compte
+ * restait dit « Relié ». L'état d'avant revient, sauf si quelqu'un a relié ou délié le compte entre-temps. Vrai si un compte reste relié.
+ */
+async function remettreClub(
+  ctx: AccessContext,
+  establishmentId: string,
+  refuse: string,
+  avant: Awaited<ReturnType<typeof connectionOf>>,
+  dbx: DB,
+): Promise<boolean> {
+  const garde = !!avant?.secretEnc && avant.status !== "disabled";
+  return dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(IC)
+      .set(
+        garde
+          ? {
+              status: avant.status,
+              secretEnc: avant.secretEnc,
+              lastError: avant.lastError,
+              publicConfig: avant.publicConfig,
+              consecutiveFailures: avant.consecutiveFailures,
+              nextSyncAt: avant.nextSyncAt,
+              autoSync: avant.autoSync,
+            }
+          : { status: "disabled", secretEnc: null, lastError: null, consecutiveFailures: 0, autoSync: false },
+      )
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.establishmentId, establishmentId),
+          eq(IC.provider, CLUB_PROVIDER),
+          eq(IC.secretEnc, refuse),
+        ),
+      )
+      .returning({ id: IC.id });
+    if (done.length)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "integration.club_groupes.connect_refused",
+        entityType: "establishment",
+        entityId: establishmentId,
+      });
+    return garde && done.length > 0;
+  });
 }
 
 /** Arrête la lecture et efface l'identifiant. Les groupes déjà reçus restent (ce sont ceux du restaurant). */
@@ -884,7 +945,7 @@ export async function syncClub(
     }
     await dbx.update(IC).set({ lastError: msg }).where(connexionInchangee(c));
     await recordSyncRun(dbx, c, { trigger, outcome: "error", startedAt, userId: ctx.userId, errors: { lecture: msg } });
-    throw new GroupBookingError(msg);
+    throw e instanceof ClubLoginError ? new ClubRefuse(msg) : new GroupBookingError(msg);
   }
 }
 

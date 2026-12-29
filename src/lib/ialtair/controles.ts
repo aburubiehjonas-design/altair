@@ -2,7 +2,7 @@
  * Contrôles de sécurité nommés dans une question (IA.LTAIR) : extincteurs, gaz, hotte, exercice d'évacuation… Leur date est
  * dans le registre de sécurité, pas seulement dans les documents déposés (C06-127). Règles pures, texte déjà normalisé.
  */
-const VERIFIER = "(?:control\\w*|verif\\w*|visites?|revis\\w*|entretiens?|maintenances?)";
+const VERIFIER = "(?:control\\w*|verif\\w*|visites?|revis\\w*|entretiens?|maintenances?|(?:non )?conformes?)";
 /** L'action et son objet, dans un sens ou dans l'autre, à quelques mots près. */
 const pres = (action: string, objet: string) => `${action} (?:\\w+ ){0,5}${objet}|${objet} (?:\\w+ ){0,4}${action}`;
 
@@ -20,7 +20,7 @@ const NOMMES: readonly (readonly [cle: string, motif: string])[] = [
   ],
   [
     "controle:alarme",
-    `alarmes? incendie|desenfumage|${pres("(?:test\\w*|essai\\w*|control\\w*|verif\\w*)", "alarmes?")}`,
+    `alarmes? incendie|desenfumage|${pres(`(?:test\\w*|essai\\w*|${VERIFIER})`, "alarmes?(?! (?:anti )?(?:vol|intrusions?))")}`,
   ],
   ["controle:eclairage_securite", "eclairages? (?:de )?(?:securite|secours)|baes|blocs? de secours"],
   ["controle:trousse_secours", "trousses? (?:de |a )?(?:premiers )?(?:secours|pharmacie)"],

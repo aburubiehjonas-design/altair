@@ -52,6 +52,7 @@ export async function ContractTramesCard({
               action={uploadTramesAction}
               hidden={{ establishmentId }}
               submit="Déposer"
+              large
               pending="Contrôle des trames…"
               reset
             >

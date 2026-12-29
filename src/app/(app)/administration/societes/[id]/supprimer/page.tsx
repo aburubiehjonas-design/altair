@@ -19,6 +19,7 @@ import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { NotToldAlert } from "@/components/admin/not-told";
 import { DeletionGroups, DeletionRow, totalEfface } from "@/components/admin/deletion-groups";
 import { ReserveAuRestaurant } from "@/components/admin/reserve-au-restaurant";
+import { Etape, Etapes } from "@/components/admin/etapes";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { archiveAncienne, recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
@@ -62,10 +63,19 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
   const blocked = !!p.subscription || p.blockers.length > 0;
   // Rien à confirmer tant que quelque chose bloque : la raison passe en premier, l'archive ensuite (C07-144).
   const archive = (
-    <Card data-archive-card>
-      <CardTitle>{blocked ? "Garder une archive" : "1. Gardez une archive"}</CardTitle>
-      <ArchiveStep archivedAt={fr(archivedAt)} ancienne={archiveAncienne(archivedAt)} assistance={!!s.assistance} />
-    </Card>
+    <ArchiveStep archivedAt={fr(archivedAt)} ancienne={archiveAncienne(archivedAt)} assistance={!!s.assistance} />
+  );
+  const cancel = (
+    <p className="mt-4 text-sm">
+      <Link href="/administration" className="underline">
+        Annuler et revenir à Mes restaurants
+      </Link>
+    </p>
+  );
+  const last = p.isLast && (
+    <div className="mb-3" data-deletion-last>
+      <Alert tone="warning" title={LAST_COMPANY_MESSAGE} />
+    </div>
   );
   return (
     <>
@@ -79,9 +89,9 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
           <Card data-deletion-preview>
             <CardTitle hint={p.total ? totalEfface(p.total) : undefined}>Ce qui sera effacé</CardTitle>
             <DeletionGroups groups={p.groups.filter((g) => g.key !== "structure")}>
-              <li className="flex min-h-11 items-center font-semibold text-fg" data-deletion-company>
+              <li className="flex min-h-11 items-center py-2.5 font-semibold text-fg" data-deletion-company>
                 <span>
-                  Société « {p.company.legalName} »
+                  Société «&nbsp;{p.company.legalName}&nbsp;»
                   {p.company.siren ? <span className="text-muted"> · SIREN {p.company.siren}</span> : null}
                 </span>
               </li>
@@ -137,28 +147,41 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
           </Card>
           {/* Suppression impossible : sur téléphone, la raison passe avant la liste de ce qui serait effacé (C07-121). */}
           <div className="space-y-6" data-deletion-steps>
-            {!blocked && archive}
-            <Card>
-              <CardTitle>{blocked ? "Avant de supprimer" : "2. Confirmer la suppression"}</CardTitle>
-              {p.isLast && (
-                <div className="mb-3" data-deletion-last>
-                  <Alert tone="warning" title={LAST_COMPANY_MESSAGE} />
-                </div>
-              )}
-              {p.subscription ? (
-                <Alert tone="warning" title="Suppression impossible pour le moment.">
-                  <span data-deletion-subscription>{p.subscription}</span>{" "}
-                  <Link href="/administration/abonnement" className="underline">
-                    Ouvrir Abonnement
-                  </Link>
-                </Alert>
-              ) : p.blockers.length > 0 ? (
-                <Alert tone="danger" title="Suppression impossible pour le moment.">
-                  Des données d&apos;un établissement d&apos;une autre société en dépendent : {p.blockers.join(", ")}.
-                  {p.blockers.some(isTransferBlocker) && <TransferBlockerHelp central={isCentralPurchasing(s.user)} />}
-                </Alert>
-              ) : (
-                <>
+            {blocked ? (
+              <>
+                <Card>
+                  <CardTitle>Avant de supprimer</CardTitle>
+                  {last}
+                  {p.subscription ? (
+                    <Alert tone="warning" title="Suppression impossible pour le moment.">
+                      <span data-deletion-subscription>{p.subscription}</span>{" "}
+                      <Link href="/administration/abonnement" className="underline">
+                        Ouvrir Abonnement
+                      </Link>
+                    </Alert>
+                  ) : (
+                    <Alert tone="danger" title="Suppression impossible pour le moment.">
+                      Des données d&apos;un établissement d&apos;une autre société en dépendent :{" "}
+                      {p.blockers.join(", ")}.
+                      {p.blockers.some(isTransferBlocker) && (
+                        <TransferBlockerHelp central={isCentralPurchasing(s.user)} />
+                      )}
+                    </Alert>
+                  )}
+                  {cancel}
+                </Card>
+                <Card data-archive-card>
+                  <CardTitle>Garder une archive</CardTitle>
+                  {archive}
+                </Card>
+              </>
+            ) : (
+              <Etapes>
+                <Etape n={1} title="Gardez une archive" done={archivedAt !== null} data-archive-card>
+                  {archive}
+                </Etape>
+                <Etape n={2} title="Confirmez la suppression" waiting={!archivedAt} data-deletion-confirm>
+                  {last}
                   <NotToldAlert notTold={p.notTold} />
                   <DeleteCompanyForm
                     id={p.company.id}
@@ -166,15 +189,10 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
                     establishments={p.establishments.length}
                     archived={!!archivedAt}
                   />
-                </>
-              )}
-              <p className="mt-4 text-sm">
-                <Link href="/administration" className="underline">
-                  Annuler et revenir à Mes restaurants
-                </Link>
-              </p>
-            </Card>
-            {blocked && archive}
+                  {cancel}
+                </Etape>
+              </Etapes>
+            )}
           </div>
         </DeuxColonnes>
       </ReserveAuRestaurant>

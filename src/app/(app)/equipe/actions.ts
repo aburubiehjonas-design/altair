@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { TeamError } from "@/lib/services/team/team-commun";
+import { TeamError, checkContractYear } from "@/lib/services/team/team-commun";
 import {
   addContract,
   correctContract,
@@ -15,6 +15,8 @@ import {
   endContract,
   recordDpae,
 } from "@/lib/services/team/team-contrats";
+import { clearPlanningAfterExit } from "@/lib/services/team/planning-apres-depart";
+import { PlanningError } from "@/lib/services/team/planning-commun";
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { deleteEmployee, setEmployeeArchived, setEmployeePlanningHidden } from "@/lib/services/team/team-depart";
 import { gearToReturn } from "@/lib/services/administratif/administratif-rendus";
@@ -258,6 +260,7 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
   );
   if (other) return { ...idle, status: "error", message: other };
   try {
+    checkContractYear({ startDate: str(f, "startDate"), endDate: str(f, "endDate") });
     const row = await addContract(s.ctx, employeeId, {
       ...contractValues(f),
       amendsId: str(f, "amendsId") || null,
@@ -296,6 +299,7 @@ export async function correctContractAction(_p: ActionState, f: FormData): Promi
   );
   if (other) return { ...idle, status: "error", message: other };
   try {
+    checkContractYear({ startDate: str(f, "startDate"), endDate: str(f, "endDate") });
     const row = await correctContract(s.ctx, str(f, "correctId"), {
       ...contractValues(f),
       reason: str(f, "correctReason") || null,
@@ -342,10 +346,41 @@ function exitMessage(o: ExitOutcome): string {
   return access;
 }
 
+/** Planning d'après le dernier jour : shifts à pourvoir, absences retirées (tour 186). */
+export async function clearPlanningAfterExitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  try {
+    const r = await clearPlanningAfterExit(s.ctx, str(f, "employeeId"));
+    revalidatePath("/equipe", "layout");
+    revalidatePath("/planning");
+    const done = [
+      r.shifts && pluriel(r.shifts, "shift à pourvoir", "shifts à pourvoir"),
+      r.absences && pluriel(r.absences, "jour d'absence retiré", "jours d'absence retirés"),
+    ].filter(Boolean);
+    return {
+      status: "success",
+      message: [
+        done.length ? `${done.join(", ")}.` : "Plus rien à libérer.",
+        r.elsewhere
+          ? `${pluriel(r.elsewhere, "shift reste", "shifts restent")} dans un restaurant que vous ne gérez pas : prévenez son responsable.`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    };
+  } catch (e) {
+    if (e instanceof PlanningError) return { status: "error", message: e.message };
+    const { status, message } = toError(e);
+    return { status, message };
+  }
+}
+
 export async function endContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
   try {
+    checkContractYear({ endDate: str(f, "endDate") });
     const r = await endContract(s.ctx, str(f, "contractId"), {
       endDate: str(f, "endDate"),
       endReason: str(f, "endReason"),
@@ -360,10 +395,10 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
         "Fin de contrat enregistrée.",
         r.exited ? exitMessage(r.exited) : "",
         r.shiftsLeft
-          ? `Encore ${pluriel(r.shiftsLeft.count, "shift prévu", "shifts prévus")} après cette date, à partir du ${r.shiftsLeft.first.split("-").reverse().join("/")} : à supprimer ou à confier à quelqu'un d'autre au planning.`
+          ? `Encore ${pluriel(r.shiftsLeft.count, "shift prévu", "shifts prévus")} après cette date, à partir du ${r.shiftsLeft.first.split("-").reverse().join("/")} : rendez-les à pourvoir en un clic, onglet Contrats de sa fiche.`
           : "",
         r.absencesLeft
-          ? `Encore ${pluriel(r.absencesLeft.count, "jour d'absence posé", "jours d'absence posés")} après cette date, à partir du ${r.absencesLeft.first.split("-").reverse().join("/")} : à retirer au planning, sinon la préparation de la paie les compte jusqu'au départ.`
+          ? `Encore ${pluriel(r.absencesLeft.count, "jour d'absence posé", "jours d'absence posés")} après cette date, à partir du ${r.absencesLeft.first.split("-").reverse().join("/")} : à retirer au même endroit, sinon la préparation de la paie les compte jusqu'au départ.`
           : "",
         gear ? `À récupérer : ${gear.titles.join(", ")}.` : "",
       ]

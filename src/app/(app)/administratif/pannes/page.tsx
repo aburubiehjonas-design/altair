@@ -9,6 +9,7 @@ import { pendingQuotes, seesRepairCosts } from "@/lib/services/compliance/mainte
 import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { INTERVENTION_KINDS } from "@/lib/ops/rules";
 import { byNaturalName } from "@/lib/maintenance/choice";
+import { lastDate } from "@/lib/maintenance/rules";
 import { AddFold } from "@/components/ui/add-fold";
 import { Ailleurs } from "@/components/ui/ailleurs";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -89,7 +90,8 @@ export default async function IssuesPage({
       .join(" · ");
   };
   // Un équipement retiré garde ses pannes dans l'historique : elles ne sont plus à suivre.
-  const fixed = issues.filter((i) => i.status === "resolu" || i.retired);
+  // La plus récemment réparée d'abord : c'est la date affichée (C06-438).
+  const fixed = issues.filter((i) => i.status === "resolu" || i.retired).sort((a, b) => lastDate(b) - lastDate(a));
   // Un rendez-vous pris compte autant que la date calculée : sans lui, un passage demain restait en bas de liste (C12-237).
   const next = (r: (typeof equipment)[number]) =>
     [r.nextDue, services.get(r.equipment.id)].reduce((a, b) => (a && b ? (a < b ? a : b) : a || b), null) ?? "9999";
@@ -131,7 +133,7 @@ export default async function IssuesPage({
       <Ailleurs
         here={est.id}
         restaurants={scope.establishments}
-        count={async (id) => (await listIssues(s.ctx, id)).filter((i) => i.status !== "resolu" && !i.retired).length}
+        count={async (id) => (await listIssues(s.ctx, id, { openOnly: true })).length}
         label={(n) => `${pluriel(n, "panne")} en cours`}
         href={(id) => `/administratif/pannes?e=${id}`}
       />

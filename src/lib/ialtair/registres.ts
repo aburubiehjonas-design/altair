@@ -250,7 +250,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « L'écart le plus ancien ? » donnait l'ancienneté des salariés, « les écarts du mois » les anomalies de ventes (C01-412).
     id: "ecarts",
-    dit: /^(?:(?:quel est|c est quoi|montre(?: moi)?) )?(?:l |le )?ecart (?:le )?plus (?:ancien|vieux)$|^(?:combien d |quels? |les |liste des )ecarts? (?:a t on |on a |avons nous |y a t il )?(?:(?:eus?|notes?) )?(?:hier|aujourd hui|ce mois(?: ci)?|cette semaine|du mois|de la semaine|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))$/,
+    dit: /^(?:(?:quel est|c est quoi|montre(?: moi)?) )?(?:l |le )?ecart (?:le )?plus (?:ancien|vieux)$|^(?:combien d |quels? |les |liste des )ecarts? (?:a t on |on a |avons nous |y a t il )?(?:(?:eus?|notes?) )?(?:(?:d |de )?avant hier|(?:le |du )?\d{1,2} (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|hier|aujourd hui|ce mois(?: ci)?|cette semaine|du mois|de la semaine|(?:du |le )?mois dernier|(?:de )?la semaine derniere|(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))$/,
   },
   {
     id: "clos",

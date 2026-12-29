@@ -19,12 +19,7 @@ import {
   redeemReward,
   saveProgram,
 } from "@/lib/services/marketing/loyalty";
-import {
-  createCardForCustomer,
-  ensureSignupCode,
-  isCode,
-  refreshCustomerCards,
-} from "@/lib/services/marketing/loyalty-cards";
+import { createCardForCustomer, ensureSignupCode, isCode } from "@/lib/services/marketing/loyalty-cards";
 import { refreshCardsAfterResponse, refreshProgramAfterResponse } from "@/lib/web/cartes-after";
 import { todayParis } from "@/lib/web/scope";
 import { pluriel } from "@/lib/format/pluriel";
@@ -132,10 +127,11 @@ export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<F
   let r;
   try {
     r = await mergeCustomers(s.ctx, str(f, "id"), str(f, "other"));
-    await refreshCustomerCards(s.ctx.organizationId, str(f, "id"), todayParis());
   } catch (e) {
     return fail(e);
   }
+  // Après la réponse, comme partout : Apple ou Google muets faisaient patienter devant une fusion déjà faite (C04-419).
+  refreshCardsAfterResponse(s.ctx.organizationId, str(f, "id"));
   revalidatePath("/clients", "layout");
   revalidatePath("/reservations", "layout");
   return {

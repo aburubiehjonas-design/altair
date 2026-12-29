@@ -183,7 +183,13 @@ export async function fetchDailyMetrics(
   return out;
 }
 
-/** Recherches qui ont fait apparaître la fiche sur un mois (les plus fréquentes d'abord, 10 au plus). */
+/** Pages de recherches lues pour un mois, au plus (100 recherches par page). */
+const KEYWORD_PAGES = 20;
+
+/**
+ * Recherches qui ont fait apparaître la fiche sur un mois (les plus fréquentes d'abord, 10 au plus). Google rend 100 recherches
+ * par page sans dire dans quel ordre : toutes les pages sont lues avant de choisir les premières (C04-416).
+ */
 export async function fetchSearchKeywords(
   token: string,
   locationName: string,
@@ -197,10 +203,17 @@ export async function fetchSearchKeywords(
     "monthly_range.start_month.month": String(Number(m)),
     "monthly_range.end_month.year": y!,
     "monthly_range.end_month.month": String(Number(m)),
-    page_size: "100",
+    pageSize: "100",
   });
-  const o = await get(token, `${GBP_PERF}/${locationId(locationName)}/searchkeywords/impressions/monthly?${q}`, f);
-  return arr(o.searchKeywordsCounts)
+  const rows: Record<string, unknown>[] = [];
+  for (let i = 0; i < KEYWORD_PAGES; i++) {
+    const o = await get(token, `${GBP_PERF}/${locationId(locationName)}/searchkeywords/impressions/monthly?${q}`, f);
+    rows.push(...arr(o.searchKeywordsCounts));
+    const next = str(o.nextPageToken);
+    if (!next || next === q.get("pageToken")) break;
+    q.set("pageToken", next);
+  }
+  return rows
     .map((k) => {
       const v = obj(k.insightsValue);
       return {
@@ -325,6 +338,8 @@ export async function fetchInsights(
   const months: MonthPerf[] = [];
   for (let m = first.slice(0, 7); m <= through.slice(0, 7); m = addMonths(m, 1))
     months.push(byMonth.get(m) ?? { month: m, ...emptyTotals() });
+  // Aucun jour rendu, même à zéro, alors qu'il y en avait : Google n'a rien compté cette fois, les derniers chiffres restent (C04-418).
+  const figures = !daily.length && prev?.months.length ? prev : { through, last28, prev28, months };
   const kwMonth = addMonths(today.slice(0, 7), -1);
   const keywordHistory = await keywordHistoryFor(token, locationName, kwMonth, prev, f);
   // Les premiers jours du mois, Google n'a pas encore publié le mois fini : le mois d'avant reste affiché, avec son nom.
@@ -336,10 +351,10 @@ export async function fetchInsights(
   if (read) read.links = await fetchProfileLinks(token, locationName, f, prev?.info?.links ?? []);
   return {
     fetchedAt: now.toISOString(),
-    through,
-    last28,
-    prev28,
-    months,
+    through: figures.through,
+    last28: figures.last28,
+    prev28: figures.prev28,
+    months: figures.months,
     keywords,
     keywordsMonth: latest?.month ?? null,
     keywordHistory,
@@ -372,7 +387,9 @@ async function keywordHistoryFor(
     }
     // Une coupure n'efface pas ce qui était déjà lu pour ce mois.
     const got = await fetchSearchKeywords(token, locationName, month, f, 30).catch(() => have ?? null);
-    if (got) out.push({ month, keywords: got });
+    // Rien pour un mois déjà rempli : Google complète un mois, il ne le vide pas (C04-418).
+    const keywords = got?.length ? got : (have ?? got);
+    if (keywords) out.push({ month, keywords });
   }
   return out;
 }

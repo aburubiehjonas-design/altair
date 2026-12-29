@@ -153,7 +153,11 @@ function ModuleRolesField({
           </p>
           <ul className="mt-2 grid gap-1.5 sm:grid-cols-2" data-role-modules>
             {moduleAccessOf(new Set(ROLE_PERMISSIONS[r]), packs).map((m) => (
-              <li key={m.code} className="flex flex-wrap items-center gap-x-2" data-role-module={m.code}>
+              <li
+                key={m.code}
+                className="grid grid-cols-[auto_6.5rem_minmax(0,1fr)] items-baseline gap-x-2"
+                data-role-module={m.code}
+              >
                 <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[m.tone]}`} />
                 <span className="font-semibold">{m.label}</span>
                 <span className={m.level === "aucun" ? "text-muted" : ""}>{MODULE_ACCESS_LABEL[m.level]}</span>

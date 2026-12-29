@@ -46,6 +46,8 @@ const ADS_STOPPED = "Publicité Meta : lecture arrêtée";
 export const ADS_SYNC_INTERVAL_MS = 6 * 3_600_000;
 /** Jeton utilisateur Meta longue durée : environ 60 jours ; ALTAIR prévient 7 jours avant. */
 const TOKEN_DAYS = 60;
+const bientotFini = (cfg: AdsConfig, now: Date) =>
+  !!cfg.tokenExpiresAt && Date.parse(cfg.tokenExpiresAt) - now.getTime() < 7 * 86_400_000;
 const IC = schema.integrationConnections,
   B = schema.adBudgets,
   D = schema.adSpendDays;
@@ -102,7 +104,11 @@ export async function beginMetaAdsConnect(
 /** Le cookie de connexion Meta concerne-t-il la publicité ? (l'adresse de retour est commune). */
 export const isAdsFlow = (cookie: string | null | undefined) => readMetaFlow(cookie)?.p === "ads";
 
-/** Retour de Facebook : jeton (chiffré), comptes publicitaires lus chez Meta ; un seul compte : choisi d'emblée. */
+/**
+ * Retour de Facebook : jeton (chiffré), comptes publicitaires lus chez Meta ; un seul compte : choisi d'emblée. Accès arrêté ou
+ * bientôt fini (tous les deux mois) : le compte déjà choisi le reste, comme pour les pages (`pageEvidente`). Avant (C04-420),
+ * il fallait le choisir de nouveau et, sans ce geste, plus rien n'était lu.
+ */
 export async function finishMetaAdsConnect(
   ctx: AccessContext,
   params: { code?: string | null; state?: string | null; error?: string | null },
@@ -141,8 +147,16 @@ export async function finishMetaAdsConnect(
   }
   if (!accounts.length)
     throw new SocialError("Aucun compte publicitaire visible avec cet accès Facebook : rien n'a été enregistré.");
-  const only = accounts.length === 1 ? accounts[0]! : null;
+  const ancienne = await adsRow(ctx.organizationId, e.id, dbx);
+  const avant = (ancienne?.publicConfig ?? {}) as AdsConfig;
+  const reprise = ancienne?.status === "error" || bientotFini(avant, now);
+  const only =
+    accounts.length === 1
+      ? accounts[0]!
+      : (reprise && avant.accountId && accounts.find((a) => a.id === avant.accountId)) || null;
   const cfg: AdsConfig = {
+    // Même compte : l'alerte de budget déjà donnée ce mois-ci ne repart pas.
+    ...(only && only.id === avant.accountId && avant.budgetAlert ? { budgetAlert: avant.budgetAlert } : {}),
     accounts,
     accountId: only?.id ?? null,
     accountName: only?.name ?? null,
@@ -523,7 +537,6 @@ export async function adsOverview(
   const spend = read ? Money.sum(days.map((d) => Money.of(d.spend))) : readEmpty ? Money.zero() : null;
   const mb = budgetOf("meta");
   const comparable = spend !== null && mb !== null && currencies.length === 1 && currencies[0] === "EUR";
-  const expires = cfg.tokenExpiresAt ? new Date(cfg.tokenExpiresAt) : null;
   return {
     meta: {
       state: !row ? "absent" : row.status !== "connected" ? "erreur" : cfg.accountId ? "relie" : "choisir",
@@ -535,7 +548,7 @@ export async function adsOverview(
         : readEmpty
           ? row!.lastSyncAt
           : null,
-      tokenSoon: !!expires && expires.getTime() - now.getTime() < 7 * 86_400_000,
+      tokenSoon: bientotFini(cfg, now),
       spend,
       currency: currencies.length === 1 ? currencies[0]! : currencies.length ? "plusieurs" : null,
       impressions: days.reduce((n, d) => n + d.impressions, 0),

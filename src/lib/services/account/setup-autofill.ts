@@ -6,6 +6,7 @@
  * Rien n'est créé sans la validation d'une personne habilitée : ALTAIR propose, la direction coche et valide.
  * Les fiches créées n'ont pas d'ingrédients : leur coût matière reste « Donnée manquante » jusqu'à ce qu'on les complète.
  */
+import { contractYearErrors, ficheContactErrors } from "@/lib/contact";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -332,6 +333,8 @@ export async function importEmployeesFile(
           line: { line: r.line, label, status: "error", message: check.error.issues[0]?.message ?? "Ligne invalide" },
           input: null,
         };
+      const contact = ficheContactErrors(check.data)[0]?.message;
+      if (contact) return { line: { line: r.line, label, status: "error", message: contact }, input: null };
       remember(key, birthDate);
       const email = candidate.email?.toLowerCase();
       const sameEmail = email ? emails.get(email) : undefined;
@@ -477,6 +480,8 @@ function importedContract(v: Record<string, string>) {
   };
   const check = contractSchema.safeParse(candidate);
   if (!check.success) return check.error.issues[0]?.message ?? "Contrat invalide";
+  const year = contractYearErrors(candidate, todayParis())[0]?.message;
+  if (year) return year;
   return candidate as ContractInput & { kind: string; position: string };
 }
 

@@ -42,6 +42,8 @@ export interface ClubReader {
 }
 
 export class ClubReadError extends Error {}
+/** Identifiant ou mot de passe refusé : rien à voir avec une panne du site. */
+export class ClubLoginError extends ClubReadError {}
 
 export const CLUB_PROVIDER = "club_groupes";
 export const CLUB_API = "https://pianoduclub-api.groupe-paris.com";
@@ -173,7 +175,7 @@ const fige = (e: unknown) => e instanceof Error && (e.name === "TimeoutError" ||
 
 async function readJson(res: ClubResponse, what: string): Promise<unknown> {
   if (res.status === 401 || res.status === 403)
-    throw new ClubReadError("Le Club refuse l'identifiant ou le mot de passe : reliez de nouveau le compte.");
+    throw new ClubLoginError("Le Club refuse l'identifiant ou le mot de passe : reliez de nouveau le compte.");
   if (res.status < 200 || res.status >= 300)
     throw new ClubReadError(`Le site du Club ne répond pas (${what}, code ${res.status}).`);
   try {
@@ -251,7 +253,7 @@ export function liveClubReader(
       );
       const token = str((login as { token?: unknown })?.token);
       if (!token)
-        throw new ClubReadError("Le Club n'a pas ouvert de session : vérifiez l'identifiant et le mot de passe.");
+        throw new ClubLoginError("Le Club n'a pas ouvert de session : vérifiez l'identifiant et le mot de passe.");
       const auth = { Authorization: `Bearer ${token}` };
       const groups: ClubGroupInput[] = [];
       const skipped: { ref: string; reason: string }[] = [];

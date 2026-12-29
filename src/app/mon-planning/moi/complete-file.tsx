@@ -82,11 +82,12 @@ export function CompleteMyFile({
                   type={k === "birthDate" ? "date" : k === "emergencyPhone" ? "tel" : "text"}
                   // Champ date d'iOS : largeur minimale native, il sortait de sa case.
                   className={k === "birthDate" ? myDateField : undefined}
-                  // Numéro de sécurité sociale au clavier complet : né en Corse, il contient « 2A » ou « 2B ».
-                  inputMode={k === "postalCode" ? "numeric" : undefined}
+                  // Au clavier complet : numéro de sécurité sociale né en Corse (« 2A »), code postal étranger (« B-1050 »).
                   // Jamais gardés dans le téléphone avec le reste de la saisie.
                   data-secret={k === "iban" || k === "socialSecurity" ? "" : undefined}
-                  autoCapitalize={k === "iban" || k === "socialSecurity" ? "characters" : undefined}
+                  autoCapitalize={
+                    k === "postalCode" || k === "iban" || k === "socialSecurity" ? "characters" : undefined
+                  }
                   spellCheck={k === "iban" || k === "socialSecurity" ? false : undefined}
                   autoComplete={
                     k === "postalCode"

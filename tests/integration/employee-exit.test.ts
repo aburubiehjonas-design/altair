@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addContract, endContract, endReasonsFor } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
-import { setEmployeeArchived, shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
+import { leftAfterExit, setEmployeeArchived } from "@/lib/services/team/team-depart";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { punch } from "@/lib/services/team/clock";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -335,13 +335,13 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
         .returning({ id: schema.shifts.id });
     await shift("2026-10-30");
     const [late] = await shift("2099-07-02");
-    expect(await shiftsLeftAfterExit(A.ctx, e.id)).toBeNull(); // encore dans l'équipe
+    expect(await leftAfterExit(A.ctx, e.id)).toBeNull(); // encore dans l'équipe
     await endContract(A.ctx, e.contractId, { endDate: "2026-10-31", endReason: "demission" });
-    expect(await shiftsLeftAfterExit(A.ctx, e.id)).toEqual({ count: 1, first: "2099-07-02" });
-    expect(await shiftsLeftAfterExit(B.ctx, e.id)).toBeNull();
-    await expect(shiftsLeftAfterExit(as("accountant"), e.id)).rejects.toThrow();
+    expect((await leftAfterExit(A.ctx, e.id))?.shifts).toEqual({ count: 1, first: "2099-07-02" });
+    expect(await leftAfterExit(B.ctx, e.id)).toBeNull();
+    await expect(leftAfterExit(as("accountant"), e.id)).rejects.toThrow();
     await db.delete(schema.shifts).where(eq(schema.shifts.id, late!.id));
-    expect(await shiftsLeftAfterExit(A.ctx, e.id)).toBeNull();
+    expect(await leftAfterExit(A.ctx, e.id)).toBeNull();
   });
 
   it("planificateur : le lendemain de la fin, la fiche sort et l'accès et le PIN sont retirés (audit sans auteur), une seule fois", async () => {
@@ -368,6 +368,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
 
   it("planificateur : un CDD arrivé à échéance perd toujours son accès et ses sessions, quel que soit son rôle", async () => {
     n++;
+    const next = new Date().getFullYear() + 1;
     const e = await createEmployee(A.ctx, {
       establishmentId: est,
       team: "Salle",
@@ -376,8 +377,8 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
       contract: {
         kind: "cdd",
         cddReason: "accroissement",
-        startDate: "2098-06-01",
-        endDate: "2098-08-31",
+        startDate: `${next}-06-01`,
+        endDate: `${next}-08-31`,
         position: "Acheteur",
         weeklyHours: "35",
         hourlyRateGross: "13",
@@ -387,7 +388,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     await db
       .insert(schema.sessions)
       .values({ userId, organizationId: A.org.id, id: `t-${n}`, expiresAt: new Date(Date.now() + 86_400_000) });
-    await runEmployeeExits("2098-09-01");
+    await runEmployeeExits(`${next}-09-01`);
     expect(await membership(userId)).toBeUndefined();
     expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, userId))).toHaveLength(0);
     const [audit] = await auditFor(e.id, "employee.exit_offboard");

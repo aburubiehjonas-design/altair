@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
 import { useActionGardee } from "@/components/ui/action-gardee";
 import type { SourceReprise } from "@/lib/services/account/reprise-reglages";
 import { reprendreReglagesAction } from "../../actions";
@@ -56,7 +57,7 @@ export function Reprise({ establishmentId, sources }: { establishmentId: string;
               </label>
             ))}
           </fieldset>
-          <button type="submit" disabled={pending} className={buttonClass("primary")}>
+          <button type="submit" disabled={pending} className={cn(buttonClass("primary"), "max-sm:w-full")}>
             {pending ? "Reprise en cours…" : "Reprendre ces réglages"}
           </button>
         </form>

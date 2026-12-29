@@ -207,7 +207,7 @@ export function ResultatPointage({ p }: { p: PointageBorne }) {
         <div
           data-kiosk-result={result.tone}
           role={result.tone === "error" ? "alert" : "status"}
-          className={`fixed inset-x-4 top-[calc(env(safe-area-inset-top)+1rem)] z-[60] mx-auto max-w-2xl rounded-2xl p-5 text-center text-lg font-semibold shadow-card ${result.tone === "ok" ? "bg-success text-white" : result.tone === "offline" ? "bg-warning text-white" : "bg-danger text-white"}`}
+          className={`fixed inset-x-4 top-[calc(var(--encoche-haut,env(safe-area-inset-top))+1rem)] z-[60] mx-auto max-w-2xl rounded-2xl p-5 text-center text-lg font-semibold shadow-card ${result.tone === "ok" ? "bg-success text-white" : result.tone === "offline" ? "bg-warning text-white" : "bg-danger text-white"}`}
         >
           {result.text}
         </div>

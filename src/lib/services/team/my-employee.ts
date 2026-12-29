@@ -1,7 +1,8 @@
 /** Fiche salarié du compte connecté. À part des autres services pour que chacun puisse la lire sans dépendance circulaire. */
 import { cache } from "react";
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { longLeaveOn, type LongLeave } from "@/lib/team/long-leave";
 import { addDays } from "@/lib/team/planning";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 
@@ -89,3 +90,40 @@ export function startsOn(contracts: readonly { startDate: string; endDate: strin
       .sort()[0] ?? null
   );
 }
+
+/** Longue absence en cours de ces salariés, lue sur le planning, publié ou non : elle a déjà commencé (tour 188). */
+async function longLeaves(
+  organizationId: string,
+  ids: string[],
+  today: string,
+  dbx: DB,
+): Promise<Map<string, LongLeave>> {
+  const out = new Map<string, LongLeave>();
+  if (!ids.length) return out;
+  const A = schema.planningAbsences;
+  const rows = await dbx
+    .select({ who: A.employeeId, date: A.date, kind: A.kind, part: A.part })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        inArray(A.employeeId, ids),
+        gte(A.date, addDays(today, -400)),
+        lte(A.date, addDays(today, 400)),
+      ),
+    );
+  for (const id of ids) {
+    const l = longLeaveOn(
+      rows.filter((r) => r.who === id),
+      today,
+    );
+    if (l) out.set(id, l);
+  }
+  return out;
+}
+
+export const myLongLeave = async (me: { id: string; organizationId: string }, today: string, dbx: DB = defaultDb) =>
+  (await longLeaves(me.organizationId, [me.id], today, dbx)).get(me.id) ?? null;
+
+export const onLongLeave = async (organizationId: string, ids: string[], today: string, dbx: DB = defaultDb) =>
+  new Set((await longLeaves(organizationId, ids, today, dbx)).keys());

@@ -169,7 +169,7 @@ export async function horairesDe(d: Demande): Promise<Bloc | null> {
     texte: rows.length
       ? rows.length === 1 || unJour
         ? `${nomDe(cites.find((e) => e.id === rows[0]!.employeeId)!)} travaille le ${frDate(rows[0]!.date)} ${rows.map(heures).join(", puis ")}.${sansHoraire}`
-        : `${pluriel(rows.length, "horaire prévu", "horaires prévus")}.${sansHoraire}`
+        : `${pluriel(rows.length, "horaire prévu", "horaires prévus")}${cites.length === 1 ? ` sur ${pluriel(new Set(rows.map((r) => r.date)).size, "jour")}` : ""}.${sansHoraire}`
       : `Aucun horaire prévu pour ${noms.join(", ")} sur cette période.`,
     chiffres: [],
     certitude: "sure",

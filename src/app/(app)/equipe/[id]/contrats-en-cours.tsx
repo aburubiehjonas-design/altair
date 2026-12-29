@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Eye, FileText, MinusCircle, MoreHorizontal, Pencil } from "lucide-react";
 import { mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
-import { Alert } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, buttonClass } from "@/components/ui/primitives";
+import { clearPlanningAfterExitAction } from "../actions";
 import { AddContractForm } from "../contract-forms";
 import { KeyValues, Menu, Section, pillButton } from "./fiche-parts";
 import { type Contract, type DonneesContrats, day, shortDay, contractRows } from "./contrats-donnees";
@@ -58,26 +60,44 @@ function ActionsContrat({ v, shown }: { v: DonneesContrats; shown: Contract }) {
   );
 }
 
+/** Shifts et absences restés au planning après le dernier jour, réglés d'un geste (tour 186). */
+function PlanningApresDepart({ v }: { v: DonneesContrats }) {
+  if (!v.left) return null;
+  const { lastDay, shifts, absences } = v.left;
+  const what = [
+    shifts && pluriel(shifts.count, "shift"),
+    absences && pluriel(absences.count, "jour d'absence", "jours d'absence"),
+  ].filter(Boolean);
+  const first = [shifts?.first, absences?.first].filter((d) => !!d).sort()[0]!;
+  return (
+    <div className="mb-4 max-w-3xl space-y-2" data-planning-apres-depart>
+      <Alert tone="warning" title={`Encore ${what.join(" et ")} au planning après le ${day(lastDay)}`}>
+        Un clic rend les shifts à venir « à pourvoir », pour les confier à quelqu&apos;un d&apos;autre, et retire les
+        absences.{" "}
+        <Link href={`/planning?semaine=${mondayOf(first)}`} className="font-semibold underline">
+          Ouvrir la première semaine
+        </Link>
+      </Alert>
+      <ActionForm
+        action={clearPlanningAfterExitAction}
+        hidden={{ employeeId: v.e.id }}
+        submit="Libérer ces jours au planning"
+        buttonClass={buttonClass("secondary", "md")}
+      />
+    </div>
+  );
+}
+
 /** Salarié sorti des effectifs : shifts restés au planning, documents de sortie et réembauche. */
 function ApresDepart({ v }: { v: DonneesContrats }) {
-  const { e, shiftsLeft, gear } = v;
+  const { e, gear } = v;
   return (
     <div className="max-w-3xl space-y-4" data-after-exit>
       <p className="text-sm text-muted">
         Le dernier contrat est terminé et le salarié est sorti des effectifs. Les shifts et absences restés au planning
         après cette date ne comptent ni dans la paie ni dans les congés, sauf un shift pointé ou validé.
       </p>
-      {shiftsLeft && (
-        <Alert
-          tone="warning"
-          title={`Encore ${pluriel(shiftsLeft.count, "shift prévu", "shifts prévus")} après son départ, à partir du ${day(shiftsLeft.first)}`}
-        >
-          À supprimer ou à confier à quelqu&apos;un d&apos;autre.{" "}
-          <Link href={`/planning?semaine=${mondayOf(shiftsLeft.first)}`} className="font-semibold underline">
-            Ouvrir cette semaine
-          </Link>
-        </Alert>
-      )}
+      <PlanningApresDepart v={v} />
       {gear && (
         <Alert tone="warning" title="Équipements à récupérer">
           <span data-gear-to-return>{gear.titles.join(", ")}.</span>{" "}
@@ -119,6 +139,7 @@ export function ContratEnCours({ v }: { v: DonneesContrats }) {
       }
       action={shown ? <ActionsContrat v={v} shown={shown} /> : undefined}
     >
+      {shown && <PlanningApresDepart v={v} />}
       {shown ? (
         <KeyValues
           rows={[

@@ -388,6 +388,11 @@ export const heuresTravail: Reponseur = async (d) => {
     parSemaine && total
       ? `${heures(Math.round(total / semaines))} par semaine en moyenne${lignes.length > 1 ? ", toute l'équipe réunie" : ""}. `
       : "";
+  // « Ça fait combien par personne ? » : la moyenne d'abord, les noms sont dans le tableau.
+  const parTete =
+    total && lignes.length > 1 && /(?<= |^)par (?:personne|salariee?|employee?|tete)(?= |$)/.test(d.texte)
+      ? `${heures(Math.round(total / lignes.length))} en moyenne par personne. `
+      : "";
   const rang = /(?<= |^)(?:qui|lequel) (?:\w+ ){0,5}(plus|moins)(?= |$)/.exec(d.texte)?.[1];
   const borneHeures = rang === "moins" ? lignes.at(-1)?.minutes : lignes[0]?.minutes;
   // À égalité, tous les noms : en citer un seul laisserait croire qu'il a fait plus que les autres.
@@ -416,7 +421,7 @@ export const heuresTravail: Reponseur = async (d) => {
         ? "Aucune heure pointée, validée ou prévue sur cette période."
         : lignes.length === 1
           ? `${moyenne}${lignes[0]!.nom} : ${heures(total)} sur ${pluriel(jours, "jour")}.`
-          : `${moyenne}${extreme}${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
+          : `${moyenne}${parTete}${extreme}${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
     certitude: !lignes.length && !borne ? "absente" : planning ? "partielle" : "sure",
     sources: ["Heures validées, sinon pointages, sinon planning"],
     ...(lignes.length > 1

@@ -85,7 +85,8 @@ const cleEquipement = (x: string | null | undefined) => cleNom(x ?? "");
 
 /**
  * Équipement en service de même nom, au même emplacement (C07-178) : deux « Frigo » identiques ne se distinguent plus sur
- * la tablette, et un relevé peut être noté sur le mauvais. Contrôle de l'ajout à la main ; l'import garde ses noms.
+ * la tablette, et un relevé peut être noté sur le mauvais. Un ajout sans emplacement ne s'en distingue pas non plus (C01-517).
+ * Contrôle de l'ajout à la main ; l'import garde ses noms.
  */
 export async function equipementHomonyme(
   ctx: AccessContext,
@@ -93,7 +94,9 @@ export async function equipementHomonyme(
   dbx: DB = defaultDb,
 ): Promise<string | null> {
   const memes = (await listEquipment(ctx, [e.establishmentId], {}, dbx)).filter(
-    (x) => cleEquipement(x.name) === cleEquipement(e.name) && cleEquipement(x.location) === cleEquipement(e.location),
+    (x) =>
+      cleEquipement(x.name) === cleEquipement(e.name) &&
+      (!cleEquipement(e.location) || cleEquipement(x.location) === cleEquipement(e.location)),
   );
   return memes[0]?.name ?? null;
 }
@@ -227,7 +230,8 @@ async function settleIssuesOf(tx: Parameters<Parameters<DB["transaction"]>[0]>[0
     .where(and(eq(p.organizationId, organizationId), eq(p.equipmentId, id), ne(p.status, "resolu")));
   for (const x of open)
     await settleNotifications(tx, organizationId, {
-      kinds: ["panne_signalee", "petite_panne", "devis_a_valider"],
+      // « Panne rouverte », reçue par la personne qui avait signalé, restait non lue pour toujours (C06-434).
+      kinds: ["panne_signalee", "petite_panne", "devis_a_valider", "panne_rouverte"],
       href: `/maintenance/pannes/${x.id}`,
     });
 }

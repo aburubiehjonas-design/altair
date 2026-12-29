@@ -301,6 +301,7 @@ export function EntryCorrect({ e, today }: { e: Entry; today: string }) {
 /** Rapport déposé : sa date et son organisme se corrigent dans Documents, son résultat se note ici (C06-424). */
 export function ReportResult({ e }: { e: Entry }) {
   const k = `${e.id}-rr`;
+  const loadedAt = useLoadedAt(e);
   return (
     <LazyDetails
       summary={e.result ? "Modifier le résultat" : "Noter le résultat"}
@@ -315,6 +316,7 @@ export function ReportResult({ e }: { e: Entry }) {
           quoi={`${e.title}, ${frDate(e.performedOn)}`}
           uneFois
         >
+          <OpenedSince loadedAt={loadedAt} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id={`${k}-res`} label="Résultat écrit sur le rapport" required>
               <Select id={`${k}-res`} name="result" required defaultValue={e.result ?? ""}>

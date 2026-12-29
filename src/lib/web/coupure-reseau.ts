@@ -7,10 +7,13 @@ import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-signaux";
  */
 export const MESSAGE_COUPURE = "Pas de connexion : votre saisie est gardée. Vérifiez le réseau, puis réessayez.";
 
+const DEJA_FAIT = "vérifiez si c'est déjà fait. Sinon, réessayez dans une minute.";
 /** Le réseau marche, mais ALTAIR redémarre (mise en ligne) : vérifier le Wi-Fi ne servirait à rien. */
 const versionMuette = (texte: string) =>
   texte
     .replace(/^Pas de connexion/, "ALTAIR n'a pas répondu")
+    // La panne peut suivre l'enregistrement de peu : « rien n'a été changé » serait faux (relecture de la PR 2935).
+    .replace(/(rien n'a été [^.]+|l'envoi n'a pas abouti)\. Vérifiez le réseau, puis .*$/, DEJA_FAIT)
     .replace(/Vérifiez le réseau, puis .*$/, "Réessayez dans une minute.");
 export const MESSAGE_MUET = versionMuette(MESSAGE_COUPURE);
 
@@ -26,6 +29,8 @@ export const serveurMuet = (e: unknown): boolean =>
  */
 export const serveurEnPanne = (e: unknown): boolean =>
   /^\d+(@|$)/.test(String((e as { digest?: unknown } | null)?.digest ?? ""));
+/** Fichier (PDF, export) demandé depuis une appli des stores. */
+export const FICHIER_COUPURE = "Pas de connexion : le fichier ne s'est pas ouvert. Vérifiez le réseau, puis réessayez.";
 /** Le bon texte pour cette erreur : `texte` (« Pas de connexion… ») tel quel, ou sa version « ALTAIR n'a pas répondu ». */
 export const selonPanne = (e: unknown, texte: string) =>
   serveurMuet(e) || serveurEnPanne(e) ? versionMuette(texte) : texte;

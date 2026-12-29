@@ -8,7 +8,7 @@ describe("un toucher se voit même quand le réseau est lent (applis, tour 93)",
   it("la barre d'ouverture recouvre le liseré de la marque, de la même couleur qu'elle", () => {
     const classe = barre.match(/className="(nav-progress [^"]+)"/)![1]!;
     expect(classe).toContain("bg-surface");
-    expect(classe).toContain("top-[env(safe-area-inset-top)]");
+    expect(classe).toContain("top-[var(--encoche-haut,env(safe-area-inset-top))]");
   });
   it("l'onglet touché s'allume aussitôt et s'éteint à l'arrivée de la page", () => {
     expect(barre).toContain('a.setAttribute(OUVERTURE, "")');

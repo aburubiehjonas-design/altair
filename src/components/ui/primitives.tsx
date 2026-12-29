@@ -129,8 +129,7 @@ export function Label({
       {children}
       {required && (
         <span className="text-danger" aria-hidden>
-          {" "}
-          *
+          &nbsp;*
         </span>
       )}
     </label>

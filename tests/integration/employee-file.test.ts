@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addContract } from "@/lib/services/team/team-contrats";
-import { createEmployee } from "@/lib/services/team/team";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { updateEmployer } from "@/lib/services/team/hr-employeur";
 import {
   EmployeeFileError,
   addCoverage,
@@ -91,6 +92,43 @@ describe("Fiche salarié : responsable hiérarchique", () => {
     await expect(setManager(B.ctx, waiter, null)).rejects.toThrow(EmployeeFileError);
     await expect(setManager(as("staff"), waiter, null)).rejects.toThrow(PermissionDeniedError);
     expect((await managerCandidates(A.ctx, boss)).map((c) => c.id)).not.toContain(waiter);
+  });
+});
+
+describe("Fiche salarié : coordonnées tapées par le responsable (C02-302)", () => {
+  const fiche = { team: "Cuisine", firstName: "Léo", birthName: "Coordonnées" };
+  const refused = async (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: { issues?: { path: PropertyKey[] }[] }) => e.issues?.map((i) => i.path.join(".")),
+    );
+  it("création et correction : code postal et téléphones contrôlés, case par case", async () => {
+    const base = { ...fiche, establishmentId: est };
+    expect(await refused(createEmployee(A.ctx, { ...base, postalCode: "7501", phone: "0612" }))).toEqual([
+      "phone",
+      "postalCode",
+    ]);
+    expect(await refused(createEmployee(A.ctx, { ...base, birthDate: todayParis() }))).toEqual(["birthDate"]);
+    const contract = { kind: "cdi" as const, startDate: "2162-01-05", position: "Serveur", weeklyHours: "35" };
+    const far = createEmployee(A.ctx, { ...base, contract: { ...contract, hourlyRateGross: "13" } });
+    expect(await refused(far)).toEqual(["startDate"]);
+    const { id } = await createEmployee(A.ctx, { ...base, postalCode: "75 011", phone: "06 12 34 56 78" });
+    expect(await refused(updateEmployee(A.ctx, id, { ...base, postalCode: "abc", emergencyPhone: "12" }))).toEqual([
+      "postalCode",
+      "emergencyPhone",
+    ]);
+    // Une ancienne valeur mal écrite, laissée telle quelle, n'empêche pas de corriger la ville.
+    await db.update(schema.employees).set({ postalCode: "7501" }).where(eq(schema.employees.id, id));
+    await updateEmployee(A.ctx, id, { ...base, postalCode: "7501", city: "Paris" });
+    const [row] = await db.select().from(schema.employees).where(eq(schema.employees.id, id));
+    expect(row).toMatchObject({ postalCode: "7501", city: "Paris" });
+    await db.delete(schema.employees).where(eq(schema.employees.id, id));
+  });
+  it("mentions employeur : code postal du restaurant à 5 chiffres", async () => {
+    expect(await refused(updateEmployer(A.ctx, est, { postalCode: "7501" }))).toEqual(["postalCode"]);
+    await updateEmployer(A.ctx, est, { postalCode: "75 011" });
+    const [e] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, est));
+    expect(e!.postalCode).toBe("75011");
   });
 });
 

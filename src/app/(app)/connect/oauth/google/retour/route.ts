@@ -4,9 +4,14 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { finishGoogleConnect, GoogleAccountError } from "@/lib/services/account/google-account";
 import { redirectTo } from "@/lib/http/redirect";
 import { raisonLisible } from "@/lib/errors";
+import { pluriel } from "@/lib/format/pluriel";
 import { messageSigne } from "@/lib/web/message-signe";
 
 const FLOW_COOKIE = "altair_google_oauth";
+
+/** Un autre compte a pris la place : ce qui est parti avec l'ancien était tu (C04-421). */
+const suiteRemplacement = (r: { account: string | null; avis: number }) =>
+  ` à la place ${r.account ? `de ${r.account}` : "du précédent"}.${r.avis ? ` ${pluriel(r.avis, "avis lu avec l'ancien compte retiré", "avis lus avec l'ancien compte retirés")}.` : ""} Les réponses et actualités automatiques sont coupées : choisissez votre fiche ci-dessous, puis rallumez-les. Si c'était une erreur, reliez l'ancien compte.`;
 
 /**
  * Retour de la page de Google : la connexion est enregistrée seulement si l'identité du compte a pu être lue.
@@ -32,7 +37,7 @@ export async function GET(req: Request) {
       flow,
     );
     target = r.businessProfile
-      ? avec("relie", `Compte Google ${r.email} relié.`)
+      ? avec("relie", `Compte Google ${r.email} relié${r.remplace ? suiteRemplacement(r.remplace) : "."}`)
       : avec(
           "erreur",
           `Compte Google ${r.email} relié, mais sans l'accès à vos fiches : reliez-le à nouveau et cochez la gestion de vos fiches d'établissement sur la page de Google.`,
