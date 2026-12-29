@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.28900.0 (29/12/2026) : aide, tours 245 à 247 : une personne qui a le menu du responsable et un patron reçoit la réponse du salarié, mots jamais reconnus corrigés, guide de l'arrêt maladie reçu.
+- [x] v0.3476.0 (29/12/2026) : aide, tours 245 à 247 : une personne qui a le menu du responsable et un patron reçoit la réponse du salarié, mots jamais reconnus corrigés, guide de l'arrêt maladie reçu.
 - [x] v0.3458.0 : Marketing, tours 172 à 174, arrêt d'un envoi groupé de réponses aux avis (C04-429 à C04-431).
 - [x] **v0.3441.0** (29/12/2026) : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).
 - [x] **v0.3431.0** (29/12/2026) : Marketing, tours 163 à 165 : annulation qui dit ce qui reste en ligne, limite du jour de Gmail commune à l'envoi et au renvoi, photo attendue par une actualité à réessayer (C04-422 à C04-424).
