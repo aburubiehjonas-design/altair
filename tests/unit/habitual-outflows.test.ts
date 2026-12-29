@@ -13,7 +13,7 @@ const tx = (date: string, amount: string, category: string | null, invoiced = fa
 const since = (date: string) => tx(date, "10.00", "ventes_cb");
 
 describe("sorties habituelles prolongées (C19-001)", () => {
-  it("loyer mensuel : moyenne des deux derniers mois, même jour, un par mois de l'horizon", () => {
+  it("loyer mensuel révisé : le dernier montant payé, même jour, un par mois de l'horizon (C19-515)", () => {
     const f = habitualOutflows(
       [since("2026-09-01"), tx("2026-10-05", "-2000.00", "loyer"), tx("2026-11-05", "-2100.00", "loyer")],
       "2026-12-01",
@@ -21,9 +21,21 @@ describe("sorties habituelles prolongées (C19-001)", () => {
       NONE,
     );
     expect(f.map((x) => [x.date, x.amount])).toEqual([
-      ["2026-12-05", "-2050.00"],
-      ["2027-01-05", "-2050.00"],
+      ["2026-12-05", "-2100.00"],
+      ["2027-01-05", "-2100.00"],
     ]);
+  });
+
+  it("loyer avec une régularisation de plus de 15 %, ou salaires : la moyenne des deux derniers mois reste", () => {
+    const deux = (category: string, avant: string, apres: string) =>
+      habitualOutflows(
+        [since("2026-09-01"), tx("2026-10-15", avant, category), tx("2026-11-15", apres, category)],
+        "2026-12-10",
+        "2026-12-31",
+        NONE,
+      ).map((x) => x.amount);
+    expect(deux("loyer", "-2000.00", "-2600.00")).toEqual(["-2300.00"]);
+    expect(deux("salaires", "-2000.00", "-2100.00")).toEqual(["-2050.00"]);
   });
 
   it("mois en cours déjà payé : non recompté ; payé en partie : seul le reste compte ; en retard : aujourd'hui", () => {

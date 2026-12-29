@@ -1,8 +1,8 @@
 /** Trésorerie : sorties habituelles (salaires, cotisations, loyer, achats) reconnues dans le passé (C19-001). */
 
 import { pluriel } from "@/lib/format/pluriel";
-import { canReadResult } from "@/lib/auth/permissions";
-import { Money } from "@/lib/finance";
+import { canReadResult, hasPermission } from "@/lib/auth/permissions";
+import { Money, prorataFactor } from "@/lib/finance";
 import { addMonths, bankCategoryLabel, type BankCategory } from "@/lib/bank/rules";
 import {
   ESSENTIAL_CATEGORIES,
@@ -15,6 +15,7 @@ import {
 import { type plannedFlows } from "@/lib/bank/planned";
 import { addDays } from "@/lib/reservations/rules";
 import { listPlanItems, statementHistory } from "@/lib/services/finance/bank-tresorerie";
+import { expenseInputs } from "@/lib/services/finance/expenses";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   TX_HISTORY_DAYS,
@@ -37,6 +38,26 @@ export async function bankPast({ ctx, establishmentId, today, dbx }: CashScope, 
   return { past, fromStatements };
 }
 export type BankPast = Awaited<ReturnType<typeof bankPast>>;
+
+/** Loyer HT saisi dans les charges, mois par mois, sur six mois à partir de `from`. */
+async function typedRent(ctx: CashScope["ctx"], establishmentId: string, from: string, dbx: CashScope["dbx"]) {
+  const lastDay = (m: string) => addDays(addMonths(m, 1, 1), -1);
+  const rents = hasPermission(ctx, "expenses.view")
+    ? (await expenseInputs(ctx, [establishmentId], { from, to: lastDay(addMonths(from, 5, 1)) }, dbx)).filter(
+        (e) => e.category === "rent",
+      )
+    : [];
+  return (month: string) =>
+    Money.sum(
+      rents.map((e) =>
+        Money.of(
+          prorataFactor({ from: e.periodStart, to: e.periodEnd }, { from: month, to: lastDay(month) }).times(
+            e.amountHt,
+          ),
+        ),
+      ),
+    );
+}
 
 /** Ajoute les sorties habituelles à l'échéancier `due` et rend celles qui manquent. */
 export async function addHabitualOutflows(
@@ -69,7 +90,7 @@ export async function addHabitualOutflows(
       label: f.label,
       kind: "habituel",
       overdue: false,
-      source: fromStatements ? "Moyenne des relevés importés" : "Moyenne des transactions Pennylane",
+      source: fromStatements ? "D'après les relevés importés" : "D'après les transactions Pennylane",
       estimated: true,
       ref: null,
     });
@@ -113,10 +134,17 @@ export async function addHabitualOutflows(
             v.compare(rent.mul("1.2").round()) <= 0
           );
         });
+      // Loyer révisé déjà saisi dans les charges : les mois à venir suivent le nouveau montant (C19-516).
+      const typed = await typedRent(ctx, establishmentId, month, dbx);
+      const fromTyped = typed(month).round().compare(rent.round()) === 0;
       for (let k = 2; k <= 5; k++) {
         const date = addMonths(month, k, 1);
         if (date > end) break;
-        if (!invoiced(date)) add("loyer", date, rent, "Loyer HT (dernier mois complet)");
+        if (invoiced(date)) continue;
+        const next = fromTyped ? typed(date).round() : Money.zero();
+        if (next.isZero() || next.compare(rent.round()) === 0)
+          add("loyer", date, rent, "Loyer HT (dernier mois complet)");
+        else add("loyer", date, next, "Loyer HT (charge saisie)");
       }
       seen.add("loyer");
     }

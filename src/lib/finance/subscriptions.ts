@@ -4,6 +4,8 @@
  * - FIN-SUBS-001 (détection) : pour un même fournisseur (factures d'achat, Pennylane compris) ou une même charge (fournisseur
  *   ou libellé), sur les 26 derniers mois (deux échéances annuelles) : au moins 3 paiements (2 pour l'annuel), espacés régulièrement (mensuel 26 à 35 jours,
  *   trimestriel 84 à 97, annuel 350 à 380 ; au moins 80 % des écarts), d'un montant HT stable (chacun à ±20 % de la médiane).
+ *   Un seul changement de prix plus fort est admis après au moins 3 paiements stables, du simple à moitié au double, si les
+ *   suivants restent au nouveau prix : l'abonnement qui augmentait de 25 % sortait de la page et de son total (C19-514).
  *   Les charges saisies comme récurrentes sont reprises telles quelles (« déclaré »).
  *   Un fournisseur payé à des jours différents par plusieurs établissements est cherché établissement par établissement.
  *   Une charge récurrente saisie dont les paiements du même fournisseur sont déjà repérés n'est pas comptée deux fois.
@@ -82,6 +84,21 @@ function median(values: D[]): D {
   const s = [...values].sort((a, b) => a.comparedTo(b));
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m]! : s[m - 1]!.plus(s[m]!).div(2);
+}
+
+const steady = (values: readonly D[]) => {
+  const med = median([...values]);
+  return values.every((v) => v.minus(med).abs().lte(med.times("0.2")));
+};
+/** Montants stables, ou stables puis changés une seule fois de prix (C19-514). */
+function samePrice(values: readonly D[]): boolean {
+  if (steady(values)) return true;
+  for (let cut = 3; cut < values.length; cut++) {
+    const [before, after] = [values.slice(0, cut), values.slice(cut)];
+    const ratio = after[0]!.div(before.at(-1)!);
+    if (steady(before) && steady(after) && ratio.gte("0.5") && ratio.lte(2)) return true;
+  }
+  return false;
 }
 
 function classify(gap: number): SubscriptionFrequency | null {
@@ -182,8 +199,7 @@ export function detectSubscriptions(
     const [frequency, n] = best;
     if (n / gaps.length < 0.8) return null;
     if (seq.length < (frequency === "yearly" ? 2 : 3)) return null;
-    const med = median(seq.map(([, v]) => v.ht));
-    if (seq.some(([, v]) => v.ht.minus(med).abs().gt(med.times("0.2")))) return null;
+    if (!samePrice(seq.map(([, v]) => v.ht))) return null;
     const last = seq[seq.length - 1]!,
       prev = seq[seq.length - 2]!;
     const first = list[0]!;

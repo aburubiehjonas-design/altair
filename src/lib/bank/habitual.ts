@@ -64,6 +64,18 @@ const mean = (xs: Money[]) => Money.sum(xs).div(xs.length).round();
 
 /** Une seule échéance par mois : deux montants proches le même mois veulent dire qu'un mois a été payé en avance. */
 const SINGLE = new Set<BankCategory>(["loyer", "emprunt"]);
+/**
+ * Loyer ou emprunt : le dernier montant payé, à 15 % près de celui d'avant. Loyer révisé en janvier : la moyenne de décembre
+ * et de janvier annonçait février trop bas (C19-515). Au-delà, ce peut être une régularisation : la moyenne reste.
+ */
+const usualAmount = (category: BankCategory, last: Paid, before: Paid) =>
+  SINGLE.has(category) &&
+  last.payments.length === 1 &&
+  before.payments.length === 1 &&
+  last.total.compare(before.total.mul("0.85")) >= 0 &&
+  last.total.compare(before.total.mul("1.15")) <= 0
+    ? last.total.round()
+    : mean([last.total, before.total]);
 const near = (a: Money, b: Money) => a.compare(b.mul("0.95")) >= 0 && a.compare(b.mul("1.05")) <= 0;
 type Payment = { on: string; amount: Money };
 const biggest = (xs: Payment[]) => xs.reduce((a, x) => (x.amount.compare(a.amount) > 0 ? x : a));
@@ -144,8 +156,8 @@ function resteParEcheance(slots: readonly Payment[], reste: Money) {
 
 /**
  * Sorties mensuelles et trimestrielles à venir entre `today` et `end`.
- * - mensuelle : présente dans chacun des deux derniers mois complets couverts par l'historique ; montant moyen de ces mois,
- *   aux jours des paiements du dernier mois (acompte et solde restent deux échéances) ;
+ * - mensuelle : présente dans chacun des deux derniers mois complets couverts par l'historique ; montant moyen de ces mois
+ *   (loyer et emprunt : le dernier montant, C19-515), aux jours des paiements du dernier mois (acompte et solde restent deux échéances) ;
  * - trimestrielle (loyer, cotisations, emprunt, frais) : deux paiements à trois mois d'écart, rien entre les deux ; arrêtée
  *   si la banque est lue un mois après l'échéance sans la voir ;
  * - dernier mois pas entièrement lu (relevé en retard) : les deux mois d'avant servent de repère (C19-120) ;
@@ -185,7 +197,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
     const dateIn = (key: string, on: string, before: Payment[]) =>
       addMonths(key, monthStart(on) === keyOf(on) ? 0 : 1, usualDay(on, before));
     if (last && covered(m1) && covered(m2) && byMonth.has(m2)) {
-      const amount = mean([last.total, byMonth.get(m2)!.total]);
+      const amount = usualAmount(category, last, byMonth.get(m2)!);
       const slots = slotsOf(last.payments, last.total, amount);
       for (let key = start; key <= end; key = addMonths(key, 1, 1)) {
         // Mois à venir compris : un loyer de janvier déjà payé le 30 décembre était encore annoncé jusqu'au 31 (C12-320).

@@ -442,7 +442,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 
 - Solde prévu = solde + factures à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés + sorties habituelles. Les deux derniers vont ensemble : sans encaissements estimés, aucune sortie habituelle n'est ajoutée.
 - Encaissements d'un jour = moyenne du même jour de semaine sur les 4 à 8 dernières semaines entières.
-- Sortie mensuelle = moyenne des deux derniers mois complets, au même jour ; mois en cours : le reste à payer, nul à partir de 80 % payés. Salaires payés du 1er au 7 : rattachés au mois précédent. Trimestrielle : deux paiements à trois mois d'écart.
+- Sortie mensuelle = moyenne des deux derniers mois complets, au même jour (loyer et emprunt : le dernier montant payé, à 15 % près de celui d'avant, C19-515 ; loyer révisé déjà saisi dans les charges et sans banque : le nouveau montant, C19-516) ; mois en cours : le reste à payer, nul à partir de 80 % payés. Salaires payés du 1er au 7 : rattachés au mois précédent. Trimestrielle : deux paiements à trois mois d'écart.
 - Achats à venir = achats payés sur 8 semaines ÷ 8, au prorata de la période, moins les factures non échues déjà connues.
 - TVA d'une période à venir ou commencée depuis moins de 7 jours = TVA estimée de la période précédente ÷ ses jours × jours de la période.
 - Loyer jamais vu en banque ni dans les achats lus : loyer HT du dernier mois complet, au 1er du mois, avec le droit « finance.view ». Salaires : même secours, en fin de mois.
@@ -522,7 +522,8 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 
 ## 28. Abonnements payés (v0.167, `src/lib/finance/subscriptions.ts`)
 ### FIN-SUBS-001 — détection
-- Même fournisseur (factures d'achat hors avoirs) ou même charge (catégorie + fournisseur ou libellé), 26 derniers mois ; paiements du même jour additionnés ; écarts mensuels 26–35 jours, trimestriels 84–97, annuels 350–380 pour au moins 80 % des écarts ; au moins 3 paiements (2 en annuel) ; chaque montant HT à ±20 % de la médiane. Charges saisies récurrentes reprises telles quelles, échéances comptées depuis la première ; une charge saisie dont les paiements du même fournisseur (même rythme, même montant à ±20 %) sont déjà repérés n'est comptée qu'une fois. Si les paiements de plusieurs établissements mélangés ne sont pas réguliers, la recherche est refaite par établissement.
+
+- Un seul changement de prix plus fort que ±20 % est admis après 3 paiements stables, de moitié au double, si les suivants restent au nouveau prix (C19-514).- Même fournisseur (factures d'achat hors avoirs) ou même charge (catégorie + fournisseur ou libellé), 26 derniers mois ; paiements du même jour additionnés ; écarts mensuels 26–35 jours, trimestriels 84–97, annuels 350–380 pour au moins 80 % des écarts ; au moins 3 paiements (2 en annuel) ; chaque montant HT à ±20 % de la médiane. Charges saisies récurrentes reprises telles quelles, échéances comptées depuis la première ; une charge saisie dont les paiements du même fournisseur (même rythme, même montant à ±20 %) sont déjà repérés n'est comptée qu'une fois. Si les paiements de plusieurs établissements mélangés ne sont pas réguliers, la recherche est refaite par établissement.
 ### FIN-SUBS-002 — coût
 - Coût mensuel = dernier montant HT ÷ mois de la fréquence, arrondi au centime ; annuel = dernier montant HT × échéances par an, sans passer par le mensuel arrondi (estimation).
 ### FIN-SUBS-003 — alertes

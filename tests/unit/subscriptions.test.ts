@@ -104,6 +104,25 @@ describe("FIN-SUBS-001 : détection", () => {
     expect(subscriptionDueSoon(list[0]!, TODAY)).toBe(true);
   });
 
+  it("prix changé une fois, même de plus de 20 % : l'abonnement reste, avec sa hausse (C19-514)", () => {
+    const mois = (...prix: string[]) =>
+      detectSubscriptions(
+        prix.map((ht, i) => pay("Caisse", `2026-${String(12 - prix.length + i).padStart(2, "0")}-05`, ht)),
+        [],
+        TODAY,
+      );
+    expect(mois("100.00", "100.00", "100.00", "130.00")[0]).toMatchObject({
+      lastHt: "130.00",
+      yearlyHt: "1560.00",
+      increasePct: "30.0",
+    });
+    expect(mois("100.00", "100.00", "100.00", "130.00", "130.00")[0]).toMatchObject({ lastHt: "130.00" });
+    expect(mois("100.00", "100.00", "100.00", "60.00")[0]).toMatchObject({ lastHt: "60.00", increasePct: null });
+    // Trop peu de recul, montant plus que doublé, ou prix qui change deux fois : toujours pas un abonnement.
+    expect(mois("100.00", "100.00", "130.00")).toEqual([]);
+    expect(mois("100.00", "100.00", "100.00", "250.00")).toEqual([]);
+    expect(mois("100.00", "100.00", "100.00", "180.00", "100.00")).toEqual([]);
+  });
   it("montants irréguliers (fournisseur alimentaire), écarts hebdomadaires ou seulement 2 paiements mensuels : pas un abonnement", () => {
     const meat = ["2026-08-03", "2026-09-02", "2026-10-03", "2026-11-02"].map((d, i) =>
       pay("Boucherie", d, ["420.00", "980.00", "310.00", "655.00"][i]!),
