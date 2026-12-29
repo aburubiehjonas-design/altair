@@ -236,7 +236,7 @@ plannedLoaded : Masse salariale chargée prévue = 0.30 (EUR, forecast, medium)
   - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
   - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 plannedGross : Masse salariale brute prévue = 0.20 (EUR, forecast, medium)
   = Σ heures planifiées × taux horaire brut du contrat en vigueur le jour planifié
@@ -248,7 +248,7 @@ plannedGross : Masse salariale brute prévue = 0.20 (EUR, forecast, medium)
   - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
   - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 actualLoaded : Masse salariale chargée réelle estimée = Donnée manquante (EUR, missing, none)
   = Σ heures validées, sinon pointées × taux horaire brut du contrat × (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)
@@ -260,7 +260,7 @@ actualLoaded : Masse salariale chargée réelle estimée = Donnée manquante (EU
   - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
   - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 actualGross : Masse salariale brute réelle estimée = 0.20 (EUR, estimated, low)
   = Σ heures validées, sinon pointées × taux horaire brut du contrat en vigueur le jour travaillé
@@ -272,7 +272,7 @@ actualGross : Masse salariale brute réelle estimée = 0.20 (EUR, estimated, low
   - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
   - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 comparablePlannedLoaded : Prévu sur les jours réalisés = Donnée manquante (EUR, missing, none)
   = Masse salariale chargée prévue, limitée aux personnes et aux jours où le réel est connu
@@ -284,7 +284,7 @@ comparablePlannedLoaded : Prévu sur les jours réalisés = Donnée manquante (E
   - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
   - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 variance : Écart réel − prévu = Donnée manquante (EUR, missing, none)
   = Masse salariale chargée réelle estimée − prévue, sur les mêmes personnes et les mêmes jours (positif : plus cher que prévu)
@@ -296,7 +296,7 @@ variance : Écart réel − prévu = Donnée manquante (EUR, missing, none)
   - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
   - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 projection : Projection fin de période = Donnée manquante (EUR, missing, none)
   = Réel estimé à date + prévu (planning) des shifts d'aujourd'hui pas encore pointés et des jours restants de la période
@@ -308,7 +308,7 @@ projection : Projection fin de période = Donnée manquante (EUR, missing, none)
   - 0 h 01 planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.
   - 0 h 01 planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - Ventes non visibles avec votre rôle : ratios « Donnée manquante ».
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 salesHt : Chiffre d'affaires HT importé = Donnée manquante (EUR, missing, none)
   = Σ ventes HT importées sur les jours de la période

@@ -266,7 +266,7 @@ plannedLoaded : Masse salariale chargée prévue = 870.75 (EUR, forecast, low)
   - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
   - 1 pointage à valider ignoré.
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 plannedGross : Masse salariale brute prévue = 580.50 (EUR, forecast, low)
   = Σ heures planifiées × taux horaire brut du contrat en vigueur le jour planifié
@@ -278,7 +278,7 @@ plannedGross : Masse salariale brute prévue = 580.50 (EUR, forecast, low)
   - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
   - 1 pointage à valider ignoré.
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 actualLoaded : Masse salariale chargée réelle estimée = 754.05 (EUR, estimated, low)
   = Σ heures validées, sinon pointées × taux horaire brut du contrat × (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)
@@ -290,7 +290,7 @@ actualLoaded : Masse salariale chargée réelle estimée = 754.05 (EUR, estimate
   - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
   - 1 pointage à valider ignoré.
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 actualGross : Masse salariale brute réelle estimée = 502.70 (EUR, estimated, low)
   = Σ heures validées, sinon pointées × taux horaire brut du contrat en vigueur le jour travaillé
@@ -302,7 +302,7 @@ actualGross : Masse salariale brute réelle estimée = 502.70 (EUR, estimated, l
   - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
   - 1 pointage à valider ignoré.
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 comparablePlannedLoaded : Prévu sur les jours réalisés = 450.75 (EUR, forecast, medium)
   = Masse salariale chargée prévue, limitée aux personnes et aux jours où le réel est connu
@@ -314,7 +314,7 @@ comparablePlannedLoaded : Prévu sur les jours réalisés = 450.75 (EUR, forecas
   - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
   - 1 pointage à valider ignoré.
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 variance : Écart réel − prévu = 303.30 (EUR, estimated, low)
   = Masse salariale chargée réelle estimée − prévue, sur les mêmes personnes et les mêmes jours (positif : plus cher que prévu)
@@ -326,7 +326,7 @@ variance : Écart réel − prévu = 303.30 (EUR, estimated, low)
   - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
   - 1 pointage à valider ignoré.
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 projection : Projection fin de période = 1114.05 (EUR, forecast, low)
   = Réel estimé à date + prévu (planning) des shifts d'aujourd'hui pas encore pointés et des jours restants de la période
@@ -338,7 +338,7 @@ projection : Projection fin de période = 1114.05 (EUR, forecast, low)
   - 3 h planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).
   - 5 h réalisées avec majoration. Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.
   - 1 pointage à valider ignoré.
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 salesHt : Chiffre d'affaires HT importé = 1500.00 (EUR, real_unvalidated, medium)
   = Σ ventes HT importées sur les jours de la période
@@ -351,7 +351,7 @@ ratioActual : Masse salariale / CA (réel) = 32.40 (percent, estimated, low)
   - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
   - source Ventes importées — module ALTAIR Ventes
   - Calculé sur 1 jour qui ont les deux.
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
 ratioPlanned : Masse salariale / CA (planning) = 28.05 (percent, forecast, low)
   = Σ masse salariale chargée prévue ÷ Σ CA HT importé × 100, jours qui ont les deux
   - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
@@ -359,7 +359,7 @@ ratioPlanned : Masse salariale / CA (planning) = 28.05 (percent, forecast, low)
   - source Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)
   - source Ventes importées — module ALTAIR Ventes
   - Calculé sur 2 jours qui ont les deux.
-  - Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.
+  - Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.
 threshold : Seuil d'alerte masse salariale / CA = 30.00 (percent, estimated, medium)
   = Seuil saisi dans les paramètres de masse salariale, sinon objectif coût du personnel du budget du mois
   - source Paramètres de masse salariale
