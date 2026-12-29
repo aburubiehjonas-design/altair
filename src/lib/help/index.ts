@@ -1280,7 +1280,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: ["se sont battus", "se sont battues", "se sont frappés", "en sont venus aux mains"],
     when: (asked) =>
       / (?:bagarre\w*|se battent|se tapent dessu) /.test(asked) ||
-      / (?:cuisinier|serveur|serveuse|plongeur|commi|chef|salarie|salariee|employe) a (?:donne|mis?|colle) (?:un |une |des )?(?:coup|gifle|claque|baffe)(?! de (?:main|fil|telephone|pouce|collier|frein|balai|eponge|chaud|fatigue|feu|mou))/.test(
+      // De vrais coups seulement : « un coup de propre », « de torchon » ou « de couteau dans la viande » n'en sont pas.
+      / (?:cuisinier|serveur|serveuse|plongeur|commi|chef|salarie|salariee|employe) a (?:donne|mis?|colle) (?:un |une |des |le |la )?(?:coup de (?:poing|pied|tete|boule|genou|coude)|coup (?:a|au|aux) |gifle|claque|baffe|droite dan|coup de couteau (?:a|au|aux) )/.test(
         asked,
       ),
     unless: ["client", "clients"],
@@ -3353,7 +3354,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
         / (?:pas|jamais?|non) (?:\w+ ){0,2}(?:paye\w*|compte\w*) | (?:paye|paie|paient) (?:pas|jamais?) /.test(
           asked,
         )) ||
-      / (?:me|m) (?:paye|paie|paient) jamais? .*heure /.test(asked),
+      / (?:me|m) (?:paye|paie|paient) (?:pas|jamais?) .*heure | (?:me|m) doit (?:de |des |me |mes |\w+ )?heure /.test(
+        asked,
+      ),
     text: "Comparez « Mes heures » avec votre fiche de paie, et notez les jours qui manquent. Montrez-les à votre responsable. Rien ne change ? L'inspection du travail répond gratuitement. Vous avez 3 ans pour réclamer un salaire.",
     guide: "voir-mes-heures",
   },

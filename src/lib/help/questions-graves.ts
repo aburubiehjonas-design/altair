@@ -33,7 +33,9 @@ const NOUVEAUTES: readonly Answer[] = [
     // L1242-13 : un CDD se remet dans les deux jours ouvrables ; sans écrit, il devient un CDI (L1242-12).
     words: [],
     when: (asked) =>
-      STAFF.test(asked) && / (?:sans?|pas de|jamais? (?:eu|signe)(?: de| son)?|n a pas) contrat /.test(asked),
+      STAFF.test(asked) &&
+      / (?:sans?|pas de|jamais? (?:eu|signe)(?: de| son)?|n a pas) contrat /.test(asked) &&
+      !/ contrat (?:de |d )?(?:mutuelle|prevoyance|assurance|entretien|maintenance) /.test(asked),
     unless: ["modèle", "imprimer"],
     gerant: true,
     text: "Faites-le écrire et signer aujourd'hui. Un CDD se remet dans les 2 jours ouvrables : sans écrit, il devient un CDI. Un temps partiel et un apprentissage s'écrivent toujours. Vérifiez aussi que la DPAE est partie.",
@@ -304,6 +306,12 @@ export const GRAVES: readonly Answer[] = [
   },
 ];
 
+/** « Mon chef » est souvent le cuisinier du gérant : seul ce qu'un supérieur fait à celui qui écrit compte. */
+const MY_BOSS =
+  / (?:mon|ma) (?:chef|cheffe|responsable|directeur|directrice|gerant|gerante) (?:ne |n )?(?:(?:me |m )(?:paye|paie|doit|oblige|force|vire|harcele|insulte|crie|hurle|humilie|rabaisse|refuse|interdit|menace de me virer|a vire|a paye|a insulte|a harcele|a refuse|a interdit|a oblige|a force|a jamais? paye|a pas paye)|veu\w* (?:pas )?(?:que je|me)|garde me ) ?/;
+/** Prud'hommes, vol, rupture, « son solde » : c'est l'employeur qui demande. */
+const HIS_COOK = / (?:prud\w*|vol|vole|volee?|caisse|rupture|solde|son|sa|se|lui|l augment\w*|acompte|avance) /;
+
 /**
  * Tour 247 : un chef de cuisine ou un responsable de salle a l'espace du responsable, mais il a aussi un patron. L'aide lui
  * répondait comme à l'employeur : « jusqu'à 45 000 € d'amende » à celui qu'on paie au noir. « Mon chef boit » reste une phrase
@@ -311,9 +319,7 @@ export const GRAVES: readonly Answer[] = [
  */
 export const asEmployee = (asked: string): boolean =>
   / (?:mon|ma) (?:patron|patronne|employeur) /.test(asked) ||
-  / (?:mon|ma) (?:chef|cheffe|responsable|directeur|directrice|gerant|gerante) (?:ne |n )?(?:me |m |veu\w* (?:que je|me|pas me) |li[st]? me |garde me )/.test(
-    asked,
-  ) ||
+  (MY_BOSS.test(asked) && !HIS_COOK.test(asked)) ||
   / (?:j ai ete|je sui|on m a) (?:vire|viree|licencie|licenciee|renvoye|renvoyee) /.test(asked) ||
   / je sui enceinte /.test(asked) ||
   / je (?:veu\w*|peu\w*|voudrai) (?:aller|saisir) (?:aux?|les?) prud/.test(asked) ||
