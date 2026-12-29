@@ -7,7 +7,7 @@ import {
   LEGAL_MEDIUM_LABEL,
   OFFICIAL_MODEL_NOTE,
   POSTING_STATE_LABEL,
-  renderPostingBody,
+  postingLine,
   type PostingField,
 } from "@/lib/compliance/postings";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
@@ -197,7 +197,7 @@ export function PostingRow({ p, estId, editable, print, open }: RowProps & { pri
     <li
       key={p.model.code}
       id={`affiche-${p.model.code}`}
-      className={`scroll-mt-24 py-3 text-sm ${p.applies ? "" : "bg-surface-2/60"}`}
+      className="scroll-mt-24 py-3 text-sm"
       data-posting={p.model.code}
       data-state={p.state}
     >
@@ -227,7 +227,7 @@ function PostingText({ p }: { p: Row }) {
         {(p.state === "installee" || p.state === "validee") && `${POSTING_STATE_LABEL[p.state]}.`}
       </p>
       {p.applies && !p.missing.length && (
-        <p className="mt-0.5 line-clamp-1 text-xs text-muted">{renderPostingBody(p.model, p.values).join(" · ")}</p>
+        <p className="mt-0.5 line-clamp-1 text-xs text-muted">{postingLine(p.model, p.values)}</p>
       )}
       {p.applies && legal?.check && (
         <p className="mt-1 flex items-start gap-1.5 text-xs text-muted">
