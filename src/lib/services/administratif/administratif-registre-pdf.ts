@@ -4,6 +4,8 @@ import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { WORKS_TOPIC } from "@/lib/admin/registers";
 import { resultLabel, deviceLabel, ACCIDENT_NOTE } from "@/lib/admin/safety";
 import { type Block, renderPdf } from "@/lib/documents/pdf";
+import type { Lieu } from "@/lib/compliance/demenagement";
+import { adresseEnLigne } from "@/lib/format/adresse";
 import { pluriel } from "@/lib/format/pluriel";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -13,6 +15,9 @@ import { trainingsDigest } from "./administratif-formations";
 import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { PDF_ROWS, fr, NOTE } from "@/lib/services/administratif/administratif-registre-commun";
 import { listAccidents, lastRecordNo } from "@/lib/services/administratif/administratif-registre-accidents";
+
+/** « Nom, adresse » : l'adresse seulement si elle est remplie. */
+const titleOf = (est: { name: string } & Lieu) => [est.name, adresseEnLigne(est)].filter(Boolean).join(", ");
 
 /** Registre de sécurité à montrer à la commission : sans les accidents. */
 export async function safetyRegisterPdf(
@@ -54,7 +59,17 @@ export async function safetyRegisterPdf(
   return renderPdf(
     [
       { kind: "title", text: "Registre de sécurité" },
-      { kind: "subtitle", text: `${est.name} · édité le ${fr(today)}` },
+      // Le registre décrit des locaux : leur adresse manquait, et rien ne disait qu'ils avaient changé (C06-394).
+      { kind: "subtitle", text: `${titleOf(est)} · édité le ${fr(today)}` },
+      ...(r.moved
+        ? [
+            {
+              kind: "para",
+              bold: true,
+              text: `Adresse changée le ${fr(r.moved.on)}. Les lignes d'avant concernent en principe les anciens locaux.`,
+            } as const,
+          ]
+        : []),
       // Contenu demandé au registre : personnes chargées de la sécurité, consignes, contrôles, travaux (C06-281, C06-282).
       { kind: "heading", text: "Consignes et personnes chargées de la sécurité" },
       ...(fire.proposed
@@ -158,7 +173,7 @@ export async function accidentsPdf(
   });
   const blocks: Block[] = [
     { kind: "title", text: "Registre des accidents du travail bénins" },
-    { kind: "subtitle", text: `${est.name} · édité le ${fr(today)}` },
+    { kind: "subtitle", text: `${titleOf(est)} · édité le ${fr(today)}` },
     { kind: "para", size: 8, text: ACCIDENT_NOTE },
   ];
   if (!rows.length) blocks.push({ kind: "para", text: "Aucun accident à montrer." });

@@ -1,4 +1,5 @@
 /** Mentions de l'employeur, signature, paraphe et tampon de la société, et leur pose sur un document. */
+import { moveMark } from "@/lib/services/compliance/demenagement";
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -166,7 +167,7 @@ export async function updateEmployer(
         },
         v,
       ),
-      after: v,
+      after: { ...v, ...moveMark(establishment, { addressLine, postalCode, city }) },
     });
   });
 }

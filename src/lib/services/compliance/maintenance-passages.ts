@@ -75,23 +75,23 @@ export async function plannedVisits(
             of === "equipment" ? ne(I.kind, "curative") : undefined,
           ),
         ),
-    // Réparée sans intervention notée, puis rouverte : l'ancien rendez-vous ne revient pas (C06-242).
-    async () =>
-      of === "equipment"
-        ? []
-        : dbx
-            .select({ id: G.entityId, at: max(G.createdAt) })
-            .from(G)
-            .where(
-              and(
-                eq(G.organizationId, organizationId),
-                eq(G.entityType, of),
-                inArray(G.entityId, [...ids]),
-                eq(G.action, "maintenance_issue.status"),
-                sql`${G.after}->>'status' = 'resolu'`,
-              ),
-            )
-            .groupBy(G.entityId),
+    // Réparée sans intervention notée, puis rouverte : l'ancien rendez-vous ne revient pas (C06-242). Un équipement retiré puis
+    // remis en service non plus : il revenait en « rien de noté depuis », pour un passage qui n'avait plus lieu (C06-395).
+    () =>
+      dbx
+        .select({ id: G.entityId, at: max(G.createdAt) })
+        .from(G)
+        .where(
+          and(
+            eq(G.organizationId, organizationId),
+            eq(G.entityType, of),
+            inArray(G.entityId, [...ids]),
+            of === "equipment"
+              ? eq(G.action, "equipment.archive")
+              : and(eq(G.action, "maintenance_issue.status"), sql`${G.after}->>'status' = 'resolu'`),
+          ),
+        )
+        .groupBy(G.entityId),
   ]);
   const closed = new Map(repaired.map((r) => [r.id, r.at]));
   for (const r of rows) {
