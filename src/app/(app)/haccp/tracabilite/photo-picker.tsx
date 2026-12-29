@@ -208,7 +208,8 @@ export function TracePhotos({
       .join(" ") || null;
   return (
     <div className={photoIds.length ? "mt-2" : undefined} data-trace-photos={id}>
-      <ul className="flex flex-wrap gap-2">
+      {/* Sans photo, les vignettes sont à côté du texte : l'une sous l'autre, elles lui laissent la largeur. */}
+      <ul className={`flex gap-2 ${photoIds.length ? "flex-wrap" : "flex-col"}`}>
         {photoIds.map((p, i) => (
           <li key={p} className="relative">
             <a href={`/haccp/tracabilite/photo/${p}`} target="_blank" rel="noopener">
@@ -279,8 +280,8 @@ export function TracePhotos({
           </li>
         )}
         {canEdit && (
-          <li className="self-center empty:hidden [&>label]:mt-0">
-            <AppareilPhoto pour={input} disabled={busy || adding} />
+          <li className="empty:hidden">
+            <AppareilPhoto pour={input} disabled={busy || adding} vignette />
           </li>
         )}
       </ul>
