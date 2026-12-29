@@ -142,7 +142,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       const admins = await accessAdmins(ctx).catch(logged("mon-planning", []));
       const who = admins.length ? admins.join(", ") : "un administrateur de votre organisation";
       return (
-        <main className="grid min-h-dvh place-items-center bg-canvas px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+        <main className="grid min-h-dvh place-items-center bg-canvas px-4 pb-[env(safe-area-inset-bottom)] pt-[var(--encoche-haut,env(safe-area-inset-top))]">
           <div className="w-full max-w-md">
             <CompanySwitch orgs={s.orgs} current={ctx.organizationId} />
             <AppNotIncluded app={storeApp} mine={mine} ua={ua} account={s.user} who={who} />
@@ -181,7 +181,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
     <div className="min-h-dvh bg-canvas md:flex">
       <ManifestSync prefix="/mon-planning" />
       {/* Tablette et ordinateur : menu à gauche. Il défile sur un téléphone tourné : Déconnexion sortait de l'écran. */}
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-border md:bg-bg md:px-3 md:pb-5 md:pt-[max(env(safe-area-inset-top),1.25rem)] lg:w-60">
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-border md:bg-bg md:px-3 md:pb-5 md:pt-[max(var(--encoche-haut,env(safe-area-inset-top)),1.25rem)] lg:w-60">
         <div className="mb-6 flex items-center gap-2 px-2">
           <AltairMark className="h-8 w-8" title="ALTAIR" />
           <span className="whitespace-nowrap font-display text-base font-bold tracking-[-0.01em] text-fg">
@@ -202,7 +202,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       </aside>
       <div className="min-w-0 flex-1">
         {/* Téléphone : bandeau en haut, onglets en bas. */}
-        <header className="@container sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+        <header className="@container sticky top-0 z-20 flex h-[calc(3.5rem+var(--encoche-haut,env(safe-area-inset-top)))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[var(--encoche-haut,env(safe-area-inset-top))] backdrop-blur md:hidden">
           {/* Petit téléphone ou très grand texte : la cloche, l'aide et la déconnexion restent à l'écran, le nom puis le logo laissent la place. */}
           <AltairMark className="h-7 w-7 shrink-0 @max-[12rem]:hidden" title="ALTAIR" />
           <span className="whitespace-nowrap font-display text-body font-bold tracking-[-0.01em] text-fg @max-[17rem]:hidden">

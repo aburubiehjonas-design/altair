@@ -41,7 +41,7 @@ export default async function Forbidden({ searchParams }: { searchParams: Promis
     const mine = storeAppsForAccess((p) => hasPermission(ctx, p), employee);
     if (!mine.some((a) => a.code === storeApp.code)) {
       return (
-        <main className="grid min-h-dvh place-items-center px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+        <main className="grid min-h-dvh place-items-center px-4 pb-[env(safe-area-inset-bottom)] pt-[var(--encoche-haut,env(safe-area-inset-top))]">
           <AppNotIncluded app={storeApp} mine={mine} ua={ua} account={s.user} who={who} />
         </main>
       );

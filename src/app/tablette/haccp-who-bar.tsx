@@ -24,7 +24,7 @@ export function HaccpWhoBar({
   return (
     <nav
       aria-label="Qui enregistre ?"
-      className="sticky top-[env(safe-area-inset-top)] z-10 border-b border-border bg-surface px-4 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-surface lg:px-8 [@media(max-height:480px)]:static"
+      className="sticky top-[var(--encoche-haut,env(safe-area-inset-top))] z-10 border-b border-border bg-surface px-4 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[var(--encoche-haut,env(safe-area-inset-top))] before:bg-surface lg:px-8 [@media(max-height:480px)]:static"
       data-haccp-who
     >
       <div className="flex items-center gap-2 overflow-x-auto">

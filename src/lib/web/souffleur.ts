@@ -1,11 +1,11 @@
 import { setImmediate as auTourSuivant } from "node:timers/promises";
 
 /**
- * À appeler entre deux lignes d'un long document ou d'un gros export : rend la main au serveur toutes les 10 ms, pour que les pages des autres
- * personnes répondent pendant la fabrication. `pause` : une page demande des dizaines d'allers-retours, chacun attend la pause
- * suivante ; un calcul d'une seconde sans attente propre (une photo à préparer) s'arrête plus souvent.
+ * À appeler entre deux lignes d'un long document ou d'un gros export : rend la main au serveur toutes les 3 ms, pour que les
+ * pages des autres personnes répondent pendant la fabrication. Une page demande des dizaines d'allers-retours avec la base et
+ * chacun attend la pause suivante : à 10 ms, elle mettait trois fois plus de temps à passer (C10-171).
  */
-export function souffleur(pause = 10): () => Promise<void> {
+export function souffleur(pause = 3): () => Promise<void> {
   let reprise = performance.now();
   return async () => {
     if (performance.now() - reprise < pause) return;

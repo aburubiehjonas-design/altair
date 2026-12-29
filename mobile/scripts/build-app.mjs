@@ -57,6 +57,8 @@ const pushIos = wantIos && /^(oui|1|true)$/i.test(process.env.ALTAIR_PUSH_IOS ??
 // d'enregistrement planterait sur celle qui ne l'est pas).
 const push = (pushAndroid || !wantAndroid) && (pushIos || !wantIos) && (pushAndroid || pushIos);
 const IVORY = "#f4f0e6";
+// Bande de l'heure : le gris de l'en-tête du site (FRAME_COLOR, src/lib/pwa/module-apps.ts), pas l'ivoire de l'ancien design.
+const GRIS_EN_TETE = "#f3f4f6";
 const dir = path.join(mobile, "build", app.code);
 const run = (cmd, argv, opts = {}) => execFileSync(cmd, argv, { cwd: dir, stdio: "inherit", ...opts });
 
@@ -94,7 +96,7 @@ writeFileSync(
           showSpinner: false,
           androidScaleType: "CENTER_INSIDE",
         },
-        StatusBar: { style: "LIGHT", backgroundColor: IVORY, overlaysWebView: false },
+        StatusBar: { style: "LIGHT", backgroundColor: GRIS_EN_TETE, overlaysWebView: false },
         ...(push ? { PushNotifications: { presentationOptions: ["badge", "sound", "banner", "list"] } } : {}),
       },
     },

@@ -60,7 +60,7 @@ export function PullToRefresh() {
     <div
       aria-hidden
       data-pull-refresh
-      className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-[70] flex justify-center print:hidden"
+      className="pointer-events-none fixed inset-x-0 top-[var(--encoche-haut,env(safe-area-inset-top))] z-[70] flex justify-center print:hidden"
       style={{ transform: `translateY(${pull}px)` }}
     >
       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-fg shadow-float">

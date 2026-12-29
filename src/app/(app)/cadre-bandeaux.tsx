@@ -70,7 +70,7 @@ export function Bandeaux({
         <div
           role="status"
           data-annonce-erreurs
-          className="print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-info/10 px-4 py-1.5 text-center text-xs font-medium text-fg min-[20rem]:max-sm:flex-nowrap max-sm:justify-between max-sm:text-left"
+          className="print:hidden hidden lg:pointer-fine:flex items-center justify-center gap-x-3 bg-info/10 px-4 py-1.5 text-center text-xs font-medium text-fg"
         >
           <span>
             À partir du {SUIVI_ERREURS_DEBUT_LABEL}, le détail technique des pannes sera envoyé à Sentry (Allemagne),
@@ -83,7 +83,7 @@ export function Bandeaux({
             <FormPending />
             <button
               type="submit"
-              className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-border bg-surface px-3 py-0.5 text-xs font-semibold pointer-coarse:min-h-11"
+              className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-border bg-surface px-3 py-0.5 text-xs font-semibold"
             >
               Compris
             </button>
