@@ -21,7 +21,7 @@ import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { issueNotes } from "@/lib/services/compliance/maintenance-suivi";
 import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
-import { dayWords, newsText, visitMoment } from "@/lib/maintenance/passage";
+import { dayWords, newsText, pastVisitText, visitMoment } from "@/lib/maintenance/passage";
 import { InterventionForm } from "../../maintenance/forms";
 import { AdminShell, linkButton } from "../admin-shell";
 import { LongList } from "../long-list";
@@ -84,7 +84,7 @@ export default async function IssuesPage({
     return [
       on && last?.visitOn !== on && `Passage prévu ${dayWords(on)}`,
       last && newsText(last),
-      on && visitMoment(on, today) === "passe" && "passage à noter",
+      on && visitMoment(on, today) === "passe" && `passage ${pastVisitText(manage)}`,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -109,7 +109,7 @@ export default async function IssuesPage({
     <AdminShell
       path="/administratif/pannes"
       title="Pannes et entretien"
-      description="Une panne se signale au téléphone avec une photo, puis se suit jusqu'à la facture."
+      description={`Une panne se signale au téléphone avec une photo, puis se suit jusqu'à la ${manage ? "facture" : "réparation"}.`}
       est={est}
       ests={scope.establishments}
       menu={can("compliance.view")}
@@ -163,6 +163,7 @@ export default async function IssuesPage({
                     visit={services.get(r.equipment.id)}
                     today={today}
                     costs={costs}
+                    manage={manage}
                   />
                 ))}
               />

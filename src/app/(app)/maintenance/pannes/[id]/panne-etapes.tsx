@@ -32,7 +32,8 @@ export function Stages({
       </p>
       <ol className="grid auto-cols-fr grid-flow-col gap-1.5 sm:gap-2" aria-label="Étapes de la panne">
         {stages.map((st, i) => {
-          const no = i < at && skipped.has(st.code),
+          // Close sans facture : cette étape n'aura pas lieu, elle n'attend plus rien.
+          const no = (i < at && skipped.has(st.code)) || (closed && i > at),
             done = !no && (i < at || (i === at && closed)),
             now = i === at && !closed;
           return (

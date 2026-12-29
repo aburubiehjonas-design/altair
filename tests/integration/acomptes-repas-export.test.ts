@@ -323,7 +323,7 @@ describe("signature du planning par semaine ou par mois (v0.272)", () => {
     // Pas encore envoyée : impossible de signer.
     await expect(S.signMyPeriod(linaCtx, "semaine", monday, PNG, meta)).rejects.toThrow(S.PlanningSignatureError);
     const c = await S.signatureCandidates(A.ctx, est, "semaine", "2027-01-08");
-    expect(c.candidates.find((x) => x.id === tom)!.canSign).toBe(false); // pas d'accès Mon planning
+    expect(c.candidates.find((x) => x.id === tom)!).toMatchObject({ canSign: false, accessToFix: true }); // pas d'accès Mon planning
     await expect(S.sendForSignature(A.ctx, est, "semaine", monday, [tom])).rejects.toThrow(/Aucun salarié/);
     expect((await S.sendForSignature(A.ctx, est, "semaine", monday, [lina, tom])).sent).toBe(1);
     expect((await S.weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("envoye");

@@ -11,7 +11,7 @@ import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { canSayStillBroken, issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
-import { TEAM_STAGES, isPremises, skippedStages } from "@/lib/maintenance/rules";
+import { TEAM_STAGES, isPremises, skippedStages, stagesFor } from "@/lib/maintenance/rules";
 import { siPersonne } from "@/lib/notify/prevenu";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, PageHeader } from "@/components/ui/primitives";
@@ -161,7 +161,7 @@ export default async function IssuePage({
 
       <div className={costs ? undefined : "max-w-3xl"}>
         {costs ? (
-          <Stages stage={stage} closed={closed} skipped={skippedStages(data)} />
+          <Stages stage={stage} closed={closed} skipped={skippedStages(data)} stages={stagesFor(issue.status)} />
         ) : (
           // L'équipe ne voit pas les devis : rien n'est dit d'eux.
           <Stages stage={issue.status} closed={issue.status === "resolu"} stages={TEAM_STAGES} />

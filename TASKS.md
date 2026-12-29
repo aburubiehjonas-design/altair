@@ -142,6 +142,8 @@
 - [x] v0.3334.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 196 à 198. Fermetures : rendez-vous un jour fermé signalé (C06-396), dépanneur attendu pendant les congés rappelé avant (C06-397), travaux finis à noter au registre (C06-398).
 - [x] v0.3345.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 202 à 204. Document unique à relire après des travaux (C06-402), pour une nouvelle équipe (C06-403), pour une nouvelle machine à risque (C06-404).
 - [x] v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
+- [x] v0.3435.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 249 à 253. Réponses de sécurité d'IA.LTAIR (C06-449 à C06-456), pannes vues par l'équipe (C06-457), jours de passage remplacés (C06-458), appareil HS dans un rapport (C06-459).
+- [x] v0.3434.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 244 à 248. Étapes d'une panne (C06-444), facture à zéro (C06-445), lignes plus courtes (C06-446), réparateur écrit de deux façons (C06-447), lecture des rapports (C06-448).
 - [x] v0.3415.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 229 à 233. Résultat d'un contrôle : deux personnes à la fois (C06-429), réponse d'IA.LTAIR (C06-430), documents libres (C06-431), alarme (C06-432), constats courants d'un rapport (C06-433).
 - [x] v0.3417.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 234 à 237. Matériel retiré : alerte éteinte (C06-434), ancien rendez-vous (C06-436). Longue liste de remises (C06-435), lecture des rapports (C06-437).
 - [x] v0.3422.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 238 à 243. Date de réparation d'une panne (C06-438), registre plus court et juste (C06-439, C06-440, C06-443), numéros d'urgence (C06-441), lecture des rapports (C06-442).
@@ -667,6 +669,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 155 et 156 (v0.3385) : import et export : salariés et fournisseurs de l'archive réimportables (C07-244, C07-245), vidéos dans l'archive (C07-246), fichiers abîmés refusés avec leur ligne (C07-247), relevés HACCP annulés (C07-248), e-mails d'un restaurant supprimé tous arrêtés (CA07-02).
 - [x] Audit 360°, chantier 07, Réglages, tours 157 à 160 (v0.3401) : deux personnes à la fois (C07-249, C07-250), exemples de montants au téléphone (C07-251), messages d'erreur (C07-252 à C07-255).
 - [x] Audit 360° chantier 07, tours 161-162 (v0.3418) : textes et noms des réglages, langue des actualités sans effet, enregistrements au même instant (C07-256 à C07-261).
+- [x] Audit 360° chantier 07, tours 163-164 (v0.3437) : pages des réglages au téléphone, étapes de suppression, anciennes notifications reconnues (C07-262 à C07-267).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

@@ -10,7 +10,7 @@
  * « Explicite, pas supposée » : la sortie de la zone de danger est l'heure de la PREMIÈRE MESURE réellement prise sous la
  * T° cible. Aucune interpolation entre deux points : si personne n'a mesuré, ALTAIR ne devine pas l'heure.
  */
-import { D } from "@/lib/finance";
+import { D } from "@/lib/finance/decimal";
 
 export type CoolingMethodKind = "cellule" | "bain_glace" | "paliers" | "autre";
 export const COOLING_METHODS: readonly { code: CoolingMethodKind; label: string; hint: string }[] = [

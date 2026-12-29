@@ -8,6 +8,7 @@ import type { StatesAsked } from "./etats";
  */
 export type Notice = {
   /** Morceaux fixes du titre, « … » à la place d'un nom ou d'une date. */ titles: readonly string[];
+  /** Titres d'avant un changement de nom : les notifications déjà reçues les portent encore. */ anciens?: readonly string[];
   label: string;
   text: string;
   guide?: string;
@@ -1077,6 +1078,7 @@ const MANAGER: readonly Notice[] = [
   },
   {
     titles: ["Boîte Gmail d'envoi coupée"],
+    anciens: ["Boîte d'envoi Gmail coupée"],
     label: "Boîte Gmail d'envoi coupée",
     text: "Gmail refuse l'accès : vos commandes, plannings et réponses ne partent plus de votre adresse. Reliez la boîte à nouveau.",
     guide: "reparer-une-connexion",
@@ -1467,7 +1469,8 @@ export function noticeAsked(written: string, notices: readonly Notice[] = NOTICE
   if (/^ (?:comment|je veu[tx]?|ou) /.test(asked)) return null;
   const pasted = written.includes(":") || (RECEIVED.test(asked) && !NOT_RECEIVED.test(asked));
   // Le titre le plus long l'emporte : « Demande d'absence refusée » avant « Demande d'absence ».
-  const length = (x: Notice) => Math.max(0, ...x.titles.filter((t) => quotes(asked, t)).map((t) => t.length));
+  const length = (x: Notice) =>
+    Math.max(0, ...[...x.titles, ...(x.anciens ?? [])].filter((t) => quotes(asked, t)).map((t) => t.length));
   const n = notices.filter((x) => (pasted || !x.courant) && length(x) > 0).toSorted((a, b) => length(b) - length(a))[0];
   if (!n) return null;
   return {

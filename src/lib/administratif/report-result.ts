@@ -88,14 +88,17 @@ const NOTED = [
     `${NOT_SEEN}\\babsence (?:de |d'|du |des )(?:plans?|consignes?|signalisations?|extincteurs?|liaisons?|protections?|registre|eclairages?|blocs?|detecteurs?|ventilation|affichages?|mise a la terre|coupe.feu|differentiel)\\b`,
   ),
   /(?<!\b(?:recherche|detection|controle|mesure|test|verification|protection|signalisation|aucun|sans|pas|en cas|si)\b[^.;\n]{0,20})\bdefauts? (?:de |d')(?:isolement|isolation|terre|etancheite|fonctionnement|serrage|fixation|raccordement|continuite|protection)\b/,
-  // « Tarif HS : 45 € » : des heures supplémentaires, pas une panne ; « extincteur n° 2 HS » en est une (C06-442).
-  /(?<!\b(?:tarifs?|taux|heures?|majorations?) )\bhs\b(?! factur| ?:? ?\d+(?:[.,]\d+)? ?(?:€|eur))|\bhors (?:service|d'usage)\b|\bmanquante?s?\b|\binaccessibles?\b|\bnon accessibles?\b|\bperimee?s?\b/,
+  // « Tarif HS : 45 € » : des heures supplémentaires, pas une panne ; « extincteur n° 2 HS » en est une (C06-442, C06-448).
+  /(?<!\b(?:tarifs?|taux|heures?|majorations?|d'(?:oe|œ)uvre) )\bhs\b(?! factur| ?:? ?\d+(?:[.,]\d+)? ?(?:€|eur))|\bhors (?:service|d'usage)\b|\bmanquante?s?\b|\binaccessibles?\b|\bnon accessibles?\b|\bperimee?s?\b/,
 ];
+
+/** « HS : 1,5 h » seul en tête de ligne : des heures. « Hotte HS : 2 h d'intervention » est une panne (C06-459). */
+const HOURS_LINE = /^[ \t•*-]*hs ?[:=] ?\d+(?:[.,]\d+)? ?h(?:eures?)?\b/gim;
 
 /** « non_conforme », « reserves », ou `null` si rien de tel n'est écrit. */
 export function readResult(raw: string): Exclude<ResultCode, "conforme"> | null {
   // Le texte peut contenir des chiffres romains, des cases, des tirets longs : seuls les mots comptent.
-  let text = plain(raw).replace(/[–—]/g, "-");
+  let text = plain(raw.replace(HOURS_LINE, " ; ")).replace(/[–—]/g, "-");
   if (boxFailed(text)) return "non_conforme";
   for (const p of [...FORM, ...RULE, ...NOTHING]) text = text.replace(p, " ; ");
   if (FAILED.some((p) => p.test(text))) return "non_conforme";
