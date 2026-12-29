@@ -728,6 +728,13 @@ const LANGUES = /^(?:anglais|espagnol|italien|allemand|portugais|chinois|japonai
 const ASK_TRANSLATION =
   "Je ne traduis pas : donnez la phrase dans la langue voulue, par exemple « Écris : Your feedback matters! ».";
 
+/** « champ : valeur », le champ en 30 signes au plus. Coupe directe : une expression relisait les espaces en boucle. */
+function champEtValeur(text: string): [string, string, string] | null {
+  const deuxPoints = text.indexOf(":");
+  const champ = text.slice(0, Math.max(0, deuxPoints)).trim();
+  return champ && champ.length <= 30 ? [text, champ, text.slice(deuxPoints + 1).trimStart()] : null;
+}
+
 /** « téléphone : 01 23 … », « écris : … » : modifie la carte et rend la réponse, ou null si ce n'est pas une consigne de texte. */
 function trySetter(c: ReviewCard, text: string): string | null {
   const libre = SANS_POINTS.map((re) => text.trim().match(re)).find(Boolean);
@@ -735,7 +742,7 @@ function trySetter(c: ReviewCard, text: string): string | null {
   const colon =
     libre && !(/^(titre|nom|phrase)$/i.test(libre[1]!) && COLOR_WORDS.some(([w]) => norm(libre[2]!) === w))
       ? libre
-      : text.match(/^\s*([^:]{1,30}?)\s*:\s*([\s\S]*)$/);
+      : champEtValeur(text);
   if (!colon) return null;
   // « Ajoute les horaires : 12 h – 14 h 30 et 19 h – 22 h 30 » : le verbe et l'article ne changent rien au champ.
   const key = norm(colon[1]!).replace(

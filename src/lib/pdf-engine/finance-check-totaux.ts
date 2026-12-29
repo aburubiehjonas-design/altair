@@ -64,6 +64,26 @@ export function verifierSomme(lu: Lu, { htV, ttcV, labels }: Totaux) {
   }
 }
 
+/** Plusieurs taux sans leur base : chaque TVA donne la sienne (montant ÷ taux), et réunies elles font le total HT. */
+function verifierSansBase(lu: Lu, htV: D | null) {
+  const { findings, vat, extras } = lu;
+  if (!htV || vat.length < 2 || vat.some((v) => v.base || !v.rate.gt(0))) return;
+  const zero = toDecimal(0);
+  const bases = vat.reduce((s, v) => s.plus(v.amount.times(100).dividedBy(v.rate)), zero);
+  // Une TVA est arrondie au centime : sa base n'est connue qu'à quelques centimes près.
+  const slack = vat.reduce((s, v) => s.plus(toDecimal(1).dividedBy(v.rate)), toDecimal("0.02"));
+  const gap = htV.minus(bases);
+  // Consigne, frais ou article sans TVA : le total HT dépasse alors les bases, sans erreur.
+  if (gap.abs().lte(slack) || (gap.gt(0) && extras.length)) return;
+  findings.push({
+    kind: "tva",
+    status: "a_verifier",
+    line: vat[0]!.line,
+    source: vat[0]!.source,
+    message: `Ces TVA correspondent à ${fr(bases)} HT, total HT lu ${fr(htV)} : un taux ou un montant est à vérifier`,
+  });
+}
+
 /** TVA = base × taux pour chaque taux lu ; rend la TVA totale. */
 export function verifierTva(lu: Lu, { htV, ttcV }: Totaux): D | null {
   const { findings, vat, vatAlone } = lu;
@@ -102,6 +122,7 @@ export function verifierTva(lu: Lu, { htV, ttcV }: Totaux): D | null {
           },
     );
   }
+  verifierSansBase(lu, htV);
   const vatRead =
     lu.tvaTotal ?? (vat.length || !vatAlone.length ? null : vatAlone.reduce((s, v) => s.plus(v), toDecimal(0)));
   const vatAdded = vat.reduce((s, v) => s.plus(v.amount), toDecimal(0));
