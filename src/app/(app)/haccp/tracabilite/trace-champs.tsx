@@ -5,7 +5,7 @@ import { useChanged } from "@/lib/react/use-changed";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { Gs1 } from "@/lib/stock/gs1";
 import { avisDatePassee, dateTapeePassee } from "@/lib/haccp/date-passee";
-import { todayParis } from "@/lib/web/scope";
+import { jourParis } from "@/lib/format/date-heure";
 import { traceItemByBarcodeAction } from "../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Input, Label } from "@/components/ui/primitives";
@@ -94,7 +94,7 @@ export function ProductField({
     else setScanMsg(null);
     const lus = lot && dlc ? "Lot et date lus" : lot ? "Lot lu" : dlc ? "Date lue" : null;
     // Dit devant le livreur, tant que le carton peut encore être refusé.
-    const passee = avisDatePassee(dlc, todayParis());
+    const passee = avisDatePassee(dlc, jourParis());
     if (lus) setScanMsg((m) => [passee, m, `${lus} sur l'étiquette du carton : à vérifier.`].filter(Boolean).join(" "));
   };
   return (
@@ -160,7 +160,7 @@ export function LotAndDate({ usage, reading }: { usage: string; reading: ReturnT
   const { lotRef, dlcRef, read, printedDlc } = reading;
   // Produit ouvert : la date imprimée compte aussi, un emballage périmé ne s'ouvre pas.
   const date = useValeurDate(dlcRef);
-  const passee = [date, usage === "reception" ? null : printedDlc].some((d) => dateTapeePassee(d, todayParis()));
+  const passee = [date, usage === "reception" ? null : printedDlc].some((d) => dateTapeePassee(d, jourParis()));
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
