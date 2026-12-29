@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { contactInputError, isPhoneComplete, isPostalCodePlausible } from "@/lib/contact";
+import {
+  contactInputError,
+  ficheContactErrors,
+  isPhoneComplete,
+  isPostalCodePlausible,
+  postalCodeError,
+} from "@/lib/contact";
 
 describe("coordonnées tapées par le salarié", () => {
   it("numéros français et étrangers acceptés, numéros incomplets refusés", () => {
@@ -22,5 +28,28 @@ describe("coordonnées tapées par le salarié", () => {
     expect(contactInputError({ emergencyPhone: "06 11 22 33 44" }, { phone: own })).toContain("propre numéro");
     expect(contactInputError({ phone: own, emergencyPhone: "0611223355" })).toBeNull();
     expect(contactInputError({ phone: own, emergencyPhone: own }, { phone: own, emergencyPhone: own })).toBeNull();
+  });
+  it("code postal : quatre chiffres seuls refusés, codes étrangers avec leur pays acceptés (C02-302)", () => {
+    for (const ok of ["75011", "97110", "B-1050", "CH-1200", "L-1009", "SW1A 1AA"])
+      expect(postalCodeError(ok), ok).toBeNull();
+    expect(postalCodeError("7501")).toContain("5 chiffres");
+    for (const no of ["abc", "7", "75011 Paris centre"]) expect(postalCodeError(no), no).toContain("vérifiez-le");
+    expect(contactInputError({ postalCode: "7501" })).toContain("5 chiffres");
+    expect(contactInputError({ postalCode: "1050" }, { postalCode: "1050" })).toBeNull();
+  });
+  it("fiche tenue par le responsable : une erreur par case, l'ancienne valeur et deux numéros passent (C02-302)", () => {
+    const fields = (...a: Parameters<typeof ficheContactErrors>) => ficheContactErrors(...a).map((x) => x.field);
+    expect(fields({ phone: "0612", postalCode: "7501", emergencyPhone: "12" })).toEqual([
+      "phone",
+      "postalCode",
+      "emergencyPhone",
+    ]);
+    const old = { phone: "poste 12", postalCode: "7501", emergencyPhone: "voisin" };
+    expect(fields(old, old)).toEqual([]);
+    expect(fields({ phone: "01 23 45 67 89 / 06 12 34 56 78", emergencyPhone: "Marie 06 12 34 56 78" })).toEqual([]);
+    expect(fields({ phone: "+33 (0)1 23 45 67 89", postalCode: "75011", emergencyPhone: "+32 470 12 34 56" })).toEqual(
+      [],
+    );
+    expect(fields({ phone: null, postalCode: null })).toEqual([]);
   });
 });

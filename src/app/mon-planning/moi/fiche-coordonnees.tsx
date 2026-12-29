@@ -64,7 +64,7 @@ export function MesCoordonnees({ e }: { e: Profil["employee"] }) {
                 name="postalCode"
                 defaultValue={e.postalCode ?? ""}
                 autoComplete="postal-code"
-                inputMode="numeric"
+                autoCapitalize="characters"
               />
             </div>
             <div>
