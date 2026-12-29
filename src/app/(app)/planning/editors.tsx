@@ -358,7 +358,6 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
       </form>
       {ps.message && lu !== ps && (
         <div
-          role="status"
           data-publish-result
           className={cn(
             // Au-dessus de la barre d'onglets du téléphone, qui cachait la réponse.
@@ -366,7 +365,9 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
             ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger",
           )}
         >
-          <p className="min-w-0 py-1.5">{ps.message}</p>
+          <p role="status" className="min-w-0 py-1.5">
+            {ps.message}
+          </p>
           <button
             type="button"
             onClick={() => setLu(ps)}
