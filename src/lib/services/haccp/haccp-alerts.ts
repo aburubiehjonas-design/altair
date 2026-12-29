@@ -24,13 +24,13 @@ import { searchImportedLot } from "@/lib/services/haccp/haccp-import";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { HaccpError } from "@/lib/haccp/errors";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { jourParis, isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { aLieu } from "@/lib/format/lieu";
 import { lotsEnStock } from "@/lib/haccp/lots-en-stock";
 
 const DAY = 86_400_000;
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const optText = (max: number) =>
   z

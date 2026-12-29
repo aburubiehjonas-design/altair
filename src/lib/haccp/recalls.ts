@@ -5,6 +5,7 @@
  * Source : API Explore v2.1 de data.economie.gouv.fr, jeu « rappelconso-v2-gtin-espaces » (vérifiée le 01/12/2026,
  * INTEGRATION_REGISTRY.md). Champ identification_produits : « GTIN$lot$type de date$date$ » par produit.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { sansAccent } from "@/lib/format/sans-accent";
 import { lotsIn, sameLotKey } from "@/lib/haccp/lot-number";
 
@@ -191,6 +192,56 @@ export type RecallMatch = {
   products: RecallProduct[];
 };
 
+/** Ce qu'on compare d'un produit, préparé une fois : il est relu pour chaque fiche des 90 derniers jours (C10-168). */
+type ProduitPrepare = { gtin: string | null; lots: string[]; marque: Set<string>; nom: Set<string> };
+const prepares = new WeakMap<RecallProduct, ProduitPrepare>();
+function preparer(p: RecallProduct): ProduitPrepare {
+  let x = prepares.get(p);
+  if (!x) {
+    const etiquette = p.kind === "etiquette";
+    x = {
+      gtin: normalizeGtin(p.barcode),
+      lots: lotsIn(p.lot).map(sameLotKey),
+      marque: etiquette ? keywords(p.brand) : new Set(),
+      nom: etiquette && p.brand ? keywords(p.name) : new Set(),
+    };
+    prepares.set(p, x);
+  }
+  return x;
+}
+
+type FicheComparee = Pick<ParsedRecall, "gtins" | "lots" | "brand" | "label" | "references">;
+
+/**
+ * Croise beaucoup de fiches avec les mêmes produits : ceux-ci sont rangés par code-barres, par lot et par mot de la marque, et
+ * chaque fiche n'est comparée qu'aux produits qui partagent au moins l'un des trois. Sans cela, deux mille fiches relisaient
+ * chacune toutes les étiquettes de tous les restaurants, trente secondes à chaque passe (C10-168). Même réponse que
+ * `matchRecall` sur tous les produits, qui restent dans leur ordre.
+ */
+export function croisementDe(products: readonly RecallProduct[]): (recall: FicheComparee) => RecallMatch | null {
+  const parCode = new Map<string, number[]>(),
+    parLot = new Map<string, number[]>(),
+    parMarque = new Map<string, number[]>();
+  products.forEach((p, i) => {
+    const x = preparer(p);
+    if (x.gtin) pushTo(parCode, memeProduit(x.gtin), i);
+    for (const l of x.lots) pushTo(parLot, l, i);
+    for (const w of x.marque) pushTo(parMarque, w, i);
+  });
+  return (recall) => {
+    const rangs = new Set<number>();
+    const ajouter = (l: number[] | undefined) => l?.forEach((i) => rangs.add(i));
+    for (const g of recall.gtins) ajouter(parCode.get(memeProduit(g)));
+    for (const l of recall.lots) ajouter(parLot.get(sameLotKey(l)));
+    if (parMarque.size) for (const w of keywords(recall.brand)) ajouter(parMarque.get(w));
+    if (!rangs.size) return null;
+    return matchRecall(
+      recall,
+      [...rangs].sort((a, b) => a - b).map((i) => products[i]!),
+    );
+  };
+}
+
 /**
  * Croise une fiche avec les produits d'un établissement :
  * - même code-barres : « certain » si le lot correspond aussi ou si la fiche n'en cite pas, sinon « probable » ;
@@ -198,10 +249,7 @@ export type RecallMatch = {
  * - même marque et au moins un mot du libellé sur une étiquette reçue : « à vérifier ».
  * Rien du tout : null (aucune alerte).
  */
-export function matchRecall(
-  recall: Pick<ParsedRecall, "gtins" | "lots" | "brand" | "label" | "references">,
-  products: RecallProduct[],
-): RecallMatch | null {
+export function matchRecall(recall: FicheComparee, products: readonly RecallProduct[]): RecallMatch | null {
   const gtins = new Set(recall.gtins),
     memes = new Set(recall.gtins.map(memeProduit)),
     lots = new Set(recall.lots.map(sameLotKey));
@@ -210,8 +258,9 @@ export function matchRecall(
   for (const b of brandKw) labelKw.delete(b);
   const hits: { p: RecallProduct; s: RecallMatch["strength"]; why: string }[] = [];
   for (const p of products) {
-    const g = normalizeGtin(p.barcode);
-    const lotHit = lotsIn(p.lot).some((l) => lots.has(sameLotKey(l)));
+    const x = preparer(p),
+      g = x.gtin;
+    const lotHit = x.lots.some((l) => lots.has(l));
     if (g && memes.has(memeProduit(g))) {
       const code = gtins.has(g) ? "code-barres" : "code-barres du carton ou de l'unité";
       hits.push({
@@ -228,10 +277,8 @@ export function matchRecall(
       continue;
     }
     if (p.kind === "etiquette" && brandKw.size && labelKw.size) {
-      const pb = keywords(p.brand);
-      const sameBrand = [...brandKw].some((w) => pb.has(w));
-      const nameKw = keywords(p.name);
-      const common = [...labelKw].filter((w) => nameKw.has(w));
+      const sameBrand = [...brandKw].some((w) => x.marque.has(w));
+      const common = [...labelKw].filter((w) => x.nom.has(w));
       if (sameBrand && common.length)
         hits.push({ p, s: "a_verifier", why: `même marque et « ${common.slice(0, 3).join(", ")} » dans le nom` });
     }
@@ -257,7 +304,7 @@ export function recalledLotsSince(
   closedAt: Date,
 ): RecallProduct[] {
   const lots = new Set(recall.lots.map(sameLotKey));
-  return products.filter((p) => !!p.at && p.at > closedAt && lotsIn(p.lot).some((l) => lots.has(sameLotKey(l))));
+  return products.filter((p) => !!p.at && p.at > closedAt && preparer(p).lots.some((l) => lots.has(l)));
 }
 
 /**
@@ -270,11 +317,14 @@ export function recalledLotsNotCited(
   details: readonly string[],
 ): RecallProduct[] {
   const lots = new Set(recall.lots.map(sameLotKey));
-  const keys = (p: RecallProduct) => lotsIn(p.lot).map(sameLotKey);
+  // Seuls les produits d'un lot rappelé comptent : chercher tous les autres dans le texte des écarts ne changeait rien.
+  const keys = (p: RecallProduct) => preparer(p).lots;
+  const concerned = products.filter((p) => keys(p).some((k) => lots.has(k)));
+  if (!concerned.length) return [];
   const cited = (lot: string) =>
     details.some((d) => d.split(`lot ${lot}`).some((rest, i) => i > 0 && !/^[\p{L}\p{N}]/u.test(rest)));
-  const seen = new Set(products.filter((p) => p.lot && cited(p.lot)).flatMap(keys));
-  return products.filter((p) => keys(p).some((k) => lots.has(k) && !seen.has(k)));
+  const seen = new Set(concerned.filter((p) => p.lot && cited(p.lot)).flatMap(keys));
+  return concerned.filter((p) => keys(p).some((k) => lots.has(k) && !seen.has(k)));
 }
 
 /** Du plus sûr au moins sûr. */

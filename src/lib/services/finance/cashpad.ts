@@ -6,6 +6,7 @@
  * Finance. Rien n'est jamais écrit chez Cashpad, et l'accès n'est jamais simulé : tant qu'un vrai appel n'a pas répondu,
  * l'écran dit « en attente ».
  */
+import { jourParis } from "@/lib/format/date-heure";
 import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
@@ -94,7 +95,7 @@ export interface CashpadConfig {
 
 type Connection = typeof schema.integrationConnections.$inferSelect;
 const IC = schema.integrationConnections;
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 const cfgOf = (c: Connection | null) => (c?.publicConfig ?? {}) as Partial<CashpadConfig>;
 const accessOf = (c: Connection): CashpadAccess => {
   const cfg = cfgOf(c);
