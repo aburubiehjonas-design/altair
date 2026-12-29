@@ -532,7 +532,7 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
   const vecue = absent(r.revenueHt) ? periodeVecue(d, p) : null;
   if (vecue) {
     const [tete, ...suite] = await compteRendu({ ...d, periode: vecue.periode });
-    return [{ ...tete!, texte: `${vecue.phrase} ${tete!.texte}` }, ...suite];
+    return [{ ...tete!, repond: vecue.repond, texte: `${vecue.phrase} ${tete!.texte}` }, ...suite];
   }
   // Le seuil choisi par la personne passe avant le repère du métier, comme dans les autres réponses (C19-111).
   const perso = d.ids.length === 1 ? seuils.get(d.ids[0]!) : undefined;
