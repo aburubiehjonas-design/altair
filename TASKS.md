@@ -12,6 +12,7 @@
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
+- [x] v0.3336.0 (audit 360°, chantier 20, tours 117 et 118) : AltairPDF, « Réparer » retrouve les pages d'un PDF reçu incomplet et nomme celles où du contenu manque ; « Vérifier une facture » lit tous les tableaux de TVA (CA20-263 à CA20-266)
 - [x] v0.3257 : aide, questions courtes et imprévus de la salle (tours 179 à 181, CA17-11 à CA17-13).
 - [x] v0.3264.0 : audit 360° chantier 11, tours 152 à 154 : actions puis leur contraire et v0.3241 comparée (rien), bouton touché pendant le chargement rejoué (C11-194).
 - [x] v0.3229.0 : Marketing, tours 144 à 146 de l'audit 360° : les gestes qu'on défait, copie annulée puis recopiée, « Remettre » sur les actualités Google (C04-401 à C04-404)
@@ -101,6 +102,7 @@
 - [x] Audit 360°, chantier 06 Sécurité, tours 132 à 134 (v0.3106.0) : passage de dépanneur manqué dit comme tel, réponses d'IA.LTAIR sur la santé au travail et l'évacuation.
 - [x] v0.3300.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 181 à 183. Accident d'un salarié muté ensuite (C06-380), numéro de dépanneur changé dans l'annuaire (C06-381), panne suivie par une personne sans accès (C06-382).
 - [x] v0.3326.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 193 à 195. Restaurant déménagé : document unique à relire (C06-392), contrôles à refaire (C06-393), adresse dans les registres (C06-394). Équipement remis en service : ancien rendez-vous oublié (C06-395).
+- [x] v0.3334.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 196 à 198. Fermetures : rendez-vous un jour fermé signalé (C06-396), dépanneur attendu pendant les congés rappelé avant (C06-397), travaux finis à noter au registre (C06-398).
 - [x] v0.3319.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 190 à 192. Recherche générale : registre de sécurité (C06-389), document unique (C06-390), sociétés de dépannage (C06-391).
 - [x] v0.3311.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 187 à 189. Accident d'une personne déjà partie (C06-386), société renommée dans l'annuaire (C06-387, C06-388).
 - [x] v0.3306.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 184 à 186. Accident d'une personne en renfort (C06-383), accident noté après la publication du DUERP (C06-384), facture d'une machine retirée (C06-385).
@@ -1102,6 +1104,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
+- [x] Chantier appli Planning, tours 165 à 167 (v0.3335) : plusieurs contrats ou restaurants, heures complémentaires et supplémentaires dans « Mes heures ».
 - [x] Chantier appli Planning, tours 162 à 164 (v0.3321) : demande refusée puis accordée, absence saisie après coup annoncée, soldes et heures vérifiés.
 - [x] Chantier appli Planning, tours 159 à 161 (v0.3310) : heures de nuit, fériés travaillés et semaines de paie dans « Mes heures ».
 - [x] Chantier appli Planning, tours 156 à 158 (v0.22400) : changement de poste ou de durée en cours de mois, le planning déjà publié reste visible et les rappels suivent.

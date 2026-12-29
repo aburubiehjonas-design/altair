@@ -1,4 +1,5 @@
 "use server";
+import { closedVisitNote } from "@/lib/services/administratif/administratif-fermetures";
 import { deNom } from "@/lib/format/lieu";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -115,7 +116,7 @@ export async function addIssueNoteAction(_p: FormState, f: FormData): Promise<Fo
     return off
       ? "Passage annulé, toute l'équipe le voit."
       : visitOn
-        ? `Passage noté pour le ${dayWords(visitOn)}, toute l'équipe le voit.`
+        ? `Passage noté pour le ${dayWords(visitOn)}, toute l'équipe le voit.${await closedVisitNote(ctx, "maintenance_issue", str(f, "id"), visitOn)}`
         : "Nouvelle notée, toute l'équipe la voit.";
   });
 }
