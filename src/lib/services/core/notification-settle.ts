@@ -549,6 +549,22 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'out'
         and x.status <> 'annule' and x.created_at >= ${N}.created_at)`,
   },
+  {
+    // Retard annoncé (tour 219) : le salarié est arrivé, ou le service est loin.
+    kinds: ["retard_annonce"],
+    open: sql`select 1 where ${N}.created_at > now() - interval '12 hours' and not exists (
+      select 1 from ${schema.clockEvents} x where x.organization_id = ${N}.organization_id
+        and x.employee_id::text = substring(${HREF} from '[?&]s=([0-9a-f-]{36})') and x.kind = 'in'
+        and x.status <> 'annule' and x.created_at >= ${N}.created_at)`,
+  },
+  {
+    // Pause reprise, départ pointé, ou service fini depuis (tour 220).
+    kinds: ["pause_longue"],
+    open: sql`select 1 where ${N}.created_at > now() - interval '12 hours' and not exists (
+      select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
+      where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id
+        and x.status <> 'annule' and x.created_at >= ${N}.created_at)`,
+  },
   // Heure dite par le salarié (tours 125 et 135) : pointage ajouté ce jour-là, ou plus rien à compléter.
   { kinds: ["depart_indique", "mineur_tard"], open: toldStillMissing("in", "out") },
   { kinds: ["reprise_indiquee"], open: toldStillMissing("break_start", "break_end") },

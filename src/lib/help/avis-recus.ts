@@ -36,6 +36,12 @@ export const MY_NOTICES: readonly Notice[] = [
     from: `${S}team/rappel-service.ts`,
   },
   {
+    titles: ["Votre pause dure depuis"],
+    label: "Votre pause dure depuis…",
+    text: "Votre pause dure plus longtemps que prévu. Vous avez repris ? Pointez la fin de pause, sinon tout le reste de votre service compte en pause. Encore en pause ? Il n'y a rien à faire.",
+    from: `${S}team/pause-oubliee.ts`,
+  },
+  {
     titles: ["Votre départ du … n'est pas pointé", "Départ du … non pointé"],
     label: "Départ non pointé",
     text: "Vous avez pointé votre arrivée, mais pas votre départ. Dites l'heure dans Mes heures : votre responsable corrigera.",
@@ -365,6 +371,13 @@ const MANAGER: readonly Notice[] = [
     text: "Avant 18 ans, le travail s'arrête à 22 h (20 h avant 16 ans). Dites-lui d'arrêter et de pointer son départ. S'il est déjà parti, ajoutez l'heure de son départ.",
     guide: "corriger-un-pointage",
     from: `${S}team/mineur-tard.ts`,
+  },
+  {
+    titles: ["arrivera en retard"],
+    label: "Un salarié annonce son retard",
+    text: "Il vous donne lui-même son heure d'arrivée. Son planning ne change pas : ses heures partent de son pointage. L'oubli de pointage n'est signalé qu'un quart d'heure après l'heure annoncée.",
+    from: `${S}team/annonce-retard.ts`,
+    courant: true,
   },
   {
     titles: ["indique … son départ", "indique … sa reprise après la pause"],

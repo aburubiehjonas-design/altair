@@ -4222,6 +4222,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "compté",
       "comptées",
       "déduite",
+      "pause dure depuis",
     ],
     text: "La loi donne au moins 20 minutes de pause dès 6 heures de travail, et 30 minutes après 4 h 30 si vous êtes mineur. L'heure se décide avec votre responsable.",
   },

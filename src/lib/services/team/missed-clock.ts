@@ -12,9 +12,10 @@ import { organisationOuverte } from "@/lib/services/core/access";
 import { aLieu } from "@/lib/format/lieu";
 import { and, asc, eq, gte, inArray, isNull, ne, not } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { toldArrivals } from "@/lib/services/team/annonce-retard";
 import { awayAtStart, expectedShift, publishedToEmployee } from "@/lib/services/team/expected-shifts";
 import { opensEarly, parisDate, parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
-import { kioskStatus, missedClockDue } from "@/lib/team/emargement";
+import { kioskStatus, MISSED_CLOCK_AFTER_MINUTES, missedClockDue } from "@/lib/team/emargement";
 import { mondayOf } from "@/lib/team/planning";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
@@ -22,6 +23,8 @@ import { membersWith } from "@/lib/services/core/notification-commun";
 const S = schema.shifts,
   CE = schema.clockEvents,
   W = schema.planningWeeks;
+/** Un retard annoncé repousse le rappel : le service est regardé plus longtemps après son début. */
+const TOLD_WINDOW_MINUTES = 300;
 const hm = (t: string) => t.slice(0, 5).replace(":", " h ");
 
 export async function runMissedClockAlerts(
@@ -66,7 +69,18 @@ async function alertsOf(day: string, now: Date, dbx: DB): Promise<{ sent: number
         not(awayAtStart()),
       ),
     );
-  const due = shifts.filter((s) => s.employeeId && missedClockDue(s.start, nowHHMM, morning));
+  // Retard annoncé (tour 219) : le responsable le sait déjà. L'oubli n'est signalé qu'un quart d'heure après l'heure dite.
+  const started = shifts.filter((s) => s.employeeId && missedClockDue(s.start, nowHHMM, morning, TOLD_WINDOW_MINUTES));
+  const told = await toldArrivals(
+    started.map((s) => ({ ...s, startTime: s.start })),
+    dbx,
+  );
+  const due = started.filter((s) => {
+    const at = told.get(s.id);
+    return at
+      ? now.getTime() >= at.getTime() + MISSED_CLOCK_AFTER_MINUTES * 60_000
+      : missedClockDue(s.start, nowHHMM, morning);
+  });
   if (!due.length) return { sent: 0, establishments: 0 };
   const ests = [...new Set(due.map((s) => s.est))];
   // Établissements qui se servent de la pointeuse.
