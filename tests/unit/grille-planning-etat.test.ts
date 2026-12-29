@@ -53,6 +53,22 @@ describe("état vif de la grille du planning", () => {
     expect(s.get()).toMatchObject({ bar: true, selecting: true });
   });
 
+  it("grande équipe : les shifts entrent en sélection par paquets, une image chacun, le haut d'abord", () => {
+    const next: (() => void)[] = [];
+    const s = createGridStore<never>((f) => void next.push(f));
+    const vus: number[] = [];
+    const stops = Array.from({ length: 1000 }, (_, i) => s.subscribe(() => vus.push(i)));
+    s.select(true);
+    vus.length = 0;
+    next.shift()!();
+    expect(vus).toEqual(Array.from({ length: 400 }, (_, i) => i));
+    expect(s.get().selecting).toBe(true); // un shift pas encore prévenu lit déjà le bon état
+    stops[500]!(); // parti entre-temps : plus prévenu
+    while (next.length) next.shift()!();
+    expect(vus).toHaveLength(999);
+    expect(new Set(vus).size).toBe(999);
+  });
+
   it("autre restaurant affiché : plus rien de coché, de copié ni d'ouvert (C12-250)", () => {
     const s = createGridStore<{ date: string }>((f) => f());
     s.select(true);

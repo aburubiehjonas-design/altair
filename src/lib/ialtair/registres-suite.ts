@@ -112,6 +112,11 @@ function suiteDeLaRegle(texte: string, avant: string): string | null {
     avant,
   );
   if (sens && lue) return `${lue[1]}${/^[bf]/.test(sens) ? "basse" : "haute"}${lue[2]}`;
+  // « Et la plus haute ? » après « quelle température ce matin ? » (C01-530).
+  const jour = /^(?:quelles? |les |la )temperatures? (ce matin|hier|aujourd hui|cette semaine|ce mois ci)$/.exec(
+    avant,
+  )?.[1];
+  if (sens && jour) return `la temperature la plus ${/^[bf]/.test(sens) ? "basse" : "haute"} ${jour}`;
   // « Ça fait 3 heures », « je jette quoi ? » après « le frigo est à 8 degrés » donnait la masse salariale ou les pertes.
   if (
     /(?<= |^)(?:frigos?|chambres? froides?|congelateurs?|congelo|vitrines?)(?= ).*(?<= )(?:degres?|trop chaude?s?|\d+)(?= |$)/.test(
@@ -119,7 +124,8 @@ function suiteDeLaRegle(texte: string, avant: string): string | null {
     )
   ) {
     if (JETER.test(texte)) return "je jette quoi du frigo";
-    if (QUE_FAIRE.test(texte)) return CONSIGNE.releves!;
+    // La question d'avant nomme l'appareil et son degré : sa réponse vaut mieux que la consigne générale du frigo.
+    if (QUE_FAIRE.test(texte)) return avant;
   }
   // La réponse d'avant porte déjà le détail demandé : elle est redite, plutôt qu'un « je n'ai pas compris » (C01-521).
   if (REDITES.some(([sujet, suite]) => sujet.test(avant) && suite.test(texte))) return avant;
@@ -210,7 +216,11 @@ function detailDuRegistre(
     /^(?:et )?(?:(?:par|chez|de) )?(?:quels? fournisseurs?|qui)$/.test(texte)
   )
     return "quelles livraisons ont ete refusees";
-  if (registre === "thermometres" && /^(?:et )?(?:tous|toutes)$/.test(texte)) return avant;
+  if (
+    registre === "thermometres" &&
+    /^(?:et )?(?:tous|toutes|(?:elles?|ils?) (?:marche(?:nt)?|sont (?:bonne?s?|justes?|fiables?)))$/.test(texte)
+  )
+    return avant;
   if (
     registre === "entames" &&
     /^(?:et )?(?:lesquels?|quoi|qu est ce que?) (?:je|on|il faut) (?:dois |doit )?(?:jet\w+|utilis\w+)$/.test(texte)
@@ -227,6 +237,17 @@ function detailDuRegistre(
     if (/^(?:et )?(?:pour |de |c est )?quels? produits?$/.test(texte)) return avant;
     if (/^(?:je peux |on peut |comment )(?:les? |la )?reimprimer$/.test(texte)) return GESTE.etiquettes!;
   }
+  // « Qui les a fermés ? », « et demain ? », « c'était quoi le problème ? » (C01-532).
+  if (
+    (registre === "ecarts" || registre === "clos") &&
+    /^(?:et )?qui (?:les |l )?a (?:fermee?s?|clos|cloturee?s?|traitee?s?|corrigee?s?)$/.test(texte)
+  )
+    return "les ecarts clos";
+  if (registre === "nettoyage" && /^(?:et )?(?:pour )?(?:demain|apres demain)$/.test(texte)) return avant;
+  if (registre === "entames" && /^(?:et )?(?:pour )?apres demain$/.test(texte))
+    return "quels produits periment cette semaine";
+  if (registre === "analyses" && /^(?:et )?(?:c est |c etait )?quoi le (?:probleme|souci)$/.test(texte))
+    return "que faire apres un resultat non conforme";
   const hote = /^nettoyes?$|^nettoyage$/.test(registre)
     ? /^et (?:(?:pour|de|du) )?(?:le |la |l |les )(?!mains?$)([a-z]{3,}(?: [a-z]+)?)$/.exec(texte)?.[1]
     : null;

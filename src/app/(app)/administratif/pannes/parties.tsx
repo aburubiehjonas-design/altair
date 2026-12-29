@@ -4,13 +4,14 @@ import type { equipmentRegister, retiredEquipment } from "@/lib/services/complia
 import type { listInterventions, listIssues } from "@/lib/services/compliance/maintenance-lecture";
 import type { pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
 import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
-import { interventionKindLabel, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
+import { interventionKindLabel, issueSeverityLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { AddFold } from "@/components/ui/add-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { Badge, Card, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { issueLine } from "@/lib/maintenance/rules";
 import type { missingCommon } from "@/lib/maintenance/starter";
 import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
@@ -32,10 +33,7 @@ export function IssueRow({ i, taken, news }: { i: Issue; taken?: string; news?: 
           <span className="block break-words font-medium">
             {i.equipmentName} <span className="font-normal text-muted">· {i.title}</span>
           </span>
-          <span className="block text-xs text-muted">
-            {i.retired && i.status !== "resolu" ? "Équipement retiré" : issueStatusLabel(i.status)}
-            {taken && ` par ${taken}`} · {taken && "signalée "}le {fmtDateTime(i.reportedAt)}
-          </span>
+          <span className="block text-xs text-muted">{issueLine(i, fmtDateTime, taken)}</span>
           {news && (
             <span className="mt-0.5 block break-words text-xs font-medium" data-issue-news>
               {news}

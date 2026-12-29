@@ -21,7 +21,7 @@ const NOMS: Record<keyof ReturnType<typeof comptesARelier>, string> = {
   meta: "Facebook et Instagram",
   xhs: "Xiaohongshu",
   club: "Club des groupes",
-  gmail: "Boîte d'envoi",
+  gmail: "Boîte Gmail d'envoi",
   cashpad: "Cashpad",
   pennylane: "Pennylane",
 };

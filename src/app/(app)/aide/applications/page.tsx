@@ -90,7 +90,7 @@ function StoreButtons({ app, phone }: { app: StoreAppDef; phone: StoreId | null 
             target="_blank"
             rel="noopener"
             data-store-app={`${s.id}:${app.code}`}
-            className="inline-flex h-11 items-center gap-2 rounded-btn bg-fg px-3.5 text-white shadow-xs hover:brightness-125"
+            className="inline-flex h-12 items-center gap-2 rounded-btn bg-fg px-3.5 text-white shadow-xs hover:brightness-125"
           >
             <span className="text-left leading-none">
               <span className="block text-xs font-medium opacity-75">{s.devices}</span>
@@ -246,7 +246,7 @@ export default async function AppsPage() {
                     <>Votre responsable ouvre votre accès et vous donne votre mot de passe.</>
                   )}
                 </li>
-                <li>Dans l&apos;appli, l&apos;e-mail et le mot de passe. C&apos;est tout.</li>
+                <li>Dans l&apos;appli, tapez l&apos;e-mail et le mot de passe, puis touchez « Se connecter ».</li>
                 <li className="text-muted">
                   Mot de passe oublié : le responsable en choisit un nouveau sur la fiche (« Changer le mot de passe »).
                 </li>
@@ -296,7 +296,8 @@ export default async function AppsPage() {
             <ul className="grid gap-2 text-sm sm:grid-cols-2">
               <li>
                 <span className="font-medium">La garder sur ALTAIR :</span> iPad, Réglages › Accessibilité › « Accès
-                guidé ». Android, Réglages › Sécurité › « Épinglage d&apos;application ».
+                guidé », puis trois appuis sur le bouton du côté (ou le bouton rond). Android, Réglages › Sécurité › «
+                Épinglage d&apos;application ».
               </li>
               <li>
                 <span className="font-medium">Toujours allumée :</span> sur secteur, mise en veille automatique coupée.

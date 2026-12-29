@@ -22,7 +22,7 @@ import {
 import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
-import { codePostalSerre, ficheContactErrors } from "@/lib/contact";
+import { codePostalSerre, contractYearErrors, ficheContactErrors } from "@/lib/contact";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class TeamError extends DomainError {}
@@ -266,12 +266,16 @@ export const employeeSchema = z.object({
     ),
 });
 export type EmployeeInput = z.input<typeof employeeSchema>;
-/** Refuse un téléphone ou un code postal mal tapé, case par case (C02-302). `before` : la fiche enregistrée. */
-export function checkFicheContact(...args: Parameters<typeof ficheContactErrors>) {
-  const wrong = ficheContactErrors(...args);
+const refuse = (wrong: { field: string; message: string }[]) => {
   if (wrong.length)
     throw new z.ZodError(wrong.map((w) => ({ code: "custom", path: [w.field], message: w.message, input: undefined })));
-}
+};
+/** Refuse une date de naissance, un téléphone ou un code postal mal tapé, case par case (C02-302). `before` : la fiche enregistrée. */
+export const checkFicheContact = (...args: Parameters<typeof ficheContactErrors>) =>
+  refuse(ficheContactErrors(...args));
+/** Refuse une année impossible tapée dans un contrat ou une fin de contrat (C02-304). */
+export const checkContractYear = (v: Parameters<typeof contractYearErrors>[0]) =>
+  refuse(contractYearErrors(v, today()));
 
 export const contractSchema = z
   .object({

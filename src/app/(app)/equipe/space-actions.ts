@@ -16,11 +16,13 @@ import {
 import { SpaceError } from "@/lib/services/team/employee-commun";
 import { decideAbsenceRequest } from "@/lib/services/team/employee-demandes";
 import { deleteEmployeeFile, uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
+import { mailEmployeeFile } from "@/lib/services/team/papiers-depart";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { postedAbsencesText } from "@/lib/team/planning";
 import { describeParts } from "@/lib/team/access-parts";
 import { publicOrigin } from "@/lib/http/public-origin";
 import type { FormState } from "@/components/ui/action-form";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { asForm } from "@/lib/web/action-args";
 
 function fail(e: unknown): FormState {
@@ -160,9 +162,26 @@ export async function uploadFileAction(_p: FormState, f: FormData): Promise<Form
     r.notice === "prevenu"
       ? " Le salarié est prévenu dans son espace."
       : r.notice === "sans_acces"
-        ? " Cette personne n'a pas accès à son espace : remettez-lui le document vous-même."
+        ? " Cette personne n'a pas accès à son espace : touchez « Envoyer par e-mail » à côté du document, ou remettez-le vous-même."
         : "";
   return { status: "success", message: `Fichier déposé.${note}${told}` };
+}
+
+/** Document du dossier envoyé en pièce jointe à une personne sans accès à Mon planning (tour 190). */
+export async function mailFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    let to: string;
+    try {
+      ({ to } = await mailEmployeeFile(s.ctx, str(f, "fileId"), str(f, "to")));
+    } catch (e) {
+      return fail(e);
+    }
+    deliverAfterResponse(s.ctx.organizationId);
+    revalidatePath(`/equipe/${str(f, "employeeId")}`);
+    return { status: "success", message: `Document envoyé à ${to}.` };
+  });
 }
 
 export async function deleteFileAction(_p: FormState, f: FormData): Promise<FormState> {

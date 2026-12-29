@@ -23,7 +23,7 @@ import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notif
  */
 const TEXTE: Record<string, { title: string; body: string; href: string }> = {
   [MAIL_PROVIDER]: {
-    title: "Boîte d'envoi Gmail coupée",
+    title: "Boîte Gmail d'envoi coupée",
     body: "Gmail refuse l'accès : vos e-mails ne partent plus de cette boîte. Reliez-la à nouveau.",
     href: "/equipe/emails",
   },

@@ -22,7 +22,7 @@ const NAMES: Record<ExportKind, string> = { fec: "FEC", gl: "Grand livre" };
 const PL: Record<string, string> = {
   droit: "La clé d'accès Pennylane n'a pas le droit d'export : recréez-la en suivant la page Finance › Pennylane.",
   periode: "Période invalide : la date de fin doit suivre la date de début.",
-  relier: "Pennylane n'est pas relié pour cet établissement : reliez-le dans Finance › Pennylane.",
+  relier: "Pennylane n'est pas relié pour cet établissement : reliez-le dans Réglages › Connexions.",
   erreur: "Pennylane n'a pas répondu, réessayez.",
 };
 

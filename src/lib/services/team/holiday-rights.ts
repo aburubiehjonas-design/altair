@@ -185,21 +185,27 @@ async function nightsOf(
   absences: readonly Absence[],
   today: string,
   dbx: DB,
+  year = Number(today.slice(0, 4)),
 ): Promise<NightYear> {
-  const hours = await workedDays(ctx, [employeeId], today, { from: `${today.slice(0, 4)}-01-01` }, dbx);
+  const hours = await workedDays(ctx, [employeeId], today, { from: `${year}-01-01` }, dbx);
   return nightYear({
     days: [...(hours.get(employeeId) ?? [])].map(([date, h]) => ({ date, ...h })),
     contracts,
     absences,
     today,
+    year,
   });
 }
 
+/** Repos d'un travailleur de nuit sur une année civile. */
+type MyNight = { year: number; restMin: number; flat: boolean; takenHalves: number };
 export interface MyHolidayRights {
   /** Années avec un férié travaillé : l'année en cours, et la précédente tant qu'elle se récupère. */
   holidays: { year: number; worked: number; takenHalves: number; until: string }[];
   /** Repos gagné par un travailleur de nuit cette année ; null pour les autres. */
-  night: { restMin: number; flat: boolean; takenHalves: number } | null;
+  night: MyNight | null;
+  /** Le même compte pour l'année d'avant, jusqu'au 30 juin : au 1er janvier, le repos gagné s'effaçait de l'écran (tour 191). */
+  nightBefore: MyNight | null;
 }
 
 /**
@@ -236,10 +242,15 @@ export async function myHolidayRights(
           ),
         ),
   ]);
-  const [all, night] = await allFor(dbx, [
+  const year = Number(today.slice(0, 4));
+  const [all, night, before] = await allFor(dbx, [
     () => holidaysOf(ctx, contracts, absences, today, dbx),
     () => nightsOf(ctx, me.id, contracts, absences, today, dbx),
+    async () =>
+      today <= holidayCatchUpEnd(year - 1) ? nightsOf(ctx, me.id, contracts, absences, today, dbx, year - 1) : null,
   ]);
+  const mine = (n: NightYear | null): MyNight | null =>
+    n?.nightWorker ? { year: n.year, restMin: n.restMin, flat: n.flat, takenHalves: n.takenHalves } : null;
   const y = all.get(me.id);
   return {
     holidays: [y?.current, y?.previous].flatMap((h) =>
@@ -247,7 +258,8 @@ export async function myHolidayRights(
         ? [{ year: h.year, worked: h.worked, takenHalves: h.takenHalves, until: holidayCatchUpEnd(h.year) }]
         : [],
     ),
-    night: night.nightWorker ? { restMin: night.restMin, flat: night.flat, takenHalves: night.takenHalves } : null,
+    night: mine(night),
+    nightBefore: mine(before),
   };
 }
 

@@ -12,7 +12,7 @@ export function sansFicheTechnique(view: ModuleView, peutCreer: boolean, dansApp
   if (pathHidden("/menus", view))
     return "Les plats viennent des fiches techniques du module Achats, qui n'est pas activé pour votre restaurant.";
   return peutCreer
-    ? `Créez vos plats dans Menus${dansAppli ? ", sur le site altair.paris" : ""}, avec un prix de vente pour ceux de la carte.`
+    ? `Créez vos plats dans Achats › Fiches techniques${dansAppli ? ", sur le site altair.paris" : ""}, avec un prix de vente pour ceux de la carte.`
     : "Demandez à votre responsable de créer les fiches techniques.";
 }
 
