@@ -1,6 +1,6 @@
 # Feuille de route
 
-**29/12/2026 (v0.29500.0)** : Marketing, tours 175 à 177 : chaque fiche de détail ouverte dans tous ses états, anciens avis qui attendent une personne annoncés, publication annulée remise depuis sa page (C04-432 à C04-434).
+**29/12/2026 (v0.3472.0)** : Marketing, tours 175 à 177 : chaque fiche de détail ouverte dans tous ses états, anciens avis qui attendent une personne annoncés, publication annulée remise depuis sa page (C04-432 à C04-434).
 
 **29/12/2026 (v0.3458.0)** : Marketing, tours 172 à 174 : un envoi groupé de réponses aux avis Google s'arrête d'un geste sans toucher aux réponses écrites à la main, file d'attente dite sur la page des anciens avis, corrections comptées à part (C04-429 à C04-431).
 
