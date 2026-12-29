@@ -3,6 +3,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import {
   attainmentPct,
   chargesWithoutSales,
+  taxBelowLines,
   isLoanAccount,
   loansFromBalance,
   yearGoal,
@@ -211,6 +212,27 @@ describe("export de Mon argent (C19-015)", () => {
     const { rows, total } = closed.breakdown!;
     expect(chargesWithoutSales(rows, total.line, "month")).toMatch(/^1 mois sans vente/);
     expect(chargesWithoutSales(rows, line(null, null, null, "1", null), "day")).toBeNull();
+  });
+
+  it("impôt : une ligne en perte n'en porte pas, l'écart avec le total est dit (C19-496)", () => {
+    const row = (profit: string | null, tax: string | null) => ({
+      line: { profitBeforeTax: f(profit), tax: f(tax) } as ProfitLine,
+    });
+    const dit = (rows: ReturnType<typeof row>[], tax: string | null, unit: "day" | "week" | "month" | "hour" = "day") =>
+      taxBelowLines(rows, { tax: f(tax) }, unit)?.replace(/\s/g, " ") ?? null;
+    const gain = row("1000", "250");
+    expect(dit([gain, row("-400", "0")], "150")).toBe(
+      "1 jour en perte, sans impôt sur sa ligne. L'impôt du total se calcule sur la période entière : 100,00 € de moins que la somme des lignes.",
+    );
+    expect(dit([gain, row("-400", "0"), row("-10", "0")], "147.50", "week")).toMatch(
+      /^2 semaines en perte, sans impôt sur leurs lignes\. .* 102,50 € de moins/,
+    );
+    // Des charges sans vente réduisent aussi l'impôt du total.
+    expect(dit([gain, row(null, null)], "150")).toMatch(/^L'impôt du total/);
+    // Rien à dire : au centime près, impôt inconnu, détail par heure.
+    expect(dit([gain, gain], "499.98")).toBeNull();
+    expect(dit([gain], null)).toBeNull();
+    expect(dit([gain, row("-400", "0")], "150", "hour")).toBeNull();
   });
 
   it("jour vendu sans achats ni salaires connus : jamais dit « sans vente » (C11-146)", () => {
