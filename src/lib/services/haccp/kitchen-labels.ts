@@ -13,7 +13,7 @@ import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { fmtLabelTime, isCalendarDay } from "@/lib/format/date-heure";
+import { jourParis, fmtLabelTime, isCalendarDay } from "@/lib/format/date-heure";
 import { contient, contientMots } from "@/lib/db/contient";
 import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -45,7 +45,7 @@ import { personNames } from "@/lib/haccp/prenoms";
 import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 const optText = (max: number) =>
   z
     .string()
