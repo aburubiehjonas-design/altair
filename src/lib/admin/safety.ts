@@ -107,8 +107,10 @@ export const ACCIDENT_NOTE =
 /**
  * Formations à la sécurité suivies au registre. Seul le certificat de secouriste a une durée proposée : deux ans, relu le
  * 25/12/2026 sur inrs.fr (sauveteurs secouristes du travail). Pour les autres, le restaurant choisit sa date.
+ * La formation à l'arrivée est due à chaque personne embauchée (Code du travail, L4141-2, relu le 29/12/2026).
  */
 export const SAFETY_TRAININGS = [
+  { code: "accueil", label: "Formation à la sécurité à l'arrivée", months: null },
   { code: "sst", label: "Sauveteur secouriste du travail (SST)", months: 24 },
   { code: "incendie", label: "Sécurité incendie et évacuation", months: null },
   { code: "electrique", label: "Habilitation électrique", months: null },

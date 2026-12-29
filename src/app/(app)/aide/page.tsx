@@ -130,7 +130,7 @@ function trouver(demande: string, guides: HelpGuide[], from: string | null, cate
     buttonHere(searchHelp(demande, guides), from),
     guides,
   );
-  return { hits, asked, direct: !!hits.missing || !!hits.button || asked.length > 0 };
+  return { hits, asked, direct: !!hits.missing || !!hits.button || !!hits.states || asked.length > 0 };
 }
 
 /**
@@ -158,7 +158,7 @@ export default async function AidePage({
   const danger = helpEmergency(q);
   const other = hits && !direct ? await otherModuleGuide(s, demande, guides) : null;
   const away = hits && !direct ? await elsewhereGuide(s, demande, guides) : null;
-  const own = hits && !hits.button && !asked.length ? ownGuide(demande, await myOwnGuides(s)) : null;
+  const own = hits && !hits.button && !hits.states && !asked.length ? ownGuide(demande, await myOwnGuides(s)) : null;
   const locked = !hits || own || other || away || direct ? null : await lockedGuide(s, demande, guides);
   // La règle demandée, sauf quand l'aide a déjà sa réponse ou qu'une consigne d'urgence passe d'abord (tour 147).
   const heard = hits && !direct && !danger ? heardQuestion(demande) : null;

@@ -113,17 +113,7 @@ function compterJournee(
   parts: Part[],
   done: DoneDay[],
 ): number {
-  const {
-    establishmentId,
-    month,
-    monthLast,
-    today,
-    department,
-    legalSites,
-    halfAbsentShifts,
-    servicesDe,
-    pointagesDe,
-  } = m;
+  const { establishmentId, today, department, legalSites, halfAbsentShifts, servicesDe, pointagesDe } = m;
   const mine = servicesDe(establishmentId, p.id, day);
   const missed = mine.filter((s) => s.validatedAt && s.noShow).length;
   row.noShows += missed;
@@ -140,15 +130,8 @@ function compterJournee(
   // RH-16 : période ouverte (arrivée ou pause sans départ) sur une journée non validée.
   const okEv = ev.filter((x) => x.status === "ok");
   const lastKind = okEv[okEv.length - 1]?.kind;
-  if (
-    h.method !== "validated" &&
-    lastKind &&
-    lastKind !== "out" &&
-    day >= `${month}-01` &&
-    day <= monthLast &&
-    day < today
-  )
-    row.incompleteDays.push(day);
+  // Toutes les semaines de ce mois de paie : un oubli du 2 janvier, payé avec décembre, n'était signalé dans aucun mois (tour 174).
+  if (h.method !== "validated" && lastKind && lastKind !== "out" && day < today) row.incompleteDays.push(day);
   countDay(row, h.method, worked, day, today, () => mine.some((s) => halfAbsentShifts.has(s.id)));
   if (
     worked > 0 &&

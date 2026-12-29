@@ -5,6 +5,7 @@
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
+import { MY_STATES, STATES, statesAsked, type StatesAsked } from "./etats";
 import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
 import { isWord, senseOf } from "./sense";
@@ -385,6 +386,7 @@ export type HelpHits = {
   /** Combien de guides, en tête, répondent vraiment : les suivants sont proposés à part (« Peut-être aussi »). */ sure?: number;
   /** Question dont on doute : guides à proposer à part, jamais comme une réponse. */ maybe?: HelpGuide[];
   /** La question nomme un bouton ou un mot de l'écran : l'étape qui s'en sert est la réponse (tour 210). */ button?: ButtonUse;
+  /** Étiquette d'état nommée (« Sans commande ») : ce qu'elle veut dire, là où elle se trouve (tour 213). */ states?: StatesAsked;
 };
 
 const NOTHING: HelpHits = { guides: [], terms: [], missing: null, unknown: [] };
@@ -4166,7 +4168,9 @@ export function searchHelp(
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
   const button = buttonHits(written, guides, limit, answers);
-  if (button) return button;
+  // « Que veut dire À vérifier » : une étiquette, même si un guide cite aussi ce mot. « Le bouton … » reste un bouton.
+  const state = button?.button?.sure ? null : stateHits(written, guides, limit, answers);
+  if (state ?? button) return (state ?? button)!;
   let hits = twoQuestions(written, guides, limit, answers) ?? search(written, guides, limit, answers);
   // Rien trouvé, et des mots mal écrits : les guides se cherchent aussi avec la question relue.
   if (hits.offTopic && !hits.missing) {
@@ -4184,6 +4188,32 @@ export function searchHelp(
     terms: hits.terms,
     missing: null,
     unknown: [],
+  };
+}
+
+/** L'état nommé : son sens, puis le guide de ce qu'il faut faire. */
+function stateHits(
+  written: string,
+  guides: readonly HelpGuide[],
+  limit: number,
+  answers: readonly Answer[],
+): HelpHits | null {
+  const mine = guides.every((g) => g.area === "salarie");
+  const states = statesAsked(enToutesLettres(written), mine ? MY_STATES : STATES);
+  if (!states) return null;
+  const label = searchKey(states.label);
+  // « En attente », sans dire où : le lexique répond pour tous les écrans.
+  if (!states.placed && GLOSSARY.some((t) => answerKey(t.term) === label)) return null;
+  if (search(written, guides, limit, answers).missing) return null;
+  const next = states.list.map((s) => guides.find((g) => g.slug === s.guide)).filter((g) => g !== undefined);
+  const first = [...new Set([...next, ...knownPhrase(written, guides)])];
+  return {
+    guides: first.slice(0, limit),
+    sure: Math.min(first.length, limit),
+    terms: [],
+    missing: null,
+    unknown: [],
+    states,
   };
 }
 
@@ -4502,7 +4532,7 @@ const guidesFound = (all: number, sure: number): string => {
 };
 
 export const foundText = (hits: HelpHits): string =>
-  hits.missing || hits.button || (hits.defined && hits.guides.length)
+  hits.missing || hits.button || hits.states || (hits.defined && hits.guides.length)
     ? "Une réponse trouvée."
     : hits.guides.length
       ? guidesFound(hits.guides.length, hits.sure ?? hits.guides.length)

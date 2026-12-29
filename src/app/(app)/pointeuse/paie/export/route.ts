@@ -8,6 +8,7 @@ import { contractKindLabel } from "@/lib/team/hr";
 import { decimalHours } from "@/lib/team/payroll";
 import { csvCell as cell } from "@/lib/web/csv";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
+import { absencesText, holidaysText } from "@/lib/services/finance/month-close-ligne";
 import { requestIp } from "@/lib/web/request-ip";
 
 /** Export CSV des éléments variables de paie du mois (une ligne par salarié). */
@@ -62,6 +63,10 @@ export async function GET(req: Request) {
     // C02-255 : la colonne « Congé payé (jours) » compte les jours posés, dimanche compris.
     `Congés payés décomptés du solde (jours ${p.cpUnit === "ouvres" ? "ouvrés" : "ouvrables"})`,
     "Jours travaillés (forfait en jours)",
+    // Tour 174 : déjà dans l'Excel de Fin de mois, elles manquaient au cabinet qui importe ce fichier-ci.
+    "Heures de nuit (22 h - 7 h)",
+    "Jours fériés travaillés",
+    "Absences (dates)",
   ];
   const rows = p.rows.map((r) =>
     [
@@ -94,6 +99,9 @@ export async function GET(req: Request) {
         .toString()
         .replace(".", ","),
       r.dayRate ? daysOf(r.dayRate.halves) : "",
+      decimalHours(r.nightMin),
+      cell(holidaysText(r)),
+      cell(absencesText(r, p.cpUnit)),
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");

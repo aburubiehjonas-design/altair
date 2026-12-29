@@ -569,10 +569,21 @@ describe("Demandes d'absence", () => {
       ).length;
     const before = await unread();
     await cancelAbsenceRequest(cookCtx, r3);
-    await expect(cancelAbsenceRequest(cookCtx, r3)).rejects.toThrow(/en attente/);
+    // Annulation renvoyée après une coupure de réseau (tour 172) : confirmée, sans deuxième trace.
+    await cancelAbsenceRequest(cookCtx, r3);
+    expect(
+      await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "absence_request.cancel")),
+    ).toHaveLength(1);
     await expect(cancelAbsenceRequest(waiterCtx, r1)).rejects.toThrow(SpaceError);
     await decideAbsenceRequest(A.ctx, r1, true);
-    await expect(decideAbsenceRequest(A.ctx, r1, false)).rejects.toThrow(/déjà/);
+    // Même réponse renvoyée après une coupure : confirmée, le salarié n'est pas prévenu deux fois. L'inverse est refusé.
+    const told = () => db.select().from(schema.notifications).where(eq(schema.notifications.kind, "absence_reponse"));
+    const toldBefore = (await told()).length;
+    expect(await decideAbsenceRequest(A.ctx, r1, true)).toEqual({ kept: [], notTold: null });
+    expect(await told()).toHaveLength(toldBefore);
+    await expect(decideAbsenceRequest(A.ctx, r1, false)).rejects.toThrow(/déjà été acceptée/);
+    // Acceptée pendant que le salarié l'annule : il sait que ses jours sont posés.
+    await expect(cancelAbsenceRequest(cookCtx, r1)).rejects.toThrow(/a déjà accepté/);
     // Congé accepté et au planning : la même demande n'a plus rien à obtenir. Des jours de plus restent demandables.
     await expect(
       requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(10), endDate: future(12) }),
@@ -613,7 +624,7 @@ describe("Demandes d'absence", () => {
         await new Promise((r) => setTimeout(r, 20));
       }
       await client.query("COMMIT");
-      expect(await decision).toMatch(/déjà/);
+      expect(await decision).toMatch(/déjà été annulée par le salarié/);
     } finally {
       client.release();
     }

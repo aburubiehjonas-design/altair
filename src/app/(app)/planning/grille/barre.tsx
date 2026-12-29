@@ -48,7 +48,7 @@ export function SelectionBar() {
             `Supprimer ${n} shift${n > 1 ? "s" : ""}${away ? `, dont ${away} hors de la semaine affichée` : ""} ? Les shifts déjà validés sont supprimés aussi (trace au journal).`,
           ).then((ok) => {
             if (ok)
-              run(quickDeleteShifts([...selected]), (r) => {
+              run(quickDeleteShifts([...selected], [...selected].map(g.history.seen)), (r) => {
                 if (r.ok) g.setSelecting(false);
               });
           });
