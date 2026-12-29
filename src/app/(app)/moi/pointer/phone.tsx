@@ -166,8 +166,11 @@ export function PhonePunch({
       {zoneRadius !== null && (
         <p className="flex items-start gap-1.5 text-xs text-muted">
           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-          Pointage accepté sur place seulement (zone de {zoneRadius} m). Votre position sert à ce contrôle puis
-          n&apos;est pas gardée : seule la distance à l&apos;établissement est notée.
+          {/* Un seul bloc : traduite par le navigateur, la phrase se coupait en trois colonnes (tour 224). */}
+          <span>
+            Pointage accepté sur place seulement (zone de {zoneRadius} m). Votre position sert à ce contrôle puis
+            n&apos;est pas gardée : seule la distance à l&apos;établissement est notée.
+          </span>
         </p>
       )}
       <KeptNotice userId={userId} orgId={orgId} />

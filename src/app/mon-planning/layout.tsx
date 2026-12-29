@@ -37,6 +37,7 @@ import { RefusalNotice } from "@/components/shell/refusal-notice";
 import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
 import { CompanySwitch } from "@/components/team/my-space/company-switch";
 import { KeptPunches } from "@/components/team/my-space/kept-punches";
+import { ClosedAccount } from "@/components/team/my-space/closed-account";
 import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
@@ -86,6 +87,9 @@ async function EspacePrincipal({
       </Suspense>
       {/* Connexion expirée ou réseau coupé pendant un envoi : la saisie revient dans son formulaire (tour 33). */}
       <RefusalNotice name={REFUSAL_COOKIE} value={(await cookies()).get(REFUSAL_COOKIE)?.value ?? null} />
+      {ctx && s && (
+        <ClosedAccount key={`${s.user.id}:${ctx.organizationId}`} owner={`${s.user.id}:${ctx.organizationId}`} />
+      )}
       {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
       <OfflinePlanning savedAt={savedAt} />
       {ctx && s && <CompanySwitch key={ctx.organizationId} orgs={s.orgs} current={ctx.organizationId} />}
