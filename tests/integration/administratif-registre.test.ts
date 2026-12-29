@@ -448,6 +448,10 @@ describe("accident et document unique", () => {
       await tx.execute(
         sql`UPDATE planning_absences SET created_at = ${back(12).toISOString()}::timestamptz WHERE employee_id = ${p.id}`,
       );
+      // L'accident d'avant la version était déjà noté quand elle a été publiée (C06-384).
+      await tx.execute(
+        sql`UPDATE planning_absences SET created_at = ${back(34).toISOString()}::timestamptz WHERE employee_id = ${p.id} AND kind = 'accident_travail'`,
+      );
     });
     expect(await todo()).toEqual([]);
     expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBeNull();
