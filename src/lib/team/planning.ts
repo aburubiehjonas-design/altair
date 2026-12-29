@@ -963,6 +963,14 @@ function legalChecks(
         `Mineur un jour férié (${holiday}) : journée payée double pour un apprenti (HCR avenant 2 art. 11.3)`,
       );
     if (s.date.slice(5) === "05-01") add(s.date, "warning", "Travail le 1er mai : payé double (C. trav. L3133-6)");
+    // Service du 30 avril fini après minuit : ses dernières heures sont faites le 1er mai (tour 168).
+    const lateMayDay = s.date.slice(5) === "04-30" && s.endTime < s.startTime ? span(s).end - 24 * 60 : 0;
+    if (lateMayDay > 0)
+      add(
+        s.date,
+        "warning",
+        `Service du 30 avril fini après minuit : ${fmtHours(lateMayDay)} le 1er mai, payées double (C. trav. L3133-6)`,
+      );
   }
   if (minor) {
     if (total > minor.weeklyMax)
