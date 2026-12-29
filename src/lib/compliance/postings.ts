@@ -548,6 +548,14 @@ export function renderPostingBody(model: PostingModel, values: Record<string, st
     .map((line) => line.replace(/\{(\w+)\}/g, (_, k: string) => (values[k]?.trim() ? values[k]!.trim() : TO_COMPLETE)));
 }
 
+/** Aperçu sur une ligne : « SAMU : 15 Police secours : 17 » se lisait d'un trait, chaque ligne est maintenant séparée (C06-441). */
+export const postingLine = (model: PostingModel, values: Record<string, string | undefined>) =>
+  renderPostingBody(model, values)
+    .flatMap((x) => x.split("\n"))
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join(" · ");
+
 export type PostingState = "a_preparer" | "a_completer" | "prete" | "installee" | "validee" | "non_concernee";
 export const POSTING_STATE_LABEL: Record<PostingState, string> = {
   a_preparer: "À préparer",

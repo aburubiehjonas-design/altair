@@ -144,6 +144,9 @@ export async function saveXhsSettings(
   for (const k of [...AUTO_KEYS, ...FACT_KEYS]) if (typeof input[k] === "boolean") set[k] = input[k];
   if (!Object.keys(set).length) return;
   await dbx.transaction(async (tx) => {
+    // Fiche créée si besoin, puis lue sous verrou : deux enregistrements au même instant se suivent (C07-261).
+    await tx.insert(F).values({ establishmentId: e.id, organizationId: ctx.organizationId }).onConflictDoNothing();
+    await tx.select({ id: F.establishmentId }).from(F).where(eq(F.establishmentId, e.id)).for("no key update");
     const before = await loadProfile(ctx.organizationId, e.id, tx);
     if (set.autoWeekdays && rhythm?.changedWeekdays) {
       const voulus = set.autoWeekdays;

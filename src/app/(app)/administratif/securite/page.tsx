@@ -20,6 +20,7 @@ import {
   oldExtinguisher,
   resultLabel,
   safetyTrainingLabel,
+  shortNote,
 } from "@/lib/admin/safety";
 import { guestStaff } from "@/lib/services/administratif/administratif-registre-accidents";
 import { retiredSafetyDevices } from "@/lib/services/administratif/administratif-registre-equipements";
@@ -205,7 +206,7 @@ function DueCard({
           .map((l) => (
             <li
               key={`${l.kind}-${l.key}`}
-              className="flex items-center justify-between gap-3 py-2.5 text-sm"
+              className={`flex justify-between gap-3 py-2.5 text-sm ${l.last || l.reworkOn ? "items-start" : "items-center"}`}
               data-topic={l.topic}
             >
               <div className="min-w-0">
@@ -326,24 +327,37 @@ function DevicesCard({
         Moyens de secours ({r.devices.length})
       </CardTitle>
       {r.devices.length ? (
+        // Un moyen de secours tient sur une ligne, geste à droite : dix extincteurs prenaient trois écrans de téléphone (C06-439).
         <LongList
+          first={5}
           rows={r.devices.map((d) => (
-            <li key={d.id} className="py-2.5 text-sm" data-device={d.kind}>
-              <p className="break-words font-medium">
-                {deviceLabel(d.kind)} <span className="font-normal text-muted">· {d.location}</span>
-              </p>
-              <p className="break-words text-xs text-muted">
-                {[d.detail, d.installedOn && `installé le ${fr(d.installedOn)}`].filter(Boolean).join(" · ") ||
-                  "Sans précision"}
-              </p>
+            <li
+              key={d.id}
+              className="flex flex-wrap items-center justify-between gap-x-4 py-2 text-sm"
+              data-device={d.kind}
+            >
+              <div className="min-w-0 flex-1 basis-40">
+                <p className="break-words font-medium">
+                  {deviceLabel(d.kind)} <span className="font-normal text-muted">· {d.location}</span>
+                </p>
+                {(d.detail || d.installedOn) && (
+                  <p className="break-words text-xs text-muted">
+                    {[d.detail, d.installedOn && `installé le ${fr(d.installedOn)}`].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+              </div>
+              {manage && (
+                <div className={rowActions}>
+                  <DeviceEdit d={d} today={today} />
+                </div>
+              )}
               {oldExtinguisher(d, today) && (
-                <p className="mt-1 break-words text-xs text-warning" data-device-old>
+                <p className="basis-full break-words text-xs text-warning" data-device-old>
                   Plus de {EXTINGUISHER_YEARS} ans : une révision en atelier est prévue au plus tous les{" "}
                   {EXTINGUISHER_YEARS} ans. Une fois faite, écrivez « révisé en {today.slice(0, 4)} » dans la précision,
                   ou la nouvelle date s&apos;il est remplacé.
                 </p>
               )}
-              {manage && <DeviceEdit d={d} today={today} />}
             </li>
           ))}
         />
@@ -644,7 +658,51 @@ function GearCard({
 }) {
   // Rendu ou annulé : la ligne ne demande plus rien.
   const past = (g: WorkGear) => !!g.cancelledAt || !!g.returnedOn;
-  const active = gear.filter((g) => !past(g) && !g.movedTo);
+  // Suivi par le restaurant où travaille maintenant le salarié : rangé à part, le compte du titre dit ce qui est listé (C06-440).
+  const moved = gear.filter((g) => !past(g) && g.movedTo),
+    here = gear.filter((g) => past(g) || !g.movedTo);
+  const active = here.filter((g) => !past(g));
+  const row = (g: WorkGear) => (
+    <li key={g.id} className={`py-2.5 text-sm ${past(g) ? "text-muted" : ""}`} data-gear={g.id}>
+      <p className="break-words font-medium">
+        {g.employeeName ?? "Donnée manquante"} <span className="font-normal text-muted">· {g.title}</span>
+      </p>
+      <p className="break-words text-xs text-muted">
+        {[
+          `remis le ${fr(g.performedOn)}${g.notedAt ? ` à ${g.notedAt}` : ""}`,
+          g.size && `taille ${g.size}`,
+          g.quantity && g.quantity > 1 && `quantité ${g.quantity}`,
+          g.nextDueOn && !g.leftOn && !g.returnedOn && !g.movedTo && `à remplacer le ${fr(g.nextDueOn)}`,
+          g.returnedOn && !g.cancelledAt && `rendu le ${fr(g.returnedOn)}`,
+          g.movedTo && !past(g) && `suivi par ${g.movedTo}, où travaille le salarié`,
+          g.leftOn && !past(g) && !g.movedTo && `contrat terminé le ${fr(g.leftOn)}, à récupérer`,
+          g.cancelledAt && `annulé le ${fr(todayParis(g.cancelledAt))} : ${g.cancelReason}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {g.cancelledAt ? (
+        <Restore
+          id={g.id}
+          action={restoreEntryAction}
+          name={`${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${fr(g.performedOn)}`}
+        />
+      ) : (
+        <div className={rowActions}>
+          <GearReturn g={g} today={today} />
+          {/* Notée dans un autre restaurant : la ligne se corrige et s'annule à son registre. */}
+          {!g.returnedOn && !g.notedAt && <GearCorrect g={g} today={today} />}
+          {!g.notedAt && (
+            <CancelRow
+              id={g.id}
+              of="entry"
+              name={`${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${fr(g.performedOn)}`}
+            />
+          )}
+        </div>
+      )}
+    </li>
+  );
   return (
     <Card className="mb-5 scroll-mt-24" id="equipements" data-safety-gear>
       <CardTitle hint="Chaussures, gants, tabliers : ce que chacun a reçu, à faire signer">
@@ -654,53 +712,19 @@ function GearCard({
       {gear.length ? (
         <PastFold
           empty="Aucun équipement en cours."
-          rows={gear}
+          rows={here}
           past={past}
           label="Équipements rendus ou annulés"
-          row={(g) => (
-            <li key={g.id} className={`py-2.5 text-sm ${past(g) ? "text-muted" : ""}`} data-gear={g.id}>
-              <p className="break-words font-medium">
-                {g.employeeName ?? "Donnée manquante"} <span className="font-normal text-muted">· {g.title}</span>
-              </p>
-              <p className="break-words text-xs text-muted">
-                {[
-                  `remis le ${fr(g.performedOn)}${g.notedAt ? ` à ${g.notedAt}` : ""}`,
-                  g.size && `taille ${g.size}`,
-                  g.quantity && g.quantity > 1 && `quantité ${g.quantity}`,
-                  g.nextDueOn && !g.leftOn && !g.returnedOn && !g.movedTo && `à remplacer le ${fr(g.nextDueOn)}`,
-                  g.returnedOn && !g.cancelledAt && `rendu le ${fr(g.returnedOn)}`,
-                  g.movedTo && !past(g) && `suivi par ${g.movedTo}, où travaille le salarié`,
-                  g.leftOn && !past(g) && !g.movedTo && `contrat terminé le ${fr(g.leftOn)}, à récupérer`,
-                  g.cancelledAt && `annulé le ${fr(todayParis(g.cancelledAt))} : ${g.cancelReason}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              {g.cancelledAt ? (
-                <Restore
-                  id={g.id}
-                  action={restoreEntryAction}
-                  name={`${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${fr(g.performedOn)}`}
-                />
-              ) : (
-                <div className={rowActions}>
-                  <GearReturn g={g} today={today} />
-                  {/* Notée dans un autre restaurant : la ligne se corrige et s'annule à son registre. */}
-                  {!g.returnedOn && !g.notedAt && <GearCorrect g={g} today={today} />}
-                  {!g.notedAt && (
-                    <CancelRow
-                      id={g.id}
-                      of="entry"
-                      name={`${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${fr(g.performedOn)}`}
-                    />
-                  )}
-                </div>
-              )}
-            </li>
-          )}
+          row={row}
         />
       ) : (
         <p className="text-sm text-muted">Aucun équipement noté.</p>
+      )}
+      {moved.length > 0 && (
+        <details className="mt-1" data-gear-moved>
+          <summary className={opener}>Suivis par un autre restaurant ({moved.length})</summary>
+          <LongList rows={moved.map(row)} />
+        </details>
       )}
       {gear.some((g) => !g.cancelledAt) && (
         <a
@@ -964,11 +988,6 @@ export default async function SafetyPage({
             </DueCard>
             <FireCard fire={fire} est={est.id} manage={manage} />
             <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
-            {(names.length > 0 || gear.length > 0) && (
-              <PeopleProvider people={names}>
-                <GearCard gear={gear} est={est.id} today={today} missing={arrivals?.unequipped ?? []} />
-              </PeopleProvider>
-            )}
           </div>
           <div className="min-w-0">
             {r.accidents && (
@@ -987,11 +1006,16 @@ export default async function SafetyPage({
                 <TrainingsCard rows={trainings} est={est.id} today={today} missing={arrivals?.untrained ?? []} />
               </PeopleProvider>
             )}
+            {(names.length > 0 || gear.length > 0) && (
+              <PeopleProvider people={names}>
+                <GearCard gear={gear} est={est.id} today={today} missing={arrivals?.unequipped ?? []} />
+              </PeopleProvider>
+            )}
             {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
           </div>
         </div>
         <Card id="historique" className="scroll-mt-24" data-safety-history>
-          <CardTitle>Historique ({r.entries.length})</CardTitle>
+          <CardTitle>Historique ({r.entries.length.toLocaleString("fr-FR")})</CardTitle>
           {!r.entries.length ? (
             <p className="text-sm text-muted">Aucune ligne pour l&apos;instant.</p>
           ) : (
@@ -1012,7 +1036,7 @@ export default async function SafetyPage({
                           e.organism,
                           e.participants !== null && pluriel(e.participants, "participant"),
                           e.durationMinutes && `${e.durationMinutes} min`,
-                          e.observations,
+                          e.observations && shortNote(e.observations),
                           e.source === "document"
                             ? `rapport dans Documents${e.result ? "" : ", résultat non noté"}`
                             : `noté par ${e.by}`,
@@ -1021,6 +1045,17 @@ export default async function SafetyPage({
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
+                      {e.observations && shortNote(e.observations) !== e.observations && (
+                        <details className="text-xs" data-entry-note>
+                          <summary
+                            className="flex min-h-11 cursor-pointer items-center font-medium text-accent lg:min-h-8"
+                            aria-label={`Lire toute l'observation : ${e.title}, ${fr(e.performedOn)}`}
+                          >
+                            Lire toute l&apos;observation
+                          </summary>
+                          <p className="whitespace-pre-line break-words pb-1 text-muted">{e.observations}</p>
+                        </details>
+                      )}
                       {e.file && (
                         <a
                           href={`/administratif/documents/fichier/${e.file}`}

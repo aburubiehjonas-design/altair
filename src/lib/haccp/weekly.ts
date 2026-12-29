@@ -98,7 +98,7 @@ export function haccpWeeklyText(
     ...blocks.flatMap((b) => [b, ""]),
     input.link ? `Le détail jour par jour : ${input.link}` : "Le détail jour par jour est dans HACCP › Suivi.",
     "",
-    "Pour ne plus recevoir ce résumé : Notifications › Résumé HACCP du lundi.",
+    "Pour ne plus recevoir ce résumé : Réglages › Mon compte › Mes notifications, « Résumé HACCP du lundi ».",
   ].join("\n");
   return { subject, text };
 }

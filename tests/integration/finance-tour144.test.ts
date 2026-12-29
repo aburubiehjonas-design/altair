@@ -82,6 +82,6 @@ describe("date de clôture des comptes (C19-389)", () => {
   it.each(["quand se termine mon exercice", "quelle est ma date de clôture comptable"])("%s", async (q) => {
     const b = await poser(q);
     expect(b.titre).toBe("Clôture des comptes");
-    expect(b.texte).toContain("Administration, « Exercice et impôt »");
+    expect(b.texte).toContain("Réglages › Mes restaurants, sur la société : « Exercice et impôt »");
   });
 });

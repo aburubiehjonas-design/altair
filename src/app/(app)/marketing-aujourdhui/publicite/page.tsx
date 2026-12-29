@@ -142,11 +142,6 @@ export default async function AdsPage({
               )}
             </div>
           )}
-          {m.state === "choisir" && !connect && (
-            <p className="mt-2 text-sm text-muted">
-              Compte publicitaire à choisir : demandez à la personne qui gère les connexions.
-            </p>
-          )}
           {m.state === "choisir" && connect && (
             <div className="mt-2 space-y-2 text-sm">
               <p>Plusieurs comptes publicitaires : lequel est celui {deLieu(est.name)} ?</p>

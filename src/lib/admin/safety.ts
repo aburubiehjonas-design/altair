@@ -152,3 +152,11 @@ export function trainingRenewal(code: SafetyTraining, doneOn: string): string | 
   const months = SAFETY_TRAININGS.find((t) => t.code === code)?.months;
   return months ? addMonthsClamped(doneOn, months) : null;
 }
+
+/** Début d'une longue observation, coupé entre deux mots : une seule ligne de 2 000 caractères cachait les autres (C06-443). */
+export function shortNote(note: string, max = 240): string {
+  if (note.length <= max + 40) return note;
+  const cut = note.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${cut.slice(0, space > max / 2 ? space : max).trimEnd()}…`;
+}

@@ -239,7 +239,7 @@ export function weeklyDigestText(d: DigestInput, firstName: string): { subject: 
   );
   lines.push(
     "",
-    "Vous recevez ce résumé parce que vous l'avez demandé. Pour l'arrêter : ALTAIR › Notifications › Préférences › Résumé Achats du lundi.",
+    "Vous recevez ce résumé parce que vous l'avez demandé. Pour l'arrêter : Réglages › Mon compte › Mes notifications, « Résumé Achats du lundi ».",
   );
   return { subject: weeklyDigestTitle(d.week), text: lines.join("\n") };
 }

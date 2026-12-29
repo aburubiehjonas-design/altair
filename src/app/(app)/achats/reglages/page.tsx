@@ -19,7 +19,7 @@ import { Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { savePurchaseControlAction } from "../actions";
 
-export const metadata: Metadata = { title: "Réglages Achats" };
+export const metadata: Metadata = { title: "Seuils d'achat" };
 
 function Effective({ c, testId }: { c: PurchaseControl; testId: string }) {
   return (
@@ -222,7 +222,7 @@ export default async function PurchaseSettingsPage({
     <>
       <PageHeader
         eyebrow="ALTAIR Achats"
-        title="Réglages Achats"
+        title="Seuils d'achat"
         description={`Alertes de hausse, mercuriale, historique des prix et contrôle des réceptions, réglés pour chaque établissement. Par défaut : hausse de plus de ${DEFAULT_PRICE_RISE.pct} % sur ${DEFAULT_PRICE_RISE.windowDays} jours, tolérance de réception et d'écart de prix nulles (tout écart est signalé), envoi possible sans numéro client. Laissez un champ vide pour garder la valeur par défaut.`}
       />
       <div className="space-y-6">

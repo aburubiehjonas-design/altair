@@ -368,6 +368,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
 
   it("planificateur : un CDD arrivé à échéance perd toujours son accès et ses sessions, quel que soit son rôle", async () => {
     n++;
+    const next = new Date().getFullYear() + 1;
     const e = await createEmployee(A.ctx, {
       establishmentId: est,
       team: "Salle",
@@ -376,8 +377,8 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
       contract: {
         kind: "cdd",
         cddReason: "accroissement",
-        startDate: "2098-06-01",
-        endDate: "2098-08-31",
+        startDate: `${next}-06-01`,
+        endDate: `${next}-08-31`,
         position: "Acheteur",
         weeklyHours: "35",
         hourlyRateGross: "13",
@@ -387,7 +388,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     await db
       .insert(schema.sessions)
       .values({ userId, organizationId: A.org.id, id: `t-${n}`, expiresAt: new Date(Date.now() + 86_400_000) });
-    await runEmployeeExits("2098-09-01");
+    await runEmployeeExits(`${next}-09-01`);
     expect(await membership(userId)).toBeUndefined();
     expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, userId))).toHaveLength(0);
     const [audit] = await auditFor(e.id, "employee.exit_offboard");
