@@ -214,7 +214,7 @@
 
 /* C01-244 : au téléphone, la longue liste d'un écart replié tient en trois lignes ; « Dire ce qui a été fait » la montre entière. */
 @media screen and (max-width: 639.98px) {
-  :has(> details[data-corrective-fold]:not([open])) > [data-ecart-detail] > p {
+  :has(> details[data-corrective-fold]:not([open])) > [data-ecart-detail] > .ecart-intro {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;

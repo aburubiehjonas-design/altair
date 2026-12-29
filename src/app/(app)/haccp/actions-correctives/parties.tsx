@@ -306,7 +306,7 @@ function Detail({ text }: { text: string }) {
   );
   return (
     <div className="mt-2 text-sm text-muted" data-ecart-detail>
-      <p>{insecable(intro)}</p>
+      <p className="ecart-intro">{insecable(intro)}</p>
       {steps.length > 0 && (
         <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-fg">
           {steps.map((x) => (

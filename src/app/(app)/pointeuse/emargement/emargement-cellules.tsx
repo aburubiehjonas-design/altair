@@ -1,18 +1,20 @@
 "use client";
+import { memo } from "react";
 import { deNom } from "@/lib/format/lieu";
 import { Img } from "@/components/ui/img";
 import type { EmargementPunch, EmargementRow } from "@/lib/services/team/emargement";
 import { CLOCK_SOURCE_LABEL } from "@/lib/team/clock";
 import { EMARGEMENT_STATUS_LABEL, MAX_REAL_BREAK_MINUTES } from "@/lib/team/emargement";
 import { STATUS_CLASS, field, hm } from "./emargement-commun";
-import type { Emargement } from "./emargement-etat";
+import { memesHeures, type Emargement } from "./emargement-etat";
 
-// Contenu d'une ligne : le même dans le tableau (ordinateur) et dans les cartes (téléphone, tablette).
+// Contenu d'une ligne : le même dans le tableau (ordinateur) et dans les cartes (téléphone, tablette). Chaque cellule n'est
+// redessinée que si ce qu'elle affiche a changé.
 
 type Ligne = { r: EmargementRow };
 
 /** Horaires du planning. */
-export function Planifie({ r }: Ligne) {
+export const Planifie = memo(function Planifie({ r }: Ligne) {
   return r.planned ? (
     <>
       <p>
@@ -23,10 +25,10 @@ export function Planifie({ r }: Ligne) {
   ) : (
     <span className="text-xs font-medium text-danger">Pas de shift prévu</span>
   );
-}
+});
 
 /** Arrivée, départ et pause pointés. */
-export function Emarge({ r }: Ligne) {
+export const Emarge = memo(function Emarge({ r }: Ligne) {
   return (
     <>
       {r.clocked.in ? (
@@ -47,10 +49,10 @@ export function Emarge({ r }: Ligne) {
       </p>
     </>
   );
-}
+});
 
 /** Photos (ou signatures) prises à l'arrivée et au départ. */
-export function Controle({ r }: Ligne) {
+export const Controle = memo(function Controle({ r }: Ligne) {
   return !r.clocked.in && !r.clocked.out ? (
     <span className="text-xs text-muted" data-no-punch>
       {["a_venir", "en_retard"].includes(r.status) ? "Pas encore pointé" : "Pas de pointage"}
@@ -61,10 +63,10 @@ export function Controle({ r }: Ligne) {
       <Thumb p={r.clocked.out} label="départ" />
     </div>
   );
-}
+});
 
 /** Heures réelles, et la marque des services qui se chevauchent (C02-300). */
-export function Reel({ r, e }: Ligne & { e: Emargement }) {
+export const Reel = memo(function Reel({ r, e }: Ligne & { e: Emargement }) {
   return (
     <>
       <HeuresReelles r={r} e={e} />
@@ -75,7 +77,7 @@ export function Reel({ r, e }: Ligne & { e: Emargement }) {
       )}
     </>
   );
-}
+}, memesHeures);
 
 /** Heures réelles : validées, à saisir, ou « Pas venu ». */
 function HeuresReelles({ r, e }: Ligne & { e: Emargement }) {
@@ -207,15 +209,15 @@ export function Coche({ r, e }: Ligne & { e: Emargement }) {
   );
 }
 
-export function Statut({ r }: Ligne) {
+export const Statut = memo(function Statut({ r }: Ligne) {
   return (
     <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_CLASS[r.status]}`}>
       {EMARGEMENT_STATUS_LABEL[r.status]}
     </span>
   );
-}
+});
 
-export function Voir({ r, onOpen }: Ligne & { onOpen: (key: string) => void }) {
+export const Voir = memo(function Voir({ r, onOpen }: Ligne & { onOpen: (key: string) => void }) {
   return (
     <button
       type="button"
@@ -226,7 +228,7 @@ export function Voir({ r, onOpen }: Ligne & { onOpen: (key: string) => void }) {
       Voir
     </button>
   );
-}
+});
 
 function PunchTime({ p }: { p: EmargementPunch }) {
   return (

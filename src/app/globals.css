@@ -660,9 +660,11 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 /* Applis téléphone (v0.680) : quand la ligne « Page ▾ » du groupe est affichée, la flèche retour de l'en-tête Achats
    (déjà dans la barre du bas et dans cette ligne) n'est pas répétée. Depuis v0.718 (audit design D-04), cette ligne est
    une petite ligne au-dessus du titre : le titre de l'en-tête reste visible. */
+/* Une classe à droite, jamais une balise : « :root:has(…) … > div » faisait réexaminer tous les div de la page à chaque
+   case cochée et à chaque lettre tapée (C10-185, essai regles-has). */
 @media (max-width: 1023px) {
-  :root:has([data-subnav-picker]:not(.hidden)) [data-module-header] > a[aria-label="Retour"] { display: none; }
-  :root:has([data-subnav-picker]:not(.hidden)) [data-module-header] > div { order: 0; }
+  :root:has([data-subnav-picker]:not(.hidden)) .module-header-back { display: none; }
+  :root:has([data-subnav-picker]:not(.hidden)) .module-header-actions { order: 0; }
 }
 
 /* Audit total v0.700 AX-15 (v0.703) : <PhoneFold> replié au téléphone, toujours ouvert au-delà (src/components/ui/phone-fold.tsx). */

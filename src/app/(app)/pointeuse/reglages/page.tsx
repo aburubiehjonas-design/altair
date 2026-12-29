@@ -118,14 +118,21 @@ export default async function KioskSettingsPage({
             >
               {PHOTO_MODES.map((m) => (
                 <label key={m} className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="radio" name="photoMode" value={m} defaultChecked={photoMode === m} className="h-5 w-5" />
+                  <input
+                    type="radio"
+                    name="photoMode"
+                    value={m}
+                    data-choix={m}
+                    defaultChecked={photoMode === m}
+                    className="h-5 w-5"
+                  />
                   {PHOTO_MODE_LABEL[m]}
                   {m === "hasard" ? " (conseillé)" : ""}
                 </label>
               ))}
               {/* Demandé seulement pour « À chaque pointage » : ailleurs, le motif écrit était ignoré sans le dire (C07-131). */}
               <label
-                className="mb-2 mt-1 hidden w-full text-sm [form:has([value=toujours]:checked)_&]:block"
+                className="mb-2 mt-1 hidden w-full text-sm [form:has([data-choix=toujours]:checked)_&]:block"
                 data-photo-motif
               >
                 <span className="text-muted">Motif, obligatoire (gardé au journal)</span>

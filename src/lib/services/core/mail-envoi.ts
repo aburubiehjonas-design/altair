@@ -353,8 +353,9 @@ async function deliverOutboxUnscoped(organizationId: string, dbx: DB = defaultDb
   try {
     const block = await sendingBlock(organizationId, dbx);
     if (block === "demo") return bilan;
-    await settleNightMails(organizationId, dbx, now, async () => {
-      const cfg = (await activeMailConfig(organizationId, dbx)) ?? (await platformMail())?.cfg;
+    await settleNightMails(organizationId, dbx, now, async (tx) => {
+      // Demandé pendant la réunion des e-mails de la nuit : par sa propre connexion (C10-184).
+      const cfg = (await activeMailConfig(organizationId, tx)) ?? (await platformMail(tx))?.cfg;
       return cfg?.appUrl ?? null;
     });
     await dropRefusedAlerts(organizationId, dbx, now);

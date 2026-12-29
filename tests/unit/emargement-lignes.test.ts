@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { memeLigne, type Emargement } from "@/app/(app)/pointeuse/emargement/emargement-etat";
+import { memeLigne, memesHeures, type Emargement } from "@/app/(app)/pointeuse/emargement/emargement-etat";
+import { draftMinutes, initialDraft } from "@/app/(app)/pointeuse/emargement/emargement-commun";
 import type { EmargementRow } from "@/lib/services/team/emargement";
 
 vi.mock("@/app/(app)/pointeuse/actions", () => ({}));
@@ -29,6 +30,29 @@ describe("lignes d'émargement", () => {
       vue({}, { key: "a" } as EmargementRow),
     ];
     for (const c of change) expect(memeLigne(vue(), c)).toBe(false);
+  });
+
+  it("« Tout sélectionner » refait la case, pas les heures réelles (C10-183)", () => {
+    const cochee = vue({ checked: new Set(["a"]) });
+    expect(memeLigne(vue(), cochee)).toBe(false);
+    expect(memesHeures(vue(), cochee)).toBe(true);
+    expect(memesHeures(vue(), vue({ doubled: new Set(["a"]) } as Partial<Emargement>))).toBe(false);
+    expect(memesHeures(vue(), vue({ drafts: { a: { mode: "hours" } } } as unknown as Partial<Emargement>))).toBe(false);
+  });
+
+  it("les heures d'une ligne sont lues une fois, et relues dès qu'elle change", () => {
+    const ligne = {
+      key: "a",
+      planned: { start: "10:00", end: "15:00", breakMinutes: 30 },
+      clocked: {},
+      meals: 0,
+    } as unknown as EmargementRow;
+    const d = initialDraft(ligne);
+    expect(initialDraft(ligne)).toBe(d);
+    expect(initialDraft({ ...ligne })).not.toBe(d);
+    expect(draftMinutes(d)).toBeNull();
+    expect(draftMinutes({ ...d, mode: "hours" })).toBe(270);
+    expect(draftMinutes({ ...d, mode: "hours", end: "16:00" })).toBe(330);
   });
 
   it("les cellules ne lisent rien d'autre de l'état commun", () => {
