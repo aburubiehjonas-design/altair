@@ -6,6 +6,7 @@
  *
  * Réseau : API publique sans clé (data.economie.gouv.fr). Jamais appelée pendant les tests sans lecture simulée fournie.
  */
+import { phraseTapee } from "@/lib/haccp/phrase-tapee";
 import { appelExterne } from "@/lib/http/appel-externe";
 import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
@@ -219,8 +220,8 @@ const fmtDay = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Pa
 function detailOf(r: typeof RC.$inferSelect, m: RecallMatch) {
   return [
     `${STRENGTH_LABEL[m.strength]} : ${m.reasons.join(" ; ")}.`,
-    r.reason ? `Motif : ${r.reason}.` : null,
-    r.risks ? `Risque : ${r.risks}.` : null,
+    r.reason ? `Motif : ${phraseTapee(r.reason)}` : null,
+    r.risks ? `Risque : ${phraseTapee(r.risks)}` : null,
     "À faire : vérifier le stock (réserve, chambre froide, préparations), isoler et ne pas servir le produit concerné, noter le lot, contacter le fournisseur.",
     r.ficheUrl ? `Fiche officielle : ${r.ficheUrl}` : null,
   ]

@@ -7,6 +7,7 @@ import { quotesNumber } from "@/lib/bank/names";
 import { parseStatement } from "@/lib/bank/statement";
 import { souffleur } from "@/lib/web/souffleur";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadAccount, BankError, isUuid } from "@/lib/services/finance/bank-commun";
 import { listRules } from "@/lib/services/finance/bank";
@@ -96,6 +97,8 @@ export async function importStatement(
     return { ok: false as const, errors: parsed.errors.slice(0, 50) };
   const rules = await listRules(ctx, dbx);
   return dbx.transaction(async (tx) => {
+    // Un relevé à la fois par compte : le CSV et l'OFX du même mois, envoyés ensemble, ne se voyaient pas (C19-508).
+    await unSeulGeste(tx, `releve:${account.id}`);
     const [imp] = await tx
       .insert(schema.bankImports)
       .values({

@@ -180,7 +180,9 @@ describe("places en ligne et groupes du Club", () => {
     await read(group(g));
     await fitPlacesToGroups(A.ctx, est, TODAY, true);
     expect(await list()).toEqual([]);
-    expect((await db.select().from(x).where(eq(x.day, day))).map((r) => r.serviceCapacity)).toEqual([20, 50]);
+    expect(
+      (await db.select().from(x).where(eq(x.day, day)).orderBy(x.serviceCapacity)).map((r) => r.serviceCapacity),
+    ).toEqual([20, 50]);
   });
 
   it("jour déjà fermé par l'équipe, page fermée, autre société, droit manquant", async () => {

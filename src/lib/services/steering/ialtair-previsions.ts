@@ -70,6 +70,18 @@ async function objectifAnnuel(d: Demande, p: PeriodeLue): Promise<Bloc> {
   });
 }
 
+/** « Je vais atteindre mon objectif ? » : oui ou non d'abord, au rythme des jours déjà passés. */
+function verdictObjectif(texte: string, fait: string | null, jours: number, rythme: ReturnType<typeof monthPace>) {
+  if (!rythme || !jours || fait === null || /combien/.test(texte)) return "";
+  if (
+    !/(?<= |^)(?:atteindre mon objectif|(?:vais|va|peux|peut) (?:l |y )(?:atteindre|arriver|tenir))(?= |$)/.test(texte)
+  )
+    return "";
+  return Money.of(fait).div(toDecimal(jours)).amount.gte(rythme.perDay.amount)
+    ? "Oui, si vos ventes gardent ce rythme. "
+    : "Non, pas à ce rythme. ";
+}
+
 export const objectif: Reponseur = async (d) => {
   const p = periodeDe(d, "objectif");
   if (p.nature === "annee" && p.entiere.from <= d.today) return objectifAnnuel(d, p);
@@ -125,7 +137,7 @@ export const objectif: Reponseur = async (d) => {
       : "";
   const jusquA = b.current && b.elapsed ? " jusqu'à hier" : "";
   return blocChiffres("objectif", d, lue, {
-    texte: `${parMois}${
+    texte: `${parMois}${verdictObjectif(d.texte, l.actual.value, b.elapsed, rythme)}${
       // « J'y suis à combien de pour cent ? » : la part atteinte, dite en premier.
       !absent(l.actual) && /(?<= |^)(?:pourcent\w*|pour ?cent|%)(?= |$)/.test(d.texte)
         ? `${toDecimal(l.actual.value!).div(toDecimal(cible.toFixed())).times(100).toDecimalPlaces(1).toString().replace(".", ",")} % de l'objectif du mois${jusquA}. `

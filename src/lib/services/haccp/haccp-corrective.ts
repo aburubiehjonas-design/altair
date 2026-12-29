@@ -5,6 +5,7 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
+import { phraseTapee } from "@/lib/haccp/phrase-tapee";
 import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
 import { and, eq, inArray, isNull, gt, desc, or, ne, isNotNull, sql, lt, gte, asc } from "drizzle-orm";
 import { z } from "zod";
@@ -45,7 +46,7 @@ export async function openRecordedNcTx(
     sourceId: o.sourceId,
     dedupKey: `${o.source}:${o.sourceId}`,
     title: o.title,
-    detail: `Action immédiate indiquée : ${o.action ?? "—"}. À clôturer par un responsable après vérification.`,
+    detail: `Action immédiate indiquée : ${phraseTapee(o.action ?? "—")} À clôturer par un responsable après vérification.`,
     detectedAt: o.detectedAt,
     createdBy: ctx.userId,
   });

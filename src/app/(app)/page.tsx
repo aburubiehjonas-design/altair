@@ -175,6 +175,7 @@ export default async function Dashboard({
           <SetupCard
             steps={setup.steps.map((x) => ({ ...x, href: avecLieu(x.href, place) }))}
             establishmentName={setup.multi ? setup.establishmentName : null}
+            repriseHref={setup.reprise ? `/administration/etablissements/${setup.establishmentId}#reprise` : null}
           />
         ) : null
       }

@@ -198,7 +198,7 @@ export const aFaire: Reponseur = async (d) => {
   return blocChiffres("a_faire", d, null, {
     portee: null,
     texte: t.tasks.length
-      ? `${pluriel(t.tasks.length, "chose")} à faire. À commencer par : ${minuscule(t.tasks[0]!.title)}.`
+      ? `${/(?<= |^)demain(?= |$)/.test(d.texte) ? "Je n'ai pas de liste à part pour demain : voici ce qui reste à faire maintenant. " : ""}${pluriel(t.tasks.length, "chose")} à faire. À commencer par : ${minuscule(t.tasks[0]!.title)}.`
       : "Rien d'urgent : aucune tâche en attente dans vos modules.",
     chiffres: [],
     certitude: "sure",

@@ -216,7 +216,9 @@ describe("publications automatiques qui ne partent plus (C04-357 à C04-359)", (
       .returning({ id: M.id });
     expect(hidden.length).toBeGreaterThan(0);
     expect(await xhsPhotosManquantes(A.ctx, est)).toBe("aucune");
-    expect(await alerts("aucune photo dans Mes photos")).toMatchObject([{ href: `/instagram/photos?e=${est}` }]);
+    expect(await alerts("aucune photo de ce restaurant dans Mes photos")).toMatchObject([
+      { href: `/instagram/photos?e=${est}` },
+    ]);
     await saveXhsSettings(A.ctx, est, { autoClosures: false }, NOW);
     expect(await xhsPhotosManquantes(A.ctx, est)).toBeNull();
   });

@@ -53,7 +53,8 @@ const bell = (userId: string, kind?: string) =>
   db
     .select()
     .from(schema.notifications)
-    .where(and(eq(schema.notifications.userId, userId), kind ? eq(schema.notifications.kind, kind) : undefined));
+    .where(and(eq(schema.notifications.userId, userId), kind ? eq(schema.notifications.kind, kind) : undefined))
+    .orderBy(schema.notifications.createdAt);
 const mails = (org: string) =>
   db
     .select()

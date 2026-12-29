@@ -69,7 +69,8 @@ const EXPECTED_CODES = [
   "RGPD-VIDEOSURVEILLANCE",
   "ENV-BIODECHETS",
 ];
-const audits = (action: string) => db.select().from(schema.auditLog).where(eq(schema.auditLog.action, action));
+const audits = (action: string) =>
+  db.select().from(schema.auditLog).where(eq(schema.auditLog.action, action)).orderBy(schema.auditLog.createdAt);
 const doc = (ctx: typeof A.ctx, establishmentId: string, title: string, expiresOn: string | null) =>
   addDocument(ctx, { establishmentId, category: "controle", title, expiresOn, reminderDays: "30" }, null);
 const VALID = {

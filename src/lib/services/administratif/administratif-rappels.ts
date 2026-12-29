@@ -148,7 +148,7 @@ async function remindEstablishment(org: string, est: string, today: string, dbx:
       );
     const done = new Set(seen.map((x) => `${x.id}|${x.key}`));
     const isDone = (x: Due) => done.has(`${x.doc.id}|${reminderKey(x.reminder)}`);
-    due.sort((a, b) => a.reminder.days - b.reminder.days);
+    due.sort((a, b) => a.reminder.days - b.reminder.days || a.doc.title.localeCompare(b.doc.title, "fr"));
     if (due.every(isDone)) return 0;
 
     const told = new Set<Due>();
