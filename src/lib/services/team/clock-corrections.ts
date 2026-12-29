@@ -7,6 +7,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { forgottenDate, opensEarly, type ClockEventLite, type ClockKind } from "@/lib/team/clock";
 import { motifSaisi } from "@/lib/format/motif";
 import {
   kindSchema,
@@ -15,6 +16,8 @@ import {
   loadEmployee,
   parisInstant,
   loadEvent,
+  dayEvents,
+  isOpener,
 } from "@/lib/services/team/clock-commun";
 
 const manualSchema = z.object({
@@ -103,7 +106,10 @@ export async function addManualEvent(
   assertPermission(ctx, "clock.manage");
   const v = manualSchema.parse(input);
   const { e, establishmentId } = await manualTarget(ctx, v, dbx);
-  const at = parisInstant(v.day, v.time, v.dst);
+  const kind = v.kind as ClockKind;
+  const events = await dayEvents(ctx, establishmentId, [v.day], dbx, e.id);
+  const opener = kind === "in" && opensEarly(v.time) && (await isOpener(ctx, establishmentId, e.id, v.day, dbx));
+  const at = parisInstant(forgottenDate(v.day, v.time, kind, events as ClockEventLite[], opener), v.time, v.dst);
   if (at > now) throw new ClockError("Un pointage ne se saisit pas à l'avance.");
   // Mois clos (FIN-004) : les pointages d'un mois clôturé ne bougent plus (ils comptent dans sa masse salariale).
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, v.day, (m) => new ClockError(m));

@@ -1,0 +1,115 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { and, asc, eq, ne } from "drizzle-orm";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift } from "@/lib/services/team/planning";
+import { addManualEvent } from "@/lib/services/team/clock-corrections";
+import { applyToPlanning } from "@/lib/services/team/clock-validation";
+import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
+import { tellMissingOut } from "@/lib/services/team/tell-missing-out";
+import { db, pool, schema } from "@/lib/db/pool";
+import { makeTenant, resetTestDatabase } from "./helpers";
+import { testPng } from "../fixtures/png";
+
+// Données fictives uniquement (appli Pointeuse, tour 17).
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, zoe: string;
+const CE = schema.clockEvents;
+const D = "2026-11-24",
+  APRES = "2026-11-25",
+  VEILLE = "2026-11-23";
+const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+01:00`);
+const pointer = (day: string, kind: string, when: Date) =>
+  db.insert(CE).values({
+    organizationId: A.org.id,
+    establishmentId: est,
+    employeeId: zoe,
+    kind,
+    at: when,
+    day,
+    source: "borne",
+    createdBy: A.userId,
+  });
+const ajouter = (kind: "in" | "out", time: string, now: Date) =>
+  addManualEvent(A.ctx, { establishmentId: est, employeeId: zoe, kind, day: D, time, reason: "Oubli confirmé" }, now);
+const shift = (date: string, startTime: string, endTime: string) =>
+  createShift(A.ctx, { establishmentId: est, employeeId: zoe, date, startTime, endTime, breakMinutes: 0 });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Nuit");
+  const co = await createCompany(A.ctx, { legalName: "Nuit SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar de Nuit" })).id;
+  zoe = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Zoé", birthName: "Fictif" }))
+    .id;
+  await db.update(schema.employees).set({ userId: A.userId }).where(eq(schema.employees.id, zoe));
+});
+beforeEach(async () => {
+  // Un pointage ne se supprime jamais : chaque essai annule ceux du précédent.
+  await db.update(CE).set({ status: "annule", cancelReason: "essai suivant" }).where(ne(CE.status, "annule"));
+  await db.delete(schema.shifts);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("bar qui ferme après 5 h", () => {
+  it("départ de 6 h ajouté par le responsable : la nuit retrouve ses heures et se reporte au planning", async () => {
+    const { id } = await shift(D, "20:00", "06:00");
+    await pointer(D, "in", at(D, "20:00"));
+    const r = await ajouter("out", "06:00", at(APRES, "11:00"));
+    expect(r.at.toISOString()).toBe(at(APRES, "06:00").toISOString());
+    expect(r.day).toBe(D);
+    expect(await applyToPlanning(A.ctx, est, D, at(APRES, "11:00"))).toEqual({ applied: 1, skipped: [] });
+    const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, id));
+    expect(s).toMatchObject({ actualStart: "20:00", actualEnd: "06:00" });
+  });
+
+  it("le salarié peut dire qu'il est parti à 6 h", async () => {
+    await pointer(D, "in", at(D, "20:00"));
+    const dire = (time: string, now: Date) => tellMissingOut(A.ctx, { establishmentId: est, day: D, time }, now);
+    await expect(dire("06:00", at(APRES, "05:30"))).rejects.toThrow(/pas encore passée/);
+    await expect(dire("19:00", at(APRES, "11:00"))).rejects.toThrow(/après votre arrivée/);
+    // Seul dans la société : l'heure est acceptée, il manque seulement un autre responsable pour la recevoir.
+    await expect(dire("06:00", at(APRES, "11:00"))).rejects.toThrow(/Aucun responsable/);
+  });
+});
+
+describe("ouverture avant 5 h", () => {
+  const borne = (kind: "in" | "out", when: Date) =>
+    punchOffline(
+      A.ctx,
+      { establishmentId: est, employeeId: zoe, kind, at: when.toISOString() },
+      when,
+      undefined,
+      testPng(),
+    );
+  const jours = () =>
+    db
+      .select({ kind: CE.kind, day: CE.day })
+      .from(CE)
+      .where(and(eq(CE.employeeId, zoe), ne(CE.status, "annule")))
+      .orderBy(asc(CE.at));
+
+  it("arrivée de 4 h 30 oubliée : le matin même, pas la nuit suivante", async () => {
+    await pointer(D, "out", at(D, "12:00"));
+    const r = await ajouter("in", "04:30", at(D, "15:00"));
+    expect(r.at.toISOString()).toBe(at(D, "04:30").toISOString());
+  });
+
+  it("prévu à 4 h 30 après un jour de repos : tout le service reste sur sa journée", async () => {
+    await shift(D, "04:30", "12:00");
+    await borne("in", at(D, "04:28"));
+    await borne("out", at(D, "12:02"));
+    expect(await jours()).toEqual([
+      { kind: "in", day: D },
+      { kind: "out", day: D },
+    ]);
+  });
+
+  it("sans service prévu si tôt, la limite de 5 h reste la règle", async () => {
+    await shift(D, "11:00", "15:00");
+    await borne("in", at(D, "04:28"));
+    expect(await jours()).toEqual([{ kind: "in", day: VEILLE }]);
+  });
+});

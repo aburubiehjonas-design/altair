@@ -14,7 +14,15 @@ import { requireEstablishment, requireOwnEstablishment } from "@/lib/services/co
 import { ClockError, isoDate, parisInstant } from "@/lib/services/team/clock-commun";
 import { frDay } from "@/lib/services/team/employee-commun";
 import { myEmployee } from "@/lib/services/team/my-employee";
-import { buildSessions, missesBreakEnd, NIGHT_SERVICE_MAX_MS, parisHHMM, type ClockKind } from "@/lib/team/clock";
+import {
+  buildSessions,
+  forgottenDate,
+  missesBreakEnd,
+  NIGHT_SERVICE_MAX_MS,
+  parisHHMM,
+  type ClockEventLite,
+  type ClockKind,
+} from "@/lib/team/clock";
 
 /** Pointage oublié que le salarié peut dire. */
 export type ToldKind = "out" | "break_end";
@@ -140,7 +148,8 @@ async function tell(
     );
   const start = missing[0]!.start;
   // Heure d'hiver, 2 h a lieu deux fois : la première suffit, le responsable précise en la saisissant.
-  const at = parisInstant(v.day, v.time, "ete");
+  const date = forgottenDate(v.day, v.time, kind, events as ClockEventLite[]);
+  const at = parisInstant(date, v.time, "ete");
   if (out) {
     if (at <= start || at.getTime() - start.getTime() > NIGHT_SERVICE_MAX_MS)
       throw new ClockError(`Votre départ doit être après votre arrivée, à ${hm(parisHHMM(start))}.`);

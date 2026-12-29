@@ -592,6 +592,45 @@ export function parisCandidates(day: string, hhmm: string): Date[] {
   return ["+02:00", "+01:00"].map((off) => new Date(`${date}T${hhmm}:00${off}`)).filter((d) => parisHHMM(d) === hhmm);
 }
 
+/** Une ouverture très matinale commence à 3 h au plus tôt ; avant, c'est encore la nuit de la veille. */
+export const opensEarly = (hhmm: string) => hhmm >= "03:00" && hhmm < "05:00";
+
+const shiftDate = (iso: string, days: number) =>
+  new Date(Date.parse(`${iso}T12:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
+/**
+ * Jour à donner à `parisCandidates` pour une heure dite après coup (Pointeuse, tour 17). La limite de 5 h ne suffit pas :
+ * - départ ou pause entre 5 h et midi alors que la période a commencé la veille au soir : c'est le lendemain matin. Avant,
+ *   le départ de 6 h d'un bar était rangé avant l'arrivée, et la nuit entière restait sans heures ;
+ * - arrivée entre 3 h et 5 h d'une personne prévue si tôt, ou dont le premier pointage du jour suit sans arrivée : c'est
+ *   l'ouverture du jour même, pas la nuit d'après.
+ * `events` : pointages valables de cette journée.
+ */
+export function forgottenDate(
+  day: string,
+  hhmm: string,
+  kind: ClockKind,
+  events: readonly ClockEventLite[],
+  opener = false,
+): string {
+  const ev = [...events].sort((a, b) => a.at.getTime() - b.at.getTime());
+  const first = ev[0];
+  if (kind === "in") {
+    if (!opensEarly(hhmm)) return day;
+    if (!first) return opener ? shiftDate(day, -1) : day;
+    const early = parisCandidates(shiftDate(day, -1), hhmm)[0];
+    const orphan = first.kind !== "in" && !!early && first.at.getTime() - early.getTime() < NIGHT_SERVICE_MAX_MS;
+    return orphan && first.at > early ? shiftDate(day, -1) : day;
+  }
+  const [h] = hhmm.split(":").map(Number) as [number];
+  const same = parisCandidates(day, hhmm)[0];
+  if (h < SERVICE_DAY_CUTOFF_HOUR || h >= 12 || !first || !same || first.at <= same) return day;
+  const next = parisCandidates(shiftDate(day, 1), hhmm)[0]!;
+  const last = ev.findLast((e) => e.at < next)!;
+  const open = allowedNext(last.kind).includes(kind);
+  return open && next.getTime() - first.at.getTime() < NIGHT_SERVICE_MAX_MS ? shiftDate(day, 1) : day;
+}
+
 /** La journée de service contient-elle le passage à l'heure d'hiver (heure de 2 h vécue deux fois) ? */
 export const hasRepeatedHour = (day: string) =>
   ["02:00", "02:30", "02:59"].some((t) => parisCandidates(day, t).length === 2);
