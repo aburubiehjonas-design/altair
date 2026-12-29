@@ -24,6 +24,7 @@ import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { normaliser } from "@/lib/ialtair/texte";
 import { contactDirectory } from "@/lib/services/administratif/administratif-annuaire";
 import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
+import { formerCompanyNames } from "@/lib/services/compliance/maintenance-contacts";
 import { costLines } from "@/lib/services/compliance/maintenance-couts";
 import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import { amountText } from "@/lib/services/compliance/maintenance-repairs-commun";
@@ -190,7 +191,7 @@ async function societe(e: Echange, sites: Site[], t: string, quoi: DemandeRepara
   const C = schema.directoryContacts,
     F = schema.maintenanceInvoices;
   const ici = ids(sites);
-  const [materiel, passages, devises, factures, annuaire] = await Promise.all([
+  const [materiel, passages, devises, factures, annuaire, anciens] = await Promise.all([
     db
       .select({ name: E.servicePartner, phone: E.servicePhone })
       .from(E)
@@ -219,17 +220,20 @@ async function societe(e: Echange, sites: Site[], t: string, quoi: DemandeRepara
       .select({ name: C.name, phone: C.phone })
       .from(C)
       .where(and(eq(C.organizationId, org), inArray(C.establishmentId, ici), isNull(C.archivedAt))),
+    Promise.all(ici.map((id) => formerCompanyNames(org, id, db))).then((l) => new Map(l.flatMap((m) => [...m]))),
   ]);
+  // Renommée dans l'annuaire : ses passages et ses factures gardent l'ancien nom, c'est la même société (C06-387).
+  const actuel = (nom: string) => anciens.get(companyKey(nom)) ?? nom;
   // Une société notée dans l'annuaire seulement : son numéro se donne aussi, à qui peut ouvrir l'annuaire (C06-367).
   const auRepertoire = quoi === "numero" && hasPermission(ctx, "compliance.view") ? annuaire : [];
   const noms = [...materiel, ...passages, ...devises, ...factures, ...auRepertoire].flatMap((x) =>
-    x.name ? [x.name] : [],
+    x.name ? [x.name, actuel(x.name)] : [],
   );
-  const nommees = societesNommees(t, noms);
+  const nommees = [...new Map(societesNommees(t, noms).map((x) => [companyKey(actuel(x)), actuel(x)])).values()];
   if (nommees.length !== 1) return null;
   const nom = nommees[0]!,
     cle = companyKey(nom);
-  const elle = (x: { name: string | null }) => !!x.name && companyKey(x.name) === cle;
+  const elle = (x: { name: string | null }) => !!x.name && companyKey(actuel(x.name)) === cle;
   if (quoi === "numero") {
     const brut = [...annuaire, ...materiel].find((x) => elle(x) && x.phone)?.phone ?? null;
     const tel = formatPhone(brut) ?? brut;

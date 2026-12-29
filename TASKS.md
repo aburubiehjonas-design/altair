@@ -94,6 +94,7 @@
 - [x] v0.15300.0 : aide, tours 132 à 134 (30 urgences et 50 questions rejouées, consignes d'IA.LTAIR dans l'aide).
 - [x] v0.3066.0 (audit 360°, chantier 11, tours 118 et 119) : messages d'échec d'AltairPDF en langage simple (C11-160), lien d'e-mail abîmé expliqué au lieu d'une page en panne (C11-161), « à 0 jour d'écart » réécrit (C11-162).
 - [x] Audit 360°, chantier 06 Sécurité, tours 132 à 134 (v0.3106.0) : passage de dépanneur manqué dit comme tel, réponses d'IA.LTAIR sur la santé au travail et l'évacuation.
+- [x] v0.22700.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 187 à 189. Accident d'une personne déjà partie (C06-386), société renommée dans l'annuaire (C06-387, C06-388).
 - [x] v0.22400.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 184 à 186. Accident d'une personne en renfort (C06-383), accident noté après la publication du DUERP (C06-384), facture d'une machine retirée (C06-385).
 - [x] v0.3300.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 181 à 183. Accident d'un salarié muté ensuite (C06-380), numéro de dépanneur changé dans l'annuaire (C06-381), panne suivie par une personne sans accès (C06-382).
 - [x] v0.3159.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 138 à 140. Espace salarié ouvert même hors du périmètre du compte (C06-332), liens d'IA.LTAIR selon les droits (C06-333), 14 sujets de sécurité du quotidien (C06-334 à C06-338).

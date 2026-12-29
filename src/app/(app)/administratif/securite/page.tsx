@@ -815,8 +815,14 @@ export default async function SafetyPage({
     name: `${p.first} ${p.last}${left.has(p.id) ? " (contrat terminé)" : ""}`,
   }));
   const names = everyone.filter((p) => !left.has(p.id));
-  // Prêtés ou mutés : ils ont travaillé ici, leur accident s'y inscrit (C06-383).
-  const injured = [...everyone, ...guests.map((p) => ({ id: p.id, name: `${p.first} ${p.last} (autre restaurant)` }))];
+  // Partis, prêtés ou mutés : ils ont travaillé ici, leur accident s'y inscrit (C06-383, C06-386).
+  const injured = [
+    ...everyone,
+    ...guests.map((p) => ({
+      id: p.id,
+      name: `${p.first} ${p.last} (${p.here ? "contrat terminé" : "autre restaurant"})`,
+    })),
+  ];
   return (
     <AdminShell
       path="/administratif/securite"
