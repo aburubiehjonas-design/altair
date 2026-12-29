@@ -335,7 +335,7 @@ function exitMessage(o: ExitOutcome): string {
         : o.membership === "kept_self"
           ? "Votre propre accès est conservé."
           : o.membership === "kept_admin"
-            ? "Accès administrateur conservé : seul le propriétaire peut le retirer (Administration)."
+            ? "Accès administrateur conservé : seul le propriétaire peut le retirer (Réglages › Équipe et accès)."
             : o.membership === "kept_role"
               ? "Accès conservé : votre rôle ne permet pas de retirer l'accès d'un membre de la direction (Réglages › Équipe et accès)."
               : o.membership === "kept_scope"
