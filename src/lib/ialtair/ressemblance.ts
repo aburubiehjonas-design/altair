@@ -46,14 +46,15 @@ function traits(texte: string): Set<string> {
 
 type Sujet = IntentionId | "rien";
 
+const phrasesDe = (sujet: string, bloc: string) =>
+  bloc
+    .split("\n")
+    .map((p) => normaliser(p))
+    .filter(Boolean)
+    .map((p) => [sujet as Sujet, p] as const);
+
 export const phrasesConnues = (): (readonly [Sujet, string])[] =>
-  Object.entries(PHRASES).flatMap(([sujet, bloc]) =>
-    bloc
-      .split("\n")
-      .map((p) => normaliser(p))
-      .filter(Boolean)
-      .map((p) => [sujet as Sujet, p] as const),
-  );
+  Object.entries(PHRASES).flatMap(([sujet, bloc]) => phrasesDe(sujet, bloc));
 
 interface Modele {
   sujets: Sujet[];
@@ -102,10 +103,20 @@ const cle = (f: Set<string>) =>
     .sort()
     .join(" ");
 
-function apprendre(): Modele {
-  const phrases = phrasesConnues();
+/** S'arrête toutes les cent phrases : préparé d'avance, l'apprentissage laisse passer les pages (C10-160). */
+function* apprendre(): Generator<void, Modele, void> {
+  const phrases: ReturnType<typeof phrasesDe> = [];
+  for (const [sujet, bloc] of Object.entries(PHRASES)) {
+    phrases.push(...phrasesDe(sujet, bloc));
+    yield;
+  }
   const sujets = [...new Set(phrases.map(([s]) => s))];
-  const parPhrase = phrases.map(([, p]) => traits(p));
+  yield;
+  const parPhrase: Set<string>[] = [];
+  for (const [, p] of phrases) {
+    parPhrase.push(traits(p));
+    if (parPhrase.length % 100 === 0) yield;
+  }
   const compte = new Map<string, number>();
   for (const f of parPhrase) for (const t of f) compte.set(t, (compte.get(t) ?? 0) + 1);
   const connus: Modele["traits"] = new Map();
@@ -118,6 +129,7 @@ function apprendre(): Modele {
   for (let passe = 0; passe < PASSES; passe++) {
     const pas = PAS / (1 + passe * 0.15);
     for (let j = 0; j < xs.length; j++) {
+      if (j % 100 === 0) yield;
       // Ordre mélangé mais fixe : les phrases d'un même sujet se suivent dans la liste.
       const i = (j * 367 + passe * 101) % xs.length;
       const p = parts(xs[i]!, poids, biais);
@@ -135,6 +147,19 @@ function apprendre(): Modele {
   };
 }
 let memo: Modele | null = null;
+/** Le modèle, préparé d'avance par petits morceaux. */
+export function* preparerRessemblance(): Generator<void, void, void> {
+  if (memo) return;
+  const m = yield* apprendre();
+  memo ??= m;
+}
+function modele(): Modele {
+  const travail = apprendre();
+  for (;;) {
+    const pas = travail.next();
+    if (pas.done) return pas.value;
+  }
+}
 
 export interface Ressemblance {
   sujet: IntentionId | null;
@@ -151,7 +176,7 @@ export interface Ressemblance {
 }
 
 export function ressemblance(texte: string): Ressemblance {
-  const m = (memo ??= apprendre());
+  const m = (memo ??= modele());
   const f = traits(texte);
   const x = vecteur(f, m.traits);
   const sens = [...f].filter((t) => /^[a-z]/.test(t) && !t.includes("_"));

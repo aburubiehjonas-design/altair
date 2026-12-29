@@ -16,7 +16,7 @@ import { raccourcisEvolutions, raccourcisComparaisonsEtSalaires, raccourcisDerni
 import { relireTournure } from "./tournures";
 
 /** Dans cet ordre : une règle lit la phrase telle que les précédentes l'ont laissée. En déplacer une change des réponses. */
-const ETAPES = [
+export const ETAPES = [
   raccourcisOraux,
   raccourcisDatesEtReleves,
   raccourcisCoutsEtEquipe,
