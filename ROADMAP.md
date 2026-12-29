@@ -5,7 +5,6 @@ v0.3420.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions re�
 **29/12/2026 (v0.3425.0)** : HACCP, tours 139 à 141 : vitrine chaude jugée à 63 °C, produit rappelé, laboratoire non conforme, torchons, camion pas froid et suites de questions dans IA.LTAIR (C01-527 à C01-533).
 v0.3426.0 (29/12/2026) : aide, tours 235 à 237 : page Assistance plus simple, étapes d'installation séparées, travail du dimanche et détresse.
 
-v0.26100.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
 
 **29/12/2026 (v0.3411.0)** : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
 
