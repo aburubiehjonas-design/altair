@@ -8,13 +8,19 @@ const sent = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Pari
 const state = (n: Note): { tone: "success" | "neutral" | "warning"; label: string; text: string } =>
   n.posted
     ? { tone: "success", label: "Au planning", text: "Votre absence est enregistrée." }
-    : n.seen
+    : n.left
       ? {
           tone: "neutral",
-          label: "Ouvert",
-          text: "Votre responsable l'a ouvert, l'absence n'est pas encore au planning.",
+          label: "En partie",
+          text: `Pas encore au planning : ${sickDatesText(n.left).toLowerCase()}. Voyez avec votre responsable.`,
         }
-      : { tone: "warning", label: "Envoyé", text: "Votre responsable est prévenu et ne l'a pas encore ouvert." };
+      : n.seen
+        ? {
+            tone: "neutral",
+            label: "Ouvert",
+            text: "Votre responsable l'a ouvert, l'absence n'est pas encore au planning.",
+          }
+        : { tone: "warning", label: "Envoyé", text: "Votre responsable est prévenu et ne l'a pas encore ouvert." };
 
 /** Ce que ses arrêts envoyés sont devenus (tour 202) : il appelait pour savoir si le papier était arrivé. */
 export function MesArrets({ notes }: { notes: readonly Note[] }) {

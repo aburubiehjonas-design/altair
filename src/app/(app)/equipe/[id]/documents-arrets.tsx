@@ -13,7 +13,10 @@ export function ArretsAPoser({ v }: { v: DonneesDocuments }) {
     <section className="space-y-3" aria-label="Arrêts à poser au planning" data-arrets-a-poser>
       {v.sickNotes.map((n) => (
         <div key={n.fileId} className="rounded-2xl border border-wait-gold bg-wait-soft-3 px-4 py-4">
-          <h3 className="text-body font-semibold text-fg">Arrêt reçu, pas encore au planning</h3>
+          <h3 className="text-body font-semibold text-fg">
+            {n.left ? "Arrêt reçu, posé en partie" : "Arrêt reçu, pas encore au planning"}
+          </h3>
+          {n.left && <p className="mt-1 text-sm text-fg">Reste à poser : {sickDatesText(n.left).toLowerCase()}.</p>}
           <p className="mt-1 text-sm text-fg">
             {sickDatesText(n.dates)}, dates écrites par {v.e.firstName}. Vérifiez-les sur{" "}
             <a
