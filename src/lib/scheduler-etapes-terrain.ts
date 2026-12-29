@@ -1,5 +1,7 @@
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
+import { runMinorLateAlerts } from "@/lib/services/team/mineur-tard";
+import { runShiftReminders } from "@/lib/services/team/rappel-service";
 import { runMissedOutReminders } from "@/lib/services/team/missed-out";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures-auto";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
@@ -92,6 +94,14 @@ export const etapesTerrain = (now: Date): SchedulerStep[] => [
       if (pn.notified) info(`planning modifié : ${pn.notified} salarié(s) prévenu(s)`);
     },
   },
+  // Tour 217 : deux heures avant le premier service de la journée, ou la veille au soir, pour qui l'a demandé.
+  {
+    name: "rappels avant service",
+    run: async () => {
+      const n = await runShiftReminders(now);
+      if (n) info(`rappels avant service : ${n} envoyé(s)`);
+    },
+  },
   // Audit RH R-18 : un quart d'heure après le début d'un shift publié sans pointage, rappel au salarié et aux responsables.
   {
     name: "oublis de pointage",
@@ -106,6 +116,14 @@ export const etapesTerrain = (now: Date): SchedulerStep[] => [
     run: async () => {
       const n = await runMissedOutReminders(now);
       if (n) info(`départs oubliés : ${n} rappel(s)`);
+    },
+  },
+  // Tour 210 : moins de 18 ans encore pointé après 22 h (20 h avant 16 ans), le responsable est prévenu le soir même.
+  {
+    name: "mineurs encore pointés le soir",
+    run: async () => {
+      const n = await runMinorLateAlerts(now);
+      if (n) info(`mineurs encore pointés le soir : ${n} alerte(s)`);
     },
   },
   // Rappel du matin « fournisseurs à commander » retiré (Jonas 15/12/2026) : le restaurant sait quoi commander et quand.

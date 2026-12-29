@@ -1,5 +1,6 @@
 import type { mySickNotes } from "@/lib/services/team/arrets-envoyes";
 import { sickDatesText } from "@/lib/team/arrets";
+import { type LeaveUnit, cpCounted, fmtDays } from "@/lib/team/leave";
 import { Badge } from "@/components/ui/primitives";
 
 type Note = Awaited<ReturnType<typeof mySickNotes>>[number];
@@ -23,7 +24,7 @@ const state = (n: Note): { tone: "success" | "neutral" | "warning"; label: strin
         : { tone: "warning", label: "Envoyé", text: "Votre responsable est prévenu et ne l'a pas encore ouvert." };
 
 /** Ce que ses arrêts envoyés sont devenus (tour 202) : il appelait pour savoir si le papier était arrivé. */
-export function MesArrets({ notes }: { notes: readonly Note[] }) {
+export function MesArrets({ notes, unit }: { notes: readonly Note[]; unit: LeaveUnit | null }) {
   if (!notes.length) return null;
   return (
     <div data-mes-arrets>
@@ -31,6 +32,7 @@ export function MesArrets({ notes }: { notes: readonly Note[] }) {
       <ul className="divide-y divide-border">
         {notes.map((n) => {
           const s = state(n);
+          const back = unit ? cpCounted(n.paidDays, unit) : null;
           return (
             <li key={n.fileId} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
               <span className="min-w-0 flex-1 basis-48">
@@ -38,6 +40,12 @@ export function MesArrets({ notes }: { notes: readonly Note[] }) {
                 <span className="block text-xs text-muted">
                   Envoyé le {sent(n.sentAt)}. {s.text}
                 </span>
+                {back?.gt(0) && (
+                  <span className="block text-xs text-muted" data-arret-conges>
+                    Vos {fmtDays(back.toString())} de congés pendant cet arrêt reviendront à votre solde quand il sera
+                    au planning.
+                  </span>
+                )}
               </span>
               <Badge tone={s.tone}>{s.label}</Badge>
             </li>

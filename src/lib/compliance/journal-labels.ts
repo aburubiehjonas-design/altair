@@ -316,6 +316,8 @@ const EXACT: Record<string, string> = {
   "hour_bank.disable": "Bande d'heures : désactivée",
   "payroll.acompte.unpaid": "Acompte : versement annulé",
   "payroll.acompte.reminder": "Demande d'acompte sans réponse : rappel envoyé",
+  "clock.minor_late_alert": "Moins de 18 ans encore pointé le soir : responsable prévenu",
+  "shift.reminder": "Rappel avant service envoyé au salarié",
   "clock.missed_out_reminder": "Départ non pointé : rappel envoyé au salarié",
   "clock.missing_break_end_told": "Fin de pause oubliée : heure de reprise indiquée par le salarié à son responsable",
   "clock.missing_out_told": "Départ oublié : heure indiquée par le salarié à son responsable",

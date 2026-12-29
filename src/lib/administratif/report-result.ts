@@ -95,6 +95,27 @@ const NOTED = [
 /** « HS : 1,5 h » seul en tête de ligne : des heures. « Hotte HS : 2 h d'intervention » est une panne (C06-459). */
 const HOURS_LINE = /^[ \t•*-]*hs ?[:=] ?\d+(?:[.,]\d+)? ?h(?:eures?)?\b/gim;
 
+/**
+ * Résultat écrit dans la case d'un tableau : « Extincteur n° 3   Non conforme », sans verbe ni deux-points (C06-476). La ligne
+ * d'une légende porte aussi « Conforme », et celle d'un compte dit « nombre ».
+ */
+const CELL =
+  /^(?!.*\b(?:nombre|nb|total|legende|colonnes?|cocher|cases?|si|tout|toute)\b).*[a-z0-9)] (?::? ?)non.?conformes?\.?$/;
+/** « Aucun élément non conforme », « 0 non conforme » : la phrase d'un bon rapport. */
+const CELL_DENIED = /\b(?:aucune?s?|pas|sans|zero|ni|jamais|0)\b[^.;,]*non.?conforme/;
+const COUNT = new RegExp(
+  `\\b(?:nombre|nb|total) (?:total )?(?:de |d')?${DEFECT}(?: [a-z]+){0,2} ?:? ?[1-9]\\d{0,2}\\b(?! ?(?:/|[.,]\\d))`,
+);
+function cellFailed(raw: string): boolean {
+  return raw.split(/\r?\n/).some((l) => {
+    if (l.length > 160) return false;
+    let line = plain(l).trim();
+    if (/(?<!\bnon[ -])\bconformes?\b/.test(line)) return false;
+    for (const p of [...FORM, ...RULE, ...NOTHING]) line = line.replace(p, " ; ").trim();
+    return CELL.test(line) && !CELL_DENIED.test(line);
+  });
+}
+
 /** « non_conforme », « reserves », ou `null` si rien de tel n'est écrit. */
 export function readResult(raw: string): Exclude<ResultCode, "conforme"> | null {
   // Le texte peut contenir des chiffres romains, des cases, des tirets longs : seuls les mots comptent.
@@ -102,5 +123,6 @@ export function readResult(raw: string): Exclude<ResultCode, "conforme"> | null 
   if (boxFailed(text)) return "non_conforme";
   for (const p of [...FORM, ...RULE, ...NOTHING]) text = text.replace(p, " ; ");
   if (FAILED.some((p) => p.test(text))) return "non_conforme";
-  return NOTED.some((p) => p.test(text)) ? "reserves" : null;
+  if (cellFailed(raw)) return "non_conforme";
+  return COUNT.test(text) || NOTED.some((p) => p.test(text)) ? "reserves" : null;
 }

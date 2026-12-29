@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ModuleView } from "@/lib/modules/packs";
 import type { getPreferences } from "@/lib/services/core/notification-preferences";
-import { LEAVE_PREF, NIGHT_FROM, NIGHT_PREF, NIGHT_TO, urgencesDeNuit } from "@/lib/notify/priority";
+import { LEAVE_PREF, NIGHT_FROM, NIGHT_PREF, NIGHT_TO, SHIFT_PREF, urgencesDeNuit } from "@/lib/notify/priority";
+import { REMIND_BEFORE_HOURS, REMIND_EVE_HOUR } from "@/lib/team/rappel-service";
 import { ASSISTANCE_OWN_ACCOUNT, inAssistance } from "@/lib/services/core/assistance-guard";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
@@ -52,6 +53,7 @@ export function DevicesCard({ p, employee, view }: { p: Prefs; employee: boolean
     <Card className="mt-4">
       <CardTitle>Téléphone et ordinateur</CardTitle>
       <NightChoice on={p.quietNight} employee={employee} view={view} />
+      {p.shiftReminder !== null && <ShiftChoice on={p.shiftReminder} />}
       {!employee && p.quietLeave !== null && <LeaveChoice on={p.quietLeave} />}
       {p.lostDevices.length > 0 && <LostDevices list={p.lostDevices} />}
       {inAssistance() ? (
@@ -87,6 +89,23 @@ function NightChoice({ on, employee, view }: { on: boolean; employee: boolean; v
             ? "pointage oublié, horaires changés pour le lendemain, alerte de sécurité."
             : `${urgencesDeNuit(view.packs).join(", ")}.`}{" "}
           Le reste arrive à {NIGHT_TO} h, e-mails compris.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ShiftChoice({ on }: { on: boolean }) {
+  return (
+    <div className="mb-3 flex items-start gap-3" data-pref-shift>
+      <PrefToggle category={SHIFT_PREF} channel="push" enabled={on} label="Me rappeler mes services" />
+      <div className="pt-2.5 text-sm">
+        <p className="font-semibold text-fg" aria-hidden>
+          Me rappeler mes services
+        </p>
+        <p className="mt-0.5 text-xs leading-snug text-muted">
+          Un rappel {REMIND_BEFORE_HOURS} h avant votre premier service de la journée, ou la veille à {REMIND_EVE_HOUR}{" "}
+          h s&apos;il commence avant 10 h. Rien les jours de repos ou d&apos;absence.
         </p>
       </div>
     </div>

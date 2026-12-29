@@ -25,6 +25,7 @@ import {
   hasValidQuote,
   extractedJson,
   fillAmounts,
+  readRepairer,
   takenInCharge,
   notifyApprovers,
   amountText,
@@ -79,7 +80,8 @@ export async function addQuote(
     .select({ partner: schema.equipment.servicePartner })
     .from(schema.equipment)
     .where(eq(schema.equipment.id, issue.equipmentId));
-  const repairer = d.repairer ?? read?.seller ?? eqp?.partner ?? null;
+  const repairer =
+    d.repairer ?? (await readRepairer(read, ctx.organizationId, issue.establishmentId, dbx)) ?? eqp?.partner ?? null;
   if (!repairer) throw new MaintenanceError("Indiquez le nom du réparateur.");
   const { amountHt, amountTtc } = fillAmounts(d, read);
   if (!amountHt && !amountTtc) {

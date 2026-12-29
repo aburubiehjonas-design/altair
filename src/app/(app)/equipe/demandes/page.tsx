@@ -16,7 +16,8 @@ import { StagedRows } from "@/components/ui/staged-rows";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { decideRequestAction } from "../space-actions";
 import { leaveBalancesFor, type LeaveRow } from "@/lib/services/team/leave";
-import { cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { cpDaysBetween, cpTakenBy, fmtDays, fmtRestHours } from "@/lib/team/leave";
+import { toDecimal } from "@/lib/finance";
 
 export const metadata: Metadata = { title: "Demandes d'absence" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -99,7 +100,15 @@ export default async function AbsenceRequests() {
                     </p>
                   )}
                   <AwayHint away={away} team={team} />
-                  <LeaveHint b={balances.get(r.employeeId)} kind={r.kind} />
+                  <LeaveHint
+                    b={balances.get(r.employeeId)}
+                    kind={r.kind}
+                    taken={cpTakenBy(r, unit, kept).toString()}
+                    others={pending
+                      .filter((o) => o.r.id !== r.id && o.r.employeeId === r.employeeId && o.r.kind === "conge_paye")
+                      .reduce((n, o) => n.plus(cpTakenBy(o.r, unit, o.kept)), toDecimal("0"))
+                      .toString()}
+                  />
                   {canManage && (
                     <div className="mt-3 flex flex-wrap items-start gap-2">
                       <ActionForm
@@ -193,16 +202,37 @@ function AwayHint({ away, team }: { away: AwayColleague[]; team: string }) {
   );
 }
 
-/** Solde utile à la décision : CP (total et prévisionnel) pour un congé payé, repos compensateur pour une récupération. */
-function LeaveHint({ b, kind }: { b: LeaveRow | undefined; kind: string }) {
+/**
+ * Solde utile à la décision : CP (total, prévisionnel, et ce qu'il en reste une fois la demande acceptée) pour un congé payé,
+ * repos compensateur pour une récupération. `taken` : jours pris par cette demande ; `others` : par ses autres demandes en attente.
+ */
+function LeaveHint({
+  b,
+  kind,
+  taken,
+  others,
+}: {
+  b: LeaveRow | undefined;
+  kind: string;
+  taken: string;
+  others: string;
+}) {
   if (!b) return null;
   if (kind === "conge_paye" && b.cp.eligible) {
-    const neg = isNegative(b.cp.projected);
+    const left = toDecimal(b.cp.projected).minus(taken),
+      last = left.minus(others);
+    const neg = left.isNegative();
     return (
       <p className={`mt-2 text-xs ${neg ? "font-semibold text-danger" : "text-muted"}`} data-request-balance>
         Solde CP : {fmtDays(b.cp.total)}
         {b.cp.upcoming !== "0.00" && <> · {fmtDays(b.cp.projected)} après les CP déjà posés</>}
+        {` · ${fmtDays(left.toString())} si vous acceptez`}
         {neg && " (négatif)"}
+        {!neg && last.isNegative() && (
+          <span className="block font-semibold text-warning" data-request-others>
+            Avec ses autres demandes en attente, il manquerait {fmtDays(last.abs().toString())}.
+          </span>
+        )}
       </p>
     );
   }

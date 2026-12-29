@@ -75,6 +75,14 @@ fi
 demarrer
 attendre "mot de passe" 90 "ouverture-en-ligne"
 adb shell pidof "$PKG" >/dev/null && echo "✓ application lancée"
+# Rien de superflu en haut : ni bande beige, ni trait ou bandeau sous l'heure (demande de Jonas, 29/12/2026).
+sleep 3
+adb exec-out screencap -p > "$OUT/haut.png" || true
+DENSITE="$(adb shell wm density | grep -oE '[0-9]+' | tail -1 || true)"
+if [[ -s "$OUT/haut.png" && -n "$DENSITE" ]]; then
+  node "$(dirname "$0")/haut-ecran.mjs" "$OUT/haut.png" "$(dirname "$0")/../../mobile/build/$CODE" \
+    "Android ($CODE)" "$(node -p "$DENSITE / 160")"
+fi
 
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable || true

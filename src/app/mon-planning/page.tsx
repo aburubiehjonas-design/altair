@@ -6,10 +6,10 @@ import { inMyCalendar, myNightShiftOver, myPlanningWeek } from "@/lib/services/t
 import { addDays, fmtHours, mondayOf } from "@/lib/team/planning";
 import { parisHHMM } from "@/lib/team/clock";
 import { runningNightShift } from "@/lib/team/night-shift";
-import { contractEndedBefore } from "@/lib/team/hr";
+import { contractEndedBefore, isActiveOn } from "@/lib/team/hr";
 import { myLastDay } from "@/lib/services/team/depart-annonce";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, EmptyState } from "@/components/ui/primitives";
+import { Alert } from "@/components/ui/primitives";
 import { myPendingSignatures } from "@/lib/services/team/planning-signatures-salarie";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { myCounters, myWeekMinutes } from "@/lib/services/team/my-counters";
@@ -29,6 +29,7 @@ import {
   RappelQcm,
   ServiceEnCours,
 } from "./rappels";
+import { PremiereSemaineVide, SansPlanning } from "./sans-planning";
 import { ChoixSemaine, Jour } from "./semaine";
 
 /**
@@ -108,13 +109,15 @@ export default async function MyPlanningApp({
       <ChoixSemaine today={today} monday={monday} thisWeek={thisWeek} />
 
       {!w.published ? (
-        <EmptyState title={monday < mondayOf(today) ? "Pas de planning publié" : "Planning pas encore publié"}>
-          {monday < mondayOf(today)
-            ? "Aucun planning n'a été publié pour cette semaine passée."
-            : "Votre responsable n'a pas encore publié le planning de cette semaine."}
-        </EmptyState>
+        <SansPlanning
+          ctx={s.ctx}
+          monday={monday}
+          today={today}
+          atWork={!me.archivedAt && contracts.some((c) => isActiveOn(c, today))}
+        />
       ) : (
         <>
+          <PremiereSemaineVide w={w} contracts={contracts} today={today} />
           {!w.ownPublished && (
             <div className="mb-4" data-own-unpublished>
               <Alert tone="info" title="Le planning de votre restaurant n'est pas encore publié">

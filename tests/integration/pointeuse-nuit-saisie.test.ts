@@ -5,6 +5,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { applyLate, applyToPlanning, approveDay, runClockAutoApply } from "@/lib/services/team/clock-validation";
+import { dayBoard } from "@/lib/services/team/clock-tableaux";
 import { setPhoneSettings } from "@/lib/services/team/clock-telephone";
 import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
 import { tellMissingOut } from "@/lib/services/team/tell-missing-out";
@@ -92,6 +93,18 @@ describe("bar qui ferme après 5 h", () => {
       /Aucun responsable/,
     );
     expect((await ajouter("out", "06:00", now)).at.toISOString()).toBe(at(APRES, "06:00").toISOString());
+  });
+});
+
+describe("feuille d'un jour passé (tour 28)", () => {
+  it("un départ oublié ne laisse personne « présent » le lendemain", async () => {
+    await shift(D, "11:00", "15:00");
+    await pointer(D, "in", at(D, "11:00"));
+    const lire = (now: Date) => dayBoard(A.ctx, est, D, now);
+    expect(await lire(at(D, "13:00"))).toMatchObject({ present: 1, clocked: 1, forgotOut: 0 });
+    const b = await lire(at(APRES, "10:00"));
+    expect(b).toMatchObject({ present: 0, onBreak: 0, clocked: 1, forgotOut: 1, withIssues: 1 });
+    expect(b.rows[0]).toMatchObject({ forgotOut: true, blocking: ["Départ non pointé"] });
   });
 });
 
