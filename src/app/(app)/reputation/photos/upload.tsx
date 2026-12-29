@@ -123,7 +123,7 @@ export function GooglePhotoUpload({
         {/* Android : le sélecteur de fichiers de l'appli ne propose pas l'appareil photo, d'où un bouton à part. */}
         <label className={`${button(!secondary)} hidden pointer-coarse:inline-flex`} data-take-photo>
           Prendre une photo
-          <input {...input} capture="environment" />
+          <input {...input} accept="image/*" capture="environment" />
         </label>
         <label className={`${button(false)} inline-flex`}>
           {busy ? "Envoi en cours…" : "Ajouter des photos"}

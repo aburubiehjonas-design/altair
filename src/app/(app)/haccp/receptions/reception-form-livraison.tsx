@@ -48,7 +48,7 @@ function BonDeLivraison({ f }: { f: Reception }) {
           aria-label="Photo du bon de livraison"
           name="photo"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/*"
           capture="environment"
           className="sr-only"
           tabIndex={-1}

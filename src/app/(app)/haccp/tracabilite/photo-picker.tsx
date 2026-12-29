@@ -1,5 +1,6 @@
 "use client";
 import { deNom } from "@/lib/format/lieu";
+import { AppareilPhoto } from "@/components/ui/appareil-photo";
 import { Img } from "@/components/ui/img";
 import { useActionState, useCallback, useRef, useState } from "react";
 import { addTracePhotosAction, removeTracePhotoAction } from "../actions";
@@ -275,6 +276,11 @@ export function TracePhotos({
                 {busy || adding ? "Envoi…" : "Photo"}
               </label>
             </form>
+          </li>
+        )}
+        {canEdit && (
+          <li className="self-center empty:hidden [&>label]:mt-0">
+            <AppareilPhoto pour={input} disabled={busy || adding} />
           </li>
         )}
       </ul>
