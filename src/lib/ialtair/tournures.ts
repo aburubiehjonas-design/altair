@@ -2440,6 +2440,9 @@ const TROIS_MOIS = new RegExp(
 );
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
+const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split(
+  " ",
+);
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
   // « Je reçois trop de notifications » : le guide de l'Aide, et non une règle du métier.
   [
@@ -2470,6 +2473,79 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
   [
     /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
     "il manque un produit a la livraison",
+  ],
+  // Tour 177 : comparer ses ventes.
+  [
+    /^(?:les |mes )((?:deux|trois|quatre|cinq|six|\d{1,2}) derniers (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s)$/,
+    (m) => `ca des ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:fais|fait|vends|vend) (?:plus|mieux|moins) que d habitude (?:ce (?:soir|midi|matin)|aujourd hui)$|^(?:le |mon )?(?:ca|chiffre)(?: d affaires)? de ce matin$/,
+    "ca d aujourd hui",
+  ],
+  [
+    /^(?:est ce que )?(?:mes |les )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s (?:sont |vont |marchent )?(?:meilleurs|mieux|plus forts|progressent|baissent)(?: (?:qu avant|que le mois dernier))?$|^(?:l )?evolution des (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s$/,
+    (m) => `ca des ${m[1] ?? m[2]}s ce mois ci par rapport au mois dernier`,
+  ],
+  [
+    /^(?:combien (?:(?:je |on )(?:fais|fait|vends|vend) |j ai fait |on a fait )?)par mois en moyenne(?: (cette annee|en 20\d\d|l an dernier))?$/,
+    (m) => `ca moyen par mois ${m[1] ?? "cette annee"}`,
+  ],
+  [
+    /^(ca|ventes?|chiffre d affaires|combien (?:j ai|on a) fait)(?: (?:de|d|en|du))? (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) et (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
+    (m) => {
+      const rang = [m[2]!, m[3]!, m[4]!].map((x) => MOIS_DE_L_ANNEE.indexOf(x));
+      return rang[1] === rang[0]! + 1 && rang[2] === rang[1]! + 1 ? `${m[1]} de ${m[2]} a ${m[4]}` : m[0];
+    },
+  ],
+  [
+    /^(?:est ce que )?(?:mes |les )?week ?ends? (?:progressent|augmentent|montent|baissent|marchent mieux|sont meilleurs|vont mieux|evoluent)(?: (?:ou pas|comment))?$/,
+    "ca du week end par rapport au week end precedent",
+  ],
+  [
+    /^(?:quelle est )?(?:la |ma )?moyenne (?:des |sur les |sur )((?:deux|trois|quatre|six|[2-9]|1[0-2]) derniers mois)$/,
+    (m) => `moyenne mensuelle du ca des ${m[1]}`,
+  ],
+  [
+    /^(?:le |les ventes du |le ca du |ca du |et )?(?:soir du |reveillon du )31(?: decembre)? (?:de )?(?:l an dernier|l annee derniere|l an passe)$/,
+    "ventes du soir le 31 decembre de l an dernier",
+  ],
+  [
+    /^combien de (?:fois|jours) (?:(?:j ai|on a) (?:fait|vendu) )?(?:mieux|plus|meilleurs) que (?:l an dernier|l annee derniere)(?: .+)?$/,
+    "les jours meilleurs que l an dernier",
+  ],
+  [
+    /^(?:classe|trie|range|ordonne|liste)(?: moi)? (?:mes |les )mois(?: (?:du meilleur au (?:pire|moins bon)|du pire au meilleur|du plus fort au plus faible|par (?:ca|ventes)))?$/,
+    "ventes par mois",
+  ],
+  // Tour 176. « Quel plat cartonne, on est en feu » : le plat, et non l'incendie (CA15-266).
+  [
+    /^(quels? plats? cartonne(?:nt)?) (?:on est|l equipe est) en feu$|^(?:on est|l equipe est) en feu (quels? plats? cartonne(?:nt)?)$/,
+    (m) => (m[1] ?? m[2])!,
+  ],
+  [
+    /^(?:une |la |apres une |pendant une )?(?:coupure|panne) (?:de |d )(?:courant|electricite) (?:.* )?(?:gard(?:e|er)|conserver?|jet(?:te|er)|tien(?:t|nent)) .*(?<= )(viandes?|poissons?|poulets?|produits?|glaces?|surgeles?|frigos?|congelateurs?)(?: .+)?$/,
+    (m) => `panne d electricite je garde ${m[1]} combien de temps`,
+  ],
+  [
+    /^(?:un |une |le |la |mon |ma )?(?:cliente?|dame|monsieur|enfant) (?:est |s est |a )?(?:tombee?|glisse|chute|blessee?|casse (?:la|une|sa) (?:dent|jambe)|coupee?|brulee?)(?: .+)? (?:rembours\w+|dedommag\w+|indemnis\w+|de l argent)$/,
+    "chute d un client qui paie",
+  ],
+  [
+    /^(?:le |un |la |une )?(?:manteau|sac|veste|blouson|parapluie|echarpe|vetement) (?:d un |d une |du |de la |de mon )(?:cliente?) (?:a disparu|est introuvable|n est plus la|a ete vole)$/,
+    "un vetement de client a disparu",
+  ],
+  [
+    /^(?:il y a )?(?:un |une |des )?(?:pigeons?|oiseaux?|moineaux?|mouettes?|corbeaux?) (?:est |sont |qui est )?(?:entree?s?|rentree?s?|coincee?s?|dans) .+$/,
+    "un oiseau est entre dans la salle",
+  ],
+  [
+    /^(?:un |une |des |le |la )(?:cliente?s?|table) (?:a |ont |est |sont )?(?:oublie|partie?s?) (?:de |sans )(?:payer|regler)(?: .+)?$/,
+    "un client est parti sans payer",
+  ],
+  [
+    /^(?:mon |ma |un |une |le |la )(?:serveu(?:r|se)|employee?|salariee?|equipe|barman|cuisini(?:er|ere)) s est fait(?:e)? (?:insulter|agresser|menacer|frapper|cracher dessus)(?: par (?:un |une |des )clients?)?$/,
+    "un client a insulte un serveur",
   ],
   // Tour 175 : les grandes décisions du patron.
   [
@@ -3436,7 +3512,7 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     (m) => (/odeur|sent|pue/.test(m[0]) ? "odeur dans un appareil froid" : m[0]),
   ],
   [
-    /^(?:la |ma |notre )?(?:hotte|extraction) (?:n )?(?:aspire|extrait|tire) (?:(?:plus|pas)(?: (?:bien|assez|tres bien))?|mal|moins(?: bien)?|plus rien)$/,
+    /^(?:la |ma |notre )?(?:hotte|extraction) (?:ne |n )?(?:aspire|extrait|tire|souffle) (?:(?:plus|pas)(?: (?:bien|assez|tres bien))?|mal|moins(?: bien)?|plus rien)$/,
     "extracteur de cuisine trop faible",
   ],
   [

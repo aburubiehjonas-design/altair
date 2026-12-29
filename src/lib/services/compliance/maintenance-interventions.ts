@@ -14,7 +14,7 @@ import { motifSaisi } from "@/lib/format/motif";
 import { isNamedTopic } from "@/lib/admin/registers";
 import { isSafetyTopic } from "@/lib/admin/safety";
 import { addRegisterEntry } from "./registers";
-import { uncompleteReport } from "./registers-corrections";
+import { registreTenu, uncompleteReport } from "./registers-corrections";
 import {
   isUuid,
   optText,
@@ -212,6 +212,9 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
       entityId: id,
       after: { reason: why },
     });
+    // La panne, puis le registre : même ordre que l'enregistrement d'une intervention (C12-365).
+    const reopened = r.issueId ? await reopenIfRepairedBy(tx, ctx, r, r.issueId, why) : false;
+    await registreTenu(tx, r.establishmentId);
     const G = schema.registerEntries;
     const lines = await tx
       .update(G)
@@ -229,6 +232,6 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
         after: { reason: why, interventionId: id },
       });
     await uncompleteReport(ctx, r.establishmentId, interventionRef(id), tx);
-    return { reopened: r.issueId ? await reopenIfRepairedBy(tx, ctx, r, r.issueId, why) : false };
+    return { reopened };
   });
 }

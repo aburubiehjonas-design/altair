@@ -663,6 +663,16 @@ describe("sans validation et jours choisis (v0.2510)", () => {
       autoWeekdays: [3],
       autoTime: "19:00",
     });
+    // Les jours aussi (C07-249) : page ouverte avec mercredi seul, un collègue a ajouté lundi, la personne ajoute vendredi.
+    await saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [1, 3], changedWeekdays: [1] });
+    await saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [3, 5], changedWeekdays: [5] });
+    expect(await getXhsProfile(A.ctx, other.id)).toMatchObject({ autoWeekdays: [1, 3, 5] });
+    await saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [3], changedWeekdays: [1, 5] });
+    // Chacun retire un jour différent : il en reste toujours au moins un.
+    await expect(
+      saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [5], changedWeekdays: [3] }),
+    ).rejects.toThrow(/au moins un jour/);
+    expect(await getXhsProfile(A.ctx, other.id)).toMatchObject({ autoWeekdays: [3] });
     await saveXhsSettings(A.ctx, other.id, { autoMenus: false }, NOW);
     await prepareXhsPosts(NOW);
     const [p] = await db

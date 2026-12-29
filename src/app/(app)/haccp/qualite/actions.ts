@@ -1,4 +1,5 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
@@ -64,12 +65,17 @@ export async function recordDishCheckAction(_p: FormState, f: FormData): Promise
 export async function setDishTargetAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("recipes.manage", async (ctx) => {
-    await setDishTarget(ctx, {
-      recipeId: str(f, "recipeId"),
-      portionWeightG: str(f, "portionWeightG"),
-      tolerancePct: str(f, "tolerancePct"),
-      platingStandard: str(f, "platingStandard"),
-    });
+    await setDishTarget(
+      ctx,
+      {
+        recipeId: str(f, "recipeId"),
+        portionWeightG: str(f, "portionWeightG"),
+        tolerancePct: str(f, "tolerancePct"),
+        platingStandard: str(f, "platingStandard"),
+      },
+      undefined,
+      champsInchanges(f),
+    );
     return "Cible du plat enregistrée.";
   });
 }

@@ -230,10 +230,20 @@ async function eraseCustomerTraces(
  */
 export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
-  const before = await loadCustomer(ctx, id, dbx);
-  if (before.anonymizedAt) throw new CustomerError("Fiche déjà anonymisée.");
+  await loadCustomer(ctx, id, dbx);
   const done = await dbx.transaction(async (tx) => {
     const label = "Client anonymisé";
+    // Fiche tenue d'abord, comme la fusion de deux fiches, puis relue (C12-365) : fusionnée à l'instant par un collègue,
+    // l'effacement disait « fait » alors que le nom et le téléphone étaient passés sur la fiche gardée.
+    const cu = schema.customers;
+    const [held] = await tx.select({ id: cu.id }).from(cu).where(eq(cu.id, id)).for("update");
+    if (!held)
+      throw new CustomerError(
+        "Cette fiche vient d'être fusionnée avec une autre : rien n'est effacé. Ouvrez la fiche gardée pour l'effacer.",
+        { code: "introuvable" },
+      );
+    const before = await loadCustomer(ctx, id, tx);
+    if (before.anonymizedAt) throw new CustomerError("Fiche déjà anonymisée.");
     // D'abord les traces : elles se retrouvent par le nom des réservations, effacé juste après.
     await eraseCustomerTraces(tx, ctx.organizationId, id, before, now);
     await tx

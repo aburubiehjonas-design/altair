@@ -92,14 +92,21 @@ const REMPLACER = lire(
 );
 /** Une pièce se change sans remplacer l'appareil. */
 const PIECE = lire("huiles?|filtres?|joints?|ampoules?|produits?|sel|bacs?|temperature|reglages?");
-const OU_COMBIEN = lire("ou (?:est|sont|se trouve\\w*|trouver)|(?:est|sont) ou|combien|emplacements?|nombre");
+const OU_COMBIEN = lire(
+  "ou (?:est|sont|couper?|on coupe|je coupe|se trouve\\w*|trouver)|(?:est|sont) ou|combien(?! de temps)|emplacements?|nombre",
+);
 const REGLE = lire("obligatoires?|oblige\\w*|faut|doit|dois|tous les|cout\\w*|prix|acheter|loi|norme|m2|panne");
 const SECOURS: readonly (readonly [RegExp, string])[] = [
   [lire("extincteurs?"), "extincteur"],
   [lire("couvertures? (?:anti ?feu|incendie)"), "couverture"],
   [lire("trousses? (?:de |a )?(?:premiers )?(?:secours|pharmacie)|pharmacie"), "secours"],
   [lire("defibrillateurs?"), "defibrillateur"],
-  [lire("coupures? (?:de |du )?(?:gaz|electricite|courant)"), "coupure"],
+  [
+    lire(
+      "coupures? (?:de |du |d )?(?:gaz|electricite|courant)|^ou (?:(?:est ce qu )?on |(?:est ce que )?je )?coupe[rs]? (?:le |l )(?:gaz|electricite|courant)$",
+    ),
+    "coupure",
+  ],
   [lire("eclairages? de securite|baes|blocs? de secours"), "eclairage"],
 ];
 /** Quelqu'un en a besoin tout de suite : les consignes d'urgence d'abord. */

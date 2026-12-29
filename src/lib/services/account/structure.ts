@@ -15,7 +15,7 @@ import { canDeleteHolding } from "@/lib/services/account/structure-deletion-righ
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { toDecimal } from "@/lib/finance";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { codePostalSerre } from "@/lib/contact";
+import { codePostalSerre, contactInputError } from "@/lib/contact";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 
 export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
@@ -349,6 +349,12 @@ export const establishmentSchema = z.object({
     .refine((v) => v === null || /^\+?[\d\s.()-]{6,25}$/.test(v), "Téléphone de l'établissement invalide."),
 });
 
+/** « -5 » ou « abc » partait dans les contrats et la déclaration d'embauche (C07-253). Une ancienne valeur ne bloque pas. */
+function assertUsablePostalCode(postalCode: string | null | undefined, before: string | null) {
+  const problem = contactInputError({ postalCode }, { postalCode: before });
+  if (problem) throw new StructureError(problem);
+}
+
 export async function createEstablishment(
   ctx: AccessContext,
   input: z.input<typeof establishmentSchema>,
@@ -356,6 +362,7 @@ export async function createEstablishment(
 ) {
   assertPermission(ctx, "structure.manage");
   const data = establishmentSchema.parse(input);
+  assertUsablePostalCode(data.postalCode, null);
   const [company] = await dbx
     .select()
     .from(schema.companies)
@@ -448,6 +455,7 @@ export async function updateEstablishment(
       .for("no key update");
     if (!before) throw new NotFoundError("Établissement introuvable.");
     const data = establishmentUpdateSchema.parse(fusionner(input, before, untouched));
+    assertUsablePostalCode(data.postalCode, before.postalCode);
     const [e] = await tx
       .update(schema.establishments)
       .set(data)
