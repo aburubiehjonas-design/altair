@@ -28,7 +28,7 @@ describe("appli HACCP, tour 7 : registres sur tablette et téléphone couché", 
 
   it("le bandeau des prénoms se colle en haut de l'écran, pas 64 px plus bas", () => {
     const src = lire("src/app/tablette/haccp-who-bar.tsx");
-    expect(src).toContain("sticky top-[env(safe-area-inset-top)]");
+    expect(src).toContain("sticky top-[var(--encoche-haut,env(safe-area-inset-top))]");
     expect(src).not.toContain("top-[calc(4rem");
   });
 });

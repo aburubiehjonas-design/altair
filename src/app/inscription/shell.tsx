@@ -36,7 +36,7 @@ export async function AuthShell({
   return (
     <main
       data-auth
-      className="texte-courant brand-stripe flex min-h-dvh flex-col bg-canvas px-5 pt-[max(env(safe-area-inset-top),1rem)]"
+      className="texte-courant brand-stripe flex min-h-dvh flex-col bg-canvas px-5 pt-[max(var(--encoche-haut,env(safe-area-inset-top)),1rem)]"
     >
       <div className={`mx-auto flex w-full flex-1 flex-col justify-center py-10 ${wide ? "max-w-md" : "max-w-88"}`}>
         {app ? (

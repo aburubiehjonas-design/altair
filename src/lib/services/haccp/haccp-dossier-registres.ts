@@ -87,7 +87,7 @@ export const equipmentBlocks = ({ equipment }: DossierRows): Block[] => [
     : [none("équipements")]),
 ];
 
-export const temperatureBlocks = ({ readings, sensorDays }: DossierRows): Block[] => [
+export const temperatureBlocks = ({ readings }: DossierRows): Block[] => [
   { kind: "heading", text: "Relevés de température des équipements" },
   ...(readings.length
     ? [
@@ -118,6 +118,9 @@ export const temperatureBlocks = ({ readings, sensorDays }: DossierRows): Block[
         },
       ]
     : [none("températures")]),
+];
+
+export const sensorBlocks = ({ sensorDays }: DossierRows): Block[] => [
   // HACCP-07 : sondes connectées, relevés conformes résumés (un relevé toutes les 15 minutes ne tiendrait pas dans le dossier).
   ...(sensorDays.length
     ? [
