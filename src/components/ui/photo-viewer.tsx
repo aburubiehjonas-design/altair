@@ -76,7 +76,7 @@ export function Visionneuse({
     >
       {doc && (
         <div className="flex h-full flex-col">
-          <div className="flex items-center gap-2 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+          <div className="flex items-center gap-2 px-3 pb-2 pt-[calc(var(--encoche-haut,env(safe-area-inset-top))+0.5rem)]">
             <p className="min-w-0 flex-1 truncate text-sm font-semibold">{doc.label}</p>
             {docs.length > 1 && (
               <>
