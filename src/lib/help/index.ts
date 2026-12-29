@@ -3952,6 +3952,16 @@ function knownPhrase(written: string, guides: readonly HelpGuide[]): HelpGuide[]
   return guides.filter((g) => slugs.includes(g.slug) && FIRST_ONLY_IF[g.slug]?.test(` ${key} `) !== false);
 }
 
+/** « C'est quoi un avoir ? » : le mot nommé suffit, ses voisins embrouillent (tour 165). */
+function wordsDefined(asked: string): GlossaryTerm[] {
+  const shown = WORD_SHOWN.exec(asked)?.[1];
+  return shown
+    ? GLOSSARY.filter((t) => [t.term, ...t.words].some((w) => answerKey(w) === shown))
+    : DEFINES.test(asked)
+      ? GLOSSARY.filter((t) => names(asked, t))
+      : [];
+}
+
 function search(written: string, guides: readonly HelpGuide[], limit: number, answers: readonly Answer[]): HelpHits {
   const raw = enToutesLettres(written);
   // « cmbien je dois » : ces petits mots disent la question, on les relit même mal tapés.
@@ -4030,13 +4040,7 @@ function search(written: string, guides: readonly HelpGuide[], limit: number, an
     // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
     return hits.filter((r) => r.points >= hits[0]!.points * 0.5);
   };
-  // « C'est quoi un avoir ? » : le mot nommé suffit, ses voisins embrouillent (tour 165).
-  const shown = WORD_SHOWN.exec(asked)?.[1];
-  const defined = shown
-    ? GLOSSARY.filter((t) => [t.term, ...t.words].some((w) => answerKey(w) === shown))
-    : DEFINES.test(asked)
-      ? GLOSSARY.filter((t) => names(asked, t))
-      : [];
+  const defined = wordsDefined(asked);
   const terms = defined.length
     ? defined.slice(0, 2)
     : useful.length
