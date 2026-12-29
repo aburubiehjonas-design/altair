@@ -46,6 +46,8 @@ export interface ExtraItem {
   date: string;
   kind: "prime" | "repas";
   gross: string;
+  /** Prime d'un stagiaire : aucun congé payé provisionné (C02-314). */
+  intern?: boolean;
   label?: string;
   position?: string | null;
 }
@@ -153,7 +155,7 @@ export interface PayrollTracking {
 /** Libellé du regroupement des heures sans poste de contrat (extra sans contrat, contrat sans poste). */
 export const NO_POSITION = "Poste non renseigné";
 export const TRACKING_NOT_INCLUDED =
-  "Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.";
+  "Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.";
 export const PREMIUM_NOTE =
   "Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.";
 

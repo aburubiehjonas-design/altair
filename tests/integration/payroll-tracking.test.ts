@@ -1,7 +1,8 @@
+import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { Money, computePayrollEstimate } from "@/lib/finance";
+import { Money, D, computePayrollEstimate } from "@/lib/finance";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -237,4 +238,25 @@ it("stagiaire : ni congés payés ni charges sous la franchise, même chiffre pa
     isDemo: false,
   });
   expect([e.grossHt.value, e.loadedHt.value]).toEqual(["31.50", "31.50"]);
+
+  // Une prime de 100 € : chargée (la franchise est déjà prise par la gratification), sans congés payés (C02-314).
+  await createPayrollBonus(A.ctx, {
+    establishmentId: other,
+    employeeId: ines,
+    date: jour,
+    label: "Prime",
+    amountGross: "100",
+  });
+  const apres = await getPayrollTracking(A.ctx, other, week, today);
+  expect([apres.actualGross.value, apres.actualLoaded.value]).toEqual(["131.50", "171.50"]);
+  const f = computePayrollEstimate({
+    ...(await payrollCostInputs(A.ctx, [other], period)),
+    period,
+    establishmentIds: [other],
+    payrollCharges: [],
+    withDetail: false,
+    isDemo: false,
+  });
+  expect([f.grossHt.value, f.loadedHt.value]).toEqual(["131.50", "171.50"]);
+  expect(f.expenses.map((x) => new D(x.amountHt).toFixed(2))).toEqual(["171.50"]);
 });

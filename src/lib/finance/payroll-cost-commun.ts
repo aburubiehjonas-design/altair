@@ -111,6 +111,8 @@ export interface PayrollBonusInput {
   date: string;
   amountGross: string;
   kind?: "prime" | "repas";
+  /** Prime d'un stagiaire : aucun congé payé provisionné (C02-314). */
+  intern?: boolean;
 }
 
 /** Provision de congés payés (FIN-011) : règle du dixième, 10 % de la rémunération brute de la période. */

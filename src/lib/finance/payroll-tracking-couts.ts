@@ -50,7 +50,7 @@ export function calculerLesCouts(input: PayrollTrackingInput, { factor }: Situer
   // cotisations patronales, la nourriture étant déjà dans le coût des marchandises (comme `computePayrollEstimate`).
   const addExtra = (a: Acc, x: ExtraItem) => {
     const meal = x.kind === "repas";
-    const g = toDecimal(x.gross, "montant brut").times(meal ? 1 : leaveFactor);
+    const g = toDecimal(x.gross, "montant brut").times(meal || x.intern ? 1 : leaveFactor);
     if (!meal) a.gross = a.gross.plus(g);
     a.items += 1;
     const v = chargeRateAt(input.versions, x.establishmentId, x.date);

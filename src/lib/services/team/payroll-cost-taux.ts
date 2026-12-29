@@ -55,5 +55,5 @@ export function tauxParJour(contracts: LignesCoutPaie["contracts"]) {
     const mixed = mixedWeeks.get(key);
     return mixed ? { ...pay, contractWeeklyMinutes: mixed } : pay;
   };
-  return payOn;
+  return { payOn, isIntern: (emp: string, day: string) => contractOn(emp, day)?.kind === "stage" };
 }

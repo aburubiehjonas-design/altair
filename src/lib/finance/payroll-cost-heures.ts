@@ -255,6 +255,9 @@ export function ajouterPrimesEtConges(c: Contexte, e: Etablissement, h: Heures, 
   const { est, replaced } = e;
   const { loadedByDay, usedVersions, interns } = h;
   let { gross, loaded } = maj;
+  // Stagiaires, heures puis primes : comptés, sans congés payés.
+  let withoutLeave = interns.gross;
+  const withoutLeaveByDay = new Map(interns.loadedByDay);
   // Primes saisies (hors jours remplacés par une charge « salaires » saisie).
   let bonusTotal = new D(0),
     mealTotal = new D(0),
@@ -279,6 +282,7 @@ export function ajouterPrimesEtConges(c: Contexte, e: Etablissement, h: Heures, 
     }
     bonusTotal = bonusTotal.plus(amount);
     gross = gross.plus(amount);
+    if (b.intern) withoutLeave = withoutLeave.plus(amount);
     rewarded.add(b.employeeId);
     const v = chargeRateAt(input.versions, est, b.date);
     if (!v || v.employerChargePct === null) {
@@ -289,14 +293,15 @@ export function ajouterPrimesEtConges(c: Contexte, e: Etablissement, h: Heures, 
     const l = amount.times(chargeFactor(v.employerChargePct));
     loaded = loaded.plus(l);
     loadedByDay.set(b.date, (loadedByDay.get(b.date) ?? new D(0)).plus(l));
+    if (b.intern) withoutLeaveByDay.set(b.date, (withoutLeaveByDay.get(b.date) ?? new D(0)).plus(l));
   }
   // Congés payés : provision du dixième sur toute la rémunération (heures, majorations, primes), jour par jour.
   const cp = toDecimal(input.paidLeavePct ?? PAID_LEAVE_PROVISION_PCT, "provision de congés payés").div(100);
-  const leave = gross.minus(interns.gross).times(cp);
+  const leave = gross.minus(withoutLeave).times(cp);
   gross = gross.plus(leave);
   loaded = loaded.times(new D(1).plus(cp));
   for (const [d, v] of loadedByDay) loadedByDay.set(d, v.times(new D(1).plus(cp)));
-  for (const [d, v] of interns.loadedByDay) {
+  for (const [d, v] of withoutLeaveByDay) {
     loaded = loaded.minus(v.times(cp));
     loadedByDay.set(d, loadedByDay.get(d)!.minus(v.times(cp)));
   }

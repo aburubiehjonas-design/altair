@@ -526,6 +526,7 @@ async function trackingOf(read: PeriodRead, period: Period) {
     kind: "prime",
     gross: new D(x.amountGross).toFixed(2),
     label: x.label,
+    intern: contractOn(x.employeeId, x.date)?.kind === "stage",
     position: contractOn(x.employeeId, x.date)?.position ?? null,
   }));
   // Audit RH 20/12 (lot 4) : au moins 1 minimum garanti par repas (HCR), même si la valeur saisie est ancienne.
