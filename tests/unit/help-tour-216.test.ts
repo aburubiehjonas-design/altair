@@ -15,7 +15,8 @@ describe("tour 216 : l'aide explique une notification ou un e-mail recopié", ()
       const code = readFileSync(n.from, "utf8");
       // `écart${n > 1 ? "s" : ""}` s'écrit au singulier et au pluriel.
       const forms = ["", "s"].map((end) => code.replace(/\$\{[^{}]+ > 1 \? "s" : ""\}/g, end));
-      return forms.some((f) => t.split("…").every((part) => f.includes(part.trim())));
+      const parts = n.code ?? t.split("…").map((part) => part.trim());
+      return forms.some((f) => parts.every((part) => f.includes(part)));
     };
     const gone = NOTICES.flatMap((n) => n.titles.filter((t) => !words(n, t)).map((t) => `${n.from} : ${t}`));
     expect(gone).toEqual([]);

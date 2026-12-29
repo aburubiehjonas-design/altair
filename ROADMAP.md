@@ -1,5 +1,7 @@
 # Feuille de route
 
+v0.25500.0 (29/12/2026) : aide, tours 226 à 228 : presque toutes les notifications d'ALTAIR sont expliquées, guides pour une tablette arrêtée et pour les anciens relevés, notes 0.3334 à 0.3383 comparées aux guides.
+
 v0.25100.0 : aide, tour 225 (audit 360°, chantier 17) : fumée, chute, produit avalé et personne qui ne bouge plus reconnus en sept autres langues, centre antipoison à toucher.
 **29/12/2026 (v0.3380.0)** : Marketing, tours 148 à 150 : l'envoi Instagram et Facebook ne dépend plus des statistiques, chiffres datés de leur vraie lecture (C04-406 à C04-408).
 v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.

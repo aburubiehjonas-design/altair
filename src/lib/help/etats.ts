@@ -15,7 +15,12 @@ export type StateMeaning = {
 };
 
 /** `placed` : la question dit où l'étiquette se trouve. */
-export type StatesAsked = { label: string; placed: boolean; list: readonly StateMeaning[] };
+export type StatesAsked = {
+  label: string;
+  placed: boolean;
+  list: readonly StateMeaning[];
+  /** Notification dont le titre est aussi une phrase courante. */ everyday?: true;
+};
 
 type Place = {
   where: string;
