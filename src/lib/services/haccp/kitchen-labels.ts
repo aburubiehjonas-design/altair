@@ -335,35 +335,23 @@ export const printLabelSchema = z.object({
 });
 export type PrintLabelInput = z.input<typeof printLabelSchema>;
 
-/** Imprime une étiquette : n° de lot attribué, étiquette de traçabilité créée (production, entame), audit. */
-export async function printKitchenLabel(
-  ctx: AccessContext,
-  input: PrintLabelInput,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "haccp.record");
-  const data = printLabelSchema.parse(input);
-  await requireEstablishment(ctx, data.establishmentId, dbx);
-  const today = parisDay(now);
-  const day = data.day ?? today;
-  if (day > today) throw new HaccpError("La date ne peut pas être dans le futur.");
-  if (day < new Date(Date.parse(`${today}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10))
-    throw new HaccpError("Date trop ancienne : 7 jours en arrière au plus.");
-  const producedAt = day === today ? now : new Date(`${day}T12:00:00Z`);
-  const src = await labelSourcesUnchecked(ctx, dbx);
+type LabelSources = Awaited<ReturnType<typeof labelSourcesUnchecked>>;
+type LabelRecipe = NonNullable<ReturnType<LabelSources["recipes"]["get"]>>;
+type LabelItem = NonNullable<ReturnType<LabelSources["items"]["get"]>>;
 
+/** Ce que l'étiquette dit du produit : nom, durée connue, allergènes, composition. Refuse ce qui manque. */
+function labelContent(
+  data: z.output<typeof printLabelSchema>,
+  recipe: LabelRecipe | null | undefined,
+  item: LabelItem | null | undefined,
+  src: LabelSources,
+) {
   let productLabel: string,
     savedDays: number | null = null,
     storageNote: string | null = null;
   let contains: string[] = [],
     traces: string[] = [],
     ingredients: ReturnType<typeof buildComposition> = [];
-  const recipe = data.recipeId ? src.recipes.get(data.recipeId) : null;
-  const item = data.itemId ? src.items.get(data.itemId) : null;
-  if (data.recipeId && !recipe) throw new HaccpError("Fiche technique introuvable.", { code: "introuvable" });
-  if (data.itemId && !item) throw new HaccpError("Produit introuvable.", { code: "introuvable" });
-
   if (data.kind === "production") {
     if (recipe) {
       productLabel = recipe.name;
@@ -403,6 +391,61 @@ export async function printKitchenLabel(
     contains = recipe?.contains ?? [];
     traces = recipe?.traces ?? [];
   }
+  return { productLabel, savedDays, storageNote, contains, traces, ingredients };
+}
+
+/** Phrase du refus quand personne n'a décidé la durée de conservation. */
+function unknownDuration(kind: z.output<typeof printLabelSchema>["kind"], productLabel: string) {
+  if (kind === "production")
+    return `Durée de conservation de « ${productLabel} » inconnue : indiquez le nombre de jours (J+n) décidé par l'équipe.`;
+  const apres = kind === "decongelation" ? "décongélation" : "ouverture";
+  return `Durée de conservation après ${apres} de « ${productLabel} » inconnue : indiquez le nombre de jours.`;
+}
+
+/** Durée à mémoriser sur la fiche ou le produit : seulement si elle est nouvelle, et par le responsable HACCP. */
+function mustRemember(
+  ctx: AccessContext,
+  data: z.output<typeof printLabelSchema>,
+  known: boolean,
+  savedDays: number | null,
+) {
+  const remember =
+    data.remember && known && data.days !== null && data.kind !== "temoin" && data.days !== savedDays && data.days > 0;
+  if (!remember) return false;
+  assertPermission(ctx, "haccp.manage");
+  // Au-delà, la base refusait et l'écran disait « Erreur technique » (C01-148).
+  const maxSaved =
+    data.kind === "production" ? MAX_LABEL_DAYS : data.kind === "decongelation" ? THAWED_MAX_DAYS : OPENED_MAX_DAYS;
+  if (data.days! > maxSaved)
+    throw new HaccpError(
+      `Durée mémorisée : ${maxSaved} jours au plus. Décochez « Mémoriser » pour imprimer quand même cette étiquette.`,
+    );
+  return true;
+}
+
+/** Imprime une étiquette : n° de lot attribué, étiquette de traçabilité créée (production, entame), audit. */
+export async function printKitchenLabel(
+  ctx: AccessContext,
+  input: PrintLabelInput,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  const data = printLabelSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const today = parisDay(now);
+  const day = data.day ?? today;
+  if (day > today) throw new HaccpError("La date ne peut pas être dans le futur.");
+  if (day < new Date(Date.parse(`${today}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10))
+    throw new HaccpError("Date trop ancienne : 7 jours en arrière au plus.");
+  const producedAt = day === today ? now : new Date(`${day}T12:00:00Z`);
+  const src = await labelSourcesUnchecked(ctx, dbx);
+
+  const recipe = data.recipeId ? src.recipes.get(data.recipeId) : null;
+  const item = data.itemId ? src.items.get(data.itemId) : null;
+  if (data.recipeId && !recipe) throw new HaccpError("Fiche technique introuvable.", { code: "introuvable" });
+  if (data.itemId && !item) throw new HaccpError("Produit introuvable.", { code: "introuvable" });
+  const { productLabel, savedDays, storageNote, contains, traces, ingredients } = labelContent(data, recipe, item, src);
   const days = data.days ?? savedDays;
   const withOrigin = data.kind === "ouverture" || data.kind === "decongelation";
   const originalDateKind = withOrigin && data.originalDlc ? (data.originalDateKind ?? "dlc") : null;
@@ -413,34 +456,13 @@ export async function printKitchenLabel(
     originalDlc: withOrigin ? data.originalDlc : null,
     originalDateKind,
   });
-  if (!dlc)
-    throw new HaccpError(
-      data.kind === "production"
-        ? `Durée de conservation de « ${productLabel} » inconnue : indiquez le nombre de jours (J+n) décidé par l'équipe.`
-        : data.kind === "decongelation"
-          ? `Durée de conservation après décongélation de « ${productLabel} » inconnue : indiquez le nombre de jours.`
-          : `Durée de conservation après ouverture de « ${productLabel} » inconnue : indiquez le nombre de jours.`,
-    );
+  if (!dlc) throw new HaccpError(unknownDuration(data.kind, productLabel));
   // DLC d'origine dépassée : produit interdit. DDM dépassée : encore consommable, l'étiquette reste possible.
   if (withOrigin && data.originalDlc && data.originalDlc < day && originalDateKind !== "ddm")
     throw new HaccpError("La DLC d'origine est dépassée : le produit ne doit pas être utilisé.");
   if (data.kind === "temoin" && data.days !== null && data.days !== 5)
     throw new HaccpError("Plat témoin : conservation fixe de 5 jours.");
-  const remember =
-    data.remember &&
-    !!(recipe || item) &&
-    data.days !== null &&
-    data.kind !== "temoin" &&
-    data.days !== savedDays &&
-    data.days > 0;
-  if (remember) assertPermission(ctx, "haccp.manage");
-  // Au-delà, la base refusait et l'écran disait « Erreur technique » (C01-148).
-  const maxSaved =
-    data.kind === "production" ? MAX_LABEL_DAYS : data.kind === "decongelation" ? THAWED_MAX_DAYS : OPENED_MAX_DAYS;
-  if (remember && data.days! > maxSaved)
-    throw new HaccpError(
-      `Durée mémorisée : ${maxSaved} jours au plus. Décochez « Mémoriser » pour imprimer quand même cette étiquette.`,
-    );
+  const remember = mustRemember(ctx, data, !!(recipe || item), savedDays);
 
   return dbx.transaction(async (tx) => {
     // Séquence du jour par établissement : verrou court pour que deux impressions simultanées n'aient pas le même lot.

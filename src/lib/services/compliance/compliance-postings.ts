@@ -76,6 +76,18 @@ const PROPOSALS = {
     "1. Donnez l'alerte : appelez le 18 ou le 112.\n2. Fermez les portes derrière vous, n'utilisez pas l'ascenseur.\n3. Évacuez calmement les clients et l'équipe par les sorties de secours.\n4. N'utilisez l'extincteur que sans prendre de risque.\n5. Rejoignez le point de rassemblement et attendez les secours.",
 } as const;
 
+/** Services trouvés dans l'annuaire public de l'administration. */
+const officeContacts = (
+  inspection: Awaited<ReturnType<typeof findLabourInspection>>,
+  healthOffice: Awaited<ReturnType<typeof findOccupationalHealth>>,
+) => ({
+  inspection_service: inspection?.name ?? null,
+  inspection_address: inspection?.address ?? null,
+  inspection_phone: inspection?.phone ?? null,
+  health_address: healthOffice?.address ?? null,
+  health_phone: healthOffice?.phone ?? null,
+});
+
 /**
  * Valeurs de remplissage automatique (jamais inventées) : données déjà saisies (établissement, société, modèles de shift,
  * carte), annuaire public de l'administration (inspection du travail, santé au travail), numéros nationaux, propositions
@@ -145,11 +157,7 @@ async function prefillValues(
     idcc: row?.idcc ?? null,
     occupational_health: health,
     licence,
-    inspection_service: inspection?.name ?? null,
-    inspection_address: inspection?.address ?? null,
-    inspection_phone: inspection?.phone ?? null,
-    health_address: healthOffice?.address ?? null,
-    health_phone: healthOffice?.phone ?? null,
+    ...officeContacts(inspection, healthOffice),
     emergency_numbers: EMERGENCY_NUMBERS,
     first_aiders: aiders.join(", ") || null,
     collective_hours: collectiveHoursText(templates),

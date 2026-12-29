@@ -164,32 +164,60 @@ export async function sansContrat(d: Demande): Promise<Bloc> {
   });
 }
 
-/** « Combien de salariés j'ai ? » : les fiches ouvertes, par type de contrat. */
-export const effectif: Reponseur = async (d) => {
+/** Le tri demandé : type de contrat, équipe, temps partiel, forfait ou durée au contrat. */
+function critereDit(texte: string) {
   // « Combien d'apprentis » : ce type de contrat seulement.
-  const genre = /apprenti/.test(d.texte)
+  const genre = /apprenti/.test(texte)
     ? /apprenti/i
-    : /stagiaire/.test(d.texte)
+    : /stagiaire/.test(texte)
       ? /stage|stagiaire/i
-      : /(?<= |^)extras?(?= |$)/.test(d.texte)
+      : /(?<= |^)extras?(?= |$)/.test(texte)
         ? /extra/i
-        : (/(?<= |^)(cdi|cdd)(?= |$)/.exec(d.texte)?.[1] ?? null);
+        : (/(?<= |^)(cdi|cdd)(?= |$)/.exec(texte)?.[1] ?? null);
   const type = genre === null ? null : new RegExp(genre, "i");
   // « Et en cuisine ? » : l'équipe écrite sur la fiche.
-  const equipe = /(?<= |^)en (cuisine|salle)(?= |$)/.exec(d.texte)?.[1] ?? null;
+  const equipe = /(?<= |^)en (cuisine|salle)(?= |$)/.exec(texte)?.[1] ?? null;
   // « Combien de temps partiels » : moins de 35 h au contrat.
-  const partiel = /(?<= |^)temps partiels?(?= |$)/.test(d.texte),
-    plein = /(?<= |^)temps pleins?(?= |$)/.test(d.texte);
+  const partiel = /(?<= |^)temps partiels?(?= |$)/.test(texte),
+    plein = /(?<= |^)temps pleins?(?= |$)/.test(texte);
   // « Qui est au forfait jours ? » : la mesure du temps écrite au contrat (CA15-198).
-  const auForfait = /(?<= |^)forfaits? (?:en )?jours?(?= |$)/.test(d.texte);
+  const auForfait = /(?<= |^)forfaits? (?:en )?jours?(?= |$)/.test(texte);
   // « Salariés à plus de 35 heures » : la durée écrite au contrat.
   const duree =
-    /(?<= |^)(plus|moins) de (\d{1,2}(?:,\d+)?) ?(?:h|heures?)(?= |$)/.exec(d.texte) ??
-    /(?<= |^)(a) (\d{1,2}(?:,\d+)?) heures au contrat(?= |$)/.exec(d.texte);
+    /(?<= |^)(plus|moins) de (\d{1,2}(?:,\d+)?) ?(?:h|heures?)(?= |$)/.exec(texte) ??
+    /(?<= |^)(a) (\d{1,2}(?:,\d+)?) heures au contrat(?= |$)/.exec(texte);
+  return { genre, type, equipe, partiel, plein, auForfait, duree };
+}
+
+/** Cette fiche répond-elle au tri demandé ? */
+function correspondAuCritere(
+  { type, equipe, partiel, plein, auForfait, duree }: ReturnType<typeof critereDit>,
+  { employee, contract: c }: Awaited<ReturnType<typeof fiches>>[number],
+) {
   const dure = (h: string | null | undefined) =>
     !!h &&
     !!duree &&
     toDecimal(h)[duree[1] === "plus" ? "gt" : duree[1] === "moins" ? "lt" : "eq"](duree[2]!.replace(",", "."));
+  return (
+    (!duree || dure(dueWeeklyHours(c))) &&
+    (!auForfait || c?.timeMeasure === "jours") &&
+    (!(partiel || plein) ||
+      // Un forfait en jours n'a pas d'heures par semaine : c'est un temps plein (C02-250).
+      (c?.timeMeasure === "jours" ? plein : !!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
+    (!equipe || normaliser(employee.team ?? "").includes(equipe)) &&
+    (!type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`)))
+  );
+}
+
+/** « en CDI à temps partiel en cuisine » : le tri redit dans la réponse. */
+function critereEcrit({ genre, equipe, partiel, plein, auForfait, duree }: ReturnType<typeof critereDit>) {
+  return `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${duree ? ` à ${duree[1] === "a" ? "" : `${duree[1]} de `}${duree[2]} h par semaine au contrat` : ""}${auForfait ? " au forfait en jours" : ""}${equipe ? ` en ${equipe}` : ""}`;
+}
+
+/** « Combien de salariés j'ai ? » : les fiches ouvertes, par type de contrat. */
+export const effectif: Reponseur = async (d) => {
+  const voulu = critereDit(d.texte);
+  const { type, equipe, partiel, plein, auForfait, duree } = voulu;
   // « Combien d'extras ce mois-ci » : les fiches d'aujourd'hui ne disent pas qui était là un autre jour.
   const autrefois =
     d.periode && !(d.periode.period.from === d.today && d.periode.period.to === d.today) ? d.periode : null;
@@ -198,17 +226,8 @@ export const effectif: Reponseur = async (d) => {
   const sansDuree = duree
     ? equipiers.filter((x) => x.contract?.timeMeasure !== "jours" && !x.contract?.weeklyHours).length
     : 0;
-  const tous = equipiers.filter(
-    ({ employee, contract: c }) =>
-      (!duree || dure(dueWeeklyHours(c))) &&
-      (!auForfait || c?.timeMeasure === "jours") &&
-      (!(partiel || plein) ||
-        // Un forfait en jours n'a pas d'heures par semaine : c'est un temps plein (C02-250).
-        (c?.timeMeasure === "jours" ? plein : !!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
-      (!equipe || normaliser(employee.team ?? "").includes(equipe)) &&
-      (!type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`))),
-  );
-  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${duree ? ` à ${duree[1] === "a" ? "" : `${duree[1]} de `}${duree[2]} h par semaine au contrat` : ""}${auForfait ? " au forfait en jours" : ""}${equipe ? ` en ${equipe}` : ""}`;
+  const tous = equipiers.filter((x) => correspondAuCritere(voulu, x));
+  const precision = critereEcrit(voulu);
   const par = new Map<string, number>();
   for (const { contract } of tous) {
     const nom = contract

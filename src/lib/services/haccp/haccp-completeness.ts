@@ -52,6 +52,31 @@ export type Completeness = {
   incompleteDays: IncompleteDay[];
 };
 
+function countReadings(total: RegisterTotals, r: { n: number; late: number } | undefined, per: number) {
+  const n = Number(r?.n ?? 0);
+  const done = Math.min(n, per);
+  total.expected += per;
+  total.done += done;
+  total.late += Number(r?.late ?? 0);
+  return { n, done };
+}
+
+/** Nettoyage d'un jour : null s'il est fait, sinon la précision à écrire après son nom (« (soir) » ou rien). */
+function countCleaning(
+  total: RegisterTotals,
+  c: { late: number; evening: number } | undefined,
+  eveningDue: boolean,
+): string | null {
+  total.expected += 1;
+  total.late += Number(c?.late ?? 0);
+  const eveningMissing = !!c && eveningDue && Number(c.evening) === 0;
+  if (c && !eveningMissing) {
+    total.done += 1;
+    return null;
+  }
+  return eveningMissing ? " (soir)" : "";
+}
+
 export async function registerCompleteness(
   ctx: AccessContext,
   establishmentId: string,
@@ -245,12 +270,7 @@ export async function registerCompleteness(
         day,
       );
       if (!per) continue;
-      const r = rk.get(`${e.id}|${day}`);
-      const n = Number(r?.n ?? 0);
-      const done = Math.min(n, per);
-      out.temperatures.expected += per;
-      out.temperatures.done += done;
-      out.temperatures.late += Number(r?.late ?? 0);
+      const { n, done } = countReadings(out.temperatures, rk.get(`${e.id}|${day}`), per);
       if (done < per) {
         tMissing += per - done;
         details.push(`${e.name} ${n}/${per}`);
@@ -264,15 +284,10 @@ export async function registerCompleteness(
         day,
       );
       if (!rythme) continue;
-      out.cleaning.expected += 1;
-      const c = ck.get(`${t.id}|${day}`);
-      out.cleaning.late += Number(c?.late ?? 0);
-      const eveningMissing = !!c && rythme === "service" && evenings.has(day) && Number(c.evening) === 0;
-      if (c && !eveningMissing) out.cleaning.done += 1;
-      else {
-        cMissing += 1;
-        details.push(`nettoyage ${t.zone} › ${t.name}${eveningMissing ? " (soir)" : ""}`);
-      }
+      const missing = countCleaning(out.cleaning, ck.get(`${t.id}|${day}`), rythme === "service" && evenings.has(day));
+      if (missing === null) continue;
+      cMissing += 1;
+      details.push(`nettoyage ${t.zone} › ${t.name}${missing}`);
     }
     for (const l of lists) {
       if (serviceDay(l.createdAt) >= day) continue;

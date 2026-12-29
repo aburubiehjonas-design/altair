@@ -140,21 +140,18 @@ const PROCHAIN_FERIE = /(?:le |au |du |pour le )?prochain (?:jour )?ferie/;
 const EQUIPE_AU_FERIE =
   /(?<= |^)(?:qui|combien de (?:personnes?|gens|monde|salaries|serveurs|cuisiniers)|planning|equipe)(?= ).*(?<= )prochain (?:jour )?ferie$/;
 
-/** « Il est là demain ? », « la plus grosse », « et du second ? » : la question reprend ce que la conversation sous-entend. */
-export async function completerQuestion(
-  d: Demandeur,
-  brut: string,
-  avant: Contexte | null,
-): Promise<Pick<Echange, "brut" | "motsEcrits" | "personnes">> {
-  const { ctx, now, today, tousSites } = d;
-  // « Qui travaille le prochain jour férié ? » : ce jour-là, et non aujourd'hui.
+/** « Qui travaille le prochain jour férié ? » : ce jour-là, et non aujourd'hui. */
+function auProchainFerie(brut: string, today: string) {
   if (EQUIPE_AU_FERIE.test(normaliser(brut))) {
     const an = Number(today.slice(0, 4));
     const ferie = [an, an + 1].flatMap((a) => publicHolidays(a)).find((x) => x.date > today);
     if (ferie) brut = normaliser(brut).replace(PROCHAIN_FERIE, `le ${ferie.date.split("-").reverse().join("/")}`);
   }
-  /** Les mots écrits, avant toute relecture, sans le nom d'un établissement. */
-  const motsEcrits = sansSites(normaliser(brut), tousSites);
+  return brut;
+}
+
+/** « Il est là demain ? », « son contrat finit quand ? » : la personne de la question d'avant. */
+async function deLaMemePersonne({ ctx, today, tousSites }: Demandeur, brut: string, avant: Contexte | null) {
   // « Heures de Yanis », puis « il est là demain ? » : le pronom est la personne de la question d'avant.
   const pronom =
     /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera|a ete|etait) (?:souvent |encore |toujours )?(?:la|present|absent|en (?:conge|repos|retard))|a pointe|travaille|bosse|vient|(?:commence|finit|arrive)(?! (?:quand|a quelle heure)$))/;
@@ -185,6 +182,11 @@ export async function completerQuestion(
       brut = `${sien[1]} de ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}${sien[2] ?? ""}`;
     else if (cites.length === 1) brut = normaliser(brut).replace(pronom, `${normaliser(presence.nomDe(cites[0]!))} `);
   }
+  return brut;
+}
+
+/** Le tri ou le filtre demandé sur les factures de la réponse d'avant. */
+function deCesFactures(brut: string, avant: Contexte | null, now: Date) {
   // « Factures de Metro », puis « la plus grosse » ou « et celles en retard ? » : toujours les siennes.
   if (avant?.sujets[0] === "achats" && avant.question && /(?<= |^)factures?(?= |$)/.test(avant.question)) {
     const dit = normaliser(brut);
@@ -202,6 +204,11 @@ export async function completerQuestion(
       brut = `factures a payer${nom}`;
     }
   }
+  return brut;
+}
+
+/** « Et du second ? », « et l'autre ? » : le même découpage, ou l'autre adresse. */
+function lautre(brut: string, avant: Contexte | null, tousSites: Demandeur["tousSites"]) {
   // « CA du premier semestre », puis « et du second ? » : le même découpage.
   const decoupage = /(?<= |^)(semestre|trimestre)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
   const ordinal =
@@ -217,14 +224,11 @@ export async function completerQuestion(
       : null;
   if (autre) brut = `et ${normaliser(autre.name)}`;
   if (decoupage && ordinal) brut = `et le ${ordinal} ${decoupage}`;
-  if (avant?.calcul) brut = memeCalcul(avant.calcul, normaliser(brut)) ?? brut;
-  const personnes = await presence.personnesDites(
-    { ctx, ids: tousSites.map((s) => s.id), today },
-    sansSites(normaliser(brut), tousSites),
-    !!avant?.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) && !!avant.precision,
-  );
-  // « Yaniss » : le nom de la fiche remplace celui qui a été écrit, et la réponse le dit.
-  if (personnes?.lus.length) brut = remplacer(normaliser(brut), personnes.lus);
+  return brut;
+}
+
+/** « Lequel gagne le plus ? » après deux adresses : toutes les adresses sont comparées. */
+function entreLesAdresses(brut: string, avant: Contexte | null, { today, tousSites }: Demandeur) {
   // « CA de la brasserie », « et le café ? », puis « lequel gagne le plus ? » : les adresses, et non la dernière nommée.
   if (
     avant?.etablissement &&
@@ -235,8 +239,57 @@ export async function completerQuestion(
     )
   )
     brut = `${/argent|rentable|gagne|perd/.test(normaliser(brut)) ? "resultat" : "ca"} par restaurant ${motsDePeriode(avant.periode ?? "", today)}`;
+  return brut;
+}
+
+/** « Il est là demain ? », « la plus grosse », « et du second ? » : la question reprend ce que la conversation sous-entend. */
+export async function completerQuestion(
+  d: Demandeur,
+  brut: string,
+  avant: Contexte | null,
+): Promise<Pick<Echange, "brut" | "motsEcrits" | "personnes">> {
+  const { ctx, now, today, tousSites } = d;
+  brut = auProchainFerie(brut, today);
+  /** Les mots écrits, avant toute relecture, sans le nom d'un établissement. */
+  const motsEcrits = sansSites(normaliser(brut), tousSites);
+  brut = await deLaMemePersonne(d, brut, avant);
+  brut = deCesFactures(brut, avant, now);
+  brut = lautre(brut, avant, tousSites);
+  if (avant?.calcul) brut = memeCalcul(avant.calcul, normaliser(brut)) ?? brut;
+  const personnes = await presence.personnesDites(
+    { ctx, ids: tousSites.map((s) => s.id), today },
+    sansSites(normaliser(brut), tousSites),
+    !!avant?.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) && !!avant.precision,
+  );
+  // « Yaniss » : le nom de la fiche remplace celui qui a été écrit, et la réponse le dit.
+  if (personnes?.lus.length) brut = remplacer(normaliser(brut), personnes.lus);
+  brut = entreLesAdresses(brut, avant, d);
   if (avant) brut = jourDeCetteSemaine(normaliser(brut), avant, today) ?? brut;
   return { brut: reposer(normaliser(brut)) ?? brut, motsEcrits, personnes };
+}
+
+/** « Charges du café », puis « sans les salaires ? » : réécrite, la question reste sur la même adresse. */
+function suiteRelue(ecrit: string, avant: Contexte | null, today: string) {
+  return avant
+    ? (relireApresUneRegle(ecrit, avant.derniere ?? "") ??
+        (avant.sujets.length
+          ? relireSuite(ecrit, avantLu(avant, today))
+          : estimationDemandee(ecrit, avant.precision)
+            ? `resultat estime ${motsDePeriode(avant.precision!, today)}`.trim()
+            : null))
+    : null;
+}
+
+/** « Ça me coûte combien ? » quand rien ne dit ce qu'est « ça ». */
+function sansObjet(ecrit: string, avant: Contexte | null, dejaCompris: boolean, rel: unknown) {
+  // « Trois tables ont annulé », puis « ça me coûte combien ? » : rien ne dit ce qu'est « ça », donc aucun total au hasard.
+  return (
+    !dejaCompris &&
+    PRONOM_SEUL.test(ecrit) &&
+    (avant?.sujets.length
+      ? SANS_PRIX.has(avant.sujets[0]!) && !HORAIRES.test(`${avant.question} ${avant.derniere ?? ""}`)
+      : !rel)
+  );
 }
 
 /** L'établissement nommé et le lien avec la réponse d'avant, puis la première lecture du sujet. */
@@ -247,15 +300,7 @@ export function situerQuestion(
 ): Pick<Echange, "brut" | "avant" | "suiteLue" | "site" | "rel" | "rang" | "posee" | "l"> {
   const { today, tousSites } = d;
   const ecrit = normaliser(brut);
-  // « Charges du café », puis « sans les salaires ? » : réécrite, la question reste sur la même adresse.
-  const suiteLue = avant
-    ? (relireApresUneRegle(normaliser(brut), avant.derniere ?? "") ??
-      (avant.sujets.length
-        ? relireSuite(normaliser(brut), avantLu(avant, today))
-        : estimationDemandee(normaliser(brut), avant.precision)
-          ? `resultat estime ${motsDePeriode(avant.precision!, today)}`.trim()
-          : null))
-    : null;
+  const suiteLue = suiteRelue(ecrit, avant, today);
   if (suiteLue) brut = suiteLue;
   if (avant?.sujets.length) brut = avecEt(normaliser(brut), avant, tousSites) ?? brut;
   const site = trouverSite(normaliser(brut), tousSites, avant !== null);
@@ -265,13 +310,7 @@ export function situerQuestion(
       suiteDe(normaliser(site.texte || brut), avant, today) ??
       relance(normaliser(site.texte || brut), avant.sujets))
     : null;
-  // « Trois tables ont annulé », puis « ça me coûte combien ? » : rien ne dit ce qu'est « ça », donc aucun total au hasard.
-  const vague =
-    !suiteLue &&
-    PRONOM_SEUL.test(ecrit) &&
-    (avant?.sujets.length
-      ? SANS_PRIX.has(avant.sujets[0]!) && !HORAIRES.test(`${avant.question} ${avant.derniere ?? ""}`)
-      : !rel);
+  const vague = sansObjet(ecrit, avant, !!suiteLue, rel);
   if (vague) {
     brut = "de quoi parlez vous";
     rel = null;
@@ -298,11 +337,69 @@ export function situerQuestion(
 }
 
 const MOIS_PAR_MOIS = /(?<= |^)(?:(?:par|chaque|quel|meilleur|pire) mois|mois par mois|mensuelles)(?= |$)/;
+/** « Et la semaine d'avant ? » : la période dite à partir de celle de la réponse précédente. */
+function periodeDepuisLaDerniere(l: Echange["l"], avant: Contexte | null, rel: Echange["rel"], today: string) {
+  // Un classement des mois n'a pas de mois de départ : « et l'an dernier ? » est l'année entière.
+  // « CA par mois », puis « et l'an dernier ? » : l'année aussi, et non ce mois-ci un an avant (C19-442).
+  const tableauDesMois = MOIS_PAR_MOIS.test(avant?.precision ?? "") && / (?:an|annee) /.test(l.texte);
+  const base =
+    avant && !rel && !tableauDesMois && !moisAClasser(avant.precision ?? "") && (!l.intentions.length || l.devine)
+      ? avant.periode
+        ? lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur")
+        : // Les départs se lisent sur un an : « et l'année dernière ? » n'est pas le même jour, un an avant.
+          avant.precision && (demandeNouveaux(avant.precision) || demandeDeparts(avant.precision))
+          ? null
+          : periodeParDefaut(INTENTION[avant.sujets[0]!]?.defaut ?? "mois", today)
+      : null;
+  // « Septembre et le mois d'avant » dit ses deux périodes : rien ne part de la réponse précédente.
+  const dite = /^(?:et )?(.+?) (?:et|contre|par rapport a|face a|compare a) /.exec(l.texte)?.[1];
+  const lueRelative = base && !(dite && lirePeriode(dite, today)) ? periodeRelative(l.texte, base) : null;
+  // « Hier », puis « et le 28 ? » : jamais un jour à venir quand la réponse d'avant parlait du passé.
+  const aVenir = !!lueRelative && /^(?:et |puis )?(?:pour )?(?:le |du |au )(?:1er|\d{1,2})$/.test(l.texte);
+  return aVenir && base!.entiere.from <= today && lirePeriode(lueRelative, today)!.entiere.from > today
+    ? null
+    : lueRelative;
+}
+
+/** « Et le vin ? », « et le midi ? » après une réponse : la même question, sur ce mot. */
+function surCeMot(l: Echange["l"], avant: Contexte): Echange["l"] {
+  const s = avant.sujets.find((x) => MEME_QUESTION[x]);
+  const nom = s && (!l.intentions.length || l.devine) && !precise(l.texte) ? produitDeSuite(l.texte) : null;
+  const chez = chezQui(l.texte) !== null && avant.sujets.some((x) => CHEZ_UN_FOURNISSEUR.has(x));
+  if (nom || chez || (!l.intentions.length && precise(l.texte)))
+    return { ...l, intentions: [...avant.sujets], autres: [], texte: nom ? `${MEME_QUESTION[s!]} ${nom}` : l.texte };
+  return l;
+}
+
+/** « Et Yanis ? » : la même question, pour l'autre personne. */
+async function pourCettePersonne(
+  { ctx, tousSites, brut }: Pick<Echange, "ctx" | "tousSites" | "brut">,
+  l: Echange["l"],
+  avant: Contexte,
+): Promise<Echange["l"]> {
+  const equipe = (
+    await listEmployees(
+      ctx,
+      tousSites.map((s) => s.id),
+    )
+  ).map((x) => x.employee);
+  const dit = normaliser(brut);
+  if (presence.nommees(equipe, dit).length) {
+    // Le nom d'avant est retiré : la réponse ne porte que sur la personne qui vient d'être nommée.
+    const nom = dit.replace(/^(?:et|puis) (?:pour |de |d )?/, "");
+    const ancien = (avant.precision ?? "").split(" ").map((w) => (presence.nommees(equipe, w).length ? null : w));
+    const place = ancien.indexOf(null);
+    const texte = place < 0 ? nom : ancien.flatMap((w, i) => (i === place ? [nom] : w === null ? [] : [w])).join(" ");
+    return { ...l, intentions: [...avant.sujets], autres: [], texte, devine: false };
+  }
+  return l;
+}
+
 /** « Et en novembre ? », « et le vin ? », « et Yanis ? » : la question d'avant, sur ce qui change. */
 export async function reprendreConversation(
   e: Omit<Echange, "redite" | "relative" | "ditBrut">,
 ): Promise<Pick<Echange, "l" | "redite" | "relative">> {
-  const { ctx, today, tousSites, brut, avant, rel } = e;
+  const { ctx, today, avant, rel } = e;
   let l = e.l;
   /** La question d'avant, reposée telle quelle. */
   const redite = rel && rel.genre !== "autre" ? (avant!.question ?? avant!.precision ?? "et") : null;
@@ -324,34 +421,9 @@ export async function reprendreConversation(
   const sansService = court.replace(/(?<= |^)(?:midis?|soirs?|matins?)(?= |$)/g, "").trim();
   if (avant && l.suite && l.devine && sansService !== court && seulementPeriode(sansService))
     l = { ...l, intentions: [...avant.sujets], autres: [], devine: false };
-  // « Et la semaine d'avant ? » part de la période de la réponse précédente.
-  // Un classement des mois n'a pas de mois de départ : « et l'an dernier ? » est l'année entière.
-  // « CA par mois », puis « et l'an dernier ? » : l'année aussi, et non ce mois-ci un an avant (C19-442).
-  const tableauDesMois = MOIS_PAR_MOIS.test(avant?.precision ?? "") && / (?:an|annee) /.test(l.texte);
-  const base =
-    avant && !rel && !tableauDesMois && !moisAClasser(avant.precision ?? "") && (!l.intentions.length || l.devine)
-      ? avant.periode
-        ? lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur")
-        : // Les départs se lisent sur un an : « et l'année dernière ? » n'est pas le même jour, un an avant.
-          avant.precision && (demandeNouveaux(avant.precision) || demandeDeparts(avant.precision))
-          ? null
-          : periodeParDefaut(INTENTION[avant.sujets[0]!]?.defaut ?? "mois", today)
-      : null;
-  // « Septembre et le mois d'avant » dit ses deux périodes : rien ne part de la réponse précédente.
-  const dite = /^(?:et )?(.+?) (?:et|contre|par rapport a|face a|compare a) /.exec(l.texte)?.[1];
-  const lueRelative = base && !(dite && lirePeriode(dite, today)) ? periodeRelative(l.texte, base) : null;
-  // « Hier », puis « et le 28 ? » : jamais un jour à venir quand la réponse d'avant parlait du passé.
-  const aVenir = !!lueRelative && /^(?:et |puis )?(?:pour )?(?:le |du |au )(?:1er|\d{1,2})$/.test(l.texte);
-  const relative =
-    aVenir && base!.entiere.from <= today && lirePeriode(lueRelative, today)!.entiere.from > today ? null : lueRelative;
+  const relative = periodeDepuisLaDerniere(l, avant, rel, today);
   // « Et le vin ? », « et le midi ? » après une réponse : la même question, sur ce mot.
-  if (avant && l.suite && !relative && lirePeriode(l.texte, today) === null) {
-    const s = avant.sujets.find((x) => MEME_QUESTION[x]);
-    const nom = s && (!l.intentions.length || l.devine) && !precise(l.texte) ? produitDeSuite(l.texte) : null;
-    const chez = chezQui(l.texte) !== null && avant.sujets.some((x) => CHEZ_UN_FOURNISSEUR.has(x));
-    if (nom || chez || (!l.intentions.length && precise(l.texte)))
-      l = { ...l, intentions: [...avant.sujets], autres: [], texte: nom ? `${MEME_QUESTION[s!]} ${nom}` : l.texte };
-  }
+  if (avant && l.suite && !relative && lirePeriode(l.texte, today) === null) l = surCeMot(l, avant);
   // « Combien d'heures Camille a fait ? », puis « et Yanis ? » : la même question, pour l'autre personne.
   if (
     avant &&
@@ -360,23 +432,8 @@ export async function reprendreConversation(
     (!l.intentions.length || l.devine) &&
     avant.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) &&
     hasPermission(ctx, "team.view")
-  ) {
-    const equipe = (
-      await listEmployees(
-        ctx,
-        tousSites.map((s) => s.id),
-      )
-    ).map((x) => x.employee);
-    const dit = normaliser(brut);
-    if (presence.nommees(equipe, dit).length) {
-      // Le nom d'avant est retiré : la réponse ne porte que sur la personne qui vient d'être nommée.
-      const nom = dit.replace(/^(?:et|puis) (?:pour |de |d )?/, "");
-      const ancien = (avant.precision ?? "").split(" ").map((w) => (presence.nommees(equipe, w).length ? null : w));
-      const place = ancien.indexOf(null);
-      const texte = place < 0 ? nom : ancien.flatMap((w, i) => (i === place ? [nom] : w === null ? [] : [w])).join(" ");
-      l = { ...l, intentions: [...avant.sujets], autres: [], texte, devine: false };
-    }
-  }
+  )
+    l = await pourCettePersonne(e, l, avant);
   // « Espèces par mois », puis « et la carte ? » : encore le tableau des mois, pour cet autre moyen (C19-446).
   if (
     avant?.sujets.includes("paiements") &&

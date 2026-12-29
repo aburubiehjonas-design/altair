@@ -50,9 +50,18 @@ const enPanne = (dit: string) =>
   /(?<= |^)(?:pannes?|(?:marche|chauffe|refroidit|tourne|demarre|allume) (?:pas|plus)|fuit|fuite|casse\w*|lache)(?= |$)/.test(
     dit,
   );
-/** Une suite qui a besoin de plus que le sujet d'avant : les deux dernières périodes, le produit ou la personne. */
-export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null {
-  const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
+interface Suite {
+  ecrit: string;
+  avant: Contexte;
+  today: string;
+  /** La réponse d'avant portait-elle sur un de ces sujets ? */
+  a: (...ids: IntentionId[]) => boolean;
+  dit: string;
+  derniere: string;
+}
+
+/** Les deux dernières périodes : laquelle est la meilleure, et de combien. */
+function deuxPeriodes({ a, ecrit, avant, today }: Suite): Relance | null {
   const moyenne = suiteDeMoyenne(ecrit, avant.precision ?? avant.question);
   if (moyenne) return { genre: "autre", question: moyenne };
   if (
@@ -84,8 +93,11 @@ export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance 
       sujets: ["ca"],
     };
   }
-  const dit = avant.precision ?? avant.question ?? "";
-  const derniere = avant.derniere ?? dit;
+  return null;
+}
+
+/** Un service, une panne, un avis ou une définition : la suite se comprend avec les mots de la réponse d'avant. */
+function memeSujet({ a, ecrit, avant, today, derniere }: Suite): Relance | null {
   // « Comment s'est passé hier ? », puis « et le midi ? » : les ventes du service, et non le compte rendu entier.
   const service = /^et (?:le |ce |au )?(midi|soir)$/.exec(ecrit)?.[1];
   if (service && a("compte_rendu")) return { genre: "autre", question: `ca du ${service}`, sujets: ["ca"] };
@@ -147,6 +159,11 @@ export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance 
       sujets: ["avis"],
       sansPeriode: true,
     };
+  return null;
+}
+
+/** Le classement inverse, un autre fournisseur, le stock ou le prix du même produit. */
+function memeProduit({ a, ecrit, dit, derniere }: Suite): Relance | null {
   // « Quel est mon meilleur mois ? », puis « et mon pire ? » : le même classement, dans l'autre sens.
   if (
     /^(?:et )?(?:le |la |mon |ma |les |mes )?(?:pires?|moins bons?|moins bonnes?|plus mauvais\w*)$/.test(ecrit) &&
@@ -208,6 +225,11 @@ export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance 
       question: dit.replace(/(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)/, autreJour),
       sujets: ["ventes_detail"],
     };
+  return null;
+}
+
+/** Les mêmes jours, les mêmes personnes, ou les ventes d'un autre endroit. */
+function memesPersonnes({ a, ecrit, avant, today, dit }: Suite): Relance | null {
   // « Réservations demain ? », puis « qui est en repos ? » : les mêmes jours à venir.
   const jours = avant.periode ? lirePeriode(avant.periode, today)?.entiere : null;
   if (
@@ -280,4 +302,14 @@ export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance 
     };
   }
   return null;
+}
+
+/** Une suite qui a besoin de plus que le sujet d'avant : les deux dernières périodes, le produit ou la personne. */
+export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null {
+  const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
+  const dit = avant.precision ?? avant.question ?? "";
+  const derniere = avant.derniere ?? dit;
+  const suite: Suite = { ecrit, avant, today, a, dit, derniere };
+  // L'ordre compte : la première tournure reconnue l'emporte.
+  return deuxPeriodes(suite) ?? memeSujet(suite) ?? memeProduit(suite) ?? memesPersonnes(suite);
 }

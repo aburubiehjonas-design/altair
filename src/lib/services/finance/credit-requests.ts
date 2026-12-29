@@ -777,6 +777,162 @@ export type CreditSuggestion = {
   deliveredUnitPriceHt?: string | null;
 };
 
+const fmt = (d: D) => d.toDecimalPlaces(4).toString().replace(".", ",");
+
+type OrderLine = typeof schema.purchaseOrderLines.$inferSelect;
+type Reception = Awaited<ReturnType<typeof receptionControlUnchecked>>;
+type OrderInvoice = Awaited<ReturnType<typeof orderInvoiceUnchecked>>;
+type Matched = NonNullable<OrderInvoice["match"]>["lines"][number];
+/** Écart vu à la réception que la facture ne compte pas : dit à l'écran, jamais réclamé. */
+type ClearedClaim = { itemId: string; reason: "manquant" | "erreur_prix"; quantity: D | null; text: string };
+
+/** Réclamations d'une ligne de la commande, rangées dans `out` (à réclamer), `cleared` (sans objet) et `all` (reçu). */
+function claimsOfLine(
+  l: OrderLine,
+  base: Pick<CreditSuggestion, "itemId" | "label" | "unit" | "category" | "note">,
+  {
+    control: c,
+    reception,
+    pl,
+    billedInPennylane,
+    tolerance,
+  }: {
+    control: Reception["lines"][number] | undefined;
+    reception: Reception;
+    pl: OrderInvoice;
+    billedInPennylane: boolean;
+    tolerance: Parameters<typeof priceGapWithinTolerance>[2];
+  },
+  { out, cleared, all }: { out: CreditSuggestion[]; cleared: ClearedClaim[]; all: CreditSuggestion[] },
+) {
+  const { label: name, unit } = base;
+  const received = new D(l.receivedQuantity ?? "0");
+  const price = new D(l.unitPriceHt),
+    rprice = new D(l.receivedUnitPriceHt ?? l.unitPriceHt);
+  const sug = c?.control.creditSuggestions;
+  if (sug?.erreurQuantite.gt(0))
+    out.push({
+      ...base,
+      reason: "erreur_quantite",
+      quantity: sug.erreurQuantite.toString(),
+      unitPriceHt: (c!.invoicedUnitPrice ?? rprice).toString(),
+      note: `Facturé ${fmt(c!.invoiced!)} ${unit}, reçu ${fmt(received.plus(c!.receivedLater))} ${unit}`,
+    });
+  if (sug?.manquant.gt(0) && !reception.hasBackorder) {
+    if (c!.invoiced === null && !billedInPennylane)
+      out.push({ ...base, reason: "manquant", quantity: sug.manquant.toString(), unitPriceHt: price.toString() });
+    else {
+      // Part facturée sans être livrée : déjà réclamée en erreur de quantité, elle ne compte pas ici.
+      const inPennylane = pl.match?.lines.find((m) => m.expected?.lineId === l.id)?.docQuantity ?? received;
+      const free = D.min(sug.manquant, new D(l.quantity).minus(D.max(received, inPennylane)));
+      if (free.gt(0))
+        cleared.push({
+          itemId: l.itemId,
+          reason: "manquant",
+          quantity: free,
+          text: `${name} (${fmt(free)} ${unit})`,
+        });
+    }
+  }
+  // Prix payé : celui de la facture ALTAIR liée, sinon celui noté à la réception. Un arrondi de ligne n'est pas un écart.
+  const kept = c ? received.plus(c.receivedLater) : received;
+  const billed = c?.invoicedUnitPrice ? D.min(kept, c.invoiced!) : kept;
+  const gap = c?.invoicedUnitPrice
+    ? unitPriceGap(c.invoicedUnitPrice, price, c.invoiced, c.invoicedUnitPrice.times(c.invoiced!).toDecimalPlaces(2))
+    : rprice.minus(price);
+  // Facture Pennylane au prix commandé : le prix plus haut noté sur le bon n'a pas été payé.
+  const settled =
+    !c?.invoicedUnitPrice &&
+    pl.match?.lines.some((m) => m.expected?.lineId === l.id && m.priceGap !== null && m.priceGap.lte(0));
+  // Commandé à 0 € = commandé sans prix : aucun prix convenu, rien à réclamer (C03-290).
+  if (billed.gt(0) && price.gt(0) && gap.gt(0) && !settled && !priceGapWithinTolerance(gap, price, tolerance)) {
+    const claimed = claimablePriceGap(c?.invoicedUnitPrice ?? rprice, price, gap, billed);
+    out.push({
+      ...base,
+      reason: "erreur_prix",
+      quantity: billed.toString(),
+      unitPriceHt: claimed.toString(),
+      note: "",
+      expectedUnitPriceHt: price.toString(),
+      deliveredUnitPriceHt: price.plus(claimed).toString(),
+    });
+  }
+  // Prix plus haut noté sur le bon, facture au prix commandé : rien n'a été payé en trop.
+  if (rprice.gt(price) && (settled || (c?.invoicedUnitPrice && gap.lte(0))))
+    cleared.push({ itemId: l.itemId, reason: "erreur_prix", quantity: null, text: name });
+  if (received.gt(0))
+    all.push({ ...base, reason: "abime", quantity: received.toString(), unitPriceHt: rprice.toString() });
+}
+
+type PaidOver = Matched & {
+  doc: NonNullable<Matched["doc"]>;
+  expected: NonNullable<Matched["expected"]>;
+  docUnitPrice: D;
+  docQuantity: D;
+  priceGap: D;
+};
+
+/** Produit facturé dans Pennylane au-dessus du prix commandé, au-delà de la tolérance réglée. */
+function paidOverOrdered(m: Matched): m is PaidOver {
+  return (
+    m.expected !== null &&
+    m.docUnitPrice !== null &&
+    m.docQuantity !== null &&
+    m.docQuantity.gt(0) &&
+    new D(m.expected.quantity).gt(0) &&
+    m.priceGap !== null &&
+    m.priceGap.gt(0) &&
+    !m.priceWithinTolerance
+  );
+}
+
+function priceClaim(m: PaidOver, ordered: D, ref: string) {
+  // Au centime, sauf un produit à quelques centimes dont l'écart est plus petit : au dix-millième.
+  const quantity = D.min(m.docQuantity, m.expected.quantity);
+  const exact = claimablePriceGap(m.docUnitPrice, ordered, m.priceGap, quantity);
+  const places = exact.decimalPlaces() > 2 || !exact.eq(m.priceGap) ? 4 : 2;
+  const billed = m.docUnitPrice.toDecimalPlaces(places, D.ROUND_HALF_UP),
+    agreed = ordered.toDecimalPlaces(places, D.ROUND_HALF_UP);
+  return {
+    reason: "erreur_prix" as const,
+    quantity: quantity.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(),
+    unitPriceHt: billed.minus(agreed).toString(),
+    expectedUnitPriceHt: agreed.toString(),
+    deliveredUnitPriceHt: billed.toString(),
+    note: `${ref} : ${billed.toString().replace(".", ",")} € au lieu de ${agreed.toString().replace(".", ",")} € commandé`,
+  };
+}
+
+/** Écarts de prix et de quantité lus sur la facture Pennylane, sauf ceux déjà proposés dans `out`. */
+function claimsOfInvoice(
+  pl: OrderInvoice,
+  lines: { line: OrderLine; name: string; unit: string; category: string }[],
+  out: CreditSuggestion[],
+  unitOf: (lineId: string, current: string) => string,
+) {
+  const fromPennylane: CreditSuggestion[] = [];
+  if (!pl.match) return fromPennylane;
+  const ref = `Facture Pennylane ${pl.invoice!.number ?? ""}`.trim();
+  for (const m of pl.match.lines) {
+    if (!m.expected || !m.doc) continue;
+    const l = lines.find((x) => x.line.id === m.expected!.lineId)!;
+    const unit = unitOf(l.line.id, l.unit);
+    const base = { itemId: l.line.itemId, label: l.name, unit, category: l.category };
+    const has = (reason: CreditReason) => out.some((x) => x.itemId === base.itemId && x.reason === reason);
+    const ordered = new D(l.line.unitPriceHt);
+    if (paidOverOrdered(m) && !has("erreur_prix")) fromPennylane.push({ ...base, ...priceClaim(m, ordered, ref) });
+    if (m.quantityGap !== null && m.quantityGap.gt(0) && !has("erreur_quantite"))
+      fromPennylane.push({
+        ...base,
+        reason: "erreur_quantite",
+        quantity: m.quantityGap.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(),
+        unitPriceHt: (m.docUnitPrice ?? ordered).toDecimalPlaces(6, D.ROUND_HALF_UP).toString(),
+        note: `${ref} : facturé ${fmt(m.docQuantity!)} ${unit}, reçu ${fmt(m.docQuantity!.minus(m.quantityGap))} ${unit}`,
+      });
+  }
+  return fromPennylane;
+}
+
 /**
  * Lignes proposées depuis une réception (contrôle FIN-PURCH-007) : quantité facturée au-delà du reçu et de la tolérance
  * (erreur de quantité, au prix facturé), produits non livrés tant qu'aucune facture n'est connue (manquant, au prix commandé)
@@ -808,11 +964,9 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     .orderBy(asc(schema.purchaseOrderLines.position));
   const reception = await receptionControlUnchecked(ctx, o, dbx);
   const controls = new Map(reception.lines.map((c) => [c.lineId, c]));
-  const fmt = (d: D) => d.toDecimalPlaces(4).toString().replace(".", ",");
   const out: CreditSuggestion[] = [];
   const all: CreditSuggestion[] = [];
-  /** Écarts vus à la réception que la facture ne compte pas : dits à l'écran, jamais réclamés. */
-  const cleared: { itemId: string; reason: "manquant" | "erreur_prix"; quantity: D | null; text: string }[] = [];
+  const cleared: ClearedClaim[] = [];
   const pl = await orderInvoiceUnchecked(ctx, o, dbx);
   // Facture retrouvée par ressemblance : elle ne prouve un oubli que si au moins un produit de la commande y figure.
   const billedInPennylane = !!pl.match?.lines.some((m) => m.expected && m.doc);
@@ -824,112 +978,16 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
   for (const { line: l, name, unit: current, category } of lines) {
     const unit = unitOf(l.id, current);
     const base = { itemId: l.itemId, label: name, unit, category, note: "" };
-    const received = new D(l.receivedQuantity ?? "0");
-    const price = new D(l.unitPriceHt),
-      rprice = new D(l.receivedUnitPriceHt ?? l.unitPriceHt);
-    const c = controls.get(l.id);
-    const sug = c?.control.creditSuggestions;
-    if (sug?.erreurQuantite.gt(0))
-      out.push({
-        ...base,
-        reason: "erreur_quantite",
-        quantity: sug.erreurQuantite.toString(),
-        unitPriceHt: (c!.invoicedUnitPrice ?? rprice).toString(),
-        note: `Facturé ${fmt(c!.invoiced!)} ${unit}, reçu ${fmt(received.plus(c!.receivedLater))} ${unit}`,
-      });
-    if (sug?.manquant.gt(0) && !reception.hasBackorder) {
-      if (c!.invoiced === null && !billedInPennylane)
-        out.push({ ...base, reason: "manquant", quantity: sug.manquant.toString(), unitPriceHt: price.toString() });
-      else {
-        // Part facturée sans être livrée : déjà réclamée en erreur de quantité, elle ne compte pas ici.
-        const inPennylane = pl.match?.lines.find((m) => m.expected?.lineId === l.id)?.docQuantity ?? received;
-        const free = D.min(sug.manquant, new D(l.quantity).minus(D.max(received, inPennylane)));
-        if (free.gt(0))
-          cleared.push({
-            itemId: l.itemId,
-            reason: "manquant",
-            quantity: free,
-            text: `${name} (${fmt(free)} ${unit})`,
-          });
-      }
-    }
-    // Prix payé : celui de la facture ALTAIR liée, sinon celui noté à la réception. Un arrondi de ligne n'est pas un écart.
-    const kept = c ? received.plus(c.receivedLater) : received;
-    const billed = c?.invoicedUnitPrice ? D.min(kept, c.invoiced!) : kept;
-    const gap = c?.invoicedUnitPrice
-      ? unitPriceGap(c.invoicedUnitPrice, price, c.invoiced, c.invoicedUnitPrice.times(c.invoiced!).toDecimalPlaces(2))
-      : rprice.minus(price);
-    // Facture Pennylane au prix commandé : le prix plus haut noté sur le bon n'a pas été payé.
-    const settled =
-      !c?.invoicedUnitPrice &&
-      pl.match?.lines.some((m) => m.expected?.lineId === l.id && m.priceGap !== null && m.priceGap.lte(0));
-    // Commandé à 0 € = commandé sans prix : aucun prix convenu, rien à réclamer (C03-290).
-    if (billed.gt(0) && price.gt(0) && gap.gt(0) && !settled && !priceGapWithinTolerance(gap, price, tolerance)) {
-      const claimed = claimablePriceGap(c?.invoicedUnitPrice ?? rprice, price, gap, billed);
-      out.push({
-        ...base,
-        reason: "erreur_prix",
-        quantity: billed.toString(),
-        unitPriceHt: claimed.toString(),
-        note: "",
-        expectedUnitPriceHt: price.toString(),
-        deliveredUnitPriceHt: price.plus(claimed).toString(),
-      });
-    }
-    // Prix plus haut noté sur le bon, facture au prix commandé : rien n'a été payé en trop.
-    if (rprice.gt(price) && (settled || (c?.invoicedUnitPrice && gap.lte(0))))
-      cleared.push({ itemId: l.itemId, reason: "erreur_prix", quantity: null, text: name });
-    if (received.gt(0))
-      all.push({ ...base, reason: "abime", quantity: received.toString(), unitPriceHt: rprice.toString() });
+    claimsOfLine(
+      l,
+      base,
+      { control: controls.get(l.id), reception, pl, billedInPennylane, tolerance },
+      { out, cleared, all },
+    );
   }
   // Facture Pennylane rapprochée (v0.99) : prix facturé au-dessus du prix commandé, quantité facturée au-delà du reçu,
   // seulement pour un produit qui n'a pas déjà la même proposition (jamais deux fois le même écart).
-  const fromPennylane: CreditSuggestion[] = [];
-  if (pl.match) {
-    const ref = `Facture Pennylane ${pl.invoice!.number ?? ""}`.trim();
-    for (const m of pl.match.lines) {
-      if (!m.expected || !m.doc) continue;
-      const l = lines.find((x) => x.line.id === m.expected!.lineId)!;
-      const unit = unitOf(l.line.id, l.unit);
-      const base = { itemId: l.line.itemId, label: l.name, unit, category: l.category };
-      const has = (reason: CreditReason) => out.some((x) => x.itemId === base.itemId && x.reason === reason);
-      const ordered = new D(l.line.unitPriceHt);
-      if (
-        m.docUnitPrice !== null &&
-        m.docQuantity !== null &&
-        m.docQuantity.gt(0) &&
-        new D(m.expected.quantity).gt(0) &&
-        m.priceGap !== null &&
-        m.priceGap.gt(0) &&
-        !m.priceWithinTolerance &&
-        !has("erreur_prix")
-      ) {
-        // Au centime, sauf un produit à quelques centimes dont l'écart est plus petit : au dix-millième.
-        const quantity = D.min(m.docQuantity, m.expected.quantity);
-        const exact = claimablePriceGap(m.docUnitPrice, ordered, m.priceGap, quantity);
-        const places = exact.decimalPlaces() > 2 || !exact.eq(m.priceGap) ? 4 : 2;
-        const billed = m.docUnitPrice.toDecimalPlaces(places, D.ROUND_HALF_UP),
-          agreed = ordered.toDecimalPlaces(places, D.ROUND_HALF_UP);
-        fromPennylane.push({
-          ...base,
-          reason: "erreur_prix",
-          quantity: quantity.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(),
-          unitPriceHt: billed.minus(agreed).toString(),
-          expectedUnitPriceHt: agreed.toString(),
-          deliveredUnitPriceHt: billed.toString(),
-          note: `${ref} : ${billed.toString().replace(".", ",")} € au lieu de ${agreed.toString().replace(".", ",")} € commandé`,
-        });
-      }
-      if (m.quantityGap !== null && m.quantityGap.gt(0) && !has("erreur_quantite"))
-        fromPennylane.push({
-          ...base,
-          reason: "erreur_quantite",
-          quantity: m.quantityGap.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(),
-          unitPriceHt: (m.docUnitPrice ?? ordered).toDecimalPlaces(6, D.ROUND_HALF_UP).toString(),
-          note: `${ref} : facturé ${fmt(m.docQuantity!)} ${unit}, reçu ${fmt(m.docQuantity!.minus(m.quantityGap))} ${unit}`,
-        });
-    }
-  }
+  const fromPennylane = claimsOfInvoice(pl, lines, out, unitOf);
   return {
     order: o,
     suggestions: [...out, ...fromPennylane],

@@ -108,6 +108,12 @@ const nextConfig: NextConfig = {
         source: "/brand/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       },
+      // Illustrations des produits et des plats (audit vitesse, tour 144) : redemandées une par une à chaque page, elles sont
+      // gardées comme les logos. Seulement les fichiers livrés : `/produits/photo/…` et la photothèque ont leurs propres règles.
+      ...["/produits/:file([\\w-]+\\.(?:svg|webp))", "/produits/categories/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      })),
       // Service worker des notifications push : toujours relu (une nouvelle version s'installe sans attendre).
       {
         source: "/sw.js",

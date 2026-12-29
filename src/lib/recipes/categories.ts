@@ -5,7 +5,7 @@
  * ajout, suppression). Une fiche sans catégorie choisie est rangée automatiquement d'après son nom puis son type : aucune
  * saisie n'est nécessaire.
  *
- * Icônes : Microsoft Fluent Emoji (licence MIT, `public/produits/LICENCE.txt`), servies depuis `public/produits/*.svg`.
+ * Icônes : Microsoft Fluent Emoji (licence MIT, `public/produits/LICENCE.txt`), servies depuis `public/produits/*.webp` (dessinées depuis le `.svg` du même nom par `scripts/icones-webp.mjs`).
  */
 import { normalizeProductName } from "@/lib/purchasing/product-images";
 import { valeurDe } from "@/lib/format/dictionnaire";
@@ -127,7 +127,7 @@ export const RECIPE_CATEGORY_ICONS: readonly string[] = [
 
 export const DEFAULT_RECIPE_CATEGORY_ICON = "fork-and-knife-with-plate";
 export const recipeCategoryIconUrl = (icon: string | null | undefined) =>
-  `/produits/${icon && RECIPE_CATEGORY_ICONS.includes(icon) ? icon : DEFAULT_RECIPE_CATEGORY_ICON}.svg`;
+  `/produits/${icon && RECIPE_CATEGORY_ICONS.includes(icon) ? icon : DEFAULT_RECIPE_CATEGORY_ICON}.webp`;
 
 /**
  * Mots du nom d'une fiche → catégorie (mots sans accents, `|` = ou, mot entier, pluriel accepté). Le mot trouvé le plus tôt

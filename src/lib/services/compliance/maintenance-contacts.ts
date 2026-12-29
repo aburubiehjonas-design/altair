@@ -16,6 +16,7 @@ export interface RepairContact {
   why: string;
 }
 const PREMISES_TRADES = ["plomberie", "electricite", "serrurerie"] as const;
+const digits = (phone: string) => (formatPhone(phone) ?? phone).replace(/\D/g, "");
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 export async function whoToCall(
@@ -76,6 +77,10 @@ export async function whoToCall(
     add(validatedRepairer, same ? phone : null, "Devis validé");
   }
   if (partner || phone) add(partner ?? "Dépanneur", phone, "Dépanneur de l'équipement");
+  // Numéro changé dans l'annuaire, pas sur la fiche de l'équipement : la panne ne donnait que l'ancien (C06-381).
+  const listed = partner && phone ? contacts.find((c) => keyOf(c.name) === keyOf(partner))?.phone : null;
+  if (listed && digits(listed) !== digits(phone!))
+    out.push({ name: partner!, phone: formatPhone(listed) ?? listed, why: "Autre numéro, noté dans l'annuaire" });
   const last = visits[0];
   // Les locaux : le plombier passé hier ne répare pas l'éclairage, chaque métier est proposé.
   const premises = isPremises({ kind: issue.equipmentKind, name: issue.equipmentName });

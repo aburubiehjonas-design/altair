@@ -205,6 +205,39 @@ const KEPT_BOARDS = new LectureGardee<OrderControlBoard>((v) => v.rows.length * 
 /** Jours lus au plus de part et d'autre de la période : deux fois la fenêtre d'une facture, et une troisième par prudence. */
 const MARGE_FACTURES = 3 * (INVOICE_WINDOW.before + INVOICE_WINDOW.after);
 
+/** Avoirs demandés et reçus d'une commande, sans ceux annulés ou refusés. */
+function creditTotals(
+  credits: { status: string; totalHt: string; creditedHt: string | null }[],
+): OrderControlRow["credits"] {
+  const c = credits.filter((x) => x.status !== "cancelled" && x.status !== "refused");
+  return {
+    requestedHt: Money.sum(c.map((x) => Money.of(x.totalHt))),
+    creditedHt: Money.sum(
+      c
+        .filter((x) => (x.status === "accepted" || x.status === "partial") && x.creditedHt)
+        .map((x) => Money.of(x.creditedHt!)),
+    ),
+    // Avoir partiel reçu : le litige reste ouvert tant que le reste n'est pas récupéré ou abandonné.
+    open: c.filter((x) => x.status === "open" || x.status === "sent" || x.status === "partial").length,
+  };
+}
+
+function invoiceCell(
+  pl: NonNullable<Awaited<ReturnType<typeof invoicesOfPeriodUnchecked>> extends Map<string, infer V> ? V : never>,
+  compared: Parameters<typeof overchargedHt>[0] | null,
+): OrderControlRow["invoice"] {
+  return {
+    state: pl.state,
+    id: pl.invoice?.id ?? null,
+    number: pl.invoice?.number ?? null,
+    date: pl.invoice?.date ?? null,
+    amountTtc: pl.invoice?.amount ? Money.of(pl.invoice.amount) : null,
+    status: compared?.status ?? null,
+    gapCount: compared?.gapCount ?? 0,
+    gapHt: compared ? overchargedHt(compared) : null,
+  };
+}
+
 async function boardUncached(
   ctx: AccessContext,
   scope: string[],
@@ -274,17 +307,7 @@ async function boardUncached(
             ),
           )
         : null;
-    const c = (creditsByOrder.get(o.id) ?? []).filter((x) => x.status !== "cancelled" && x.status !== "refused");
-    const cr = {
-      requestedHt: Money.sum(c.map((x) => Money.of(x.totalHt))),
-      creditedHt: Money.sum(
-        c
-          .filter((x) => (x.status === "accepted" || x.status === "partial") && x.creditedHt)
-          .map((x) => Money.of(x.creditedHt!)),
-      ),
-      // Avoir partiel reçu : le litige reste ouvert tant que le reste n'est pas récupéré ou abandonné.
-      open: c.filter((x) => x.status === "open" || x.status === "sent" || x.status === "partial").length,
-    };
+    const cr = creditTotals(creditsByOrder.get(o.id) ?? []);
     const blc = await deliveryNoteControlUnchecked(ctx, o, dbx, { scans, expected: pre.expected });
     const bl: OrderControlRow["bl"] = {
       state: !blc.scan ? "absent" : blc.scan.status === "lu" && blc.match ? "lu" : "echec",
@@ -296,16 +319,7 @@ async function boardUncached(
     // La facture se compare aux quantités reçues : avant réception, seule la présence de la facture compte.
     const pl = invoices.get(o.id)!;
     const compared = pl.match && o.status === "received" ? pl.match : null;
-    const invoice: OrderControlRow["invoice"] = {
-      state: pl.state,
-      id: pl.invoice?.id ?? null,
-      number: pl.invoice?.number ?? null,
-      date: pl.invoice?.date ?? null,
-      amountTtc: pl.invoice?.amount ? Money.of(pl.invoice.amount) : null,
-      status: compared?.status ?? null,
-      gapCount: compared?.gapCount ?? 0,
-      gapHt: compared ? overchargedHt(compared) : null,
-    };
+    const invoice = invoiceCell(pl, compared);
     const left = blc.match && gapsLeftByInvoice(blc.match, compared);
     const { status, missing } = controlStatus({
       orderStatus: o.status as OrderControlRow["orderStatus"],

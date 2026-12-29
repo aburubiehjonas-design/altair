@@ -9,7 +9,7 @@
  * - Le brouillon reste modifiable ; publier fige un instantané numéroté (duerp_versions, ajout seul en base) : l'historique
  *   demandé au §15.4 est donc conservé tel qu'il a été publié.
  */
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, max, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -282,11 +282,15 @@ export async function duerpChangedSince(
   return duerpChanges((last.snapshot as DuerpSnapshot).units, current).length > 0;
 }
 
+/** Un accident noté après la version a pu arriver un peu avant elle. */
+const LATE_NOTE_DAYS = 60;
+
 /**
  * Dernier accident du travail depuis la version publiée : accident bénin du registre, ou arrêt « accident du travail » noté
  * au planning (C06-168). Seuls les bénins comptaient, les plus graves jamais (C06-139). La suite d'un même arrêt (trois jours
  * au plus après la fin du précédent) n'est pas un nouvel accident. Le jour même de la publication, il compte s'il a été noté
- * après elle (C06-150). Une date seulement : ni la personne ni les détails.
+ * après elle (C06-150). Arrivé avant mais noté après, il compte aussi : la version ne pouvait pas le connaître (C06-384). Au-delà
+ * de deux mois, c'est un ancien registre recopié. Une date seulement : ni la personne ni les détails.
  */
 export async function accidentSince(
   organizationId: string,
@@ -296,6 +300,7 @@ export async function accidentSince(
   dbx: DB,
 ): Promise<string | null> {
   const since = todayParis(published);
+  const late = addDays(since, -LATE_NOTE_DAYS);
   const A = schema.accidentRecords;
   const [minor, stops] = await allFor(dbx, [
     () =>
@@ -310,19 +315,32 @@ export async function accidentSince(
             or(
               gt(A.occurredOn, since),
               and(
-                eq(A.occurredOn, since),
+                gte(A.occurredOn, late),
                 gt(A.createdAt, published),
                 // Accident déjà noté avant la publication, puis corrigé : ce n'est pas un nouvel accident.
                 sql`not exists (select 1 from accident_records p where p.establishment_id = ${A.establishmentId} and p.occurred_on = ${A.occurredOn} and p.cancelled_at is not null and p.created_at <= ${published.toISOString()}::timestamptz)`,
+                // Même chose si sa date a été corrigée : le journal garde quel numéro remplace quel autre.
+                sql`not exists (
+                  with recursive versions(no) as (
+                    select ${A.recordNo}
+                    union
+                    select (g.after->>'corrects')::int from versions v
+                    join accident_records x on x.establishment_id = ${A.establishmentId} and x.record_no = v.no
+                    join audit_log g on g.organization_id = x.organization_id and g.entity_id = x.id::text
+                      and g.action = 'accident.correct'
+                  )
+                  select 1 from versions v
+                  join accident_records p on p.establishment_id = ${A.establishmentId} and p.record_no = v.no
+                  where p.created_at <= ${published.toISOString()}::timestamptz)`,
               ),
             ),
           ),
         ),
     // Une semaine de marge : un arrêt commencé avant la version n'est pas un nouvel accident.
-    () => accidentStops(organizationId, { establishmentId }, addDays(since, -7), ["accident_travail"], dbx),
+    () => accidentStops(organizationId, { establishmentId }, addDays(late, -7), ["accident_travail"], dbx),
   ]);
   const later = stops
-    .filter((x) => x.from <= today && (x.from > since || (x.from === since && x.notedAt > published)))
+    .filter((x) => x.from <= today && (x.from > since || (x.from >= late && x.notedAt > published)))
     .map((x) => x.from);
   return [minor[0]?.on, ...later].reduce<string | null>((a, x) => (x && (!a || x > a) ? x : a), null);
 }

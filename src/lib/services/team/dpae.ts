@@ -584,6 +584,13 @@ async function tellDpae(dbx: DB, s: { org: string; user: string; contractId: str
   });
 }
 
+/** Motif lisible d'une déclaration refusée. */
+function refusalDetail(received: boolean, error: string | null) {
+  if (!received) return "Bilan d'anomalies de l'URSSAF : déclaration non conforme.";
+  const code = error && !/^0+$/.test(error) ? error.replace(/^0+(?=\d)/, "") : null;
+  return code ? `Code ${code} : ${DPAE_ERROR_LABEL[code] ?? "voir l'accusé"}.` : null;
+}
+
 /**
  * Lit les retours du dernier envoi ; si l'accusé de réception de la DPAE (retour 41) est là, il est rangé dans le dossier
  * (PDF, visible du salarié) et, pour un envoi réel accepté, la DPAE passe à « enregistrée » avec la référence du dossier.
@@ -630,14 +637,7 @@ export async function collectDpaeReceipt(
     }
     parsed = parseDpaeAr(text);
   }
-  const code = parsed.error2 && !/^0+$/.test(parsed.error2) ? parsed.error2.replace(/^0+(?=\d)/, "") : null;
-  const detail = conforme
-    ? null
-    : !ar
-      ? "Bilan d'anomalies de l'URSSAF : déclaration non conforme."
-      : code
-        ? `Code ${code} : ${DPAE_ERROR_LABEL[code] ?? "voir l'accusé"}.`
-        : null;
+  const detail = conforme ? null : refusalDetail(!!ar, parsed.error2);
   const registered = conforme || (!!ar && parsed.registered);
   if (ar) {
     const { employer } = await loadEmployer(ctx, e.establishmentId, dbx);
