@@ -106,6 +106,7 @@ export function Jour({
         {w.holidays[d] && (
           <p className="text-xs font-medium text-accent" data-holiday>
             Férié : {w.holidays[d]}
+            {d.slice(5) === "05-01" && shifts.length > 0 && ", payé double"}
           </p>
         )}
         {w.notes[d] && (

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { ChevronRight, Wallet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { REQUESTABLE_KINDS, REQUEST_STATUS_LABEL, myAbsenceRequests } from "@/lib/services/team/employee-demandes";
+import { REQUEST_STATUS_LABEL, requestableFor, myAbsenceRequests } from "@/lib/services/team/employee-demandes";
 import { describeRequest } from "@/lib/services/team/employee-commun";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { myLeaveBalance } from "@/lib/services/team/leave";
+import { myHolidayRights } from "@/lib/services/team/holiday-rights";
 import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
 import {
   LEAVE_UNITS,
@@ -24,6 +25,7 @@ import { isRecent, topFirst } from "@/components/team/my-space/recent-first";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { LeaveCount } from "./leave-count";
+import { FeriesEtNuits } from "./feries-et-nuits";
 import { cancelMyRequestAction, requestMyAbsenceAction } from "../espace-actions";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 import { myDateField, myQuiet, mySubmit } from "@/components/team/my-space/styles";
@@ -43,10 +45,11 @@ export default async function MyAbsences() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
   if (!me) return <NotLinked title="Absences" />;
-  const [requests, leave, contracts] = await Promise.all([
+  const [requests, leave, contracts, rights] = await Promise.all([
     myAbsenceRequests(s.ctx),
     myLeaveBalance(s.ctx),
     contractDates(s.ctx.organizationId, me.id),
+    myHolidayRights(s.ctx),
   ]);
   // Contrat terminé et aucun autre à venir : toute demande serait refusée, autant le dire à la place du formulaire.
   const left = leftOn(contracts, todayParis());
@@ -111,6 +114,7 @@ export default async function MyAbsences() {
               </p>
             </section>
           )}
+          {rights && <FeriesEtNuits r={rights} className={card} />}
           <Link href="/mon-planning/acompte" className={`${card} flex items-center gap-3 hover:border-border-strong`}>
             <span
               aria-hidden
@@ -150,7 +154,7 @@ export default async function MyAbsences() {
                     Type
                   </Label>
                   <Select id="ab-kind" name="kind" defaultValue="conge_paye">
-                    {REQUESTABLE_KINDS.map((k) => (
+                    {requestableFor(rights).map((k) => (
                       <option key={k.code} value={k.code}>
                         {k.label}
                       </option>

@@ -3,6 +3,7 @@ import { DUERP_SEND_RULE, DUERP_UPDATE_RULE } from "@/lib/compliance/duerp";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card } from "@/components/ui/primitives";
 import { duerpSentAction } from "./actions";
+import { workChangeText } from "@/lib/services/compliance/duerp-changements";
 import { pluriel } from "@/lib/format/pluriel";
 import { small } from "./styles";
 import { fr, type Duerp, type Review } from "./duerp-commun";
@@ -36,7 +37,8 @@ export function StateCard({ d, review, manage }: { d: Duerp; review: Review; man
   // L'accueil et la cloche demandaient de relire après un accident, et la page répondait « À jour » (C06-208).
   const reread = d.state === "a_jour" ? review.accident : null;
   const moved = d.state === "a_jour" && !reread ? review.moved : null;
-  const toRead = !!reread || !!moved;
+  const work = d.state === "a_jour" && !reread && !moved ? review.work : [];
+  const toRead = !!reread || !!moved || !!work.length;
   const state = {
     jamais: {
       title: "Aucune version publiée",
@@ -64,9 +66,17 @@ export function StateCard({ d, review, manage }: { d: Duerp; review: Review; man
           title: "À relire après un déménagement",
           body: `La version ${last?.versionNo} du ${on} a été publiée avant le changement d'adresse du ${fr(moved)}. Revoyez les sols, les escaliers, la cuisine et les issues, puis publiez une version.`,
         }
-      : state;
+      : work.length
+        ? {
+            title: "À relire, le travail a changé",
+            body: `La version ${last?.versionNo} a été publiée le ${on}. Regardez si ces changements apportent un risque, puis publiez une version, même sans changement.`,
+          }
+        : state;
   return (
-    <div className="mb-5" data-duerp-state={reread ? "accident" : moved ? "demenagement" : d.state}>
+    <div
+      className="mb-5"
+      data-duerp-state={reread ? "accident" : moved ? "demenagement" : work.length ? "travail" : d.state}
+    >
       <Alert tone={d.state === "a_jour" && !toRead && !d.counts.toEvaluate ? "success" : "warning"} title={text.title}>
         <p>{text.body}</p>
         {review.accident && !reread && (
@@ -76,6 +86,15 @@ export function StateCard({ d, review, manage }: { d: Duerp; review: Review; man
           <p className="mt-1">
             Le restaurant a aussi changé d&apos;adresse le {fr(review.moved)} : revoyez les risques liés aux locaux.
           </p>
+        )}
+        {review.work.length > 0 && (
+          <ul className="mt-1 list-disc pl-5" data-duerp-work>
+            {review.work.map((w) => (
+              <li key={w.what} className="break-words">
+                {workChangeText(w).replace(/^./, (c) => c.toUpperCase())}
+              </li>
+            ))}
+          </ul>
         )}
         <p className="mt-1 text-xs">{DUERP_UPDATE_RULE}</p>
         <div className="mt-2 flex flex-wrap gap-2">
