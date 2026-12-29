@@ -1190,7 +1190,7 @@ const CONSTATS: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "appel\\w*|contact\\w*|numero|signaler|noter|declarer|erreur|code|gaz|cout\\w*|facture|frigos?|clients?|mois|annee|fuit|pannes|derniere?",
+      "cellule|appel\\w*|contact\\w*|numero|signaler|noter|declarer|erreur|code|gaz|cout\\w*|facture|frigos?|clients?|mois|annee|fuit|pannes|derniere?",
     ),
     dit: {
       titre: "Un appareil de cuisine en panne",

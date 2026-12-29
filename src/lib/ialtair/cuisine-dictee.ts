@@ -7,6 +7,38 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 142 (C01-537)
+  [
+    /^(?:(?:qu est ce qu |c est quoi ce qu )?il (?:me |nous )?reste (?:quoi )?(?:a faire )?(?:en |pour (?:le |l )?|cote )(?:haccp|hygiene)|il (?:me |nous )?reste quoi (?:a faire )?(?:en |pour (?:le |l )?|cote )(?:haccp|hygiene)|qu est ce qu il (?:me |nous )?reste a faire (?:en |pour (?:le |l )?|cote )(?:haccp|hygiene))$/,
+    () => "que reste t il a faire en haccp",
+  ],
+  [
+    /^(?:est ce que )?tout (?:va bien|est (?:bon|ok|en ordre|a jour|fait)) (?:en cuisine|cote hygiene|en hygiene|en haccp|pour l hygiene)$/,
+    () => "le haccp est a jour",
+  ],
+  [
+    /^(?:combien de fois )(?:le |les |un |mon )(?:frigos?|congelateurs?|chambres? froides?) (?:a|ont) (?:depasse|ete trop chauds?|ete hors limites?)( (?:ce mois(?: ci)?|cette semaine|le mois dernier|la semaine derniere|cette annee))?$/,
+    (m) => `quel frigo a eu le plus de releves hors limites${m[1] ?? " ce mois ci"}`,
+  ],
+  [
+    /^(?:quelle est )?(?:la )?temperature moyenne (?:du |de la |des |de l )((?:[a-z]+ ){0,3}[a-z]+?)( (?:ce mois(?: ci)?|cette semaine|le mois dernier|la semaine derniere))?$/,
+    (m) => `la moyenne des temperatures du ${m[1]}${m[2] ?? " ce mois ci"}`,
+  ],
+  [/^(?:les |un |le )?rappels? (?:de |du )?produits? en cours$/, () => "les produits rappeles"],
+  // Tour 142 (C01-536)
+  [
+    /^(?:le |un )?refroidissement (?:(?:de |du |des )(?:la |le |les )?[a-z]+ )?(?:est |etait |a ete )?(?:trop (?:long|lent)|a (?:pris|dure|mis) (?:trop de temps|trop longtemps|[3-9] ?h(?:eures?)?))$|^(?:la |le |les |mon |ma )[a-z]+ (?:a|ont) mis (?:trop de temps|trop longtemps|[3-9] ?h(?:eures?)?) (?:a|pour) refroidir$/,
+    () => "le plat n est pas descendu sous 10 en 2 h",
+  ],
+  [
+    /^(?:il y a |on a |j ai )?(?:les |des )?cartons? (?:sales? )?(?:dans (?:la |le )|en |au )(?:chambre froide|frigo)$|^(?:ranger |mettre |il y a |on a )?(?:la |de la |du |le )?(?:viande|poisson|poulet|volaille) crue? (?:est )?(?:au dessus|avec|a cote) (?:des|du|de la|les|le|la) (?:desserts?|plats? cuits?|charcuterie|salades?|patisseries?|gateaux?|legumes?)$/,
+    () => "comment ranger la chambre froide",
+  ],
+  [
+    /^(?:la |ma |une |les |mes )?planches?(?: a decouper)? (?:est |sont )?(?:toutes? |tres |trop )?(?:abimee?s?|rayee?s?|usee?s?|fendue?s?|creusee?s?)$/,
+    () => "changer les planches a decouper",
+  ],
+  [/^(?:la |une )?livraison (?:est )?(?:arrivee |recue )?sans etiquettes?$/, () => "un produit livre sans etiquette"],
   // Tour 142 (C01-535)
   [
     /^(?:(?:je |on )?(?:peux|peut)(?: on| je)? )?(?:antidater|remplir|saisir|noter|faire|rattraper|completer) (?:un |les |le |mes |des )releves? (?:d hier|d avant hier|en retard|oublies?|de la veille|apres coup|manquants?)$|^(?:(?:je |on )?(?:peux|peut)(?: on)? )?antidater (?:un |les |le |mes |des )releves?$/,

@@ -7080,6 +7080,20 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    si: [
+      mots("refroid\\w*|cellule"),
+      mots("sans cellule|(?:pas|plus) de cellule|cellule (?:\\w+ ){0,3}(?:en panne|hs|marche (?:pas|plus)|cassee)"),
+    ],
+    sauf: mots("prix|combien coute|acheter|telephone|crise"),
+    dit: {
+      titre: "Refroidir sans cellule",
+      texte:
+        "La règle ne change pas : de 63 °C à moins de 10 °C en moins de deux heures. Partagez le plat en petits bacs peu remplis, posez-les dans de l'eau et des glaçons, remuez, puis mettez-les au froid sans les empiler. Notez les deux températures et les deux heures. Si le délai est dépassé, jetez, sauf si votre plan de maîtrise sanitaire prévoit ce cas. Une cellule en panne : faites-la réparer et cuisinez moins à l'avance en attendant. Source de la règle : arrêté du 21 décembre 2009.",
+      page: { href: "/haccp/refroidissement", label: "Noter un refroidissement" },
+      certitude: "partielle",
+    },
+  },
+  {
     si: [mots("refroid\\w*|refroidissement"), mots("temps|heures?|minutes?|vite|duree|combien|regle|comment")],
     sauf: mots("panne|climatisation|note\\w*|hier|aujourd|fait"),
     dit: {
@@ -10874,7 +10888,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Ranger une chambre froide",
       texte:
-        "En haut, ce qui est prêt à manger : plats cuits, desserts, charcuterie. Au milieu, les produits laitiers et les préparations. En bas, la viande et le poisson crus, pour que leur jus ne coule sur rien d'autre. Les légumes non lavés restent à part. Tout est couvert, daté, et rien n'est posé au sol. Laissez de la place pour que l'air circule. C'est un usage du métier : votre plan de maîtrise sanitaire passe avant.",
+        "En haut, ce qui est prêt à manger : plats cuits, desserts, charcuterie. Au milieu, les produits laitiers et les préparations. En bas, la viande et le poisson crus, pour que leur jus ne coule sur rien d'autre. Les légumes non lavés restent à part. Tout est couvert, daté, et rien n'est posé au sol. Les cartons de livraison restent dehors : ils sont sales et prennent l'humidité. Laissez de la place pour que l'air circule. C'est un usage du métier : votre plan de maîtrise sanitaire passe avant.",
     },
   },
   {

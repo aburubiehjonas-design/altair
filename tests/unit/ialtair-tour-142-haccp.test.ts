@@ -45,6 +45,18 @@ describe("questions de cuisine, tour 142", () => {
     ["saisir un releve en retard", "comment rattraper un releve oublie"],
     ["la sonde est tombee par terre", "comment verifier qu un thermometre est juste"],
     ["quand on a nettoye la machine a glace", "quand a ete nettoyee la machine a glace"],
+    ["qu est ce qu il reste a faire en haccp", "que reste t il a faire en haccp"],
+    ["il reste quoi a faire en haccp", "que reste t il a faire en haccp"],
+    ["est ce que tout va bien en cuisine", "le haccp est a jour"],
+    ["combien de fois le frigo a depasse ce mois", "quel frigo a eu le plus de releves hors limites ce mois"],
+    ["la temperature moyenne du frigo cuisine", "la moyenne des temperatures du frigo cuisine ce mois ci"],
+    ["rappel de produit en cours", "les produits rappeles"],
+    ["refroidissement trop long", "le plat n est pas descendu sous 10 en 2 h"],
+    ["le refroidissement de la sauce a pris 3 heures", "le plat n est pas descendu sous 10 en 2 h"],
+    ["les cartons en chambre froide", "comment ranger la chambre froide"],
+    ["la viande crue au dessus des desserts", "comment ranger la chambre froide"],
+    ["la planche est abimee", "changer les planches a decouper"],
+    ["la livraison est arrivee sans etiquette", "un produit livre sans etiquette"],
     ["quel lot de creme on utilise", "le lot de la creme"],
   ])("%s, en clair", (question, attendu) => {
     expect(clair(question)).toBe(attendu);
@@ -55,6 +67,8 @@ describe("questions de cuisine, tour 142", () => {
     ["l etiquette ne s imprime pas", "L'étiquette ne s'imprime pas"],
     ["imprimante etiquettes en panne", "L'étiquette ne s'imprime pas"],
     ["la vaisselle est encore mouillee", "Une vaisselle encore mouillée"],
+    ["refroidir sans cellule", "Refroidir sans cellule"],
+    ["la cellule de refroidissement ne marche plus", "Refroidir sans cellule"],
     ["combien coute une analyse", "Le prix d'une analyse"],
   ])("%s", (question, titre) => {
     expect(usageDemande(question)?.titre).toBe(titre);
