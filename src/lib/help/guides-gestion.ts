@@ -1074,7 +1074,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Noter un secouriste ou une formation à la sécurité",
     steps: [
       "Dans « Formations à la sécurité », touchez « Noter une formation ».",
-      "Choisissez le salarié et la formation : secouriste, incendie, habilitation électrique ou une autre. Pour un groupe, cochez les autres sous « D'autres salariés ont suivi cette formation ».",
+      "Choisissez le salarié et la formation : à l'arrivée, secouriste, incendie, habilitation électrique ou une autre. Pour un groupe, cochez les autres sous « D'autres salariés ont suivi cette formation ».",
       "Écrivez la date. Pour un secouriste, ALTAIR propose deux ans ; pour les autres, choisissez la date de renouvellement.",
       "Touchez « Noter la formation » : l'accueil et la cloche vous préviennent avant la date.",
       "Une erreur ? Touchez « Corriger » sous la formation : l'attestation déjà rangée reste.",
