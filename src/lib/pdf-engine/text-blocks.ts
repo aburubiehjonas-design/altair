@@ -15,20 +15,16 @@ import { withPdfLib } from "./helpers";
 import { openFile } from "./open-pdf";
 import {
   blockContent,
-  framed,
   isType,
-  mul,
   op,
-  operators,
-  overlap,
   pageContentBytes,
   replaceParts,
   scanPlacements,
   setContent,
   toShownPoint,
-  type Matrix,
   type Placement,
 } from "./page-objects";
+import { framed, mul, operators, overlap, type Matrix } from "./page-operators";
 import { COMPARE_DPI, pageChange, renderPage } from "./page-raster";
 import { visibleCopy, type PreparedPdf } from "./prepare";
 import type { Rewrite } from "./text-flow";

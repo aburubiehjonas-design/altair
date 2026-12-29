@@ -5,7 +5,7 @@
  * retrouver chaque pose et son cadre, puis on réécrit seulement l'instruction concernée : le reste de la page n'est pas
  * touché, octet pour octet. Une image retirée quitte vraiment le fichier (réécriture qpdf ensuite).
  */
-import { pushTo } from "@/lib/cache/memo";
+import { groupBy, pushTo } from "@/lib/cache/memo";
 import {
   PDFArray,
   PDFDict,
@@ -24,29 +24,22 @@ import { toPdfPoint } from "./annotate";
 import { PdfEngineError } from "./exec";
 import { pageView, type Box } from "./geometry";
 import { CONTENT_MAX_BYTES, contentBytes } from "./stream-bytes";
+import {
+  ID,
+  WS,
+  bounds,
+  framed,
+  invert,
+  mul,
+  numbers,
+  operators,
+  overlap,
+  type Matrix,
+  type Operator,
+  type Rect,
+} from "./page-operators";
+import { clipFollower, statesAt, type Clip, type PageState } from "./page-state";
 import { baseOf, fontName, fontReads, glyphWidths, type Word } from "./text-edit";
-
-/** Repère PDF [a b c d e f] : un point (x, y) devient (ax + cy + e, bx + dy + f). */
-export type Matrix = [number, number, number, number, number, number];
-const ID: Matrix = [1, 0, 0, 1, 0, 0];
-
-/** `m` appliqué d'abord, puis `n`. Règle pure. */
-export const mul = (m: Matrix, n: Matrix): Matrix => [
-  m[0] * n[0] + m[1] * n[2],
-  m[0] * n[1] + m[1] * n[3],
-  m[2] * n[0] + m[3] * n[2],
-  m[2] * n[1] + m[3] * n[3],
-  m[4] * n[0] + m[5] * n[2] + n[4],
-  m[4] * n[1] + m[5] * n[3] + n[5],
-];
-
-/** Repère inverse ; null si le repère est écrasé (image de surface nulle). Règle pure. */
-export function invert(m: Matrix): Matrix | null {
-  const det = m[0] * m[3] - m[1] * m[2];
-  if (Math.abs(det) < 1e-9) return null;
-  const [a, b, c, d] = [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det];
-  return [a, b, c, d, -(m[4] * a + m[5] * c), -(m[4] * b + m[5] * d)];
-}
 
 export interface Placement {
   name: string;
@@ -54,109 +47,67 @@ export interface Placement {
   start: number;
   end: number;
   ctm: Matrix;
-  /** Un découpage est actif : l'image déplacée en place pourrait y disparaître. */
-  clipped: boolean;
+  /** Cadre de ce découpage, absent sans découpage. */
+  clip?: Clip;
+  /** Couleur de remplissage à cet endroit, telle qu'écrite : un masque se peint avec. Absente si rien ne l'a réglée. */
+  fill?: string;
+  /** Image écrite dans le contenu même (« BI … ID … EI »), et non rangée à part sous un nom. */
+  inline?: { mask: boolean };
 }
 
-const WS = new Set([0, 9, 10, 12, 13, 32]);
-const DELIM = new Set([..."()<>[]{}/%"].map((c) => c.charCodeAt(0)));
-
-interface Operator {
-  name: string;
-  args: { s: string; at: number }[];
-  /** Du premier opérande (compris) à la fin de l'instruction. */
-  start: number;
-  end: number;
+/** Longueur d'une instruction de couleur, au plus. */
+const MOST_COLOR = 500;
+/** Images écrites sur place suivies dans un contenu, au plus : certains logiciels écrivent ainsi chaque lettre d'une page. */
+const MOST_INLINE = 2_000;
+/** Réglages d'une image écrite sur place, noms courts ou longs. */
+function inlineLook(args: Operator["args"]): NonNullable<Placement["inline"]> {
+  const at = args.findIndex((a) => a.s === "/IM" || a.s === "/ImageMask");
+  return { mask: at >= 0 && args[at + 1]?.s === "true" };
 }
 
-/** Instructions d'un contenu de page, une à une ; textes, commentaires et images écrites sur place sont sautés. */
-export function* operators(b: Uint8Array): Generator<Operator> {
-  let args: { s: string; at: number }[] = [];
-  let start = -1;
-  let i = 0;
-  const n = b.length;
-  while (i < n) {
-    const c = b[i]!;
-    if (WS.has(c)) {
-      i++;
-      continue;
-    }
-    if (c === 0x25) {
-      while (i < n && b[i] !== 10 && b[i] !== 13) i++;
-      continue;
-    }
-    if (start < 0) start = i;
-    if (c === 0x28) {
-      const at = i;
-      let level = 0;
-      for (; i < n; i++) {
-        if (b[i] === 0x5c) i++;
-        else if (b[i] === 0x28) level++;
-        else if (b[i] === 0x29 && --level === 0) break;
-      }
-      i++;
-      args.push({ s: "()", at });
-      continue;
-    }
-    if (c === 0x3c && b[i + 1] !== 0x3c) {
-      const at = i;
-      while (i < n && b[i] !== 0x3e) i++;
-      i++;
-      args.push({ s: "<>", at });
-      continue;
-    }
-    if (DELIM.has(c) && c !== 0x2f) {
-      i++;
-      continue;
-    }
-    const at = i;
-    i++;
-    while (i < n && !WS.has(b[i]!) && !DELIM.has(b[i]!)) i++;
-    const s = String.fromCharCode(...b.subarray(at, Math.min(i, at + 256)));
-    if (c === 0x2f || /^[+-]?[\d.]/.test(s)) {
-      args.push({ s, at });
-      continue;
-    }
-    yield { name: s, args, start, end: i };
-    if (s === "ID") {
-      // Image écrite dans le contenu même : ses octets ne sont pas des instructions, on saute jusqu'à « EI ».
-      i++;
-      while (i < n && !(WS.has(b[i - 1]!) && b[i] === 0x45 && b[i + 1] === 0x49 && (i + 2 >= n || WS.has(b[i + 2]!))))
-        i++;
-      i += 2;
-    }
-    args = [];
-    start = -1;
-  }
-}
-
-/** Les `count` derniers opérandes en nombres, ou null. */
-export function numbers(o: Operator, count: number): number[] | null {
-  const v = o.args.slice(-count).map((a) => Number(a.s));
-  return v.length === count && v.every(Number.isFinite) ? v : null;
-}
-
-/** Poses d'objets d'un contenu de page, avec leur repère. `depth` = sauvegardes restées ouvertes. Règle pure. */
-export function scanPlacements(b: Uint8Array): { items: Placement[]; depth: number } {
+/**
+ * Poses d'objets d'un contenu de page, avec leur repère ; `inline` : images écrites dans le contenu même. `depth` = sauvegardes
+ * restées ouvertes. Règle pure.
+ */
+export function scanPlacements(b: Uint8Array): { items: Placement[]; inline: Placement[]; depth: number } {
   const items: Placement[] = [];
-  const stack: { ctm: Matrix; clipped: boolean }[] = [];
+  const inline: Placement[] = [];
+  type Paint = { space?: Operator; color?: Operator };
+  const stack: { ctm: Matrix; clip: Clip; paint: Paint }[] = [];
+  const cutting = clipFollower();
   let ctm = ID;
-  let clipped = false;
+  let clip: Clip;
+  let paint: Paint = {};
+  // Écrite seulement là où une image est posée : une page change de couleur bien plus souvent.
+  const filled = () => {
+    const parts = [paint.space, paint.color].flatMap((o) => (o ? [b.subarray(o.start, o.end)] : []));
+    if (!parts.length || parts.some((p) => p.length > MOST_COLOR)) return undefined;
+    return parts.map((p) => Buffer.from(p).toString("latin1")).join(" ");
+  };
+  let from = 0;
+  let look: Placement["inline"];
   for (const o of operators(b)) {
-    if (o.name === "q") stack.push({ ctm, clipped });
+    clip = cutting(o, ctm, clip);
+    if (o.name === "q") stack.push({ ctm, clip, paint });
     else if (o.name === "Q") {
       const top = stack.pop();
-      if (top) ({ ctm, clipped } = top);
+      if (top) ({ ctm, clip, paint } = top);
     } else if (o.name === "cm") {
       const m = numbers(o, 6);
       if (m) ctm = mul(m as Matrix, ctm);
-    } else if (o.name === "W" || o.name === "W*") clipped = true;
-    else if (o.name === "Do") {
+    } else if (o.name === "Do") {
       const name = o.args.at(-1);
-      if (name?.s.startsWith("/")) items.push({ name: name.s.slice(1), start: name.at, end: o.end, ctm, clipped });
-    }
+      if (name?.s.startsWith("/"))
+        items.push({ name: name.s.slice(1), start: name.at, end: o.end, ctm, clip, fill: filled() });
+    } else if (o.name === "g" || o.name === "rg" || o.name === "k") paint = { color: o };
+    else if (o.name === "cs") paint = { space: o };
+    else if (o.name === "sc" || o.name === "scn") paint = { space: paint.space, color: o };
+    else if (o.name === "BI") from = o.start;
+    else if (o.name === "ID") look = inlineLook(o.args);
+    else if (o.name === "EI" && inline.length < MOST_INLINE)
+      inline.push({ name: "", start: from, end: o.end, ctm, clip, fill: filled(), inline: look });
   }
-  return { items, depth: stack.length };
+  return { items, inline, depth: stack.length };
 }
 
 export interface TextShow {
@@ -412,14 +363,35 @@ export function blockContent(o: PDFStream): Uint8Array {
   }
 }
 
-type Rect = { x: number; y: number; w: number; h: number };
+/** Cadre visible de la page (null : toute la page) ; `sure` : faux si un découpage n'est pas un rectangle droit. */
+interface Sight {
+  view: Rect | null;
+  sure: boolean;
+}
+/** Le cadre `t` y tient-il en entier, à un point près ? */
+const holds = (view: Rect | null, t: Rect) => {
+  const seen = view ? overlap(t, view) : t;
+  return seen.w >= t.w - 1 && seen.h >= t.h - 1;
+};
+/** Ce que l'on voit de l'image, dans la page. */
+const seenOf = (p: Pick<Spot, "ctm" | "sight">) => both(framed(p.ctm), p.sight.view)!;
+/** Repère sans penché : un rectangle droit y reste droit. */
+const upright = (m: Matrix) => Math.abs(m[0] * m[1]) + Math.abs(m[2] * m[3]) < 1e-6;
+const both = (a: Rect | null, b: Rect | null) => (a && b ? overlap(a, b) : (a ?? b));
 
 /** Image posée sur la page, directement ou dans un bloc. `ctm` : repère de la page, blocs compris. */
 interface Spot extends Placement {
   /** Blocs traversés, du plus grand au plus petit ; vide si l'image est posée directement sur la page. */
   path: Placement[];
-  /** Cadre des blocs dans la page : ce qui en sort ne s'affiche pas. */
-  room: Rect | null;
+  /** Ce qui se voit là où l'image est posée, découpages compris, et là où est posé le bloc qui la contient. */
+  sight: Sight;
+  around: Sight;
+  /** Cadre du découpage fait dans le contenu même où l'image est posée. */
+  cut: Rect | null;
+  /** Repère de ce contenu dans la page. */
+  base: Matrix;
+  /** Bloc où la couleur de remplissage est réglée : 0 = la page, 1 = le premier bloc de `path`… */
+  fillAt: number;
   /** L'image elle-même (sa référence, si elle en a une). */
   image?: PDFObject;
 }
@@ -429,33 +401,43 @@ export const FULL_PAGE = 0.8;
 const MAX_BLOCK_DEPTH = 5;
 const MAX_BLOCKS = 500;
 
-/** Cadre d'un rectangle une fois passé dans un repère. */
-export const framed = (m: Matrix, x0 = 0, y0 = 0, x1 = 1, y1 = 1): Rect => {
-  const at = (x: number, y: number) => mul([1, 0, 0, 1, x, y], m).slice(4) as [number, number];
-  return bounds([at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1)]);
-};
-export const overlap = (a: Rect, b: Rect): Rect => {
-  const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)];
-  return { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y };
-};
-
 /** Images de la page : d'abord celles posées directement, puis celles rangées dans des blocs, toujours dans le même ordre. */
 function imageSpots(page: PDFPage, bytes: Uint8Array): Spot[] {
   const own: Spot[] = [];
   const inner: Spot[] = [];
-  const scans = new Map<PDFStream, Placement[]>();
+  const scans = new Map<PDFStream, ReturnType<typeof scanPlacements>>();
   let blocks = 0;
-  const visit = (items: Placement[], res: PDFDict | undefined, base: Matrix, up: Omit<Spot, keyof Placement>) => {
+  const visit = (
+    { items, inline }: ReturnType<typeof scanPlacements>,
+    res: PDFDict | undefined,
+    base: Matrix,
+    up: Omit<Spot, keyof Placement | "sight" | "cut" | "base"> & Pick<Placement, "fill">,
+  ) => {
     const x = res?.lookupMaybe(X, PDFDict);
-    if (!x) return;
-    for (const p of items) {
-      const o = x.lookup(PDFName.of(p.name));
-      const ctm = mul(p.ctm, base);
-      if (isType(o, "Image")) {
-        const seen = up.room && overlap(framed(ctm), up.room);
+    for (const one of [...(x ? items : []), ...inline]) {
+      const o = one.inline ? undefined : x?.lookup(PDFName.of(one.name));
+      const ctm = mul(one.ctm, base);
+      // Un bloc qui ne règle pas sa couleur garde celle de l'endroit où il est posé.
+      const p = one.fill === undefined ? { ...one, fill: up.fill } : one;
+      const cut = one.clip
+        ? framed(base, one.clip.x, one.clip.y, one.clip.x + one.clip.w, one.clip.y + one.clip.h)
+        : null;
+      const straight = !one.clip || (upright(base) && !one.clip.odd);
+      const sight = { view: both(up.around.view, cut), sure: up.around.sure && straight };
+      const fillAt = one.fill === undefined ? up.fillAt : up.path.length;
+      if (one.inline || isType(o, "Image")) {
+        const seen = up.around.view && overlap(framed(ctm), up.around.view);
         if (!invert(ctm) || (seen && (seen.w <= 0 || seen.h <= 0))) continue;
-        const clipped = p.clipped || up.path.some((b) => b.clipped);
-        (up.path.length ? inner : own).push({ ...p, ctm, clipped, ...up, image: x.get(PDFName.of(p.name)) });
+        (up.path.length ? inner : own).push({
+          ...up,
+          ...p,
+          sight,
+          cut,
+          base,
+          fillAt,
+          ctm,
+          image: o && x?.get(PDFName.of(p.name)),
+        });
       } else if (isType(o, "Form") && up.path.length < MAX_BLOCK_DEPTH && blocks++ < MAX_BLOCKS) {
         const list = (key: string) =>
           o.dict
@@ -466,15 +448,21 @@ function imageSpots(page: PDFPage, bytes: Uint8Array): Spot[] {
         const inside = m.length === 6 && m.every(Number.isFinite) ? mul(m as Matrix, ctm) : ctm;
         const b = list("BBox");
         const box = b.length === 4 && b.every(Number.isFinite) ? framed(inside, b[0], b[1], b[2], b[3]) : null;
-        if (!scans.has(o)) scans.set(o, scanPlacements(blockContent(o)).items);
+        if (!scans.has(o)) scans.set(o, scanPlacements(blockContent(o)));
         visit(scans.get(o)!, o.dict.lookupMaybe(R, PDFDict) ?? res, inside, {
-          path: [...up.path, p],
-          room: box && up.room ? overlap(box, up.room) : (box ?? up.room),
+          path: [...up.path, one],
+          fill: p.fill,
+          fillAt,
+          around: { view: both(sight.view, box), sure: sight.sure && (!box || upright(inside)) },
         });
       }
     }
   };
-  visit(scanPlacements(bytes).items, page.node.Resources(), ID, { path: [], room: null });
+  visit(scanPlacements(bytes), page.node.Resources(), ID, {
+    path: [],
+    around: { view: null, sure: true },
+    fillAt: 0,
+  });
   return [...own, ...inner];
 }
 
@@ -494,15 +482,6 @@ export interface PageImage {
   h: number;
 }
 
-/** Cadre qui contient ces points. Règle pure. */
-export const bounds = (pts: [number, number][]) => {
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-};
-
 /** Première image qui remplit la page, ou presque : son fond. */
 export function fullPageImage(page: PDFPage): { image: PDFRef; ctm: Matrix } | null {
   const { box } = pageView(page);
@@ -518,12 +497,12 @@ export function fullPageImage(page: PDFPage): { image: PDFRef; ctm: Matrix } | n
 /** Images de la page que l'on peut déplacer, remplacer ou retirer, avec leur cadre affiché. */
 export function listImages(page: PDFPage): PageImage[] {
   const { box, rot } = pageView(page);
-  return imageSpots(page, pageContentBytes(page)).flatMap(({ ctm }, k) => {
-    const corner = (u: number, v: number) => {
-      const [x, y] = mul([1, 0, 0, 1, u, v], ctm).slice(4) as [number, number];
-      return toShownPoint(x, y, box, rot);
-    };
-    const b = bounds([corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)]);
+  return imageSpots(page, pageContentBytes(page)).flatMap((p, k) => {
+    // Une image rognée par un découpage se saisit par sa partie visible.
+    const v = seenOf(p);
+    const corner = (x: number, y: number) => toShownPoint(x, y, box, rot);
+    const b =
+      v.w > 0 && v.h > 0 ? bounds([corner(v.x, v.y), corner(v.x + v.w, v.y + v.h)]) : { x: 0, y: 0, w: 0, h: 0 };
     // Traits et points faits d'une image, ou image hors de la page : rien à saisir à l'écran.
     if (b.w < 0.01 || b.h < 0.01 || b.x > 0.99 || b.y > 0.99 || b.x + b.w < 0.01 || b.y + b.h < 0.01) return [];
     return [{ k, ...b }];
@@ -927,10 +906,12 @@ export function pushText<T extends FracBox & { dx: number }>(page: PDFPage, boxe
 }
 
 /** Pose d'image à réécrire : nouveau repère, ou null pour la retirer. */
-interface Edit extends Pick<Spot, "name" | "start" | "end" | "path"> {
+interface Edit extends Pick<Spot, "name" | "start" | "end" | "path" | "inline"> {
   /** À appliquer avant le repère en place. */
   move: Matrix | null;
   image?: EmbeddedImage;
+  /** Pose écrite d'avance, si l'image sort du découpage qui l'entoure ou l'emporte avec elle : elle garde son rang. */
+  put?: (draw: string) => string;
 }
 
 /** Nom libre pour un objet, ajouté à une liste d'objets. */
@@ -962,14 +943,20 @@ function rewrite(
   edits: Edit[],
   level: number,
   gone: PDFRef[],
+  extra: { start: number; end: number; text: string }[] = [],
 ) {
   const { res, x } = own;
+  const drawing = (e: Edit) => {
+    if (e.image) return `/${addObject(x, e.image.ref)} Do`;
+    return e.inline ? Buffer.from(bytes.subarray(e.start, e.end)).toString("latin1") : `/${e.name} Do`;
+  };
   const cuts = edits
     .filter((e) => e.path.length === level)
     .map((e) => ({
       ...e,
-      text: e.move ? `q ${op(e.move)} /${e.image ? addObject(x, e.image.ref) : e.name} Do Q` : "",
+      text: e.move ? (e.put ? e.put(drawing(e)) : ` q ${op(e.move)} ${drawing(e)} Q `) : " ",
     }));
+  const loose = cuts.some((e) => e.put);
   const deeper = new Map<number, Edit[]>();
   for (const e of edits.filter((v) => v.path.length > level)) {
     const at = e.path[level]!.start;
@@ -986,7 +973,9 @@ function rewrite(
     copy.dict.set(R, inner.res);
     return { name: at.name, start: at.start, end: at.end, text: `/${addObject(x, doc.context.register(copy))} Do` };
   });
-  const out = replaceParts(bytes, [...cuts, ...blocks]);
+  const body = replaceParts(bytes, [...cuts, ...blocks, ...extra]);
+  // Sortir d'un découpage referme toutes les sauvegardes, celle-ci comprise. La page, elle, a déjà la sienne.
+  const out = loose && level ? Buffer.concat([latin("q\n"), body]) : body;
   const used = new Set(scanPlacements(out).items.map((p) => p.name));
   // Un bloc sans liste d'objets se sert dans celle-ci : on n'y retire alors rien.
   const lent = x.keys().some((k) => {
@@ -1003,6 +992,56 @@ function rewrite(
   return out;
 }
 
+/** Dessin fait hors de tout découpage, avec les réglages `look`, puis les réglages en place remis tels qu'ils étaient. */
+const apart = (s: PageState, look: string, draw: string) =>
+  ` ${"Q ".repeat(s.open + 1)}q ${look} ${draw} Q ${s.whole} `;
+
+/** Image faite d'un seul masque, peint de la couleur en cours. */
+const isMask = (o: unknown) => isType(o, "Image") && String(o.dict.lookup(PDFName.of("ImageMask"))) === "true";
+
+/** Contenu de la page ou d'un bloc, avec la liste d'objets dont il se sert et ses réglages à chaque image qui change. */
+interface Content {
+  bytes: Uint8Array;
+  res: PDFDict | undefined;
+  states: Map<number, PageState>;
+}
+/** Contenu du dernier bloc de `path`, et sa liste d'objets. */
+function innerContent(path: Placement[], from: PDFDict | undefined) {
+  let [res, block] = [from, undefined as PDFStream | undefined];
+  for (const b of path) {
+    block = res?.lookup(X, PDFDict).lookup(PDFName.of(b.name), PDFStream);
+    res = block?.dict.lookupMaybe(R, PDFDict) ?? res;
+  }
+  return { bytes: block ? blockContent(block) : new Uint8Array(), res };
+}
+
+/**
+ * Instructions qui redessinent hors de sa place une image écrite dans un contenu, ou un masque avec la couleur qui le peint. Venue d'un
+ * bloc, elle garde la liste d'objets de ce bloc : ses couleurs peuvent y être citées par un nom. `crop` : sa seule partie visible.
+ */
+function drawnApart(
+  doc: PDFDocument,
+  p: Spot,
+  content: Content,
+  own: { res: PDFDict; x: PDFDict },
+  mask?: boolean,
+  crop?: Rect,
+) {
+  const { bytes, res = own.res } = p.path.length ? content : { bytes: content.bytes };
+  const paint = (level: number) => (mask && p.fill && p.fillAt === level ? p.fill : "");
+  // L'image nommée par la page y est reposée sous un nouveau nom : l'ancien part avec sa première pose.
+  const named = p.inline || p.path.length ? `/${p.name}` : `/${addObject(own.x, p.image as PDFRef)}`;
+  const body = p.inline ? Buffer.from(bytes.subarray(p.start, p.end)).toString("latin1") : `${named} Do`;
+  if (!p.path.length && !crop) return `${paint(0)} ${body}`;
+  const block = doc.context.flateStream(latin(`${p.path.length ? paint(p.path.length) : ""} ${body}`), {
+    Type: "XObject",
+    Subtype: "Form",
+    BBox: crop ? [crop.x, crop.y, crop.x + crop.w, crop.y + crop.h] : [0, 0, 1, 1],
+    Resources: res.clone(),
+  });
+  return `${paint(0)} /${addObject(own.x, doc.context.register(block))} Do`;
+}
+
 /**
  * Déplace, remplace, retire ou ajoute des images sur une page. Renvoie les images, et les blocs qui les contenaient, que
  * la page ne montre plus.
@@ -1016,63 +1055,99 @@ export function changeImages(page: PDFPage, changes: ImageChange[]): PDFRef[] {
   const own = ownResources(doc, before);
   page.node.set(R, own.res);
   const edits: Edit[] = [];
-  const last: { m: Matrix; ref: PDFRef }[] = [];
-  /** Objet nommé `p.name` là où l'image est posée (liste de la page ou du dernier bloc). */
-  const refOf = (p: Spot): PDFRef | null => {
-    let res = before;
-    for (const b of p.path) {
-      const o = res?.lookupMaybe(X, PDFDict)?.lookup(PDFName.of(b.name));
-      if (isType(o, "Form")) res = o.dict.lookupMaybe(R, PDFDict) ?? res;
+  const last: string[] = [];
+  const after: { start: number; end: number; text: string }[] = [];
+  const kept = new Set<PDFRef>();
+  // Contenus où des images changent, avec leurs réglages : chacun est lu une fois, quel que soit le nombre d'images.
+  const contents = new Map<string, Content>();
+  const keyOf = (path: Placement[]) => path.map((b) => b.start).join(" ");
+  const moved = groupBy(
+    changes.flatMap((c) => (c.k === null || c.remove || !all[c.k] ? [] : [all[c.k]!])),
+    (p) => keyOf(p.path),
+  );
+  const contentOf = (path: Placement[]): Content => {
+    const key = keyOf(path);
+    let own = contents.get(key);
+    if (!own) {
+      const read = path.length ? innerContent(path, before) : { bytes, res: before };
+      const ats = [
+        ...(moved.get(key) ?? []).map((p) => p.start),
+        ...(path.length ? [] : [...moved.values()].flat().flatMap((p) => p.path.slice(0, 1).map((b) => b.start))),
+      ];
+      own = { ...read, states: statesAt(read.bytes, ats) };
+      contents.set(key, own);
     }
-    const ref = res?.lookupMaybe(X, PDFDict)?.get(PDFName.of(p.name));
-    return ref instanceof PDFRef ? ref : null;
+    return own;
   };
+  const show = (ref: PDFRef) => `/${addObject(own.x, ref)} Do`;
   for (const c of changes) {
     if (c.k === null) {
-      if (c.image) last.push({ m: uprightIn(page, c), ref: c.image.ref });
+      if (c.image) last.push(`q ${op(uprightIn(page, c))} ${show(c.image.ref)} Q`);
       continue;
     }
     const p = all[c.k];
     if (!p) throw new PdfEngineError("Une image a changé de place dans le document : rouvrez-le.");
-    const at = { name: p.name, start: p.start, end: p.end, path: p.path };
+    const at = { name: p.name, start: p.start, end: p.end, path: p.path, inline: p.inline };
     if (c.remove) {
       edits.push({ ...at, move: null });
       continue;
     }
-    let target: Matrix;
-    if (c.image) target = uprightIn(page, containBox(c, c.image, shown));
-    else {
-      const from = framed(p.ctm);
-      const [a, b] = [toPdfPoint(c.x, c.y, box, rot), toPdfPoint(c.x + c.w, c.y + c.h, box, rot)];
-      const to = bounds([
-        [a.x, a.y],
-        [b.x, b.y],
-      ]);
-      const [sx, sy] = [to.w / from.w, to.h / from.h];
-      target = mul(p.ctm, [sx, 0, 0, sy, to.x - from.x * sx, to.y - from.y * sy]);
+    const from = seenOf(p);
+    const [a, b] = [toPdfPoint(c.x, c.y, box, rot), toPdfPoint(c.x + c.w, c.y + c.h, box, rot)];
+    const to = bounds([
+      [a.x, a.y],
+      [b.x, b.y],
+    ]);
+    const [sx, sy] = [to.w / from.w, to.h / from.h];
+    /** Ce qui mène de la partie visible à sa nouvelle place. */
+    const shift: Matrix = [sx, 0, 0, sy, to.x - from.x * sx, to.y - from.y * sy];
+    const target = c.image ? uprightIn(page, containBox(c, c.image, shown)) : mul(p.ctm, shift);
+    const t = c.image ? framed(target) : to;
+    const inPlace = { ...at, move: mul(target, invert(p.ctm)!), image: c.image };
+    const cropped = !c.image && (!p.sight.sure || !holds(p.sight.view, framed(p.ctm)));
+    if (!cropped && p.sight.sure && holds(p.sight.view, t)) {
+      edits.push(inPlace);
+      continue;
     }
-    const t = framed(target);
-    const seen = p.room ? overlap(t, p.room) : t;
-    const cropped = p.clipped || seen.w < t.w - 1 || seen.h < t.h - 1;
-    const ref = c.image?.ref ?? refOf(p);
-    if (cropped && ref) {
-      // Sous un découpage ou hors de son bloc, l'image serait rognée : elle est reposée à la fin, par-dessus la page.
-      edits.push({ ...at, move: null });
-      last.push({ m: target, ref });
-    } else edits.push({ ...at, move: mul(target, invert(p.ctm)!), image: c.image });
+    // L'image emporte le découpage qui la rogne, une nouvelle image en sort ; toutes deux gardent leur rang : un fond ne passe pas
+    // devant le texte de la page. Seul le cadre du bloc qui la contient ne se déplace pas.
+    const { around } = p;
+    const free = around.sure && holds(around.view, t) && (c.image || holds(around.view, both(framed(p.ctm), p.cut)!));
+    const state = free ? contentOf(p.path).states.get(p.start) : undefined;
+    const back = invert(p.base);
+    if (state && back) {
+      const carried = `${op(mul(mul(p.base, shift), back))} ${state.flat}`;
+      const put = (draw: string) => apart(state, c.image ? `${state.look} ${op(inPlace.move)}` : carried, draw);
+      edits.push({ ...inPlace, put });
+      continue;
+    }
+    const ref = c.image?.ref ?? (p.image instanceof PDFRef ? p.image : null);
+    if (!ref && !p.inline) {
+      edits.push(inPlace);
+      continue;
+    }
+    // Hors du bloc qui la contient, elle est reposée juste après lui ; à la fin de la page si ses réglages ne se suivent pas.
+    edits.push({ ...at, move: null });
+    const mask = !c.image && (p.inline?.mask || isMask(doc.context.lookup(ref ?? undefined)));
+    const crop = cropped ? framed(invert(p.ctm)!, from.x, from.y, from.x + from.w, from.y + from.h) : undefined;
+    const draw = ref && !mask && !crop ? show(ref) : drawnApart(doc, p, contentOf(p.path), own, mask, crop);
+    if (ref) kept.add(ref);
+    const block = p.path[0];
+    const out = block && invert(block.ctm);
+    const there = out && contentOf([]).states.get(block.start);
+    if (there)
+      after.push({
+        start: block.end,
+        end: block.end,
+        text: apart(there, `${there.look} ${op(mul(target, out))}`, draw),
+      });
+    else last.push(`q ${op(target)} ${draw} Q`);
   }
   const { depth } = scanPlacements(bytes);
   const gone: PDFRef[] = [];
-  const main = rewrite(doc, bytes, own, edits, 0, gone);
-  const body = Buffer.concat([
-    latin("q\n"),
-    main,
-    latin(
-      `\n${"Q ".repeat(depth + 1)}\n${last.map((l) => `q ${op(l.m)} /${addObject(own.x, l.ref)} Do Q`).join("\n")}\n`,
-    ),
-  ]);
+  const main = rewrite(doc, bytes, own, edits, 0, gone, after);
+  const body = Buffer.concat([latin("q\n"), main, latin(`\n${"Q ".repeat(depth + 1)}\n${last.join("\n")}\n`)]);
   page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(body)));
-  const kept = new Set(last.map((l) => l.ref));
   return gone.filter((ref) => !kept.has(ref));
 }
 

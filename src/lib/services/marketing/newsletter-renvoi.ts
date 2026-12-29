@@ -129,6 +129,21 @@ export async function unsentCampaigns(
 }
 
 /**
+ * E-mails de la boîte du restaurant partis depuis 24 h, ou en file : ce que Gmail comptera. Une seule règle pour l'envoi et le
+ * renvoi : l'envoi regardait la date de création et oubliait une newsletter plus ancienne tout juste renvoyée (C04-423).
+ */
+export async function envoisDuJour(tx: Pick<DB, "select">, organizationId: string, now: Date): Promise<number> {
+  const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+  const [r] = await tx
+    .select({
+      n: sql<number>`count(*) filter (where ${o.status} = 'en_attente' or ${o.sentAt} > ${dayAgo}::timestamptz)::int`,
+    })
+    .from(o)
+    .where(and(eq(o.organizationId, organizationId), isNull(o.via)));
+  return r?.n ?? 0;
+}
+
+/**
  * Remet en file les e-mails d'une newsletter qui ne sont pas partis. Un client désabonné entre-temps est retiré de la file
  * juste avant l'envoi (dropRefusedCampaigns).
  */
@@ -160,13 +175,7 @@ export async function resendCampaign(
       .innerJoin(o, sameSend(ctx.organizationId))
       .where(and(eq(cr.organizationId, ctx.organizationId), eq(cr.campaignId, id), canGoAgain(now)));
     if (!rows.length) throw new ResendError("Plus aucun e-mail de cette campagne à renvoyer.");
-    const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
-    const [{ n: today } = { n: 0 }] = await tx
-      .select({
-        n: sql<number>`count(*) filter (where ${o.status} = 'en_attente' or ${o.sentAt} > ${dayAgo}::timestamptz)::int`,
-      })
-      .from(o)
-      .where(and(eq(o.organizationId, ctx.organizationId), isNull(o.via)));
+    const today = await envoisDuJour(tx, ctx.organizationId, now);
     if (today + rows.length > MAX_MARKETING_PER_DAY)
       throw new ResendError(
         `Limite d'envoi de Gmail : ${pluriel(today, "e-mail déjà parti ou en attente", "e-mails déjà partis ou en attente")} en 24 h, ${rows.length} à renvoyer. Réessayez demain.`,
