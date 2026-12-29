@@ -150,6 +150,7 @@ it("fériés travaillés et repos de nuit : le salarié lit les mêmes comptes q
   expect(before).toEqual({
     holidays: [{ year: 2027, worked: 1, takenHalves: 0, until: "2028-06-30" }],
     night: null,
+    nightBefore: null,
   });
   const kinds = requestableFor(before).map((k) => k.code);
   expect(kinds).toContain("recup_ferie");
@@ -171,6 +172,11 @@ it("fériés travaillés et repos de nuit : le salarié lit les mêmes comptes q
   const night = (await myHolidayRights(me, { today: "2028-03-01" }))!;
   expect(night.night).toMatchObject({ flat: true, takenHalves: 0 });
   expect(requestableFor(night).map((k) => k.code)).toContain("repos_comp_nuit");
+  // Au 1er janvier, le repos gagné l'année d'avant se lit et se demande encore, jusqu'au 30 juin (tour 191).
+  const january = (await myHolidayRights(me, { today: "2029-01-02" }))!;
+  expect(january).toMatchObject({ night: null, nightBefore: { year: 2028, flat: true } });
+  expect(requestableFor(january).map((k) => k.code)).toContain("repos_comp_nuit");
+  expect((await myHolidayRights(me, { today: "2029-07-01" }))!.nightBefore).toBeNull();
 });
 
 it("premiers jours de janvier payés avec décembre : férié et oubli de départ dits dans la bonne paie (tour 174)", async () => {

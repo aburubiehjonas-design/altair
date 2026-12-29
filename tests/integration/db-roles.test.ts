@@ -42,9 +42,10 @@ const fails = (q: string) =>
 describe("compte de base de l'application", () => {
   it("ses connexions gardent leurs réglages : lecture au hasard bon marché (SSD), délai maximal d'une requête", async () => {
     const { rows } = await pool.query<{ name: string; setting: string }>(
-      "SELECT name, setting FROM pg_settings WHERE name IN ('random_page_cost', 'statement_timeout') ORDER BY name",
+      "SELECT name, setting FROM pg_settings WHERE name IN ('jit', 'random_page_cost', 'statement_timeout') ORDER BY name",
     );
     expect(rows).toEqual([
+      { name: "jit", setting: "off" },
       { name: "random_page_cost", setting: "1.1" },
       { name: "statement_timeout", setting: "30000" },
     ]);

@@ -63,9 +63,11 @@ export const REQUESTABLE_KINDS = ABSENCE_KINDS.filter((k) =>
   ].includes(k.code),
 );
 /** Types montrés dans la liste : récupération de férié et repos de nuit seulement à qui en a gagné. */
-export const requestableFor = (rights: { holidays: unknown[]; night: unknown } | null) =>
+export const requestableFor = (rights: { holidays: unknown[]; night: unknown; nightBefore?: unknown } | null) =>
   REQUESTABLE_KINDS.filter(
-    (k) => (k.code !== "recup_ferie" || !!rights?.holidays.length) && (k.code !== "repos_comp_nuit" || !!rights?.night),
+    (k) =>
+      (k.code !== "recup_ferie" || !!rights?.holidays.length) &&
+      (k.code !== "repos_comp_nuit" || !!rights?.night || !!rights?.nightBefore),
   );
 export const REQUEST_STATUS_LABEL: Record<string, string> = {
   en_attente: "En attente",
