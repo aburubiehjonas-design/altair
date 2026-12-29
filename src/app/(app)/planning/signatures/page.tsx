@@ -12,6 +12,7 @@ import { PeriodNav } from "@/components/ui/period-nav";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import { EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { deNom } from "@/lib/format/lieu";
 import { loadScope } from "../../scope-data";
 import { sendForSignatureAction, setSignatureAutoAction } from "./actions";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -230,7 +231,7 @@ export default async function SendSignaturePage({
                         <Link
                           href={`/equipe/${c.id}?onglet=acces`}
                           className={buttonClass("secondary", "sm") + " my-2 mr-3"}
-                          aria-label={`Régler l'accès de ${c.name}`}
+                          aria-label={`Régler l'accès ${deNom(c.name)}`}
                         >
                           Régler l&apos;accès
                         </Link>
