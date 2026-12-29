@@ -7,10 +7,10 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { logged } from "@/lib/fallback";
 import { chacunSonTour } from "@/lib/files/chacun-son-tour";
+import { dossierTravail } from "@/lib/files/dossier-partage";
 import { loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
 import { auNet, sansTraits, versPgm } from "@/lib/ocr/sans-traits";
 import { readPnm } from "@/lib/pdf-engine/page-raster";
@@ -166,7 +166,7 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime, how: Reading): Promise<s
     const i = s.indexOf("ALTAIR-OCR:");
     return i >= 0 ? Buffer.from(s.slice(i + 11), "latin1").toString("utf8") : "";
   }
-  const dir = await mkdtemp(join(tmpdir(), "altair-ocr-"));
+  const dir = await mkdtemp(join(dossierTravail(), "altair-ocr-"));
   try {
     const ext =
       mime === "application/pdf" ? "pdf" : mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
@@ -267,7 +267,7 @@ export function turnFromOsd(osd: string): 90 | 180 | 270 | null {
 export async function photoTurn(bytes: Uint8Array, mime: OcrMime): Promise<90 | 180 | 270 | null> {
   if (mime === "application/pdf" || process.env.ALTAIR_OCR_TRANSPORT === "mock" || !safeToDecode(bytes)) return null;
   return oneAtATime(async () => {
-    const dir = await mkdtemp(join(tmpdir(), "altair-ocr-"));
+    const dir = await mkdtemp(join(dossierTravail(), "altair-ocr-"));
     try {
       const src = join(dir, "photo");
       await writeFile(src, bytes);
@@ -281,7 +281,7 @@ export async function photoTurn(bytes: Uint8Array, mime: OcrMime): Promise<90 | 
 /** Première page d'un PDF en photo (JPEG), à la taille où les scans sont lus. */
 export async function firstPagePhoto(bytes: Uint8Array): Promise<Uint8Array> {
   return oneAtATime(async () => {
-    const dir = await mkdtemp(join(tmpdir(), "altair-ocr-"));
+    const dir = await mkdtemp(join(dossierTravail(), "altair-ocr-"));
     try {
       const src = join(dir, "doc.pdf");
       await writeFile(src, bytes);

@@ -1,5 +1,6 @@
 import { ruleTitle } from "@/lib/help/regle-connue";
 import { enToutesLettres } from "@/lib/help/sms";
+import { versLeFrancais } from "@/lib/search/autre-langue";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -19,7 +20,7 @@ import { avecOutilsPdf } from "@/lib/search/outils-pdf";
 import { SPLIT_NOTICE, isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup, missingAnswer } from "@/lib/help";
-import { enFrancais, motFrancais } from "@/lib/search/autres-langues";
+import { motFrancais } from "@/lib/search/autres-langues";
 import { emergencyFor } from "@/lib/search/secours";
 import { CallNumbers, EmergencyNotice } from "@/components/emergency-notice";
 import { guidesOf } from "@/lib/help/access";
@@ -140,7 +141,7 @@ export default async function SearchPage({
   ]);
   const q = found.q;
   // « Payslip » : les pages se cherchent avec le mot français, les fiches avec le mot tapé.
-  const french = family ? null : enFrancais(q);
+  const french = family ? null : versLeFrancais(q);
   const words = french ?? q;
   // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
   const central = isCentralPurchasing(s.user);
@@ -193,7 +194,7 @@ export default async function SearchPage({
     </span>
   );
   const missing = family ? null : french ? motFrancais(french) : missingAnswer(q);
-  const emergency = family ? null : emergencyFor(enToutesLettres(words));
+  const emergency = family ? null : (emergencyFor(q) ?? emergencyFor(enToutesLettres(words)));
   const rule = family || missing || emergency ? null : ruleTitle(french ?? enToutesLettres(q));
   const ruleLink = rule && (
     <p className="mb-3">

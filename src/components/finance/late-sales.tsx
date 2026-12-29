@@ -4,6 +4,7 @@ import {
   lateSalesNotice,
   lateStartsNotice,
   salesHolesNotice,
+  silentRestaurantsNotice,
   type LateSales,
   type SalesHole,
   type SalesStart,
@@ -16,6 +17,7 @@ import {
 export function LateSalesAlert({
   late,
   holes,
+  silent = [],
   fromBooks,
   names,
   effect = "le résultat est sans doute trop bas",
@@ -23,6 +25,8 @@ export function LateSalesAlert({
 }: {
   late: LateSales[];
   holes: SalesHole[];
+  /** Restaurants du groupe sans aucune vente (C07-231). */
+  silent?: string[];
   fromBooks: boolean;
   names: ReadonlyMap<string, string>;
   /** Ce que les ventes manquantes faussent sur cette page. */
@@ -31,7 +35,8 @@ export function LateSalesAlert({
 }) {
   const lateText = fromBooks ? null : lateSalesNotice(late, names);
   const holesText = fromBooks ? null : salesHolesNotice(holes, names);
-  if (!lateText && !holesText) return null;
+  const silentText = fromBooks ? null : silentRestaurantsNotice(silent, names);
+  if (!lateText && !holesText && !silentText) return null;
   const link = (
     <LienIci href="/ventes" className="font-semibold text-accent hover:underline">
       Importer les ventes
@@ -50,6 +55,18 @@ export function LateSalesAlert({
         <div className="mb-4" data-sales-holes>
           <Alert tone="info" title="Aucune vente reçue plusieurs jours de suite">
             {holesText} Restaurant fermé ces jours-là : rien ne manque. Sinon, {holesEffect}. {link}
+          </Alert>
+        </div>
+      )}
+      {silentText && (
+        <div className="mb-4" data-silent-restaurants>
+          <Alert
+            tone="info"
+            title={
+              silent.length > 1 ? "Des restaurants sans vente dans ce total" : "Un restaurant sans vente dans ce total"
+            }
+          >
+            {silentText} Pas encore ouvert : rien ne manque. {link}
           </Alert>
         </div>
       )}

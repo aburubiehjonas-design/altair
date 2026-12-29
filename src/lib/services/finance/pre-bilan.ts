@@ -25,7 +25,7 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
-import { lateSalesNotice, salesHolesNotice } from "@/lib/home/late-sales";
+import { lateSalesNotice, salesHolesNotice, silentRestaurantsNotice } from "@/lib/home/late-sales";
 import { salesArrivals, salesStarts } from "@/lib/services/finance/forecast";
 import { DomainError } from "@/lib/errors";
 
@@ -248,7 +248,11 @@ export async function getPreBilan(
   const salesGaps =
     cur.revenueFromBooks === "all"
       ? []
-      : [lateSalesNotice(arrivals.late, sites), holes && `Aucune vente ${holes}`].filter((x) => !!x);
+      : [
+          lateSalesNotice(arrivals.late, sites),
+          holes && `Aucune vente ${holes}`,
+          silentRestaurantsNotice(arrivals.silent, sites),
+        ].filter((x) => !!x);
   const finished = period.to === end;
   const checks: { ok: boolean | null; text: string }[] = [
     {

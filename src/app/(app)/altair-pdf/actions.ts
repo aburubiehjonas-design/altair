@@ -3,9 +3,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { FileUploadError, putChunk, startUpload, takeUpload } from "@/lib/fichiers/upload-staging";
+import { FileUploadError, putChunk, startUpload, takeUpload, takeUploads } from "@/lib/fichiers/upload-staging";
 import { PdfEngineError, type PdfErrorReason } from "@/lib/pdf-engine/exec";
-import { PDF_MAX_FILE_BYTES } from "@/lib/pdf-engine/limits";
+import { PDF_MAX_FILE_BYTES, PDF_MAX_TOTAL_BYTES } from "@/lib/pdf-engine/limits";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
 import type { PagePreview, PageRender, PhotoPreview } from "@/lib/pdf-engine/preview";
 import type { FontVerdict } from "@/lib/pdf-engine/text-edit";
@@ -93,11 +93,8 @@ export async function runPdfToolAction(
   const s = await requirePage("marketing.view");
   try {
     const v = runSchema.parse(input);
-    const inputs = [];
-    for (const id of v.uploadIds) {
-      const { bytes, fileName } = await takeUpload(owner(s), id, { keep: v.keep });
-      inputs.push({ name: fileName, bytes });
-    }
+    const files = await takeUploads(owner(s), v.uploadIds, PDF_MAX_TOTAL_BYTES, { keep: v.keep });
+    const inputs = files.map((f) => ({ name: f.fileName, bytes: f.bytes }));
     const r = await startStudioTool(s.ctx, v.tool, inputs, v.options, fail);
     return "jobId" in r ? { ok: true, jobId: r.jobId } : (r.value as Result<{ result: PdfToolResult }>);
   } catch (e) {
@@ -231,12 +228,10 @@ export async function previewTextEditsAction(input: {
 }): Promise<Result<{ image: string }>> {
   const s = await requirePage("marketing.view");
   try {
-    const { bytes, fileName } = await takeUpload(owner(s), String(input.uploadId), { keep: true });
-    const images = [];
-    for (const id of z.array(z.string()).max(20).default([]).parse(input.imageIds)) {
-      const f = await takeUpload(owner(s), id, { keep: true });
-      images.push({ name: f.fileName, bytes: f.bytes });
-    }
+    const ids = [String(input.uploadId), ...z.array(z.string()).max(20).default([]).parse(input.imageIds)];
+    const [doc, ...added] = await takeUploads(owner(s), ids, PDF_MAX_TOTAL_BYTES, { keep: true });
+    const { bytes, fileName } = doc!;
+    const images = added.map((f) => ({ name: f.fileName, bytes: f.bytes }));
     return {
       ok: true,
       image: await previewStudioTextEdits(

@@ -126,6 +126,9 @@ services:
       # Plusieurs serveurs sur la même base (RUNBOOK) : « on », et un dossier monté sur tous. Vides = un seul serveur.
       ALTAIR_PLUSIEURS_SERVEURS: ${ALTAIR_PLUSIEURS_SERVEURS:-}
       ALTAIR_DOSSIER_PARTAGE: ${ALTAIR_DOSSIER_PARTAGE:-}
+      # Fichiers de passage (envois, travaux et résultats d'AltairPDF) sur le disque : /tmp est en mémoire et compte dans le
+      # plafond du conteneur (C12-347). Effacés comme avant (30 minutes, 1 heure), jamais sauvegardés. « /tmp » : retour arrière.
+      ALTAIR_DOSSIER_PASSAGE: ${ALTAIR_DOSSIER_PASSAGE:-/data/fichiers/passage}
       ALTAIR_PLATFORM_MAIL_ORG: ${ALTAIR_PLATFORM_MAIL_ORG:-}
       # Adresse publique (liens des e-mails, retour de la connexion Google) et application Google d'ALTAIR.
       ALTAIR_DOMAIN: ${ALTAIR_DOMAIN:-}

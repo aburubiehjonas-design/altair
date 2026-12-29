@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.3337.0 : aide, tours 204 à 206 (urgences et questions de l'équipe comprises en sept autres langues).
 - [x] v0.3323.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
 - [x] v0.3327.0 : aide, tours 201 à 203 (règles de janvier et février 2027, plastique, service compris).
 - [x] v0.3308.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
@@ -103,6 +104,7 @@
 - [x] v0.3300.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 181 à 183. Accident d'un salarié muté ensuite (C06-380), numéro de dépanneur changé dans l'annuaire (C06-381), panne suivie par une personne sans accès (C06-382).
 - [x] v0.3326.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 193 à 195. Restaurant déménagé : document unique à relire (C06-392), contrôles à refaire (C06-393), adresse dans les registres (C06-394). Équipement remis en service : ancien rendez-vous oublié (C06-395).
 - [x] v0.3334.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 196 à 198. Fermetures : rendez-vous un jour fermé signalé (C06-396), dépanneur attendu pendant les congés rappelé avant (C06-397), travaux finis à noter au registre (C06-398).
+- [x] v0.3339.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 199 à 201. Personne partie encore citée dans les consignes d'incendie (C06-399) ou chargée d'une action de prévention (C06-400), départ du dernier secouriste (C06-401).
 - [x] v0.3319.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 190 à 192. Recherche générale : registre de sécurité (C06-389), document unique (C06-390), sociétés de dépannage (C06-391).
 - [x] v0.3311.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 187 à 189. Accident d'une personne déjà partie (C06-386), société renommée dans l'annuaire (C06-387, C06-388).
 - [x] v0.3306.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 184 à 186. Accident d'une personne en renfort (C06-383), accident noté après la publication du DUERP (C06-384), facture d'une machine retirée (C06-385).
@@ -611,6 +613,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 141 et 142 (v0.3318) : un restaurant supprimé n'envoie plus rien (newsletter, bons en attente d'un nouvel essai, demandes de prix), rappel HACCP réglé quand tout est retiré (C07-223 à C07-226).
 - [x] Audit 360°, chantier 07, Réglages, tours 143 et 144 (v0.3329) : nouveau restaurant réglé comme un autre en un geste : nettoyage, listes, heures HACCP, refroidissement, horaires types (C07-227).
 - [x] Audit 360°, chantier 07, Réglages, tours 145 et 146 (v0.3329) : une alerte n'ouvre plus une page refusée (C07-228), réponse à une commande envoyée seulement à qui travaille encore là (C07-229), outre-mer à l'heure de Paris dit sur la fiche (C07-230, K-23200).
+- [x] Audit 360°, chantier 07, Réglages, tours 147 et 148 (v0.3340) : groupe de plusieurs restaurants : ceux sans aucune vente sont nommés dans les totaux (C07-231), changer de restaurant depuis une fiche ne mène plus à « page introuvable » (C07-232).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

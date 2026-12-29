@@ -15,7 +15,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { parisDate } from "@/lib/team/clock";
-import { fileFolder, folderFileStore, writesToFolder } from "@/lib/storage/file-store";
+import { fileFolder, folderFileStore, writesToFolder, type FileStore } from "@/lib/storage/file-store";
 
 export type SortePreuve = "signature" | "photo";
 const TABLES = { signature: schema.clockEventSignatures, photo: schema.clockEventPhotos } as const;
@@ -36,7 +36,10 @@ const VIDE = Buffer.alloc(0);
 export const preuveDeTable = (table: string): SortePreuve | null =>
   table === "clock_event_signatures" ? "signature" : table === "clock_event_photos" ? "photo" : null;
 
-/** Range une preuve avant d'écrire sa ligne : rend ce qu'il faut mettre en base (contenu vide si elle est dans le dossier). */
+/**
+ * Range une preuve avant d'écrire sa ligne : rend ce qu'il faut mettre en base (contenu vide si elle est dans le dossier).
+ * Dossier plein ou refusé : elle reste dans la base et la nuit la déplacera. Un salarié peut toujours pointer (C12-349).
+ */
 export async function rangerPreuve<P extends { data: Buffer; mime: string }>(
   sorte: SortePreuve,
   organizationId: string,
@@ -44,8 +47,13 @@ export async function rangerPreuve<P extends { data: Buffer; mime: string }>(
   preuve: P,
 ): Promise<P> {
   if (!writesToFolder()) return preuve;
-  await folderFileStore(fileFolder()!).put(cle(sorte, organizationId, eventId), preuve.data, preuve.mime);
-  return { ...preuve, data: VIDE };
+  try {
+    await folderFileStore(fileFolder()!).put(cle(sorte, organizationId, eventId), preuve.data, preuve.mime);
+    return { ...preuve, data: VIDE };
+  } catch (e) {
+    console.error(`[preuves de pointage] ${sorte} gardée dans la base : dossier refusé`, e);
+    return preuve;
+  }
 }
 
 /** Contenu d'une preuve, où qu'elle soit. null (et une erreur au journal) si le fichier manque : jamais une image inventée. */
@@ -62,6 +70,13 @@ export async function lirePreuve(
   return lu && Buffer.from(lu);
 }
 
+/** Un seul fichier abîmé arrêtait toute la passe, chaque nuit : le reste ne revenait plus en base (C12-349). */
+const lireSansArret = (magasin: FileStore, k: string) =>
+  magasin.get(k).catch((e: unknown) => {
+    console.error("[preuves de pointage] fichier illisible", k, e);
+    return null;
+  });
+
 const LOT = 200;
 /** Au plus ce nombre par nuit : la passe des tâches planifiées reste courte. */
 export const DEPLACEMENTS_PAR_NUIT = 20_000;
@@ -74,7 +89,7 @@ export async function deplacerPreuves(dbx: DB = defaultDb, max = DEPLACEMENTS_PA
   const versDossier = writesToFolder();
   return withoutTenant(async () => {
     let faits = 0;
-    let absents = 0;
+    let illisibles = 0;
     for (const sorte of SORTES) {
       const T = TABLES[sorte];
       let apres = "00000000-0000-0000-0000-000000000000";
@@ -96,13 +111,17 @@ export async function deplacerPreuves(dbx: DB = defaultDb, max = DEPLACEMENTS_PA
           const k = cle(sorte, l.org, l.id);
           if (versDossier) {
             await magasin.put(k, l.data, l.mime);
-            const relu = await magasin.get(k);
-            if (!relu || !l.data.equals(relu)) throw new Error(`Preuve ${l.id} différente dans le dossier.`);
+            const relu = await lireSansArret(magasin, k);
+            if (!relu || !l.data.equals(relu)) {
+              // Mal écrite : la base garde la sienne.
+              illisibles++;
+              continue;
+            }
             await dbx.update(T).set({ data: VIDE }).where(eq(T.eventId, l.id));
           } else {
-            const data = await magasin.get(k);
+            const data = await lireSansArret(magasin, k);
             if (!data) {
-              absents++;
+              illisibles++;
               continue;
             }
             await dbx
@@ -117,9 +136,9 @@ export async function deplacerPreuves(dbx: DB = defaultDb, max = DEPLACEMENTS_PA
         }
       }
     }
-    if (absents)
+    if (illisibles)
       console.error(
-        `[preuves de pointage] ${pluriel(absents, "fichier absent", "fichiers absents")} du dossier, non remis en base`,
+        `[preuves de pointage] ${pluriel(illisibles, "fichier absent ou abîmé", "fichiers absents ou abîmés")}, non déplacés`,
       );
     return faits;
   });
@@ -190,8 +209,9 @@ export async function entretenirDossierPreuves(
   const jour = parisDate(now);
   const trace = join(dossier, ".entretien-pointage");
   if ((await readFile(trace, "utf8").catch(siAbsent(""))) === jour) return null;
-  const deplaces = await deplacerPreuves(dbx);
+  // Le ménage d'abord : un déplacement en panne ne garde pas des photos au-delà de leurs 31 jours, et la place se libère.
   const effaces = await nettoyerDossierPreuves(now, dbx);
+  const deplaces = await deplacerPreuves(dbx);
   await mkdir(dossier, { recursive: true });
   await writeFile(trace, jour);
   return { deplaces, effaces };

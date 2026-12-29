@@ -10,6 +10,7 @@ const PAGES = [
   "app/(app)/maintenance/pannes/[id]/page.tsx",
   "app/(app)/administratif/pannes/[id]/page.tsx",
   "app/(app)/administratif/documents/deposit-form.tsx",
+  "app/(app)/administratif/affichage/page.tsx",
 ].map((f) => lirePage(`src/${f}`));
 
 describe("repères des rappels de sécurité et d'entretien", () => {
@@ -29,9 +30,16 @@ describe("repères des rappels de sécurité et d'entretien", () => {
         "facture",
         "interventions",
         "deposer",
+        "formations",
+        "affiche-incendie",
       ]),
     );
-    expect([...new Set(cited)].filter((id) => !PAGES.some((p) => p.includes(`id="${id}"`)))).toEqual([]);
+    expect(
+      [...new Set(cited)].filter(
+        (id) =>
+          !PAGES.some((p) => p.includes(`id="${id}"`) || (id.startsWith("affiche-") && p.includes("id={`affiche-${"))),
+      ),
+    ).toEqual([]);
   });
 
   it("un bouton répété à chaque ligne nomme la ligne pour le lecteur d'écran (C06-172)", () => {
