@@ -85,6 +85,16 @@ export function parisWall(day: string, hhmm: string, plusDays: number): number {
 }
 
 /**
+ * Instant de fin d'un service commencé à `start`. La nuit d'octobre, 2 h sonne deux fois : un service prévu jusqu'à 2 h finit à
+ * la première, comme le salarié qui part. Compté jusqu'à la seconde, 18:00–02:00 valait 9 h (tour 194).
+ */
+export function parisWallEnd(day: string, hhmm: string, plusDays: number, start: number): number {
+  const t = parisWall(day, hhmm, plusDays),
+    first = t - 60 * 60000;
+  return first > start && parisOffsetMin(new Date(first)) > parisOffsetMin(new Date(t)) ? first : t;
+}
+
+/**
  * Durée écoulée réelle d'un shift daté (audit ChatGPT PEO-18) : un shift de nuit qui traverse le changement d'heure dure une
  * heure de moins (fin mars) ou de plus (fin octobre) que ce que disent ses heures murales.
  */
@@ -94,8 +104,24 @@ export function elapsedSpanMinutes(day: string, startTime: string, endTime: stri
   if (start < 1440 && end <= 2880 && day >= "1996" && /^\d{4}-\d{2}-\d{2}$/.test(day) && !isDstWeekendDay(day))
     return end - start;
   const a = parisWall(day, startTime, 0);
-  const b = parisWall(day, endTime, end >= 1440 ? 1 : 0);
+  const b = parisWallEnd(day, endTime, end >= 1440 ? 1 : 0, a);
   const elapsed = Math.round((b - a) / 60000);
   // Garde-fou : jamais plus d'une heure d'écart avec les heures murales.
   return Math.abs(elapsed - (end - start)) <= 60 ? elapsed : end - start;
+}
+
+/**
+ * Ce que le salarié lit sous son service quand l'heure change (tour 206) : sa nuit affiche 18:00 – 03:30 et 8 h 30 sans qu'il
+ * sache pourquoi, et le dimanche on arrive une heure trop tard en mars. Null les autres jours.
+ */
+export function clockChangeNote(day: string, startTime: string, endTime: string): string | null {
+  if (!isDstWeekendDay(day)) return null;
+  const summer = day.slice(5, 7) === "03",
+    season = summer ? "l'heure d'été" : "l'heure d'hiver";
+  const { start, end } = span({ startTime, endTime });
+  if (elapsedSpanMinutes(day, startTime, endTime) !== end - start)
+    return `Passage à ${season} : ${summer ? "une heure de moins" : "une heure de plus"} cette nuit-là`;
+  // Le samedi, un service fini avant le changement ne bouge pas ; le dimanche, l'heure a déjà changé.
+  if (new Date(`${day}T12:00:00Z`).getUTCDay() !== 0) return null;
+  return `${summer ? "Heure d'été" : "Heure d'hiver"} depuis cette nuit : ${summer ? "2 h est devenu 3 h" : "3 h est redevenu 2 h"}`;
 }

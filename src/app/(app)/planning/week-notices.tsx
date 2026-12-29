@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check, PenLine, UtensilsCrossed } from "lucide-react";
 import { absenceLabel, shiftColor, templateHours } from "@/lib/team/planning";
+import { nomsCourts } from "@/lib/team/noms-courts";
 import { cn } from "@/components/ui/cn";
 import { DraggableAbsence, DraggableTemplate } from "./dnd";
 import { pluriel } from "@/lib/format/pluriel";
@@ -8,9 +9,13 @@ import { LatinNamesNotice } from "@/components/team/latin-names-notice";
 import { hm } from "./format";
 import type { PlanningView } from "./view-data";
 
+/** Grande équipe : quelques noms suffisent, « Relancer » mène à la liste entière. */
+const NOMS_MAX = 12;
+
 /** État de la semaine, signatures à relancer, modèles à glisser. */
 export function WeekNotices({ v }: { v: PlanningView }) {
   const { est, monday, vue, unsigned, w, canManage, statusBadge, templates, favoriteAbsences, sigs } = v;
+  const noms = nomsCourts(w.rows.map((r) => r.employee));
   return (
     <>
       {
@@ -63,8 +68,10 @@ export function WeekNotices({ v }: { v: PlanningView }) {
           ses horaires de la semaine :{" "}
           {w.rows
             .filter((r) => unsigned.includes(r.employee.id))
-            .map((r) => `${r.employee.firstName} ${r.employee.lastName.slice(0, 1)}.`)
-            .join(", ")}{" "}
+            .slice(0, NOMS_MAX)
+            .map((r) => noms.get(r.employee.id))
+            .join(", ")}
+          {unsigned.length > NOMS_MAX && ` et ${pluriel(unsigned.length - NOMS_MAX, "autre")}`}{" "}
           <Link
             href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`}
             className="font-bold underline"

@@ -1,6 +1,7 @@
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { and, eq, lte, gte, asc, sql, desc, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
-import { type AwaySpan, awayDuring } from "@/lib/team/absence-overlap";
+import { type AwaySpan, type PlannedShift, awayDuring, shiftsDuring } from "@/lib/team/absence-overlap";
+import { expectedShift, publishedToEmployee } from "@/lib/services/team/expected-shifts";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, canAccessEstablishment } from "@/lib/auth/permissions";
@@ -363,6 +364,38 @@ async function paidLeavePosted(
   );
 }
 
+/** Services déjà publiés du salarié, à partir d'aujourd'hui : montrés s'il demande une absence ces jours-là (tour 197). */
+export async function myPlannedShifts(
+  ctx: AccessContext,
+  me: { id: string; establishmentId: string },
+  dbx: DB = defaultDb,
+): Promise<PlannedShift[]> {
+  assertPermission(ctx, "self.view");
+  const S = schema.shifts,
+    W = schema.planningWeeks,
+    E = schema.establishments;
+  const rows = await dbx
+    .select({ date: S.date, startTime: S.startTime, endTime: S.endTime, est: S.establishmentId, place: E.name })
+    .from(S)
+    .innerJoin(E, eq(E.id, S.establishmentId))
+    .innerJoin(
+      W,
+      and(eq(W.establishmentId, S.establishmentId), sql`${W.weekStart} = date_trunc('week', ${S.date})::date`),
+    )
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.employeeId, me.id),
+        gte(S.date, todayParis()),
+        expectedShift(),
+        publishedToEmployee(),
+      ),
+    )
+    .orderBy(asc(S.date), asc(S.startTime))
+    .limit(200);
+  return rows.map(({ est, place, ...s }) => ({ ...s, place: est === me.establishmentId ? null : place }));
+}
+
 export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb) {
   const me = await myEmployee(ctx, dbx);
   if (!me) return [];
@@ -543,6 +576,47 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
         .where(and(during, inArray(P.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))])))
         .orderBy(asc(P.date), desc(P.part))
     : [];
+  // Ses propres services ces jours-là : acceptée, la demande les laisse au planning, à confier à quelqu'un (tour 197).
+  const S = schema.shifts;
+  const planned = waiting.length
+    ? await dbx
+        .select({
+          employeeId: S.employeeId,
+          est: S.establishmentId,
+          date: S.date,
+          startTime: S.startTime,
+          endTime: S.endTime,
+          place: schema.establishments.name,
+        })
+        .from(S)
+        .innerJoin(schema.establishments, eq(schema.establishments.id, S.establishmentId))
+        .where(
+          and(
+            eq(S.organizationId, ctx.organizationId),
+            inArray(S.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))]),
+            gte(
+              S.date,
+              waiting.reduce((m, x) => (x.r.startDate < m ? x.r.startDate : m), "9999-12-31"),
+            ),
+            lte(
+              S.date,
+              waiting.reduce((m, x) => (x.r.endDate > m ? x.r.endDate : m), "0001-01-01"),
+            ),
+            expectedShift(),
+          ),
+        )
+        .orderBy(asc(S.date), asc(S.startTime))
+    : [];
+  const plannedFor = (r: typeof schema.absenceRequests.$inferSelect, home: string): PlannedShift[] =>
+    shiftsDuring(
+      r,
+      planned.filter((s) => s.employeeId === r.employeeId),
+    ).map(({ date, startTime, endTime, est, place }) => ({
+      date,
+      startTime,
+      endTime,
+      place: est === home ? null : place,
+    }));
   const keptFor = (r: typeof schema.absenceRequests.$inferSelect): PostedAbsence[] =>
     withVisibleKinds(
       ctx,
@@ -561,6 +635,7 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
       .map((x) => ({
         ...x,
         kept: keptFor(waiting.find((w) => w.r.id === x.r.id)!.r),
+        planned: plannedFor(x.r, x.establishmentId),
         away: awayDuring(x.r, spans.get(teamKey(x)) ?? []),
       })),
     decided: rows

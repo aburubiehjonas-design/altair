@@ -1,8 +1,10 @@
 import { requirePage } from "@/lib/auth/session";
 import { myCounters } from "@/lib/services/team/my-counters";
 import { myClockDays } from "@/lib/services/team/my-clock-days";
+import { myPayslipMonth, payslipCard } from "@/lib/services/team/my-payslip-month";
 import { todayParis } from "@/lib/web/scope";
 import { NotLinked } from "@/components/team/my-space/not-linked";
+import { MaPaie } from "./ma-paie";
 import { MesPointages } from "./mes-pointages";
 import { ChoixDuMois, MaBande, MesConges, MonMois } from "./parties";
 
@@ -20,11 +22,16 @@ export default async function MyHoursPage({
   const sp = await searchParams;
   const today = todayParis();
   const month = sp.mois && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
-  const [c, punches] = await Promise.all([myCounters(s.ctx, { month, today }), myClockDays(s.ctx, month)]);
+  const [c, punches, slip] = await Promise.all([
+    myCounters(s.ctx, { month, today }),
+    myClockDays(s.ctx, month),
+    myPayslipMonth(s.ctx, month),
+  ]);
   if (!c?.month) return <NotLinked title="Mes heures" />;
   const m = c.month,
     bank = c.bank,
-    leave = c.leave;
+    leave = c.leave,
+    paie = payslipCard(slip, m, today);
   const current = month === today.slice(0, 7);
   /** Mois terminé : plus rien ne « s'affichera », le message ne promet plus un planning (tour 41). */
   const past = month < today.slice(0, 7);
@@ -37,6 +44,7 @@ export default async function MyHoursPage({
         <MonMois m={m} today={today} current={current} past={past} />
 
         <div className="space-y-4">
+          {paie && <MaPaie paie={paie} label={m.label} />}
           <MesPointages days={punches} />
           {bank && <MaBande bank={bank} today={today} />}
 
