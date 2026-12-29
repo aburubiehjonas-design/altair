@@ -1178,3 +1178,9 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - **Contrôle** : un test dessine 400 textes tirés au sort avec ALTAIR et avec une copie intacte de pdf-lib, et compare les instructions. Une mise à jour de pdf-lib qui les changerait fait échouer ce test.
 - **Écarté** : fabriquer les PDF dans un autre processus (données à recopier, mémoire doublée) ; changer de bibliothèque.
 - **Retour arrière** : retirer le bloc « textes » de `pdf-rapide.ts` et `compresserLesPages` ; les PDF ont le même contenu.
+
+## ADR-580 : une page part en peu de morceaux (C10-170, 29/12/2026)
+- **Constat** : Next vide la compression après chaque petit bout de page. Un changement de page du planning proposé arrivait en 356 morceaux et 197 Ko, contre 34 Ko compressé d'un bloc.
+- **Décision** : `envoisGroupes` (`scripts/cluster-server.cjs`) laisse partir le premier bout tout de suite, puis au plus un envoi toutes les 50 ms ; la fin de la page n'attend jamais. Contenu identique.
+- **Écarté** : modifier Next par un correctif pnpm (à refaire à chaque version) ; attendre la page entière (le navigateur ne pourrait plus commencer à charger les styles).
+- **Retour arrière** : retirer l'appel `envoisGroupes(require("node:http"))`.

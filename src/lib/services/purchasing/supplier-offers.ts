@@ -8,7 +8,7 @@ import { productVatField } from "@/lib/purchasing/product-vat-field";
 import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { and, eq, isNull, inArray, sql } from "drizzle-orm";
+import { and, eq, isNull, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
@@ -32,6 +32,7 @@ import {
   syncCatalogFromOfferUnchecked,
   firstOfferPriceUnchecked,
 } from "@/lib/services/purchasing/supplier-offers-prix";
+import { tenirProduitsUnchecked } from "@/lib/services/purchasing/produits-tenus";
 
 const dec = (label: string, scale: number) =>
   z
@@ -185,6 +186,27 @@ function keepUntouchedOffer(values: OfferValues, before: OfferRow, inchanges: Re
 }
 const OFFER_TEXT_FIELDS: ReadonlySet<string> = new Set(["supplierId", "supplierRef", "label", "packLabel"]);
 
+const uniteChangee = (now: string, before: string) =>
+  new SupplierOfferError(
+    `Ce produit se compte maintenant en ${now}, plus en ${before}. Rien n'est enregistré : rechargez la page.`,
+    { code: "conflit" },
+  );
+
+/** Produits de ces offres, tenus avant elles : même ordre que l'import d'une mercuriale (C12-365). */
+async function tenirProduitsDesOffres(tx: Tx, ctx: AccessContext, which: SQL | undefined) {
+  const O = schema.supplierOffers;
+  const rows = await tx
+    .selectDistinct({ itemId: O.itemId })
+    .from(O)
+    .where(and(eq(O.organizationId, ctx.organizationId), isNull(O.archivedAt), which));
+  await tenirProduitsUnchecked(
+    tx,
+    ctx.organizationId,
+    rows.map((r) => r.itemId),
+    true,
+  );
+}
+
 export async function saveOffer(
   ctx: AccessContext,
   input: OfferInput,
@@ -212,10 +234,7 @@ export async function saveOffer(
   // Page ouverte avant une conversion (fût en litres) : « 90 € l'unité » deviendrait 90 € le litre (tour 68).
   const priced = !OFFER_PRICE_FIELDS.every((k) => inchanges.has(k));
   if (priced && data.priceMode && data.priceMode !== "autre" && data.contentUnit !== item.unit)
-    throw new SupplierOfferError(
-      `Ce produit se compte maintenant en ${item.unit}, plus en ${data.contentUnit}. Rien n'est enregistré : rechargez la page.`,
-      { code: "conflit" },
-    );
+    throw uniteChangee(item.unit, data.contentUnit);
   const content = offerContent(data, item.unit);
   const values: OfferValues = {
     itemId: data.itemId,
@@ -231,6 +250,9 @@ export async function saveOffer(
   };
   try {
     return await dbx.transaction(async (tx) => {
+      // Produit passé en litres pendant l'enregistrement : « 90 € le fût » se rangeait à côté d'un produit compté en litres.
+      const unit = (await tenirProduitsUnchecked(tx, ctx.organizationId, [item.id], true)).get(item.id);
+      if (unit !== item.unit) throw uniteChangee(unit ?? item.unit, item.unit);
       if (data.id) {
         const [before] = await tx
           .select()
@@ -349,6 +371,7 @@ export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = def
   await requireAllEstablishments(ctx, dbx);
   if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
+    await tenirProduitsDesOffres(tx, ctx, eq(schema.supplierOffers.id, id));
     const r = await tx
       .update(schema.supplierOffers)
       .set({ archivedAt: new Date(), updatedBy: ctx.userId, updatedAt: new Date() })
@@ -435,6 +458,7 @@ export async function bulkOffers(
       offers = r.length;
       after = { ids: r.map((x) => x.id) };
     } else if (op.kind === "delete") {
+      await tenirProduitsDesOffres(tx, ctx, inArray(O.id, list));
       const r = await tx
         .update(O)
         .set({ archivedAt: now, updatedBy: ctx.userId, updatedAt: now })
@@ -521,6 +545,7 @@ export async function replaceSupplierOffers(
   if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const O = schema.supplierOffers;
+    await tenirProduitsDesOffres(tx, ctx, eq(O.supplierId, supplierId));
     const r = await tx
       .update(O)
       .set({ archivedAt: new Date(), updatedBy: ctx.userId, updatedAt: new Date() })
@@ -565,6 +590,7 @@ export async function archiveSupplierOffers(
   if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
   await requireAllEstablishments(ctx, dbx);
   return dbx.transaction(async (tx) => {
+    await tenirProduitsDesOffres(tx, ctx, eq(schema.supplierOffers.supplierId, supplierId));
     const r = await tx
       .update(schema.supplierOffers)
       .set({ archivedAt: new Date(), updatedBy: ctx.userId, updatedAt: new Date() })
