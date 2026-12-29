@@ -25,7 +25,7 @@ import { readableLevels } from "@/lib/business-docs/rules";
 import { compactDigits, isValidSiret } from "@/lib/structure/identifiers";
 import { searchDirectory, type DirectoryFetcher, type DirectorySuggestion } from "@/lib/structure/company-directory";
 import { writeAudit } from "@/lib/services/core/audit";
-import { citedProviders } from "@/lib/services/compliance/maintenance-contacts";
+import { citedProviders, formerCompanyNames } from "@/lib/services/compliance/maintenance-contacts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { codePostalSerre } from "@/lib/contact";
 import { DomainError, NotFoundError } from "@/lib/errors";
@@ -139,7 +139,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
     B = schema.businessDocuments;
   const levels = readableLevels(ctx);
   const maintenance = hasPermission(ctx, "maintenance.view");
-  const [contacts, suppliers, pest, interventions, quotes, documents, cited] = await Promise.all([
+  const [contacts, suppliers, pest, interventions, quotes, documents, cited, former] = await Promise.all([
     ownContacts(ctx, est.id, dbx),
     packs.includes("achats") && hasPermission(ctx, "purchases.view")
       ? dbx
@@ -192,6 +192,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
           )
       : [],
     citedProviders(ctx, est.id, dbx),
+    formerCompanyNames(org, est.id, dbx),
   ]);
   const linked: LinkedContact[] = [
     ...pest.map((p) => ({
@@ -216,7 +217,8 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
     })),
   ];
   // Sociétés déjà citées ailleurs dans ALTAIR et absentes de l'annuaire : proposées une seule fois.
-  const known = new Set([...contacts, ...linked].map((x) => companyKey(x.name)));
+  // L'ancien nom d'une société renommée reste au registre et sur les passages : il ne se propose pas comme une autre (C06-388).
+  const known = new Set([...[...contacts, ...linked].map((x) => companyKey(x.name)), ...former.keys()]);
   const leads: ContactLead[] = [];
   const lead = (name: string | null, trade: TradeCode, source: string, phone: string | null = null) => {
     const k = companyKey(name ?? "");
