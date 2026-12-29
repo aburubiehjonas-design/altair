@@ -67,18 +67,21 @@ export async function validatePmsAction(_p: PmsFormState, f: FormData): Promise<
 export async function savePmsFamiliesAction(_p: PmsFormState, f: FormData): Promise<PmsFormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
+  // Les cases se recochent seules : le dire, sinon on croit que rien n'est enregistré (C07-255).
+  let message = "Familles enregistrées.";
   try {
-    await savePmsFamilies(
+    const { deduites } = await savePmsFamilies(
       s.ctx,
       { establishmentId: str(f, "establishmentId"), families: f.getAll("family").map(String) },
       undefined,
       casesChangees(f, "family"),
     );
+    if (deduites) message = "Aucune case cochée : les familles suivent de nouveau vos réglages.";
   } catch (e) {
     return fail(e);
   }
   revalidatePath("/haccp/pms");
-  return { status: "success", message: "Familles enregistrées." };
+  return { status: "success", message };
 }
 
 /** HX-06 : réponses à l'arbre de décision CCP d'une famille (case cochée = oui). */

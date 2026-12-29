@@ -34,6 +34,7 @@ import {
   correctEntryAction,
   correctGearAction,
   correctTrainingAction,
+  noteResultAction,
   returnGearAction,
   updateDeviceAction,
 } from "./actions";
@@ -292,6 +293,51 @@ export function EntryCorrect({ e, today }: { e: Entry; today: string }) {
             <EntryFields kind={e.kind} today={today} e={e} />
           </ActionForm>
         </>
+      )}
+    </LazyDetails>
+  );
+}
+
+/** Rapport déposé : sa date et son organisme se corrigent dans Documents, son résultat se note ici (C06-424). */
+export function ReportResult({ e }: { e: Entry }) {
+  const k = `${e.id}-rr`;
+  return (
+    <LazyDetails
+      summary={e.result ? "Modifier le résultat" : "Noter le résultat"}
+      summaryLabel={`${e.result ? "Modifier" : "Noter"} le résultat : ${e.title}, ${frDate(e.performedOn)}`}
+      summaryClassName={fold}
+    >
+      {() => (
+        <ActionForm
+          action={noteResultAction}
+          hidden={{ id: e.id }}
+          submit="Enregistrer le résultat"
+          quoi={`${e.title}, ${frDate(e.performedOn)}`}
+          uneFois
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id={`${k}-res`} label="Résultat écrit sur le rapport" required>
+              <Select id={`${k}-res`} name="result" required defaultValue={e.result ?? ""}>
+                <option value="">Choisir…</option>
+                {RESULTS.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field id={`${k}-obs`} label="Observations" wide>
+              <textarea
+                id={`${k}-obs`}
+                name="observations"
+                rows={2}
+                maxLength={2000}
+                defaultValue={e.observations ?? ""}
+                className={area}
+              />
+            </Field>
+          </div>
+        </ActionForm>
       )}
     </LazyDetails>
   );

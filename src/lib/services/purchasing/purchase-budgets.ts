@@ -157,18 +157,20 @@ export async function budgetBoard(
   };
 }
 
-const amountField = z
-  .string()
-  .trim()
-  .transform((v) => typedNumber(v))
-  .refine(
-    (v) => v === "" || /^\d{1,9}(\.\d{1,2})?$/.test(v),
-    "Budget invalide : un montant en euros, par exemple 1500 ou 1500,50.",
-  );
+/** Le poste refusé est nommé : quatre cases dans le même formulaire (C07-254). */
+const amountField = (poste: string) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => typedNumber(v))
+    .refine(
+      (v) => v === "" || /^\d{1,9}(\.\d{1,2})?$/.test(v),
+      `${poste} : budget invalide, un montant en euros attendu, par exemple 1500 ou 1500,50.`,
+    );
 const budgetsSchema = z.object(
-  Object.fromEntries(COST_CENTERS.map((c) => [c, amountField.optional()])) as Record<
+  Object.fromEntries(COST_CENTERS.map((c) => [c, amountField(COST_CENTER_LABELS[c]).optional()])) as Record<
     CostCenter,
-    z.ZodOptional<typeof amountField>
+    z.ZodOptional<ReturnType<typeof amountField>>
   >,
 );
 

@@ -69,6 +69,7 @@ import {
   DeviceEdit,
   DeviceFields,
   EntryCorrect,
+  ReportResult,
   EntryFields,
   GearCorrect,
   GearReturn,
@@ -1012,7 +1013,9 @@ export default async function SafetyPage({
                           e.participants !== null && pluriel(e.participants, "participant"),
                           e.durationMinutes && `${e.durationMinutes} min`,
                           e.observations,
-                          e.source === "document" ? "rapport dans Documents" : `noté par ${e.by}`,
+                          e.source === "document"
+                            ? `rapport dans Documents${e.result ? "" : ", résultat non noté"}`
+                            : `noté par ${e.by}`,
                           e.cancelledAt && `annulé le ${fr(todayParis(e.cancelledAt))} : ${e.cancelReason}`,
                         ]
                           .filter(Boolean)
@@ -1043,6 +1046,7 @@ export default async function SafetyPage({
                         ) : (
                           <>
                             {e.typed && <EntryCorrect e={e} today={today} />}
+                            {e.kind === "controle" && e.source === "document" && <ReportResult e={e} />}
                             <CancelRow id={e.id} of="entry" name={`${e.title}, ${fr(e.performedOn)}`} />
                           </>
                         )}

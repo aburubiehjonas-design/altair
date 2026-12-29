@@ -2,7 +2,7 @@
 import { type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { WORKS_TOPIC } from "@/lib/admin/registers";
-import { resultLabel, deviceLabel, ACCIDENT_NOTE } from "@/lib/admin/safety";
+import { resultLabel, resultText, deviceLabel, ACCIDENT_NOTE } from "@/lib/admin/safety";
 import { type Block, renderPdf } from "@/lib/documents/pdf";
 import type { Lieu } from "@/lib/compliance/demenagement";
 import { adresseEnLigne } from "@/lib/format/adresse";
@@ -51,7 +51,7 @@ export async function safetyRegisterPdf(
         kind === "controle"
           ? (e.organism ?? "Donnée manquante")
           : `${e.participants ?? "Donnée manquante"}${e.durationMinutes ? `, ${e.durationMinutes} min` : ""}`,
-        [resultLabel(e.result), e.observations].filter(Boolean).join(". ") || "Aucune observation",
+        kind === "controle" ? resultText(e) : (e.observations ?? "Aucune observation"),
         e.nextDueOn ? fr(e.nextDueOn) : "Non prévu",
       ]),
     };

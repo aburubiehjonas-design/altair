@@ -345,8 +345,8 @@ export async function finishMetaConnect(
   }
   // Plusieurs pages : choix à faire dans ALTAIR, gardé à part ; la connexion en service n'est pas touchée.
   const pending: MetaPending = {
-    choices: pages.slice(0, 25).map((p) => ({ id: p.id, name: p.name, igUsername: p.igUsername })),
-    enc: seal(JSON.stringify(pages.slice(0, 25))),
+    choices: pages.map((p) => ({ id: p.id, name: p.name, igUsername: p.igUsername })),
+    enc: seal(JSON.stringify(pages)),
     by: ctx.userId,
     exp: now.getTime() + META_PENDING_MS,
   };
