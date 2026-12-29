@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.15926.0)** : Google, tours 119 et 120 de l'audit : fiche marquée fermée sur Google, plus d'invitation à venir envoyée seule ; avis cités mieux choisis (C21-282 à C21-284).
+**28/12/2026 (v0.3302.0)** : Google, tours 119 et 120 de l'audit : fiche marquée fermée sur Google, plus d'invitation à venir envoyée seule ; avis cités mieux choisis (C21-282 à C21-284).
 **28/12/2026 (v0.3280)** : aide, les questions pleines de fautes sont relues par le son, réponses de cuisine et de salle pour le gérant (tours 185 à 187).
 **28/12/2026 (v0.3282.0)** : HACCP, tours 129 à 131 : IA.LTAIR répond juste à dix-sept questions de cuisine de plus, et la température la plus haute d'une période est le vrai plus haut relevé (C01-505 à C01-507).
 
