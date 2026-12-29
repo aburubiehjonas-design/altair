@@ -21,6 +21,9 @@ import { todayParis } from "@/lib/services/team/employee-commun";
 import { hourBankYear, myHourBank } from "@/lib/services/team/hour-bank";
 import { myLeaveBalance, myLeaveUnit } from "@/lib/services/team/leave";
 import { cpCounted } from "@/lib/team/leave";
+import { weekContract, workRegime } from "@/lib/team/heures-legales";
+import { paidLeaveThresholdMinutes, splitBeyondContract, subSplits } from "@/lib/team/payroll";
+import { restRules } from "@/lib/services/team/rest-settings";
 import { requireOwnEstablishment } from "@/lib/services/core/scope";
 
 const MONTHS = [
@@ -78,6 +81,11 @@ export interface MyMonthHours {
   holidays: { date: string; label: string; minutes: number; eve: boolean }[];
   /** Semaines de la paie du mois (celles dont le lundi y tombe) et leurs heures : ce ne sont pas les jours du calendrier. */
   pay: { from: string; to: string; minutes: number };
+  /**
+   * Heures au-delà du contrat des semaines finies de la paie, dans tous les restaurants de la société (tour 166) : même calcul que
+   * la préparation de paie. Null avec la bande d'heures (son compteur les suit), en forfait jours, ou sans semaine finie.
+   */
+  beyond: { complementary: number; overtime: number; asRest: boolean } | null;
   /** Semaines du mois pas encore publiées (leurs heures prévues ne sont pas comptées). */
   unpublished: number;
   /**
@@ -85,6 +93,36 @@ export interface MyMonthHours {
    * (v0.855) ; et heures déjà faites dans une semaine pas encore publiée (audit RH du 21/12, RH-06).
    */
   clocked: number;
+}
+
+/** Heures complémentaires et supplémentaires des semaines `mondays`, seuils et congés payés comptés comme en paie (tour 166). */
+function beyondContract(
+  mondays: string[],
+  days: { date: string; minutes: number }[],
+  contractOn: (d: string) => typeof schema.employeeContracts.$inferSelect | null,
+  absences: (typeof schema.planningAbsences.$inferSelect)[],
+): MyMonthHours["beyond"] {
+  let r: MyMonthHours["beyond"] = null;
+  for (const monday of mondays) {
+    const byDay = weekDates(monday).map(contractOn);
+    const last = byDay.findLast(Boolean);
+    if (!last || workRegime(last) !== "heures") continue;
+    const { contractMinutes } = weekContract(byDay);
+    const worked = days.filter((d) => mondayOf(d.date) === monday && d.minutes > 0);
+    const leave = paidLeaveThresholdMinutes(
+      contractMinutes,
+      absences.filter((a) => a.kind === "conge_paye" && mondayOf(a.date) === monday),
+      worked.map((d) => d.date),
+    );
+    const split = subSplits(
+      splitBeyondContract(leave + worked.reduce((n, d) => n + d.minutes, 0), contractMinutes),
+      splitBeyondContract(leave, contractMinutes),
+    );
+    r ??= { complementary: 0, overtime: 0, asRest: false };
+    r.complementary += split.complementary;
+    r.overtime += split.ot10 + split.ot20 + split.ot50;
+  }
+  return r;
 }
 
 /** Heures du mois `ym` (AAAA-MM) du salarié connecté, semaines publiées seulement. */
@@ -170,7 +208,12 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     () => weeksTold(me, firstMonday, to, dbx),
     () =>
       dbx
-        .select({ id: schema.establishments.id, postalCode: schema.establishments.postalCode })
+        .select({
+          id: schema.establishments.id,
+          postalCode: schema.establishments.postalCode,
+          companyId: schema.establishments.companyId,
+          hourBank: schema.establishments.hourBank,
+        })
         .from(schema.establishments)
         .where(eq(schema.establishments.organizationId, ctx.organizationId)),
   ]);
@@ -190,7 +233,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     contracts.filter((c) => isActiveOn(c, d)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null;
 
   // Journée par journée et par restaurant (un service en prêt se pointe là où il a lieu), comme la préparation de la paie.
-  const days: { date: string; validated: number; clocked: number; planned: number; night: number }[] = [];
+  const days: { date: string; est: string; validated: number; clocked: number; planned: number; night: number }[] = [];
   const holidays: MyMonthHours["holidays"] = [];
   const groups = new Set([
     ...shifts.map((s) => `${s.date}|${s.establishmentId}`),
@@ -224,6 +267,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     days.push({
       night: dayNightMinutes(services, events, counted),
       date,
+      est,
       validated: h.method === "clock" ? 0 : real,
       clocked: h.method === "clock" ? h.minutes : 0,
       planned: h.method === "planning" ? h.minutes - real : 0,
@@ -280,6 +324,14 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     });
   }
   const payWeeks = weekRows.filter((w) => w.monday >= from);
+  const own = places.find((x) => x.id === home(to));
+  // Une autre société du groupe est un autre employeur : ses heures ne s'ajoutent pas au seuil.
+  const sameEmployer = days
+    .filter((d) => places.find((x) => x.id === d.est)?.companyId === own?.companyId)
+    .map((d) => ({ date: d.date, minutes: minutesOf(d) }));
+  const finished = payWeeks.map((w) => w.monday).filter((m) => addDays(m, 6) < todayParis());
+  const beyond = own && !own.hourBank ? beyondContract(finished, sameEmployer, contractOn, absences) : null;
+  if (beyond?.overtime) beyond.asRest = (await restRules(ctx.organizationId, dbx)).restOn(home(to), ym);
   return {
     month: ym,
     label: monthLabel(ym),
@@ -306,6 +358,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
       to: addDays(payWeeks.at(-1)!.monday, 6),
       minutes: payWeeks.reduce((n, w) => n + w.minutes, 0),
     },
+    beyond,
     unpublished,
     clocked,
   };
