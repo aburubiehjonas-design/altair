@@ -389,6 +389,7 @@ const EXACT: Record<string, string> = {
   "social.meta_instagram_found": "Réseaux sociaux : compte Instagram trouvé",
   "social.meta_revoked": "Réseaux sociaux : accès retiré par Facebook",
   "social.meta_unreadable": "Réseaux sociaux : accès illisible, à relier de nouveau",
+  "integration.club_groupes.connect_refused": "Groupes du Club : identifiant refusé, rien de changé",
   "integration.club_groupes.sync_stopped": "Groupes du Club : lecture arrêtée",
   "ads.sync_stopped": "Publicité Meta : lecture arrêtée",
   "social.page_changed_hold": "Page Facebook changée : publications remises à valider",
