@@ -1,5 +1,4 @@
 /** Comparatif des offres au kg, au litre ou à l'unité ; les transferts entre établissements en sont exclus. */
-import { ordreNom } from "@/lib/db/contient";
 import { rangerParNom } from "@/lib/format/ordre";
 import { groupBy } from "@/lib/cache/memo";
 import { and, eq, inArray, isNull, asc, sql } from "drizzle-orm";
@@ -195,7 +194,8 @@ export async function offersOverview(ctx: AccessContext, dbx: DB = defaultDb, es
         isNull(schema.purchaseItems.archivedAt),
       ),
     )
-    .orderBy(asc(ordreNom(schema.purchaseItems.name)));
+    .orderBy(asc(schema.purchaseItems.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   return compareItems(ctx, items, dbx, establishmentIds);
 }
 
