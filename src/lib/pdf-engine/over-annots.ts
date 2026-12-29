@@ -7,7 +7,8 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFPage } from "pdf-lib";
 import type { Edit } from "./annotate";
 import { pageView } from "./geometry";
-import { bounds, toShownPoint } from "./page-objects";
+import { toShownPoint } from "./page-objects";
+import { bounds } from "./page-operators";
 import { streamBytes } from "./stream-bytes";
 
 /** Éléments regardés par page, puis aspects décompressés : un document démesuré ne retient pas le serveur. */

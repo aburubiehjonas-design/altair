@@ -4,7 +4,7 @@
  * Aucun envoi pour l'organisation de démonstration ; aucun envoi sans boîte Gmail configurée.
  */
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -39,7 +39,12 @@ import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { liveBookingText } from "@/lib/services/reservations/booking-channels";
 import { notRefusedElsewhere } from "@/lib/services/reservations/customers-effacement";
-import { NO_DELIVERY, adressesRefusees, campaignDeliveries } from "@/lib/services/marketing/newsletter-renvoi";
+import {
+  NO_DELIVERY,
+  adressesRefusees,
+  campaignDeliveries,
+  envoisDuJour,
+} from "@/lib/services/marketing/newsletter-renvoi";
 import { awaitedForGroup } from "@/lib/services/marketing/lead-clients";
 import { STAMP_LABEL, STAMP_VISIT_HOURS, stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { pluriel } from "@/lib/format/pluriel";
@@ -677,20 +682,10 @@ export async function sendCampaign(
       );
     // Audit Marketing MK-13 (v0.583) : toute la file d'e-mails de la boîte du restaurant sur 24 h compte (confirmations de
     // réservation, bons de commande, campagnes…), pas seulement les campagnes ; une réserve reste pour les e-mails de service.
-    const ob = schema.emailOutbox;
-    const [{ n: sentToday } = { n: 0 }] = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(ob)
-      .where(
-        and(
-          eq(ob.organizationId, ctx.organizationId),
-          isNull(ob.via),
-          gte(ob.createdAt, sql`now() - interval '24 hours'`),
-        ),
-      );
+    const sentToday = await envoisDuJour(tx, ctx.organizationId, now);
     if (sentToday + list.length > MAX_MARKETING_PER_DAY)
       throw new CampaignError(
-        `Limite d'envoi de Gmail : ${pluriel(Math.max(0, MAX_MARKETING_PER_DAY - sentToday), "destinataire possible", "destinataires possibles")} d'ici demain (${pluriel(sentToday, "e-mail déjà parti", "e-mails déjà partis")} en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
+        `Limite d'envoi de Gmail : ${pluriel(Math.max(0, MAX_MARKETING_PER_DAY - sentToday), "destinataire possible", "destinataires possibles")} d'ici demain (${pluriel(sentToday, "e-mail déjà parti ou en attente", "e-mails déjà partis ou en attente")} en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
       );
     for (const p of list) {
       const token = randomBytes(24).toString("base64url");

@@ -102,7 +102,9 @@ async function labelSourcesUnchecked(ctx: AccessContext, dbx: DB) {
           archivedAt: I.archivedAt,
         })
         .from(I)
-        .where(eq(I.organizationId, ctx.organizationId)),
+        .where(eq(I.organizationId, ctx.organizationId))
+        // Même produit en kilos et à la pièce : ordre fixe, il compte dans l'empreinte du plan signé (C12-370).
+        .orderBy(asc(I.createdAt), asc(I.id)),
   ]);
   const itemMap = new Map(items.map((i) => [i.id, i]));
   const raw = new Map(graph.map(({ recipe: r, lines }) => [r.id, { ...r, traces: r.allergenTraces, lines }]));
