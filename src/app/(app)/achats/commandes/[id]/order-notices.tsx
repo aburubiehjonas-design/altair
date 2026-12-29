@@ -107,7 +107,8 @@ function ProduitsArchives({ v }: { v: OrderView }) {
 
 /** Pourquoi le bon validé n'est pas parti par e-mail. */
 const ENVOI_REFUSE: Record<string, string | undefined> = {
-  sans_boite: "Aucune boîte d'envoi n'est reliée. À relier sur le site ALTAIR : Connexions, Boîte Gmail d'envoi.",
+  sans_boite:
+    "Aucune boîte d'envoi n'est reliée. À relier sur le site ALTAIR : Réglages › Connexions, « Boîte Gmail d'envoi ».",
   limite_envoi: "Limite d'envoi d'e-mails du jour atteinte.",
   sans_adresse: "L'adresse du fournisseur manque ou est invalide sur sa fiche.",
   adresse_invalide: "L'adresse du fournisseur manque ou est invalide sur sa fiche.",

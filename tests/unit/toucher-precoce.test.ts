@@ -11,6 +11,8 @@ class Bouton {
   disabled = false;
   isConnected = true;
   ecoute = false;
+  /** React repose les propriétés du bouton pendant le clic, avant d'appeler `onClick`. */
+  repose = false;
   appels = 0;
   declare __reactProps$abc?: { onClick?: () => void };
   constructor(private readonly page: Page) {}
@@ -23,6 +25,7 @@ class Bouton {
   }
   click(isTrusted = false) {
     this.page.emettre({ type: "click", target: this, isTrusted });
+    if (this.repose) this.__reactProps$abc = { onClick: () => void this.appels++ };
     if (this.ecoute) this.__reactProps$abc?.onClick?.();
   }
   toucher() {
@@ -69,6 +72,19 @@ describe("bouton touché avant que la page soit active (C11-194)", () => {
     page.attendre();
     expect(b.appels).toBe(1);
     expect(page.tour).toBeNull();
+  });
+
+  it("reste à un seul clic quand React repose les propriétés pendant le clic (C11-196)", () => {
+    const page = new Page();
+    const b = new Bouton(page);
+    b.repose = true;
+    b.toucher();
+    b.pret();
+    page.attendre(2_000);
+    expect(b.appels).toBe(1);
+    b.click(true);
+    expect(b.appels).toBe(2);
+    expect(Object.getOwnPropertyDescriptor(b, "__reactProps$abc")?.writable).toBe(true);
   });
 
   it("deux touchers d'impatience n'en font qu'un, et seul le dernier bouton compte", () => {

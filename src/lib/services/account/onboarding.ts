@@ -9,7 +9,7 @@
  *   par le responsable. Seule exception : le code postal et la ville suivent la rue quand c'est elle qui manquait. NIR et IBAN vérifiés puis chiffrés comme à la saisie du responsable. Les responsables de
  *   l'établissement sont prévenus (« fiche complétée, à vérifier ») et tout est inscrit au journal.
  */
-import { contactInputError } from "@/lib/contact";
+import { birthDateError, contactInputError } from "@/lib/contact";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -17,7 +17,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { hcrPosition } from "@/lib/team/hr";
 import { TeamError, employeeSchema, sealSensitive } from "@/lib/services/team/team-commun";
 import { createEmployee } from "@/lib/services/team/team";
-import { SpaceError } from "@/lib/services/team/employee-commun";
+import { SpaceError, todayParis } from "@/lib/services/team/employee-commun";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -157,10 +157,12 @@ export async function completeMyFile(ctx: AccessContext, input: z.input<typeof s
     // Rue ajoutée sur une fiche qui a déjà une ville : les trois vont ensemble, sinon la rue d'une ville portait l'autre.
     const street = !!v.addressLine && !me.addressLine;
     const free = (f: "postalCode" | "city") => !me[f] || (street && v[f] !== me[f]);
-    const wrong = contactInputError(
-      { ...v, postalCode: free("postalCode") ? v.postalCode : null },
-      { phone: me.phone, postalCode: me.postalCode },
-    );
+    const wrong =
+      (me.birthDate ? null : birthDateError(v.birthDate, todayParis())) ??
+      contactInputError(
+        { ...v, postalCode: free("postalCode") ? v.postalCode : null },
+        { phone: me.phone, postalCode: me.postalCode },
+      );
     if (wrong) throw new TeamError(wrong);
     const set: Record<string, unknown> = {};
     const filled: string[] = [];

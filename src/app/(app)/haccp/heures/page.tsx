@@ -2,6 +2,7 @@ import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
+import { fermeturesHint } from "@/lib/haccp/fermetures-hint";
 import { requirePage } from "@/lib/auth/session";
 import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
@@ -55,7 +56,8 @@ export default async function HaccpHoursPage({
       ])
     : [null, [], [], []];
   // Offre sans planning : l'autre choix se lit pour ce qu'il fait, ouvert tous les jours (C01-185).
-  const sansPlanning = pathHidden("/planning", viewOf(s.org!));
+  const vue = viewOf(s.org!);
+  const sansPlanning = pathHidden("/planning", vue);
   const tracked = equipment.filter((e) => e.tempTracked && !e.archivedAt);
   // H-20 : les tâches sans heure prennent une heure automatique (ouverture 11 h, fermeture 23 h 30, le reste à l'heure ci-dessous).
   const fallback = settings?.defaultDueBy ?? DEFAULT_DUE_BY;
@@ -202,9 +204,7 @@ export default async function HaccpHoursPage({
           </Card>
           {/* HACCP-01 : congés, travaux, jour férié ; « On est ouvert » sur la tablette rouvre quand même la journée. */}
           <Card data-closures>
-            <CardTitle hint="Congés, travaux, jour férié : rien n'est attendu ni rappelé ces jours-là.">
-              Fermetures exceptionnelles
-            </CardTitle>
+            <CardTitle hint={fermeturesHint(vue)}>Fermetures exceptionnelles</CardTitle>
             {settings.closures.length > 0 && (
               <ul className="mb-4 divide-y divide-border/60 text-sm">
                 {settings.closures.map((c) => (

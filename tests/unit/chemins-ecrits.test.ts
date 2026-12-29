@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { HELP_GUIDES } from "@/lib/help";
+import { MODULE_SETTINGS } from "@/lib/shell/module-settings";
 
 /**
  * « Réglages › Accès » n'existe plus : la page s'appelle « Équipe et accès » (C11-180). Un chemin écrit en toutes lettres
@@ -15,7 +17,7 @@ const files = (dir: string): string[] =>
         ? [join(dir, e.name)]
         : [],
   );
-const MODULES = "Achats|Administratif|Équipe|Finance|HACCP|Marketing|Planning|Pointeuse|RH|Réglages|Stocks";
+const MODULES = "Achats|Administratif|Connexions|Équipe|Finance|HACCP|Marketing|Planning|Pointeuse|RH|Réglages|Stocks";
 /** Le téléphone lui-même (« Android, Réglages › Sécurité »), pas ALTAIR. */
 const HORS_ALTAIR = /(?:Android|iPhone|iPad)[^.]{0,30}$/;
 
@@ -46,5 +48,51 @@ describe("chemins écrits dans les textes", () => {
       .filter(({ t }) => /(?:Banque|Administration|Clientèle|Ventes) › \p{Lu}/u.test(t))
       .map(({ f }) => f);
     expect(retires).toEqual([]);
+  });
+
+  it("aucun texte n'envoie vers une page qui a changé de nom, même sans « › » (C07-259)", () => {
+    // Structure et Administration : Réglages › Mes restaurants. Membres : Équipe et accès. Menus : Fiches techniques.
+    const anciens =
+      /(?:complétez-la|retirez-le|créez vos plats) dans (?:Structure|Membres|Menus)\b|\(Administration[,)]|[Ll]a page Membres|\(Réglages\)\.|Notifications › (?:Résumé|Préférences)/;
+    const mauvais = files("src")
+      .filter((f) => !f.includes("integrations/registry"))
+      .flatMap((f) => {
+        const t = readFileSync(f, "utf8")
+          .replace(/\/\*[\s\S]*?\*\//g, " ")
+          .replace(/(^|\s)\/\/[^\n]*/g, " ");
+        const m = anciens.exec(t);
+        return m ? [`${f} : ${m[0]}`] : [];
+      });
+    expect(mauvais).toEqual([]);
+  });
+
+  it("la page ouverte porte le nom de la ligne touchée dans Réglages › Modules et dans la recherche (C07-260)", () => {
+    const titre = (href: string) => {
+      const p = href.split(/[?#]/)[0]!.replace(/^\//, "");
+      const t = readFileSync(join("src/app/(app)", p, "page.tsx"), "utf8");
+      return [...t.matchAll(/title(?:=|: )"([^"]+)"/g)].map((m) => m[1]!.toLowerCase());
+    };
+    const lignes = MODULE_SETTINGS.flatMap((c) => c.links.map((l) => ({ href: l.href, label: l.label })));
+    const ecarts = [...lignes, { href: "/equipe/emails", label: "Boîte Gmail d'envoi" }].filter(({ href, label }) => {
+      const nom = label.split(" : ")[0]!.toLowerCase();
+      return !titre(href).some((t) => t.includes(nom) || nom.includes(t));
+    });
+    expect(ecarts).toEqual([]);
+  });
+
+  it("« Ouvrir … » d'un guide des réglages porte le nom de sa page (C07-260)", () => {
+    const code = files("src")
+      .map((f) => readFileSync(f, "utf8"))
+      .join("\n")
+      .toLowerCase();
+    const inconnus = HELP_GUIDES.filter((g) => g.area === "reglages" && g.href !== "/idees")
+      .map((g) => g.open)
+      .filter(
+        (o) =>
+          ![`label: "${o}"`, `title: "${o}"`, `title="${o}"`, `label="${o}"`].some((x) =>
+            code.includes(x.toLowerCase()),
+          ),
+      );
+    expect([...new Set(inconnus)]).toEqual([]);
   });
 });

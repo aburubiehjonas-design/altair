@@ -283,6 +283,20 @@ describe("publicité en lecture", () => {
     expect(o.meta.state).toBe("erreur");
     expect(o.meta.lastError).toMatch(/Permission Meta manquante/);
     await expect(adsOverview(B.ctx, est, TODAY)).rejects.toThrow(PermissionDeniedError);
+    const relier = async (now: Date) => {
+      const { url, cookie } = await beginMetaAdsConnect(A.ctx, est, undefined, now);
+      const state = new URL(url).searchParams.get("state");
+      return (await finishMetaAdsConnect(A.ctx, { code: "c", state }, cookie, undefined, now, fake)).linked;
+    };
+    // C04-420 : accès arrêté, puis accès bientôt fini : le compte déjà choisi le reste et la lecture continue.
+    expect(await relier(NOW)).toBe("Autre compte");
+    expect((await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta.state).toBe("relie");
+    expect(await relier(new Date(NOW.getTime() + 55 * 86_400_000))).toBe("Autre compte");
+    // Accès qui marche : relier de nouveau sert à changer de compte ; tant qu'il n'est pas choisi, Aujourd'hui le dit.
+    expect(await relier(new Date(NOW.getTime() + 56 * 86_400_000))).toBeNull();
+    expect((await marketingToday(A.ctx, est, TODAY, NOW)).alerts.map((a) => a.text)).toContain(
+      "Publicité Meta : compte publicitaire à choisir. En attendant, aucune dépense n'est lue.",
+    );
     await disconnectMetaAds(A.ctx, est);
     expect((await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta.state).toBe("absent");
   });

@@ -13,7 +13,10 @@ const navBtn =
 type Semaine = Awaited<ReturnType<typeof myPlanningWeek>>;
 
 /** Semaine précédente, suivante, et retour à celle-ci. */
-export function ChoixSemaine({ monday, thisWeek }: { monday: string; thisWeek: boolean }) {
+export function ChoixSemaine({ monday, thisWeek, today }: { monday: string; thisWeek: boolean; today: string }) {
+  const end = addDays(monday, 6);
+  // Autour du Nouvel An, « du 04/01 au 10/01 » se lisait pour l'an passé comme pour l'an prochain (tour 191).
+  const year = end.slice(0, 4) === today.slice(0, 4) ? "" : `/${end.slice(0, 4)}`;
   return (
     <div className="@container mb-3">
       <div className="flex items-center gap-2 @max-[15rem]:flex-wrap @max-[15rem]:justify-between">
@@ -22,7 +25,8 @@ export function ChoixSemaine({ monday, thisWeek }: { monday: string; thisWeek: b
         </Link>
         <div className="min-w-0 flex-1 text-center @max-[15rem]:-order-1 @max-[15rem]:basis-full">
           <p className="text-sm font-semibold text-fg">
-            Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}
+            Semaine du {shortDate(monday)} au {shortDate(end)}
+            {year}
           </p>
           {thisWeek ? (
             <p className="text-xs text-muted">Cette semaine</p>

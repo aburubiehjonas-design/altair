@@ -84,7 +84,9 @@ export async function NetworkAuto({
       <NotLinked network={network} state={meta.state} />
       {a.paused && (
         <div className="mb-4">
-          <Alert tone="warning" title="Arrêt d'urgence des automatisations actif : rien ne part tant qu'il dure." />
+          <Alert tone="warning" title="Arrêt d'urgence des automatisations actif : rien ne part tant qu'il dure.">
+            L&apos;assistance ALTAIR peut le lever.
+          </Alert>
         </div>
       )}
       {!a.hasPhoto && (

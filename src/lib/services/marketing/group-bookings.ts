@@ -696,7 +696,7 @@ async function remettreClub(
   dbx: DB,
 ): Promise<boolean> {
   const garde = !!avant?.secretEnc && avant.status !== "disabled";
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const done = await tx
       .update(IC)
       .set(
@@ -729,8 +729,8 @@ async function remettreClub(
         entityType: "establishment",
         entityId: establishmentId,
       });
+    return garde && done.length > 0;
   });
-  return garde;
 }
 
 /** Arrête la lecture et efface l'identifiant. Les groupes déjà reçus restent (ce sont ceux du restaurant). */

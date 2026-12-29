@@ -8,11 +8,12 @@ const row = "flex justify-between gap-3 py-1.5";
 const value = "num whitespace-nowrap font-semibold";
 
 export function FeriesEtNuits({ r, className }: { r: MyHolidayRights; className: string }) {
-  if (!r.holidays.length && !r.night) return null;
+  const nights = [r.night, r.nightBefore].filter((n) => n !== null);
+  if (!r.holidays.length && !nights.length) return null;
   return (
     <section className={className} data-my-holiday-rights>
       <h2 className="text-body font-bold text-fg">
-        {r.holidays.length ? (r.night ? "Jours fériés et nuits" : "Jours fériés travaillés") : "Travail de nuit"}
+        {r.holidays.length ? (nights.length ? "Jours fériés et nuits" : "Jours fériés travaillés") : "Travail de nuit"}
       </h2>
       <dl className="mt-2 divide-y divide-border text-sm">
         {r.holidays.map((h) => (
@@ -27,18 +28,20 @@ export function FeriesEtNuits({ r, className }: { r: MyHolidayRights; className:
             </div>
           </div>
         ))}
-        {r.night && (
-          <div>
+        {nights.map((n) => (
+          <div key={n.year}>
             <div className={row}>
-              <dt>Repos de nuit {r.night.flat ? "de l'année" : "gagné cette année"}</dt>
-              <dd className={value}>{r.night.flat ? `${NIGHT_FLAT_DAYS} jours` : fmtRestHours(r.night.restMin)}</dd>
+              <dt>
+                Repos de nuit {n.flat ? "pour" : "gagné en"} {n.year}
+              </dt>
+              <dd className={value}>{n.flat ? `${NIGHT_FLAT_DAYS} jours` : fmtRestHours(n.restMin)}</dd>
             </div>
             <div className={row}>
-              <dt>Repos de nuit posé</dt>
-              <dd className={value}>{halvesText(r.night.takenHalves)}</dd>
+              <dt>Repos de nuit posé en {n.year}</dt>
+              <dd className={value}>{halvesText(n.takenHalves)}</dd>
             </div>
           </div>
-        )}
+        ))}
       </dl>
       <p className="mt-2 text-xs text-muted">
         {r.holidays.length > 0 &&

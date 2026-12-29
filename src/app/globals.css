@@ -690,8 +690,8 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   background: linear-gradient(90deg, var(--color-accent, #0c3974) 0 78%, #fff 78% 79%, #c42f33 79% 100%);
 }
 @media print { .brand-stripe::before { display: none; } }
-/* Au téléphone, pas de trait bleu et rouge tout en haut de l'application (demande de Jonas, 29/12/2026). */
-@media (max-width: 1023.98px) { header.brand-stripe::before { display: none; } }
+/* Au téléphone, pas de trait bleu et rouge tout en haut, connexion comprise (demande de Jonas, 29/12/2026). */
+@media (max-width: 1023.98px) { .brand-stripe::before { display: none; } }
 
 
 /* Audit design D-06 (v0.754) : longues listes au téléphone, 20 lignes puis « Afficher les N suivantes » (PhoneMore).
