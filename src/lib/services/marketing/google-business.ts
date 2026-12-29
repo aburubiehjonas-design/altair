@@ -7,6 +7,7 @@
  * Déconnexion : celle du compte Google (google-account.ts), qui annule les publications, efface la publication automatique et
  * retire les avis lus chez Google dans la même transaction (google-review-cleanup, ADR-073, ADR-142).
  */
+import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, inArray, isNotNull, isNull, like, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
@@ -522,6 +523,10 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
   const out = { orgs: 0, synced: 0, added: 0, published: 0, rejected: 0 };
   const clock = passClock(now);
   if (!googleConfigured()) return out;
+  const suite = chacun("avis Google");
+  // Message nettoyé : une erreur de Google peut répéter le jeton qui lui a été envoyé.
+  const rater = (orgId: string, e: unknown) =>
+    suite.rater(`organisation ${orgId}`, new Error(e instanceof PermissionDeniedError ? e.message : safeError(e)));
   // Avant la v0.899, le refus d'une seule fiche mettait tout le compte en erreur : ces comptes sont rouverts d'eux-mêmes.
   await dbx
     .update(C)
@@ -603,11 +608,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         listings: listings.filter((e) => e.establishmentId && canAccessEstablishment(ctx, e.establishmentId)),
       });
     } catch (e) {
-      console.error(
-        "[google] organisation",
-        c.organizationId,
-        e instanceof PermissionDeniedError ? e.message : safeError(e),
-      );
+      rater(c.organizationId, e);
     }
   }
   const due = pickDueListings(
@@ -629,9 +630,10 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
       out.rejected += (await recheckPublished(r.orgId, clock(), dbx, f)).rejected;
       await recheckListingPhotos(r.orgId, clock(), dbx, f);
     } catch (e) {
-      console.error("[google] organisation", r.orgId, e instanceof PermissionDeniedError ? e.message : safeError(e));
+      rater(r.orgId, e);
     }
   }
+  suite.conclure();
   return out;
 }
 

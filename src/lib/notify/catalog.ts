@@ -272,7 +272,8 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "publicite",
     label: "Budget de publicité",
-    description: "Publicité Meta : 80 % du budget du mois dépensés, puis budget dépassé. Une fois chacun par mois.",
+    description:
+      "Publicité Meta : 80 % du budget du mois dépensés, puis budget dépassé, une fois chacun par mois. Prévient aussi si la lecture des dépenses s'arrête.",
     kinds: ["publicite_budget"],
     modules: ["marketing-aujourdhui"],
     needs: ["marketing.manage"],

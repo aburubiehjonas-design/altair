@@ -10,7 +10,7 @@
  * Elle lit aussi la date de fin de l'accès (tour 83) : Instagram peut s'arrêter 90 jours après la liaison, parfois sans
  * erreur. Prévenu deux semaines avant, puis le jour même.
  */
-import { and, asc, eq, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { encryptionAvailable, open } from "@/lib/auth/secret-box";
 import { MetaError, readMetaExpiry, verifyPage, type MetaFetcher } from "@/lib/social/meta";
@@ -20,6 +20,7 @@ import { organisationOuverte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
+import { arreterConnexion, pageConnexions } from "@/lib/services/marketing/connexion-arretee";
 import { connectManagers } from "@/lib/services/marketing/google-connection";
 import { IC, META_PROVIDER, metaAppConfig } from "@/lib/services/marketing/social-commun";
 
@@ -37,47 +38,34 @@ export async function markMetaRevoked(
   now: Date,
   dbx: DB,
 ): Promise<boolean> {
-  return dbx.transaction(async (tx) => {
-    const [done] = await tx
-      .update(IC)
-      .set({ status: "error", lastError: META_REVOKED, nextSyncAt: later(now, RETRY_HOURS) })
-      .where(and(connexionInchangee(c), ne(IC.status, "error")))
-      .returning({ id: IC.id });
-    if (!done) return false;
-    const [est] = c.establishmentId
-      ? await tx
-          .select({ name: schema.establishments.name })
-          .from(schema.establishments)
-          .where(eq(schema.establishments.id, c.establishmentId))
-      : [];
-    await notify(tx, c.organizationId, await connectManagers(tx, c.organizationId), {
-      kind: "social_echec",
-      establishmentId: c.establishmentId,
-      title: "Instagram / Facebook : accès retiré",
-      body: `${est ? `${est.name} : ` : ""}plus rien ne se publie. Les publications prévues attendent un jour, puis ne partent plus. Reliez de nouveau la page.`,
-      href: `/administration/connexions${c.establishmentId ? `?e=${c.establishmentId}` : ""}`,
-    });
-    await writeAudit(tx, {
-      organizationId: c.organizationId,
-      userId: null,
-      action: "social.meta_revoked",
-      entityType: "integration",
-      entityId: c.establishmentId ?? c.id,
-      after: { status: "error" },
-    });
-    return true;
+  return arreterConnexion(dbx, c, {
+    lastError: META_REVOKED,
+    nextSyncAt: later(now, RETRY_HOURS),
+    kind: "social_echec",
+    title: "Instagram / Facebook : accès retiré",
+    body: "plus rien ne se publie. Les publications prévues attendent un jour, puis ne partent plus. Reliez de nouveau la page.",
+    href: pageConnexions(c.establishmentId),
+    action: "social.meta_revoked",
   });
 }
 
 /** Clé de chiffrement changée ou accès abîmé : plus rien ne peut partir tant que la page n'est pas reliée de nouveau. */
 export async function markMetaUnreadable(c: typeof IC.$inferSelect, dbx: DB): Promise<void> {
-  await dbx
-    .update(IC)
-    .set({
-      status: "error",
-      lastError: "Accès Meta illisible sur le serveur : reliez de nouveau Facebook et Instagram.",
-    })
-    .where(connexionInchangee(c));
+  const lastError = "Accès Meta illisible sur le serveur : reliez de nouveau Facebook et Instagram.";
+  const dite = await arreterConnexion(dbx, c, {
+    lastError,
+    kind: "social_echec",
+    title: "Instagram / Facebook : à relier de nouveau",
+    body: "ALTAIR ne peut plus lire l'accès enregistré. Plus rien ne se publie tant que la page n'est pas reliée de nouveau.",
+    href: pageConnexions(c.establishmentId),
+    action: "social.meta_unreadable",
+  });
+  // Déjà en erreur (accès retiré) : la direction est prévenue, seul le motif change.
+  if (!dite)
+    await dbx
+      .update(IC)
+      .set({ lastError })
+      .where(and(connexionInchangee(c), eq(IC.status, "error")));
 }
 
 /** Un envoi a été refusé pour l'accès : relu aussitôt, pour ne pas couper la connexion sur un seul refus. */
