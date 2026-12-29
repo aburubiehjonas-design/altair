@@ -1482,12 +1482,14 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     area: "salarie",
     title: "Prévenir d'un retard ou d'un oubli de pointage",
     steps: [
-      "En retard, ou arrivée oubliée ? Appelez votre responsable : ALTAIR ne le prévient pas à votre place.",
+      "En retard ? Dans « Planning », dès deux heures avant votre service, touchez « En retard ? Prévenir mon responsable ».",
+      "Touchez votre heure d'arrivée, puis « Prévenir mon responsable ». En arrivant, pointez comme d'habitude.",
+      "Arrivée oubliée, ou vous ne venez pas du tout ? Appelez votre responsable.",
       "Départ oublié ? Dans « Mes heures », sous le jour, touchez « Dire mon heure de départ » et envoyez-la.",
       "Votre responsable corrige l'heure. Vérifiez ensuite le total dans « Mes heures ».",
     ],
-    href: "/mon-planning/heures",
-    open: "Mes heures",
+    href: "/mon-planning",
+    open: "Mon planning",
     needs: ["self.view"],
     words: [
       "retard",

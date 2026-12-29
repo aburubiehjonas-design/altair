@@ -420,7 +420,7 @@ function asksRecipe(asked: string): boolean {
   return !!how && FOODS.has(how[1]!);
 }
 const FRENCH_ONLY =
-  "ALTAIR est écrit en français. Votre navigateur peut traduire la page : sur Chrome, ouvrez le menu puis « Traduire ». Relisez bien les chiffres et les noms. Ici, vous pouvez aussi poser votre question en anglais, espagnol, portugais, arabe, chinois, bengali ou tamoul.";
+  "ALTAIR est écrit en français. Un navigateur peut traduire la page : ouvrez altair.paris dans Chrome, puis son menu et « Traduire ». Relisez bien les chiffres et les noms. Ici, vous pouvez aussi poser votre question en anglais, espagnol, portugais, arabe, chinois, bengali ou tamoul.";
 
 /** « Le 1er mai est payé double ? », pas « on est ouvert le 1er mai ». */
 const mayDayPay =
@@ -3440,7 +3440,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "comprends pas le français",
       "comprend pas le français",
     ],
-    text: "Votre téléphone peut lire l'écran à voix haute : cherchez « Accessibilité » dans ses réglages. Dans un navigateur, vous pouvez aussi traduire la page. Un papier à signer ? Faites-le expliquer avant.",
+    text: "Votre téléphone peut lire l'écran à voix haute : cherchez « Accessibilité » dans ses réglages. En haut de l'aide, touchez une langue : les mots de l'appli y sont traduits. Un papier à signer ? Faites-le expliquer avant.",
   },
   {
     words: ["supprimer l'appli", "supprimer l'application", "désinstaller", "effacer l'appli"],
@@ -4254,6 +4254,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "compté",
       "comptées",
       "déduite",
+      "pause dure depuis",
     ],
     text: "La loi donne au moins 20 minutes de pause dès 6 heures de travail, et 30 minutes après 4 h 30 si vous êtes mineur. L'heure se décide avec votre responsable.",
   },

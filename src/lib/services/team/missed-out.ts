@@ -4,9 +4,10 @@
  *
  * Passe du planificateur : une heure après la fin prévue d'un shift publié, si son dernier pointage n'est pas un départ. Le soir
  * même, le rappel propose de pointer ; après la nuit, l'heure n'est plus celle du départ : il propose de la dire au responsable.
+ * Renfort appelé au dernier moment, sans service au planning (tour 220) : le lendemain, une fois la nuit passée.
  * Rien n'est pointé à la place du salarié. Mémoire : le journal d'audit, sans nouvelle table.
  */
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -14,7 +15,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, mustReach } from "@/lib/services/core/notification-commun";
 import { expectedShift, publishedToEmployee } from "@/lib/services/team/expected-shifts";
-import { parisHHMM } from "@/lib/team/clock";
+import { NIGHT_SERVICE_MAX_MS, parisHHMM } from "@/lib/team/clock";
 import { missedOutShift } from "@/lib/team/missed-out";
 import { addDays, mondayOf, shiftInstants } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -26,6 +27,7 @@ const S = schema.shifts,
   Q = schema.clockQrSettings,
   L = schema.auditLog;
 const ACTION = "clock.missed_out_reminder";
+const frShort = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
 const hm = (t: string) => t.slice(0, 5).replace(":", " h ");
 /** Le téléphone garde le silence de 23 h à 7 h : un rappel écrit le soir arriverait au matin avec le mauvais conseil. */
 const FROM_HOUR = 8,
@@ -76,7 +78,13 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
         expectedShift(),
       ),
     );
-  if (!shifts.length) return 0;
+  let sent = await remindUnplanned(
+    yesterday,
+    new Set(shifts.map((s) => `${s.employeeId}|${s.est}|${s.date}`)),
+    now,
+    dbx,
+  );
+  if (!shifts.length) return sent;
   const events = await dbx
     .select({ e: CE.employeeId, est: CE.establishmentId, day: CE.day, kind: CE.kind, at: CE.at })
     .from(CE)
@@ -104,7 +112,6 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
     const found = missedOutShift(list, last.at, now);
     if (found) due.push({ ...found, since: last.at });
   }
-  let sent = 0;
   const suite = chacun("départs oubliés");
   for (const d of due) {
     try {
@@ -139,7 +146,7 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
         .limit(1);
       if (done) return false;
       // La date plutôt que « hier » : l'alerte reste deux jours dans la cloche (C16-318).
-      const day = s.date.split("-").reverse().slice(0, 2).join("/");
+      const day = frShort(s.date);
       const arrived = `${s.place} : dernier pointage à ${hm(parisHHMM(since))}, pas de départ.`;
       mustReach(
         await dispatchNotification(tx, s.org, [s.userId!], {
@@ -166,4 +173,89 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
       return true;
     });
   }
+}
+
+/**
+ * Appelé en renfort sans être au planning, ou service jamais publié : aucune fin prévue, donc aucun rappel, et ses heures
+ * restaient à zéro. Le lendemain, son dernier pointage de la veille n'est toujours pas un départ : il est prévenu une fois.
+ * `planned` : les journées déjà suivies par leur service.
+ */
+async function remindUnplanned(day: string, planned: ReadonlySet<string>, now: Date, dbx: DB): Promise<number> {
+  const last = await dbx
+    .selectDistinctOn([CE.employeeId], {
+      org: CE.organizationId,
+      est: CE.establishmentId,
+      place: schema.establishments.name,
+      employeeId: CE.employeeId,
+      userId: E.userId,
+      day: CE.day,
+      kind: CE.kind,
+      at: CE.at,
+    })
+    .from(CE)
+    .innerJoin(E, and(eq(E.id, CE.employeeId), isNotNull(E.userId), isNull(E.archivedAt)))
+    .innerJoin(schema.organizations, eq(schema.organizations.id, CE.organizationId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, CE.establishmentId))
+    .where(
+      and(
+        gte(CE.day, day),
+        ne(CE.status, "annule"),
+        eq(schema.organizations.isDemo, false),
+        organisationOuverte(CE.organizationId),
+        // Journée déjà réglée par le responsable.
+        sql`not exists (select 1 from ${S} s where s.employee_id = ${CE.employeeId} and s.date = ${CE.day}
+          and s.establishment_id = ${CE.establishmentId} and (s.validated_at is not null or s.no_show))`,
+      ),
+    )
+    .orderBy(CE.employeeId, desc(CE.at));
+  let sent = 0;
+  const suite = chacun("départs oubliés sans service prévu");
+  for (const p of last) {
+    if (p.day !== day || p.kind === "out" || planned.has(`${p.employeeId}|${p.est}|${p.day}`)) continue;
+    // Avant, sa nuit de travail peut durer encore, et « Mes heures » ne propose pas de dire l'heure.
+    if (now.getTime() - p.at.getTime() < NIGHT_SERVICE_MAX_MS) continue;
+    try {
+      const told = await ifSomeoneTold(dbx, async (tx) => {
+        await tx.select({ id: E.id }).from(E).where(eq(E.id, p.employeeId)).for("no key update");
+        const [done] = await tx
+          .select({ id: L.id })
+          .from(L)
+          .where(
+            and(
+              eq(L.organizationId, p.org),
+              eq(L.entityType, "employee"),
+              eq(L.entityId, p.employeeId),
+              eq(L.action, ACTION),
+              sql`${L.after}->>'date' = ${p.day}`,
+            ),
+          )
+          .limit(1);
+        if (done) return false;
+        mustReach(
+          await dispatchNotification(tx, p.org, [p.userId!], {
+            category: "planning",
+            kind: "depart_oublie",
+            title: `Votre départ du ${frShort(p.day)} n'est pas pointé`,
+            body: `${p.place} : dernier pointage à ${hm(parisHHMM(p.at))}, pas de départ. Dites votre heure de départ à votre responsable dans « Mes heures » : il corrigera.`,
+            href: `/mon-planning/heures?mois=${p.day.slice(0, 7)}`,
+            email: false,
+          }),
+        );
+        await writeAudit(tx, {
+          organizationId: p.org,
+          userId: null,
+          action: ACTION,
+          entityType: "employee",
+          entityId: p.employeeId,
+          after: { date: p.day },
+        });
+        return true;
+      });
+      if (told) sent++;
+    } catch (e) {
+      suite.rater(`salarié ${p.employeeId}`, e);
+    }
+  }
+  suite.conclure();
+  return sent;
 }
