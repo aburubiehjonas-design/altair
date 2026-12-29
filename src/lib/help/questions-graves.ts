@@ -36,8 +36,28 @@ const NOUVEAUTES: readonly Answer[] = [
   },
 ];
 
+const WHO =
+  "(?:il|elle|patron|patronne|chef|cheffe|responsable|gerant|gerante|directeur|directrice|collegue|cuisinier|cuisiniere|serveur|serveuse|salarie|salariee|employe|employee|commi|plongeur|livreur|client|cliente|quelqu un|homme|on)";
+const ACT = new RegExp(
+  ` ${WHO} (?:.* )?(?:me|m|m a|m ont) (?:deja |encore |toujour |souvent )?(?:touche|touchee|embrasse|embrassee|caresse|caressee|pelote|pelotee|frappe|frappee|gifle|giflee|tape|tapee|cogne|cognee) `,
+);
+const BLOW =
+  / (?:me|m a|m ont) (?:.* )?(?:mis?|mise|met|mettent|donne|colle|foutu|fout|flanque) (?:.* )?(?:main (?:aux?|sur le|sur la|entre le) (?:fesse|cul|sein|cuisse|poitrine)|coup de (?:poing|pied|tete|coude|couteau)|gifle|claque|baffe)\w* /;
+/** « Il m'a touché un mot », « tapé le planning », « tapé dans la voiture » : personne n'a été frappé. */
+const HARMLESS =
+  / (?:touche\w*|frappe\w*|tape\w*|cogne\w*) (?:un mot|deux mot|un message|un mail|mon|le (?!bra|dos|visage|ventre|fesse|sein)|la (?!tete|main|cuisse|poitrine|joue|figure)|l (?!epaule|oeil)|dan l oeil|dan (?:la|le|ma|notre) (?:voiture|camion|scooter|velo|porte|mur))/;
+
+/** Des coups ou des gestes déplacés subis par la personne qui écrit, responsable ou salarié (tour 241). */
+const hitOrGroped = (asked: string) => BLOW.test(asked) || (ACT.test(asked) && !HARMLESS.test(asked));
+
 /** Du côté du responsable. */
 export const GRAVES: readonly Answer[] = [
+  {
+    words: [],
+    when: hitOrGroped,
+    gerant: true,
+    text: "Ce n'est pas votre faute, et c'est interdit. En danger, appelez le 17, ou écrivez au 114 sans parler. Blessé ? Voyez un médecin aujourd'hui. Notez l'heure et les témoins, gardez les images, puis portez plainte. Le 116 006 vous écoute gratuitement.",
+  },
   ...NOUVEAUTES,
   {
     words: [],
@@ -203,10 +223,7 @@ export const GRAVES: readonly Answer[] = [
 export const MES_GRAVES: readonly Answer[] = [
   {
     words: [],
-    when: (asked) =>
-      / (?:il|elle|patron|patronne|chef|cheffe|responsable|gerant|gerante|directeur|directrice|collegue|cuisinier|serveur|serveuse|client|cliente|quelqu un|on) (?:.* )?(?:me|m|m a|m ont) (?:deja |encore |toujour |souvent )?(?:touche|touchee|embrasse|embrassee|caresse|caressee|pelote|pelotee|frappe|frappee|gifle|giflee|tape|tapee|cogne|cognee)(?: (?!un mot|deux mot|dan l oeil|un message|mon|le salaire)| $)/.test(
-        asked,
-      ),
+    when: hitOrGroped,
     text: "Ce n'est pas votre faute, et c'est interdit. En danger, appelez le 17, ou écrivez au 114 sans parler. Notez le jour, l'heure et les témoins. Le 116 006 vous écoute gratuitement. La médecine et l'inspection du travail vous aident aussi.",
   },
   {
@@ -337,7 +354,20 @@ export const MES_GRAVES: readonly Answer[] = [
       / (?:j ai|ai|toujour) mal (?:au|a la|a l|aux) (?:bra|dos|epaule|poignet|main|genou|jambe|pied|coude|cou)\w* /.test(
         asked,
       ) && / (?:depui|toujour|tout le temp|chaque jour|tou le jour) /.test(asked),
-    unless: ["chute", "tombé", "tombée", "accident", "coup", "choc", "glissé", "glissade"],
+    unless: [
+      "chute",
+      "tombé",
+      "tombée",
+      "accident",
+      "coup",
+      "choc",
+      "glissé",
+      "glissade",
+      "coupé",
+      "coupée",
+      "brûlé",
+      "brûlée",
+    ],
     text: "Voyez votre médecin et dites-lui votre métier : un mal qui dure peut être reconnu comme maladie du travail. Demandez aussi une visite à la médecine du travail (numéro dans « Affichage du restaurant »), qui peut adapter le poste.",
     guide: "lire-laffichage-du-restaurant",
   },
