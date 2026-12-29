@@ -1,7 +1,7 @@
 # Feuille de route
 
 v0.24300.0 : l'aide explique les étiquettes d'état (« Sans commande », « Non fiable », « En échec »), audit 360°, chantier 17, tours 213 à 215.
-v0.24100.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
+v0.3353.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
 v0.3332.0 : Google, tours 123 à 125 de l'audit (les photos d'un autre restaurant ne cachent plus les nôtres, déconnecter Google retire aussi les phrases d'avis des actualités non envoyées, une seule note Google sur Aujourd'hui et dans IA.LTAIR (C21-288 à C21-291)).
 v0.3337.0 : aide, tours 204 à 206 (urgences et questions de l'équipe comprises en sept autres langues).
 v0.3342.0 : aide, tours 207 à 209 (questions longues ou doubles, urgences sans réseau).
@@ -413,6 +413,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3326.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 193 à 195. Restaurant déménagé : document unique à relire (C06-392), contrôles à refaire (C06-393), adresse dans les registres (C06-394). Équipement remis en service : ancien rendez-vous oublié (C06-395).
 - v0.3334.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 196 à 198. Fermetures : rendez-vous un jour fermé signalé (C06-396), dépanneur attendu pendant les congés rappelé avant (C06-397), travaux finis à noter au registre (C06-398).
 - v0.3345.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 202 à 204. Document unique à relire après des travaux (C06-402), pour une nouvelle équipe (C06-403), pour une nouvelle machine à risque (C06-404).
+- v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
 - v0.3339.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 199 à 201. Personne partie encore citée dans les consignes d'incendie (C06-399) ou chargée d'une action de prévention (C06-400), départ du dernier secouriste (C06-401).
 - v0.3319.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 190 à 192. Recherche générale : registre de sécurité (C06-389), document unique (C06-390), sociétés de dépannage (C06-391).
 - v0.3311.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 187 à 189. Accident d'une personne déjà partie (C06-386), société renommée dans l'annuaire (C06-387, C06-388).

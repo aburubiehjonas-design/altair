@@ -80,6 +80,21 @@ export const retiredTopics = (devices: readonly { kind: string; active: boolean 
       return mine.length > 0 && mine.every((d) => !d.active);
     }),
   );
+/**
+ * Extincteur installé il y a plus de dix ans : sa révision en atelier se fait au plus tous les dix ans (INRS, ED 6054, relu le
+ * 29/12/2026). « Révisé en 2026 » écrit dans la précision suffit à l'éteindre pour dix ans (C06-406).
+ */
+export const EXTINGUISHER_YEARS = 10;
+export function oldExtinguisher(
+  d: { kind: string; installedOn: string | null; detail: string | null },
+  today: string,
+): boolean {
+  if (d.kind !== "extincteur" || !d.installedOn) return false;
+  const limit = addMonthsClamped(today, -12 * EXTINGUISHER_YEARS);
+  if (d.installedOn >= limit) return false;
+  const revised = /r[ée]vis[^\d]{0,30}(?:\d{1,2}\/){0,2}(20\d{2})/i.exec(d.detail ?? "")?.[1];
+  return !(revised && revised >= limit.slice(0, 4) && revised <= today.slice(0, 4));
+}
 export const resultLabel = (c: string | null) => RESULTS.find((r) => r.code === c)?.label ?? null;
 
 /**

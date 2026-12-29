@@ -20,6 +20,9 @@ export async function GET(req: Request) {
   const jar = await cookies();
   const flow = jar.get(FLOW_COOKIE)?.value ?? null;
   jar.delete({ name: FLOW_COOKIE, path: "/connect/oauth" });
+  // Fenêtre Facebook en erreur (application indisponible, compte bloqué) : seulement `error_code`, lu comme un refus et non
+  // comme une « demande expirée » qu'on relançait pour rien (C07-236).
+  const error = u.searchParams.get("error") ?? u.searchParams.get("error_code");
   const signe = (texte: string) => messageSigne(s.user.id, texte);
   let target: string;
   // Publicité Meta (v0.639) : même adresse de retour, reconnue par le cookie chiffré de la demande.
@@ -27,7 +30,7 @@ export async function GET(req: Request) {
     try {
       const r = await finishMetaAdsConnect(
         s.ctx,
-        { code: u.searchParams.get("code"), state: u.searchParams.get("state"), error: u.searchParams.get("error") },
+        { code: u.searchParams.get("code"), state: u.searchParams.get("state"), error },
         flow,
       );
       target = withParam(
@@ -48,7 +51,7 @@ export async function GET(req: Request) {
   try {
     const r = await finishMetaConnect(
       s.ctx,
-      { code: u.searchParams.get("code"), state: u.searchParams.get("state"), error: u.searchParams.get("error") },
+      { code: u.searchParams.get("code"), state: u.searchParams.get("state"), error },
       flow,
     );
     target = r.linked

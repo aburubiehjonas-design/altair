@@ -1,6 +1,7 @@
 /** ALTAÏR PDF : options lues, pages demandées, fichiers rendus en archive et notes, partagés par les outils. */
 import { readSettings } from "./document-settings";
 import { type Guide, carryGuide } from "./bookmarks";
+import { safeZipName } from "@/lib/files/zip";
 import { pluriel } from "@/lib/format/pluriel";
 import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -60,9 +61,7 @@ export async function zipOut(
   };
   try {
     for (const f of files) {
-      let n = f.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "fichier";
-      while (used.has(n)) n = `1-${n}`;
-      used.add(n);
+      const n = safeZipName([f.name], used);
       const entry = PACKED.test(n) ? new ZipPassThrough(n) : new ZipDeflate(n, { level: 6 });
       zip.add(entry);
       entry.push(await f.read(), true);

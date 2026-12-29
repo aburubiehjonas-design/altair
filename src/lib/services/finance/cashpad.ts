@@ -8,7 +8,7 @@
  */
 import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { jsonSur } from "@/lib/db/json-sur";
 import { siLibre } from "@/lib/db/verrou";
@@ -206,6 +206,7 @@ async function saveCashpadAccessUneFois(
     );
   const old = cfgOf(existing);
   // Une installation = une caisse = un restaurant, comme pour Pennylane : reliée deux fois, ses ventes comptaient double (C07-216).
+  // Caisse en erreur qui a déjà lu des ventes : ALTAIR la réessaie seul, elle reprendrait en double (C07-234).
   const [twin] = await dbx
     .select({ name: schema.establishments.name })
     .from(IC)
@@ -215,7 +216,8 @@ async function saveCashpadAccessUneFois(
         eq(IC.organizationId, ctx.organizationId),
         eq(IC.provider, CASHPAD_PROVIDER),
         ne(IC.establishmentId, establishmentId),
-        eq(IC.status, "connected"),
+        isNotNull(IC.secretEnc),
+        or(eq(IC.status, "connected"), isNotNull(IC.lastSyncAt)),
         sql`${IC.publicConfig}->>'installationId' = ${installationId}`,
         sql`${IC.publicConfig}->>'baseUrl' = ${baseUrl}`,
       ),

@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
-import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { ADDRESS_REFUSED, MESSAGE_BLOCKED } from "@/lib/mail/refus";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
@@ -135,5 +135,61 @@ describe("newsletter non partie : dite, puis renvoyée", () => {
     expect(await resendCampaign(A.ctx, camp, db, jours(3))).toEqual({ requeued: 2 });
     expect(await dropPastMails(A.ctx.organizationId, db, jours(3))).toBe(0);
     expect((await mails()).filter((m) => m.status === "en_attente")).toHaveLength(2);
+  });
+});
+
+describe("newsletter suivante", () => {
+  const suivante = (title: string) =>
+    createCampaign(A.ctx, {
+      establishmentId: est,
+      title,
+      segment: "accord",
+      subject: title,
+      body: "Bonjour {prénom}, voici la suite.",
+    });
+
+  it("C07-238 : une adresse refusée par Gmail n'est plus écrite, et c'est dit", async () => {
+    await set("dan.test@example.com", { status: "echec", lastError: ADDRESS_REFUSED });
+    const c = await suivante("Brunch");
+    expect(await getCampaign(A.ctx, c.id, TODAY)).toMatchObject({ audienceCount: 3, refusedCount: 1 });
+    // Un message bloqué n'accuse pas l'adresse.
+    await set("dan.test@example.com", { lastError: MESSAGE_BLOCKED });
+    expect(await getCampaign(A.ctx, c.id, TODAY)).toMatchObject({ audienceCount: 4, refusedCount: 0 });
+    // Refus ancien : l'adresse est essayée de nouveau.
+    await set("dan.test@example.com", {
+      lastError: ADDRESS_REFUSED,
+      createdAt: new Date(Date.now() - 91 * 86_400_000),
+    });
+    expect(await getCampaign(A.ctx, c.id, TODAY)).toMatchObject({ audienceCount: 4, refusedCount: 0 });
+    // Un e-mail passé depuis le refus rouvre l'envoi.
+    await set("dan.test@example.com", { createdAt: new Date(Date.now() - 86_400_000) });
+    expect(await getCampaign(A.ctx, c.id, TODAY)).toMatchObject({ audienceCount: 3 });
+    await db.insert(O).values({
+      organizationId: A.ctx.organizationId,
+      kind: "reservation_confirmee",
+      toEmail: "dan.test@example.com",
+      subject: "Essai",
+      text: "Essai",
+      status: "envoye",
+      sentAt: new Date(),
+    });
+    expect(await getCampaign(A.ctx, c.id, TODAY)).toMatchObject({ audienceCount: 4, refusedCount: 0 });
+  });
+
+  it("C07-239 : validée après le service, elle attend 9 h", async () => {
+    vi.stubEnv("ALTAIR_PUSH_NIGHT", "on");
+    try {
+      const c = await suivante("Soirée jazz");
+      const nuit = new Date("2026-12-29T23:40:00Z");
+      const r = await sendCampaign(A.ctx, c.id, TODAY, db, undefined, nuit);
+      expect(r).toEqual({ recipients: 4, heldUntil: new Date("2026-12-30T08:00:00Z") });
+      const partis = await db
+        .select()
+        .from(O)
+        .where(and(eq(O.subject, "Soirée jazz"), eq(O.kind, "campagne")));
+      expect(partis.map((m) => m.nextAttemptAt?.toISOString())).toEqual(Array(4).fill("2026-12-30T08:00:00.000Z"));
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -7,6 +7,7 @@
  * téléchargement que ceux qui passent le contrôle. Un fichier en échec n'est jamais proposé : son problème est expliqué.
  */
 import { readFile } from "node:fs/promises";
+import { safeZipName } from "@/lib/files/zip";
 import { pluriel } from "@/lib/format/pluriel";
 import { toolById } from "./catalog";
 import { PdfEngineError, oneJobAtATime, stopIfCancelled, withWorkDir } from "./exec";
@@ -102,7 +103,11 @@ export async function runPdfTool(
       withWorkDir(async (dir) => {
         const run = await runner(dir, inputs, options);
         stopIfCancelled();
-        const kept = run.outputs.filter((o) => qcVerdict(o.checks) !== "echec");
+        // Deux fichiers reçus sous le même nom : leurs résultats se distinguent, dans la liste comme dans l'archive.
+        const used = new Set<string>();
+        const kept = run.outputs
+          .filter((o) => qcVerdict(o.checks) !== "echec")
+          .map((o) => ({ ...o, name: safeZipName([o.name], used) }));
         const rejected = run.outputs
           .filter((o) => qcVerdict(o.checks) === "echec")
           .map((o) => ({ name: o.name, checks: o.checks }));

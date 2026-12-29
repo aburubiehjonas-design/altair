@@ -299,7 +299,7 @@ describe("HACCP", () => {
     });
     expect(nonConformLink({ huiles: 1, temperatures: 2 }, "e", "2026-12-28")).toMatchObject({
       total: 3,
-      href: "/haccp/historique?e=e&from=2026-12-22&to=2026-12-28&m=temperatures",
+      href: "/haccp/historique?e=e&from=2026-12-22&to=2026-12-28&m=temperatures&nc=1",
     });
   });
   it("présent à cette heure : début et fin compris, service de nuit aussi", () => {

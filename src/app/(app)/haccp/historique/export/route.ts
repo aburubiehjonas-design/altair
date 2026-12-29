@@ -3,7 +3,12 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
-import { HISTORY_MODULES, haccpHistoryExport, isHistoryModule } from "@/lib/services/haccp/haccp-history";
+import {
+  filtreNonConformes,
+  HISTORY_MODULES,
+  haccpHistoryExport,
+  isHistoryModule,
+} from "@/lib/services/haccp/haccp-history";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -19,6 +24,7 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   if (!isHistoryModule(sp.m ?? "")) return new Response("Module inconnu", { status: 400 });
   const m = sp.m as (typeof HISTORY_MODULES)[number]["code"];
+  const nc = sp.nc === "1" && filtreNonConformes(m);
   const ests = await listEstablishments(s.ctx);
   const scope = parseScope(
     sp,
@@ -28,7 +34,16 @@ export async function GET(req: Request) {
   let rows, cut;
   try {
     const ids = ests.length ? await resolveEstablishmentScope(s.ctx, scope.selection) : [];
-    ({ rows, cut } = await haccpHistoryExport(s.ctx, ids, m, scope.period, (sp.q ?? "").slice(0, 80) || null));
+    ({ rows, cut } = await haccpHistoryExport(
+      s.ctx,
+      ids,
+      m,
+      scope.period,
+      (sp.q ?? "").slice(0, 80) || null,
+      undefined,
+      undefined,
+      nc,
+    ));
   } catch (e) {
     // Un refus attendu seulement : une panne de base remonte au lieu de passer pour un manque de droits.
     if (!(e instanceof DomainError)) throw e;
@@ -73,7 +88,7 @@ export async function GET(req: Request) {
     scope.selection,
     ests.map((e) => e.e),
   );
-  const fileName = `altair-haccp-${m}-${lieu}-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
+  const fileName = `altair-haccp-${m}${nc ? "-non-conformes" : ""}-${lieu}-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
   // Journal des fichiers générés (TRA-005) : inscrit avant de remettre le fichier.
   await logGeneratedDownload(s.ctx, {
     permission: "haccp.view",

@@ -154,6 +154,8 @@ const SPECKS = 8;
 export const COMPARE_DPI = 72;
 /** Pour deux scans, sans texte à comparer : un seul chiffre changé, même écrit en 6 points, y laisse des points nets. */
 export const SCAN_COMPARE_DPI = 200;
+/** Pour une image sous un vrai texte : assez fin pour un chiffre, et un texte posé un demi-point plus loin n'y change rien. */
+export const PICTURE_COMPARE_DPI = 144;
 /** Écart d'un point qui se remarque à l'œil, et celui d'un fond à peine teinté. */
 const [PLAIN, PALE] = [70, 20];
 /** Points nets à partir desquels une page a changé ; part de la page pour un changement pâle. */

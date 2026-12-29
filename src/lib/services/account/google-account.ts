@@ -56,7 +56,9 @@ export const FULL_SCOPE_MESSAGE =
 export const REPLACE_SCOPE_MESSAGE =
   "Un compte Google est déjà relié pour toute l'organisation : seule une personne ayant accès à tous les établissements peut le remplacer.";
 
-async function assertCanReplace(ctx: AccessContext, dbx: DB) {
+/** Relu avant d'ouvrir la page de Google (C07-235) : le refus n'arrivait qu'après avoir tout accepté là-bas. */
+export async function assertCanReplace(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
   if (ctx.establishmentIds === null) return;
   const [row] = await dbx
     .select({ id: IC.id })
@@ -249,6 +251,20 @@ export async function finishGoogleConnect(
     };
     // Autre compte Google : rien de ce qui a été lu ou confirmé avec l'ancien ne passe au nouveau (nouvelle confirmation exigée).
     const released = row && !sameAccount ? await releaseGoogleReviewData(tx, ctx.organizationId, now) : null;
+    // Même compte relié de nouveau : l'ancien refus de chaque fiche ne reste pas affiché « En erreur » jusqu'à la prochaine
+    // lecture ; si Google refuse encore, l'alerte repart (C07-237).
+    if (row && sameAccount)
+      await tx
+        .update(IC)
+        .set({ lastError: null, publicConfig: sql`${IC.publicConfig} - 'accessAlertAt'` })
+        .where(
+          and(
+            eq(IC.organizationId, ctx.organizationId),
+            eq(IC.provider, "google_business"),
+            isNotNull(IC.lastError),
+            ne(IC.status, "disabled"),
+          ),
+        );
     const id = row
       ? (
           await tx
