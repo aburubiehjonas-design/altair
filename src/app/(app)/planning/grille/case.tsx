@@ -1,7 +1,7 @@
 "use client";
 /** Une case de la semaine : dépôt, ajout, collage, saisie des horaires au double-clic. */
 import { deNom } from "@/lib/format/lieu";
-import { useState, type ReactNode } from "react";
+import { Children, useState, type CSSProperties, type ReactNode } from "react";
 import { Copy, MoveRight } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { parseTypedHours } from "@/lib/team/planning";
@@ -142,7 +142,11 @@ export function GridCell({
     >
       {(over === "move" || over === "copy") && <DropHalves active={over} />}
       {canEdit && typing && <TypeHours cell={cell} onDone={() => g.setTyping(null)} />}
-      <div data-cell-bg className={cn("flex flex-col gap-1", compact ? "min-h-[22px]" : "min-h-[52px]")}>
+      <div
+        data-cell-bg
+        className={cn("pl-fond flex flex-col gap-1", compact ? "min-h-[22px]" : "min-h-[52px]")}
+        style={nombreDeCartes(children)}
+      >
         {children}
         {canEdit && (
           <button
@@ -171,6 +175,15 @@ export function GridCell({
     </td>
   );
 }
+
+/**
+ * Nombre de cartes d'une case, d'où grille.css tire la hauteur à réserver tant qu'elle est hors de l'écran, donc pas
+ * dessinée. Deux cartes (midi et soir) est la valeur de la feuille de style : rien à écrire.
+ */
+const nombreDeCartes = (children: ReactNode): CSSProperties | undefined => {
+  const n = Children.toArray(children).length;
+  return n === 2 ? undefined : ({ "--n": n } as CSSProperties);
+};
 
 /** Moitié de la case visée : gauche = déplacer, droite = dupliquer ; Alt / Ctrl / Cmd = dupliquer partout. */
 function dropHalf(e: {

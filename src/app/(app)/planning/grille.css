@@ -10,6 +10,14 @@
   .pl-card-name { @apply truncate font-semibold; }
   .pl-card-time { display: block; }
   .pl-cell { @apply border-l border-border/60 px-1; }
+  /* Grande équipe (100 salariés, 12 000 éléments) : le contenu des cases hors de l'écran n'est ni mis en page ni peint, le
+     moindre geste refaisait tout. Shift qu'on étire : la case redevient ordinaire, l'horaire affiché dépasse au-dessus. À l'impression, tout est dessiné. */
+  @media screen {
+    .pl-fond { content-visibility: auto; contain-intrinsic-block-size: auto calc(14px + 49.5px * var(--n, 2)); overflow-clip-margin: 6px; }
+    /* Au doigt, le « + » et les cartes sont plus hauts. */
+    @media (pointer: coarse) { .pl-fond { contain-intrinsic-block-size: auto calc(44px + 59px * var(--n, 2)); } }
+    .pl-fond:has(> * > [data-shift-resize-preview]) { content-visibility: visible; }
+  }
   .pl-drag { cursor: grab; }
   .pl-drag:active { cursor: grabbing; }
   .pl-hover:hover { @apply ring-1 ring-accent/60; }
