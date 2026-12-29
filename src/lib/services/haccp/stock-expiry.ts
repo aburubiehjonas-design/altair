@@ -146,7 +146,7 @@ export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, db
     const moved = await uniteChangeeUnchecked(tx, ctx.organizationId, new Map([[item.id, shown]]));
     if (moved)
       throw new ExpiryError(
-        `« ${moved.name} » se compte maintenant en ${moved.unit}, plus en ${shown} : rechargez la page et saisissez ce lot de nouveau.`,
+        `« ${moved.name} » se compte maintenant en ${moved.unit}, plus en ${shown} : rouvrez la page et saisissez ce lot de nouveau.`,
         { code: "conflit" },
       );
     const [row] = await tx
