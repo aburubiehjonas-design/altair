@@ -36,6 +36,8 @@ const EQUIPEMENTS: readonly [RegExp, string][] = [
     "refrigerateur",
   ],
   [BUFFET_FROID, "vitrine"],
+  // « Vitrine chaude » : elle tient les plats à 63 °C au moins ; « vitrine trop chaude » reste une vitrine froide (C01-528).
+  [/(?<= |^)vitrines? (?:chaudes?|chauffantes?)(?= |$)/, "maintien_chaud"],
   [/(?<= |^)vitrines?(?= |$)/, "vitrine"],
   [/(?<= |^)saladettes?(?= |$)/, "saladette"],
   [/(?<= |^)(?:bains? maries?|etuves?|maintien (?:au )?chaud|plats? chauds?)(?= |$)/, "maintien_chaud"],
@@ -172,6 +174,13 @@ function verdict(texte: string, degres: string): Definition | null {
     return {
       titre: "Température d'un appareil",
       texte: `${e.label} : ${plage(null, e.max)}. Si l'écran montre ${formatTemperature(`-${degres}`)}, c'est dans la limite. S'il montre vraiment ${formatTemperature(degres)}, sans le signe moins, c'est hors limite : déplacez les produits dans un autre appareil, jetez ce qui a décongelé et signalez la panne.`,
+      page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+    };
+  // Un appareil qui tient au chaud : on remonte le plat en température, on ne le met pas dans un autre frigo (C01-528).
+  if (!bon && equipement[1] === "maintien_chaud")
+    return {
+      titre: "Température d'un appareil",
+      texte: `${e.label} : ${plage(e.min, e.max)}. À ${formatTemperature(degres)}, ce n'est pas assez chaud. Réchauffez vite les plats à ${formatTemperature(e.min!)} au moins, puis remettez-les quand l'appareil est assez chaud. Jetez-les si vous ne savez pas depuis combien de temps ils ont refroidi. Notez ce que vous avez fait, et signalez la panne si la température ne remonte pas.`,
       page: { href: "/haccp/temperatures", label: "Noter un relevé" },
     };
   return {
@@ -560,10 +569,10 @@ const CUIRE_BLANCHE: Definition = {
 const VOLAILLE_OU_PORC =
   /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|nuggets?|tenders?|porcs?|cochons?|echine|travers|saucisses?|merguez)(?= |$)/;
 const PLAT_CHAUD =
-  /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|plats?(?= (?:est|sont|a) )|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie|frites?|veloutes?|potages?|legumes?|quiches?|pizzas?|omelettes?|tajines?|blanquettes?|currys?|chilis?|tourtes?|croques?(?: monsieur| madame)?)(?= |$)/;
+  /(?<= |^)(?:vitrines? (?:chaudes?|chauffantes?)|soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|plats?(?= (?:est|sont|a) )|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie|frites?|veloutes?|potages?|legumes?|quiches?|pizzas?|omelettes?|tajines?|blanquettes?|currys?|chilis?|tourtes?|croques?(?: monsieur| madame)?)(?= |$)/;
 /** Un plat déjà cuit et tenu au chaud : 63 °C au moins, ce n'est plus une cuisson (CA15-176). */
 const TENU_AU_CHAUD =
-  /(?<= |^)(?:bain marie|buffet(?! froid)|(?:au|sur le) passe|etuve|vitrine chaude|(?:sous la )?lampe|(?:tenue?s?|gardee?s?|maintenue?s?|reste\w*) (?:au )?chaude?s?)(?= |$)/;
+  /(?<= |^)(?:bain marie|buffet(?! froid)|(?:au|sur le) passe|etuve|vitrines? (?:chaudes?|chauffantes?)|(?:sous la )?lampe|(?:tenue?s?|gardee?s?|maintenue?s?|reste\w*) (?:au )?chaude?s?)(?= |$)/;
 const RECHAUFFER = /(?<= |^)(?:rechauff\w*|(?:remise|remettre|remet\w*) en temperature)(?= |$)/;
 const HAUT = 63;
 

@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { enClair } from "@/lib/ialtair/cuisine-dictee";
+import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
+import { suiteDuRegistre } from "@/lib/ialtair/registres-suite";
+import { usageDemande } from "@/lib/ialtair/usages";
+
+/** Tour 139 : des questions de cuisine qui donnaient la trésorerie, les ventes, ou une consigne fausse. */
+describe("questions de cuisine, tour 139", () => {
+  it("une vitrine chaude tient les plats à 63 °C au moins, une vitrine trop chaude reste froide", () => {
+    const lire = (q: string) => (degreAnnonce(q) ?? temperatureConseillee(q))?.texte ?? "";
+    expect(lire("la vitrine chaude est a 55")).toContain("63 °C");
+    expect(lire("la vitrine chaude est a 55")).toContain("pas assez chaud");
+    expect(lire("la vitrine chaude est a 55")).not.toContain("autre appareil");
+    expect(lire("la vitrine chaude est a 70")).toContain("dans la limite");
+    expect(lire("la vitrine est trop chaude 8 degres")).toContain("Vitrine réfrigérée");
+  });
+
+  it.each([
+    ["le poisson vient d ou", "les receptions de poisson"],
+    ["le poisson de ce matin est trace", "les receptions de poisson ce matin"],
+    ["combien de releves on a fait hier", "les releves hier"],
+    ["les temperatures les plus hautes ce mois ci", "la temperature la plus haute ce mois ci"],
+    ["ou est le plan de nettoyage", "quels nettoyages restent a faire"],
+    ["c est a qui de nettoyer la plonge", "le nettoyage de la plonge est fait"],
+    ["on peut faire le haccp sans internet", "comment faire un releve sans reseau"],
+    ["un client avec un chien", "on peut refuser un chien"],
+  ])("%s", (question, attendu) => {
+    expect(enClair(question, true)).toBe(attendu);
+  });
+
+  it.each([
+    ["je peux garder ma montre", "Montre, alliance et vernis en cuisine"],
+    ["on change les torchons quand", "Torchons, éponges et chiffons"],
+    ["le sac poubelle fuit", "Un sac poubelle percé"],
+    ["le livreur est arrive avec un camion pas froid", "Un camion de livraison sale ou pas froid"],
+    ["le personnel peut manger en cuisine", "Manger dans la cuisine"],
+    ["un carton d oeufs est tombe", "Un œuf cassé ou fêlé"],
+    ["comment nettoyer la machine a glace italienne", "Nettoyer une machine à glace ou à chantilly"],
+  ])("%s", (question, titre) => {
+    expect(usageDemande(question)?.titre).toBe(titre);
+  });
+
+  it("le verbe « montrer » n'est pas la montre du cuisinier", () => {
+    expect(usageDemande("l ecran montre la cuisine")?.titre).not.toBe("Montre, alliance et vernis en cuisine");
+  });
+
+  it("la suite garde le registre d'avant", () => {
+    expect(suiteDuRegistre("et la plus haute", "quelle temperature ce matin")).toBe(
+      "la temperature la plus haute ce matin",
+    );
+    expect(suiteDuRegistre("elles marchent", "quels thermometres sont a verifier")).toBe(
+      "quels thermometres sont a verifier",
+    );
+  });
+});
