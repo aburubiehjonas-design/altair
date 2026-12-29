@@ -5,15 +5,14 @@ import { onlyLinesGone } from "@/lib/pdf-engine/text-remove";
 import { parseEdits, toPdfPoint } from "@/lib/pdf-engine/annotate";
 import {
   containBox,
-  invert,
-  mul,
   scanPlacements,
   scanShows,
   showWithout,
   stringBytes,
   toShownPoint,
-  type Matrix,
 } from "@/lib/pdf-engine/page-objects";
+import { invert, mul, type Matrix } from "@/lib/pdf-engine/page-operators";
+import { statesAt } from "@/lib/pdf-engine/page-state";
 
 const bytes = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 const near = (a: readonly number[], b: readonly number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 6));
@@ -22,7 +21,7 @@ describe("contenu d'une page", () => {
   it("retrouve chaque image posée, avec son repère et son découpage", () => {
     const s = "q 2 0 0 2 10 20 cm q 50 0 0 50 1 1 cm /Im1 Do Q 0 0 5 5 re W n /Im2 Do Q\n/Im3 Do";
     const { items, depth } = scanPlacements(bytes(s));
-    expect(items.map((i) => [i.name, i.clipped])).toEqual([
+    expect(items.map((i) => [i.name, !!i.clip])).toEqual([
       ["Im1", false],
       ["Im2", true],
       ["Im3", false],
@@ -54,6 +53,40 @@ describe("contenu d'une page", () => {
   it("une image remplacée garde ses proportions, centrée dans l'ancien cadre", () => {
     const b = containBox({ x: 0, y: 0, w: 0.5, h: 0.5 }, { width: 200, height: 100 }, { w: 100, h: 100 });
     near([b.x, b.y, b.w, b.h], [0, 0.125, 0.5, 0.25]);
+  });
+});
+
+describe("réglages en place à un endroit de la page", () => {
+  const at = (s: string) => statesAt(bytes(s), [s.indexOf("/Im")]).get(s.indexOf("/Im"));
+  it("le repère, les couleurs et les découpages, sans ce qui a été refermé ou remplacé", () => {
+    const s = "1 g 0 0 9 9 re W n q 2 0 0 2 0 0 cm 1 0 0 rg /Cs cs 0.5 sc 3 w 4 w q 9 w Q 1 1 2 2 re f /Im Do Q";
+    const { open, look, flat, whole } = at(s)!;
+    const words = (t: string) => t.split(/\s+/).join(" ").trim();
+    expect(open).toBe(1);
+    expect(words(flat)).toBe("0 0 9 9 re W n 1 g 2 0 0 2 0 0 cm /Cs cs 0.5 sc 4 w");
+    expect(words(look)).toBe("1 g 2 0 0 2 0 0 cm /Cs cs 0.5 sc 4 w");
+    expect(words(whole)).toBe("q 0 0 9 9 re W n 1 g q 2 0 0 2 0 0 cm /Cs cs 0.5 sc 4 w");
+  });
+  it("rien au milieu d'un texte, après une fermeture de trop, ou s'il y a trop de réglages", () => {
+    expect(at("BT /F 9 Tf /Im Do ET")).toBeUndefined();
+    expect(at("q Q Q /Im Do")).toBeUndefined();
+    expect(at(`${"1 0 0 1 1 1 cm ".repeat(1000)} /Im Do`)).toBeUndefined();
+  });
+  it("cadre d'un découpage : exact pour un rectangle droit, signalé sinon", () => {
+    const clip = (s: string) => scanPlacements(bytes(`${s} W n /Im Do`)).items[0]!.clip;
+    expect(clip("2 0 0 2 10 0 cm 1 2 3 4 re")).toEqual({ x: 12, y: 4, w: 6, h: 8 });
+    expect(clip("0 0 m 5 0 l 5 7 l 0 7 l h")).toEqual({ x: 0, y: 0, w: 5, h: 7 });
+    expect(clip("0 0 m 5 1 l 5 7 l h")).toEqual({ x: 0, y: 0, w: 5, h: 7, odd: true });
+    expect(clip("0 0 m 1 9 5 2 4 3 c h")).toEqual({ x: 0, y: 0, w: 5, h: 9, odd: true });
+  });
+  it("image écrite sur place : son début, sa fin, son repère et ses réglages", () => {
+    const s = "q 5 0 0 5 1 1 cm BI /W 8 /H 1 /IM true /BPC 1 ID \x00 EI Q";
+    const { items, inline } = scanPlacements(bytes(s));
+    expect(items).toEqual([]);
+    expect(inline.map((i) => [s.slice(i.start, i.end).slice(0, 2), s.slice(i.end), i.inline])).toEqual([
+      ["BI", " Q", { mask: true }],
+    ]);
+    expect(scanPlacements(bytes("BI /W 1 /H 1 ID abc")).inline).toEqual([]);
   });
 });
 

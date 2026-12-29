@@ -27,7 +27,8 @@ import { parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { PdfEngineError } from "./exec";
 import { fitText, memoPen, type Room } from "./form-text";
 import { pageView } from "./geometry";
-import { bounds, toShownPoint } from "./page-objects";
+import { toShownPoint } from "./page-objects";
+import { bounds } from "./page-operators";
 import { streamBytes } from "./stream-bytes";
 
 export interface PageField {

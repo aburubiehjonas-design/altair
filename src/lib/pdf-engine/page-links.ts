@@ -15,7 +15,8 @@ import {
 } from "pdf-lib";
 import { safeLink } from "./docx";
 import { pageView } from "./geometry";
-import { bounds, toShownPoint } from "./page-objects";
+import { toShownPoint } from "./page-objects";
+import { bounds } from "./page-operators";
 import type { PlacedWord } from "./rows";
 import { parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { logged } from "@/lib/fallback";
