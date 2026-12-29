@@ -41,6 +41,31 @@ export function missingSales(
   });
 }
 
+/**
+ * Vue de plusieurs restaurants : ceux qui n'ont aucune vente lue alors que d'autres en ont (C07-231). Leurs charges entrent dans
+ * le total du groupe sans rien en face, et aucune des règles ci-dessus n'en parle. `booked` : chiffre d'affaires du comptable.
+ */
+export function silentRestaurants(
+  rows: readonly DailyActual[],
+  establishmentIds: readonly string[],
+  booked: ReadonlySet<string>,
+): string[] {
+  const sold = new Set([...rows.map((r) => r.establishmentId), ...booked]);
+  const silent = establishmentIds.filter((id) => !sold.has(id));
+  return silent.length < establishmentIds.length ? silent : [];
+}
+
+/** Phrase des restaurants sans aucune vente ; null s'il n'y en a pas. */
+export function silentRestaurantsNotice(silent: readonly string[], names: ReadonlyMap<string, string>): string | null {
+  const known = silent.flatMap((id) => names.get(id) ?? []);
+  if (!known.length) return null;
+  const many = known.length > 1;
+  // Un groupe de soixante restaurants ne lit pas soixante noms : trois, puis le nombre des autres.
+  const others = known.length - 3;
+  const list = known.slice(0, 3).join(", ") + (others > 0 ? ` et ${others} autre${others > 1 ? "s" : ""}` : "");
+  return `${list} : aucune vente reçue. ${many ? "Leurs" : "Ses"} charges connues comptent dans le total, sans ventes en face.`;
+}
+
 /** Rythme d'ouverture lu dans les jours vendus ; le même sert à tous les mois d'un restaurant (vitesse, tour 110). */
 export interface SalesRhythm {
   sold: ReadonlySet<string>;

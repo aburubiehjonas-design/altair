@@ -7,6 +7,8 @@ import {
   salesHoles,
   salesHolesNotice,
   salesRhythm,
+  silentRestaurants,
+  silentRestaurantsNotice,
 } from "@/lib/home/late-sales";
 import type { DailyActual } from "@/lib/finance";
 import { addDaysIso } from "@/lib/reports/period";
@@ -99,5 +101,34 @@ describe("trous au milieu des ventes (C19-127, C19-128)", () => {
     expect(salesHolesNotice([], one)).toBeNull();
     expect(salesHolesNotice([hole(6)], one)).toBe("du 02/11/2026 au 07/11/2026, 6 jours d'ouverture.");
     expect(salesHolesNotice([3, 4, 5, 6, 7].map(hole), one)).toMatch(/Et 2 autres périodes\.$/);
+  });
+});
+
+describe("restaurant du groupe sans aucune vente (C07-231)", () => {
+  const none = new Set<string>();
+  it("nommé seulement quand un autre restaurant a des ventes", () => {
+    expect(silentRestaurants(rows, ["a", "neuf"], none)).toEqual(["neuf"]);
+    expect(silentRestaurants(rows, ["a"], none)).toEqual([]);
+    expect(silentRestaurants([], ["a", "neuf"], none)).toEqual([]);
+  });
+
+  it("le chiffre d'affaires du comptable compte comme des ventes", () => {
+    expect(silentRestaurants(rows, ["a", "neuf"], new Set(["neuf"]))).toEqual([]);
+    expect(silentRestaurants([], ["a", "neuf"], new Set(["a"]))).toEqual(["neuf"]);
+  });
+
+  it("phrase au singulier et au pluriel", () => {
+    const names = new Map([
+      ["b", "Nord"],
+      ["c", "Est"],
+    ]);
+    expect(silentRestaurantsNotice([], names)).toBeNull();
+    expect(silentRestaurantsNotice(["b"], names)).toBe(
+      "Nord : aucune vente reçue. Ses charges connues comptent dans le total, sans ventes en face.",
+    );
+    expect(silentRestaurantsNotice(["b", "c"], names)).toMatch(/^Nord, Est : .* Leurs charges/);
+    const many = new Map(["a", "b", "c", "d", "e"].map((id) => [id, id.toUpperCase()]));
+    expect(silentRestaurantsNotice([...many.keys()].slice(1), many)).toMatch(/^B, C, D et 1 autre :/);
+    expect(silentRestaurantsNotice([...many.keys()], many)).toMatch(/^A, B, C et 2 autres :/);
   });
 });

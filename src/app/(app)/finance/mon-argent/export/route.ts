@@ -3,7 +3,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { isProfitGranularity } from "@/lib/finance";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { buildMoneyExport, MONEY_EXPORT_FORMATS, type MoneyExportFormat } from "@/lib/services/finance/money-export";
-import { lateSalesNotice, lateStartsNotice, salesHolesNotice } from "@/lib/home/late-sales";
+import { lateSalesNotice, lateStartsNotice, salesHolesNotice, silentRestaurantsNotice } from "@/lib/home/late-sales";
 import { salesArrivals, salesStarts } from "@/lib/services/finance/forecast";
 import { myMoney } from "@/lib/services/team/my-money";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
@@ -38,14 +38,16 @@ export async function GET(req: Request) {
     );
     const late = lateSalesNotice(arrivals.late, names);
     const holes = salesHolesNotice(arrivals.holes, names);
+    const silent = silentRestaurantsNotice(arrivals.silent, names);
     const y1 = data.years[1];
     const started =
       y1 && !y1.withBooks ? lateStartsNotice(await salesStarts(s.ctx, scope.establishmentIds, y1.period), names) : null;
     const table = buildMoneyExport(data, {
       startNote: started,
       salesNote:
-        [late && `Ventes pas toutes reçues : ${late}`, holes && `Aucune vente ${holes}`].filter(Boolean).join(" ") ||
-        null,
+        [late && `Ventes pas toutes reçues : ${late}`, holes && `Aucune vente ${holes}`, silent]
+          .filter(Boolean)
+          .join(" ") || null,
       scopeName: scope.establishments.find((e) => e.id === scope.selection)?.name ?? "Tous les établissements",
       today: todayParis(),
       granularity,
