@@ -15,6 +15,24 @@ import { addDays, mondayOf } from "./planning";
 
 /** Gratification horaire minimale, par année. 2027 : plafond horaire inchangé (LégiSocial et ChronoPaie, lus le 27/12/2026). */
 const MINIMUM: Readonly<Record<string, string>> = { "2025": "4.35", "2026": "4.50", "2027": "4.50" };
+const YEARS = Object.keys(MINIMUM).sort();
+
+/**
+ * Part du taux horaire d'un stagiaire soumise aux cotisations (C02-311) : seulement ce qui dépasse la gratification minimale
+ * (franchise de 15 % du plafond horaire, L136-1-1 et D242-2-1 du Code de la sécurité sociale). `undefined` : pas un stagiaire.
+ * Année hors du tableau : la plus proche connue.
+ */
+export function internChargedRate(
+  c: { kind: string } | null | undefined,
+  rate: string | null,
+  day: string,
+): string | undefined {
+  if (c?.kind !== "stage" || rate === null) return undefined;
+  const y = day.slice(0, 4);
+  const free = MINIMUM[y] ?? MINIMUM[y < YEARS[0]! ? YEARS[0]! : YEARS.at(-1)!]!;
+  return D.max(0, new D(rate).minus(free)).toFixed();
+}
+
 const MAX_HOURS = 924;
 const PAID_FROM_HOURS = 308;
 

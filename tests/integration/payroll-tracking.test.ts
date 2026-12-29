@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { Money } from "@/lib/finance";
+import { Money, computePayrollEstimate } from "@/lib/finance";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -10,7 +10,8 @@ import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { validateShift, weekPerformance } from "@/lib/services/team/planning-validation";
 import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { importSalesFile } from "@/lib/services/finance/sales";
-import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
+import { planningCostStrip } from "@/lib/services/team/planning-strip";
+import { payrollCostInputs, savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import { getPayrollTracking, PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -197,4 +198,43 @@ describe("suivi de la masse salariale (FIN-PAYROLL-005 à 008)", () => {
     expect(p.loaded.planned?.toFixed(2)).toBe("529.20");
     expect(p.loaded.real?.toFixed(2)).toBe("134.40"); // seul le lundi est validé
   });
+});
+
+it("stagiaire : ni congés payés ni charges sous la franchise, même chiffre partout (C02-311)", async () => {
+  const { id: ines } = await createEmployee(A.ctx, {
+    establishmentId: other,
+    team: "Cuisine",
+    firstName: "Ines",
+    birthName: "Fictif",
+    contract: {
+      kind: "stage",
+      startDate: "2026-10-01",
+      endDate: "2026-12-31",
+      position: "Commis",
+      weeklyHours: "35",
+      hourlyRateGross: "4.50",
+    },
+  });
+  const jour = "2026-11-02";
+  const s = { establishmentId: other, employeeId: ines, date: jour, startTime: "10:00", endTime: "17:00" };
+  const { id } = await createShift(A.ctx, s);
+  await validateShift(A.ctx, id, { actualStart: "10:00", actualEnd: "17:00" });
+  await savePayrollParameters(A.ctx, { establishmentId: other, effectiveFrom: "2026-01-01", employerChargePct: "40" });
+  // 7 h × 4,50 € = 31,50 €, brut comme chargé.
+  const t = await getPayrollTracking(A.ctx, other, week, today);
+  expect([t.plannedGross.value, t.plannedLoaded.value]).toEqual(["31.50", "31.50"]);
+  const perf = await weekPerformance(A.ctx, other, jour);
+  expect([perf.loaded.planned?.toFixed(2), perf.loaded.real?.toFixed(2)]).toEqual(["31.50", "31.50"]);
+  expect((await planningCostStrip(A.ctx, other, jour))!.week.cost).toBe("31.50");
+  const period = { from: jour, to: jour };
+  const pi = await payrollCostInputs(A.ctx, [other], period);
+  const e = computePayrollEstimate({
+    ...pi,
+    period,
+    establishmentIds: [other],
+    payrollCharges: [],
+    withDetail: false,
+    isDemo: false,
+  });
+  expect([e.grossHt.value, e.loadedHt.value]).toEqual(["31.50", "31.50"]);
 });

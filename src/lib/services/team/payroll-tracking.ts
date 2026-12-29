@@ -3,6 +3,7 @@
  * pointé), chargé avec le coefficient versionné, ratio au CA HT importé, projection et jours au-dessus du seuil.
  * Lecture seule : aucune écriture, donc aucun audit. Le calcul est fait par le moteur pur `computePayrollTracking`.
  */
+import { internChargedRate } from "@/lib/team/internships";
 import { mealValueFor } from "@/lib/team/meal-value";
 import { and, asc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -441,6 +442,7 @@ async function trackingOf(read: PeriodRead, period: Period) {
     rates.set(k, rate);
     return rate;
   };
+  const internOn = (emp: string, day: string) => internChargedRate(contractOn(emp, day), rateOn(emp, day), day);
   // Durée hebdomadaire du contrat (null : extra ou inconnue → majoré au-delà de 35 h), comme le bandeau du planning.
   const dayWeekly = (emp: string, day: string) => {
     const k = contractOn(emp, day);
@@ -467,6 +469,7 @@ async function trackingOf(read: PeriodRead, period: Period) {
     rate: rateOn(x.employeeId!, x.date),
     contractWeeklyMinutes: weeklyOn(x.employeeId!, x.date),
     flatRate: workRegime(contractOn(x.employeeId!, x.date)) !== "heures",
+    internCharged: internOn(x.employeeId!, x.date),
     startTime: x.startTime,
     published: publishedForTeam(weekOf.get(mondayOf(x.date)), x.team),
     position: contractOn(x.employeeId!, x.date)?.position ?? null,
@@ -509,6 +512,7 @@ async function trackingOf(read: PeriodRead, period: Period) {
       method: h.method,
       contractWeeklyMinutes: weeklyOn(v.emp, v.day),
       flatRate: workRegime(contractOn(v.emp, v.day)) !== "heures",
+      internCharged: internOn(v.emp, v.day),
       position: contractOn(v.emp, v.day)?.position ?? null,
     });
   });

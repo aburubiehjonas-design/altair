@@ -19,6 +19,8 @@ export interface TrackingRow {
   contractWeeklyMinutes?: number | null;
   /** Forfait en jours ou dirigeant : heures au taux normal, jamais majorées (C02-215). */
   flatRate?: boolean;
+  /** Stagiaire : part du taux soumise aux cotisations ; sa présence dit aussi « pas de congés payés » (C02-311). */
+  internCharged?: string;
   /** Heure de début (ordre des heures dans la semaine pour les majorations). */
   startTime?: string;
   /** Poste du contrat ce jour-là (v0.386, regroupement « par poste » de RH › Masse salariale) ; absent : « Poste non renseigné ». */

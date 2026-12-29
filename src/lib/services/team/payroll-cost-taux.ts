@@ -1,6 +1,7 @@
 /** Coût de la paie estimé : taux et durée du contrat en vigueur chaque jour. */
 import { D, type PayrollDayInput } from "@/lib/finance";
 import { workRegime } from "@/lib/team/heures-legales";
+import { internChargedRate } from "@/lib/team/internships";
 import { isActiveOn } from "@/lib/team/hr";
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { hourlyRateWithMethod, mondayOf, weekDates } from "@/lib/team/planning";
@@ -19,7 +20,7 @@ export function tauxParJour(contracts: LignesCoutPaie["contracts"]) {
     (contractsByEmp.get(emp) ?? []).filter((x) => isActiveOn(x, day)).at(-1) ?? null;
   // PERF (audit vitesse 23/12/2026) : taux et durée ne dépendent que du contrat ; calculés une fois par contrat, pas par jour.
   type Contract = (typeof contracts)[number];
-  type Pay = Pick<PayrollDayInput, "rate" | "rateMethod" | "contractWeeklyMinutes" | "flatRate">;
+  type Pay = Pick<PayrollDayInput, "rate" | "rateMethod" | "contractWeeklyMinutes" | "flatRate" | "internCharged">;
   const pays = new Map<Contract | null, Pay>();
   const payOf = (k: Contract | null): Pay => {
     const hit = pays.get(k);
@@ -40,7 +41,9 @@ export function tauxParJour(contracts: LignesCoutPaie["contracts"]) {
   // Avenant en milieu de semaine : seuil des heures majorées selon le contrat de chaque jour, comme la paie (C02-182).
   const mixedWeeks = new Map<string, number | null>();
   const payOn = (emp: string, day: string): Pay => {
-    const pay = payOf(contractOn(emp, day));
+    const contract = contractOn(emp, day);
+    const internCharged = internChargedRate(contract, payOf(contract).rate, day);
+    const pay = internCharged === undefined ? payOf(contract) : { ...payOf(contract), internCharged };
     if ((contractsByEmp.get(emp)?.length ?? 0) < 2) return pay;
     const monday = mondayOf(day),
       key = `${emp}|${monday}`;

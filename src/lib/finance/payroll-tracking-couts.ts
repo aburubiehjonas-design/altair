@@ -1,6 +1,7 @@
 /** Suivi de la masse salariale : coût d'une ligne. */
 import { D, toDecimal } from "./decimal";
 import { chargeRateAt, PAID_LEAVE_PROVISION_PCT } from "./payroll-cost";
+import { internLoaded } from "./payroll-cost-commun";
 import { type TrackingRow, type ExtraItem, type PayrollTrackingInput, type Acc } from "./payroll-tracking-commun";
 import type { SituerLesHeures } from "./payroll-tracking-majorations";
 
@@ -19,10 +20,12 @@ export function calculerLesCouts(input: PayrollTrackingInput, { factor }: Situer
       .times(r.minutes)
       .div(60)
       .times(factor.get(r) ?? 1)
-      .times(leaveFactor);
+      .times(r.internCharged === undefined ? leaveFactor : 1);
     const pct = chargeRateAt(input.versions, r.establishmentId, r.date)?.employerChargePct;
     const loaded = pct
-      ? gross.times(new D(1).plus(toDecimal(pct, "coefficient de charges patronales").div(100)))
+      ? r.internCharged !== undefined
+        ? internLoaded(rate, r.internCharged, r.minutes, pct)
+        : gross.times(new D(1).plus(toDecimal(pct, "coefficient de charges patronales").div(100)))
       : null;
     const cost = { gross, loaded };
     costs.set(r, cost);

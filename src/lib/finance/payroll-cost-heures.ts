@@ -20,6 +20,7 @@ import {
   chargeRateAt,
   payrollInjectable,
   chargeFactor,
+  internLoaded,
   dayGross,
   dayLoaded,
 } from "./payroll-cost-commun";
@@ -124,6 +125,8 @@ export function chiffrerHeures(c: Contexte, e: Etablissement) {
     valued = 0,
     monthlyConverted = 0,
     noCoefMinutes = 0;
+  // Stagiaires : dans les totaux, mais hors de la provision de congés payés (C02-311).
+  const interns = { gross: new D(0), loadedByDay: new Map<string, D>() };
   const perEmployee = new Map<string, { minutes: number; missing: number; gross: D; method: RateMethod | null }>();
   for (const d of counted) {
     hours[d.method] += d.minutes;
@@ -138,6 +141,7 @@ export function chiffrerHeures(c: Contexte, e: Etablissement) {
     // Taux × minutes ÷ 60 à pleine précision (FINANCIAL_RULES §2) : pas de `grossCost`, qui arrondit à chaque appel.
     const g = dayGross(d.rate, d.minutes);
     gross = gross.plus(g);
+    if (d.internCharged !== undefined) interns.gross = interns.gross.plus(g);
     valued += d.minutes;
     pe.gross = pe.gross.plus(g);
     pe.method = d.rateMethod;
@@ -148,7 +152,12 @@ export function chiffrerHeures(c: Contexte, e: Etablissement) {
       continue;
     }
     usedVersions.set(v.effectiveFrom, v);
-    const l = dayLoaded(d.rate, d.minutes, v.employerChargePct);
+    const l =
+      d.internCharged === undefined
+        ? dayLoaded(d.rate, d.minutes, v.employerChargePct)
+        : internLoaded(d.rate, d.internCharged, d.minutes, v.employerChargePct);
+    if (d.internCharged !== undefined)
+      interns.loadedByDay.set(d.date, (interns.loadedByDay.get(d.date) ?? new D(0)).plus(l));
     loaded = loaded.plus(l);
     loadedByDay.set(d.date, (loadedByDay.get(d.date) ?? new D(0)).plus(l));
   }
@@ -163,6 +172,7 @@ export function chiffrerHeures(c: Contexte, e: Etablissement) {
     monthlyConverted,
     noCoefMinutes,
     perEmployee,
+    interns,
   };
 }
 
@@ -243,7 +253,7 @@ export type Majorations = ReturnType<typeof ajouterMajorations>;
 export function ajouterPrimesEtConges(c: Contexte, e: Etablissement, h: Heures, maj: Majorations) {
   const { inWindow, input } = c;
   const { est, replaced } = e;
-  const { loadedByDay, usedVersions } = h;
+  const { loadedByDay, usedVersions, interns } = h;
   let { gross, loaded } = maj;
   // Primes saisies (hors jours remplacés par une charge « salaires » saisie).
   let bonusTotal = new D(0),
@@ -282,10 +292,14 @@ export function ajouterPrimesEtConges(c: Contexte, e: Etablissement, h: Heures, 
   }
   // Congés payés : provision du dixième sur toute la rémunération (heures, majorations, primes), jour par jour.
   const cp = toDecimal(input.paidLeavePct ?? PAID_LEAVE_PROVISION_PCT, "provision de congés payés").div(100);
-  const leave = gross.times(cp);
+  const leave = gross.minus(interns.gross).times(cp);
   gross = gross.plus(leave);
   loaded = loaded.times(new D(1).plus(cp));
   for (const [d, v] of loadedByDay) loadedByDay.set(d, v.times(new D(1).plus(cp)));
+  for (const [d, v] of interns.loadedByDay) {
+    loaded = loaded.minus(v.times(cp));
+    loadedByDay.set(d, loadedByDay.get(d)!.minus(v.times(cp)));
+  }
   loaded = loaded.plus(mealCharges);
   for (const [d, v] of mealChargesByDay) loadedByDay.set(d, (loadedByDay.get(d) ?? new D(0)).plus(v));
   return { gross, loaded, leave, bonusTotal, mealTotal, mealCharges, rewarded, bonusWithoutCoef };
