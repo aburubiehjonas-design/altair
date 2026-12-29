@@ -153,7 +153,8 @@ export default async function AidePage({
   const guides = await guidesOf(s);
   // « Where is my payslip » : lue dans la langue de la personne, puis cherchée en français (tour 204).
   const lue = autreLangue(q);
-  const demande = lue?.fr ?? q;
+  // Langue reconnue, question non comprise : la chercher en français donnait des guides au hasard (tour 225).
+  const demande = lue ? (lue.fr ?? "") : q;
   // Appli HACCP, tour 133 : dans une appli des stores, un autre module sans guide s'ouvrait sur une rubrique vide.
   const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   const categories = (await menuCategories(s)).filter((c) => !app || storeAppAllows(app, c.href));
