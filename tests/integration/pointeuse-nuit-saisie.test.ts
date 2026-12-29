@@ -6,10 +6,13 @@ import { createShift } from "@/lib/services/team/planning";
 import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { applyLate, applyToPlanning, approveDay, runClockAutoApply } from "@/lib/services/team/clock-validation";
 import { dayBoard } from "@/lib/services/team/clock-tableaux";
+import { getAutoReport, setAutoReport } from "@/lib/services/team/report-pointages";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { setPhoneSettings } from "@/lib/services/team/clock-telephone";
 import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
 import { tellMissingOut } from "@/lib/services/team/tell-missing-out";
 import { db, pool, schema } from "@/lib/db/pool";
+import { loadAccessContext } from "@/lib/services/core/access";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { testPng } from "../fixtures/png";
 
@@ -235,5 +238,64 @@ describe("report automatique du matin (tour 22)", () => {
     await db.update(schema.clockQrSettings).set({ autoApply: true });
     expect(await tard(r.employeeIds)).toEqual({ applied: 1, skipped: [] });
     expect(await lu(id)).toMatchObject({ actualStart: "11:02", actualEnd: "15:01" });
+  });
+});
+
+describe("report automatique réglé depuis la borne (tour 29)", () => {
+  let chef: Awaited<ReturnType<typeof member>>;
+  const M = schema.memberships,
+    N = schema.notifications;
+  const member = async () => {
+    const [u] = await db
+      .insert(schema.users)
+      .values({ email: "chef-report@exemple.test", displayName: "Chef Fictif", passwordHash: "x" })
+      .returning();
+    await db.insert(M).values({ organizationId: A.org.id, userId: u!.id, role: "admin" });
+    return (await loadAccessContext(u!.id, A.org.id))!;
+  };
+  const role = (userId: string, r: "owner" | "admin" | "staff") =>
+    db
+      .update(M)
+      .set({ role: r })
+      .where(and(eq(M.userId, userId), eq(M.organizationId, A.org.id)));
+  const alertes = () => db.select().from(N).where(eq(N.kind, "report_pointages_arrete"));
+  const passe = (day: string) => runClockAutoApply(at(day, "07:30"));
+  beforeAll(async () => {
+    chef = await member();
+  });
+
+  it("s'active, se lit et se coupe sans toucher au pointage par téléphone", async () => {
+    await setPhoneSettings(A.ctx, est, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false });
+    expect(await getAutoReport(A.ctx, est)).toEqual({ enabled: false, stopped: false, byName: null });
+    await setAutoReport(A.ctx, est, true);
+    expect(await getAutoReport(A.ctx, est)).toMatchObject({ enabled: true, stopped: false });
+    await setAutoReport(A.ctx, est, false);
+    expect(await getAutoReport(A.ctx, est)).toMatchObject({ enabled: false });
+    const [r] = await db.select().from(schema.clockQrSettings);
+    expect(r).toMatchObject({ phoneEnabled: true, autoApply: false, autoApplyBy: null });
+    await expect(setAutoReport({ ...A.ctx, role: "chef" }, est, true)).rejects.toThrow();
+  });
+
+  it("la personne qui l'avait activé part : une seule alerte, puis les journées manquantes sont reprises", async () => {
+    await setAutoReport(chef, est, true);
+    const { id } = await shift(D, "11:00", "15:00");
+    await pointer(D, "in", at(D, "11:02"));
+    await pointer(D, "out", at(D, "15:01"));
+    await db.update(schema.clockQrSettings).set({ autoAppliedDay: VEILLE });
+    await role(chef.userId, "staff");
+    expect(await passe(APRES)).toEqual({ establishments: 0, applied: 0 });
+    expect(await passe("2026-11-26")).toEqual({ establishments: 0, applied: 0 });
+    const envoyees = await alertes();
+    expect(envoyees.map((n) => n.userId)).toEqual([A.userId]);
+    expect(envoyees[0]).toMatchObject({ href: `/pointeuse/reglages?e=${est}`, readAt: null });
+    expect(await getAutoReport(A.ctx, est)).toEqual({ enabled: true, stopped: true, byName: "Chef Fictif" });
+
+    expect(await setAutoReport(A.ctx, est, true)).toEqual({ takenOver: true });
+    expect(await getAutoReport(A.ctx, est)).toMatchObject({ stopped: false });
+    expect(await runClockAutoApply(at("2026-11-26", "07:45"))).toEqual({ establishments: 1, applied: 1 });
+    const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, id));
+    expect(s).toMatchObject({ actualStart: "11:02", actualEnd: "15:01" });
+    await settleSolvedAlerts();
+    expect((await alertes())[0]!.readAt).not.toBeNull();
   });
 });

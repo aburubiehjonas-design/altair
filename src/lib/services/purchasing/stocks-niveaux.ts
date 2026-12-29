@@ -1,4 +1,4 @@
-import { ordreNom } from "@/lib/db/contient";
+import { rangerParNom } from "@/lib/format/ordre";
 import { and, eq, inArray, isNull, asc, lte, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -259,7 +259,8 @@ export async function stockLevels(
             opts.includeArchived ? undefined : isNull(schema.purchaseItems.archivedAt),
           ),
         )
-        .orderBy(asc(ordreNom(schema.purchaseItems.name))),
+        .orderBy(asc(schema.purchaseItems.name))
+        .then((l) => rangerParNom(l, (x) => x.name)),
     () =>
       dbx
         .select()

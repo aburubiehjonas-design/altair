@@ -21,8 +21,6 @@ const RAISONS: Record<string, string> = {
   "marketing/social-envoi.ts publier": "appels à Meta entre les étapes",
   "purchasing/supplier-package.ts importSupplierPackage":
     "chaque fournisseur est journalisé ; la ligne finale résume l'import",
-  "team/clock-validation.ts runClockAutoApply":
-    "report repris à la passe suivante tant que la journée n'est pas marquée",
 };
 
 const CONNEXION = /^(dbx|db|defaultDb)$/;

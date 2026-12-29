@@ -9,6 +9,7 @@
  * jours d'ouverture du mois ; 5) sinon ventes réelles du même jour de semaine N-1 (J-364). Un jour de fermeture (habituel ou
  * noté) n'attend aucune vente : il ne prend rien de la semaine ni du mois (C19-198).
  */
+import { internChargedRate } from "@/lib/team/internships";
 import { todayParis } from "@/lib/web/scope";
 import { cache } from "react";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -365,6 +366,7 @@ async function finish(
       // Seuil des heures majorées : durée de chaque jour quand un avenant commence en cours de semaine, comme la paie (C19-323).
       weeklyMinutes: mixedWeekMinutes(weekDates(monday).map((day) => weeklyOf(contractOn(day)))) ?? weeklyOf(k),
       flatRate: workRegime(k) !== "heures",
+      internCharged: internChargedRate(k, r ? r.rate.toFixed() : null, dates.at(-1)!),
     };
   });
   const minProd = objectifEnVigueur(params, "minProductivityHt");

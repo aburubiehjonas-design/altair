@@ -1,3 +1,4 @@
+import { StaffSearch, nomCherche, parNomSimple } from "../../pointeuse/staff-search";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -43,6 +44,8 @@ export default async function RhHourBankPage({
       : [];
   const open = typeof sp.salarie === "string" ? sp.salarie : null;
   const mode = sp.action === "reporter" ? "reporter" : sp.action === "corriger" ? "corriger" : null;
+  const cherche = nomCherche(sp.q);
+  const vus = parNomSimple(list, cherche);
   const sel = list.find((e) => e.id === open) ?? null;
   return (
     <RhShell
@@ -91,7 +94,24 @@ export default async function RhHourBankPage({
         {!list.length ? (
           <p className="text-sm text-muted">Aucun salarié sous contrat cette année.</p>
         ) : (
-          <Tableau est={est.id} list={list} year={year} asOf={asOf} past={past} canManage={canManage} />
+          <div className="space-y-3">
+            <StaffSearch
+              action="/rh/bande-heures"
+              keep={{ e: est.id, ...(past ? { annee: String(year) } : {}) }}
+              q={cherche}
+              total={list.length}
+              found={vus.length}
+            />
+            <Tableau
+              est={est.id}
+              list={vus}
+              year={year}
+              asOf={asOf}
+              past={past}
+              canManage={canManage}
+              cherche={cherche}
+            />
+          </div>
         )}
         {canManage && sel && mode && (
           <Panneau est={est.id} sel={sel} mode={mode} year={year} past={past} today={today} />

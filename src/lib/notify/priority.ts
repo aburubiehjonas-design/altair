@@ -159,6 +159,7 @@ const TEAM_KINDS = new Set([
   "transport_depose",
   "oubli_pointage",
   "mineur_tard",
+  "report_pointages_arrete",
   "depart_indique",
   "reprise_indiquee",
   "commande_a_valider",
