@@ -37,7 +37,13 @@ import { mentionsAlcohol, ALCOHOL_HOLD } from "@/lib/marketing/alcohol";
 import { versionActualite } from "@/lib/marketing/version-vue";
 import { tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
 import { newsByHand } from "@/lib/services/marketing/deja-annonce";
-import { estInfo, gatherCommonFacts, menuDrinks, noVisitOn } from "@/lib/services/marketing/post-facts";
+import {
+  estInfo,
+  gatherCommonFacts,
+  menuDrinks,
+  namesAnotherPlace,
+  noVisitOn,
+} from "@/lib/services/marketing/post-facts";
 import {
   getPostRow,
   GooglePostError,
@@ -173,7 +179,10 @@ async function gatherFacts(
   // Une photo invite à venir : pas un jour de fermeture (C04-211).
   if (st.srcPhotos && !(await noVisitOn(org, est, slotDay, dbx))) {
     // Une photo jamais encore publiée sur Google : son vrai titre devient le sujet ; sans vrai titre (nom de fichier), texte général.
-    const queue = await photoQueue(org, est, dbx, { unusedOnly: true, limit: 200 });
+    const elsewhere = await namesAnotherPlace(org, est, dbx);
+    const queue = (await photoQueue(org, est, dbx, { unusedOnly: true, limit: 200 })).filter(
+      (x) => !elsewhere(x.title),
+    );
     const again = (ph: { title: string | null }) => tellsPhoto(lately, photoSubject(ph.title));
     for (const ph of [...queue.filter((x) => !again(x)), ...queue.filter(again)]) {
       // Proposition écartée par une personne : la photo suivante est proposée.
@@ -438,11 +447,12 @@ async function imageFor(
   }
   // Sans visuel du Studio : une photo de la photothèque (celle de l'actualité « photo », sinon la prochaine de la rotation).
   if (!image && st.srcPhotos) {
+    const elsewhere = await namesAnotherPlace(st.organizationId, st.establishmentId, dbx);
     const queue =
       facts.source === "photo"
         ? [{ id: facts.mediaId }]
         : (await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 60 })).filter(
-            (ph) => !mentionsAlcohol(ph.title, drinks),
+            (ph) => !mentionsAlcohol(ph.title, drinks) && !elsewhere(ph.title),
           );
     for (const ph of queue) {
       // Trop petite ou illisible : passée. Elles restent en tête de file, d'où la lecture au-delà des cinq premières.
