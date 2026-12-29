@@ -11,6 +11,7 @@ import { moinsVendus } from "@/lib/services/steering/ialtair-produits";
 import {
   type Demande,
   periodeDe,
+  periodeVecue,
   ventesCoupees,
   blocChiffres,
   lienPeriode,
@@ -147,7 +148,9 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
 
 /** « Ma meilleure journée de l'année » : les dates de vente classées. */
 async function record(d: Demande): Promise<Bloc> {
-  const p = d.periode ?? lirePeriode("cette annee", d.today)!;
+  const lue = d.periode ?? lirePeriode("cette annee", d.today)!;
+  const vecue = periodeVecue(d, lue);
+  const p = vecue?.periode ?? lue;
   const v = await ventes(d, p.period);
   const pire = /(?<= |^)(?:pire|faible|basse?|mauvaise?|moins bonne?)(?= |$)/.test(d.texte);
   const jours = [...v.parJour].sort(
@@ -157,7 +160,7 @@ async function record(d: Demande): Promise<Bloc> {
   return blocChiffres("ventes_detail", d, p, {
     titre: pire ? "Journées les plus faibles" : "Meilleures journées",
     texte: jours[0]
-      ? `Votre ${pire ? "journée la plus faible" : "meilleure journée"} : ${jour(jours[0][0])}, ${formatEUR(jours[0][1])} HT.`
+      ? `${vecue ? `${vecue.phrase} ` : ""}Votre ${pire ? "journée la plus faible" : "meilleure journée"} : ${jour(jours[0][0])}, ${formatEUR(jours[0][1])} HT.`
       : "Aucune vente sur cette période.",
     chiffres: [],
     certitude: jours.length ? "sure" : "absente",
