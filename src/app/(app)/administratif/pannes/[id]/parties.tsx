@@ -151,6 +151,7 @@ export function RetiredNotice({ id, retired, canRetire }: { id: string; retired:
 export function ServiceCard({
   sheet,
   visit,
+  partnerGone,
   today,
   costs,
   manage,
@@ -158,6 +159,7 @@ export function ServiceCard({
 }: {
   sheet: Sheet;
   visit: string | null;
+  partnerGone: string | null;
   today: string;
   costs: boolean;
   manage: boolean;
@@ -167,7 +169,7 @@ export function ServiceCard({
   return (
     <Card className="min-w-0" data-equipment-sheet>
       <CardTitle>Entretien</CardTitle>
-      <ServiceLines sheet={sheet} visit={visit} today={today} costs={costs} />
+      <ServiceLines sheet={sheet} visit={visit} partnerGone={partnerGone} today={today} costs={costs} />
       {manage && <ServiceForms e={e} visit={visit} today={today} canRetire={canRetire} />}
     </Card>
   );
@@ -176,11 +178,13 @@ export function ServiceCard({
 function ServiceLines({
   sheet,
   visit,
+  partnerGone,
   today,
   costs,
 }: {
   sheet: Sheet;
   visit: string | null;
+  partnerGone: string | null;
   today: string;
   costs: boolean;
 }) {
@@ -216,7 +220,14 @@ function ServiceLines({
       <Line label="Dernier passage">{sheet.lastServiceOn ? fr(sheet.lastServiceOn) : "Aucun passage noté"}</Line>
       {e.serialNumber && <Line label="N° de série">{e.serialNumber}</Line>}
       {e.installedOn && <Line label="Mis en service le">{fr(e.installedOn)}</Line>}
-      <Line label="Dépanneur">{e.servicePartner ?? "Donnée manquante"}</Line>
+      <Line label="Dépanneur">
+        {e.servicePartner ?? "Donnée manquante"}
+        {partnerGone && (
+          <span className="block text-xs text-warning" data-partner-gone>
+            Retiré de l&apos;annuaire le {fr(partnerGone)}
+          </span>
+        )}
+      </Line>
       {e.servicePhone && (
         <Line label="Téléphone">
           <a

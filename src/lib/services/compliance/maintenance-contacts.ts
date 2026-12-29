@@ -8,6 +8,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { companyKey, formatPhone, tradeOf, tradesForEquipment } from "@/lib/administratif/directory";
 import { isPremises } from "@/lib/maintenance/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { todayParis } from "@/lib/web/scope";
 
 export interface RepairContact {
   name: string;
@@ -41,6 +42,55 @@ export async function formerCompanyNames(organizationId: string, establishmentId
   const today = new Set(rows.map((r) => keyOf(r.name)));
   return new Map(rows.flatMap((r) => (r.old && !today.has(keyOf(r.old)) ? [[keyOf(r.old), r.name] as const] : [])));
 }
+
+/**
+ * Sociétés retirées de l'annuaire, avec le jour du retrait (C06-414). Une société qui y a encore un autre contact n'en est pas
+ * sortie. L'appelant a vérifié les droits.
+ */
+export async function retiredCompanies(organizationId: string, establishmentId: string, dbx: DB) {
+  const C = schema.directoryContacts;
+  const rows = await dbx
+    .select({ name: C.name, on: C.archivedAt })
+    .from(C)
+    .where(and(eq(C.organizationId, organizationId), eq(C.establishmentId, establishmentId)))
+    .orderBy(asc(C.archivedAt));
+  const here = new Set(rows.filter((r) => !r.on).map((r) => keyOf(r.name)));
+  return new Map(rows.flatMap((r) => (r.on && !here.has(keyOf(r.name)) ? [[keyOf(r.name), todayParis(r.on)]] : [])));
+}
+
+/** Équipements en service qui comptent encore sur cette société, sous son nom actuel ou un ancien (C06-416). */
+export async function equipmentServedBy(organizationId: string, establishmentId: string, company: string, dbx: DB) {
+  const E = schema.equipment;
+  const [rows, former] = await Promise.all([
+    dbx
+      .select({ name: E.name, partner: E.servicePartner })
+      .from(E)
+      .where(
+        and(
+          eq(E.organizationId, organizationId),
+          eq(E.establishmentId, establishmentId),
+          isNull(E.archivedAt),
+          isNotNull(E.servicePartner),
+        ),
+      )
+      .orderBy(asc(E.name)),
+    formerCompanyNames(organizationId, establishmentId, dbx),
+  ]);
+  return rows.filter((r) => keyOf(former.get(keyOf(r.partner!)) ?? r.partner!) === keyOf(company)).map((r) => r.name);
+}
+
+/** Jour où le dépanneur d'un équipement a été retiré de l'annuaire, ou null (C06-414). */
+export async function partnerRetiredOn(
+  ctx: AccessContext,
+  equipment: { establishmentId: string; servicePartner: string | null },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "maintenance.view");
+  await requireEstablishment(ctx, equipment.establishmentId, dbx);
+  if (!equipment.servicePartner) return null;
+  const retired = await retiredCompanies(ctx.organizationId, equipment.establishmentId, dbx);
+  return retired.get(keyOf(equipment.servicePartner)) ?? null;
+}
 const digits = (phone: string) => (formatPhone(phone) ?? phone).replace(/\D/g, "");
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
@@ -62,7 +112,7 @@ export async function whoToCall(
   await requireEstablishment(ctx, issue.establishmentId, dbx);
   const C = schema.directoryContacts,
     V = schema.maintenanceInterventions;
-  const [contacts, visits, former] = await Promise.all([
+  const [contacts, visits, former, retired] = await Promise.all([
     dbx
       .select({ name: C.name, phone: C.phone, trade: C.trade })
       .from(C)
@@ -89,15 +139,24 @@ export async function whoToCall(
       .orderBy(desc(V.performedOn), desc(V.createdAt))
       .limit(1),
     formerCompanyNames(ctx.organizationId, issue.establishmentId, dbx),
+    retiredCompanies(ctx.organizationId, issue.establishmentId, dbx),
   ]);
   // Société renommée dans l'annuaire : la fiche et les anciens passages gardent l'ancien nom, son numéro ne se trouvait plus.
   const now = (name: string) => former.get(keyOf(name)) ?? name;
   const was = (name: string) => (former.has(keyOf(name)) ? `, notée « ${name} »` : "");
+  // Retirée de l'annuaire, sans doute parce qu'elle ne vient plus : elle reste citée, en dernier et avec cette date (C06-414).
+  const goneOn = (name: string) => retired.get(keyOf(name));
   const out: RepairContact[] = [];
+  const reachable = () => out.filter((x) => x.phone && !goneOn(x.name)).length;
   const add = (name: string, phone: string | null, why: string) => {
     if (out.some((x) => keyOf(x.name) === keyOf(name))) return;
     const known = phone ?? contacts.find((c) => keyOf(c.name) === keyOf(name))?.phone ?? null;
-    out.push({ name, phone: formatPhone(known) ?? known, why });
+    const gone = goneOn(name);
+    out.push({
+      name,
+      phone: formatPhone(known) ?? known,
+      why: gone ? `${why}, retiré de l'annuaire le ${fr(gone)}` : why,
+    });
   };
   const { servicePartner, servicePhone: phone } = issue;
   const partner = servicePartner && now(servicePartner);
@@ -115,18 +174,16 @@ export async function whoToCall(
   // Les locaux : le plombier passé hier ne répare pas l'éclairage, chaque métier est proposé.
   const premises = isPremises({ kind: issue.equipmentKind, name: issue.equipmentName });
   // Dépanneur noté sans numéro connu : la société venue la dernière fois, elle, se joint peut-être (C06-364).
-  if (last?.name && !premises && (!partner || !out.some((x) => x.phone)))
+  if (last?.name && !premises && (!partner || !reachable()))
     add(now(last.name), null, `Dernier passage le ${fr(last.on)}${was(last.name)}`);
   // Personne à joindre : les contacts de l'annuaire dont c'est le métier.
-  if (premises || !out.some((x) => x.phone)) {
+  if (premises || !reachable()) {
     const trades = premises ? PREMISES_TRADES : tradesForEquipment(issue.equipmentKind);
     for (const t of trades)
-      for (const c of contacts
-        .filter((x) => x.trade === t)
-        .slice(0, premises ? 1 : 3 - out.filter((x) => x.phone).length))
+      for (const c of contacts.filter((x) => x.trade === t).slice(0, premises ? 1 : 3 - reachable()))
         add(c.name, c.phone, `Annuaire, ${tradeOf(t).label.toLowerCase()}`);
   }
-  return out;
+  return out.sort((a, b) => Number(!!goneOn(a.name)) - Number(!!goneOn(b.name)));
 }
 
 /** Sociétés citées par les fiches d'équipement et le registre de sécurité, pour l'annuaire (C06-131). L'appelant a vérifié les droits. */
