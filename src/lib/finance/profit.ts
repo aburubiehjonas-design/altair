@@ -344,22 +344,9 @@ function fig(base: Figure, over: Partial<Figure> & Pick<Figure, "key" | "label" 
 export const fmtRate = (r: string | null) =>
   r === null ? "Donnée manquante" : `${new D(r).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} %`;
 
-/** Ligne de bénéfice d'une tranche à partir de son résultat opérationnel estimé et du taux effectif retenu. */
-export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate): ProfitLine {
-  const base = r.operatingResult;
-  const payrollAmount = r.chargesByCategory.find((c) => c.category === "payroll");
-  const cogs = money(r.costOfGoods) ?? Money.zero();
-  const charges = money(r.chargesHt) ?? Money.zero();
-  const payroll = payrollAmount ? Money.of(payrollAmount.amountHt) : null;
-  const other = charges.sub(cogs).sub(payroll ?? Money.zero());
-  const before = money(r.operatingResult);
-  const revenue = money(r.revenueHt);
-  const rate = tax.ratePct === null ? null : new D(tax.ratePct);
-  // FIN-08 : pas d'impôt sur une tranche en perte (un déficit se reporte, il ne se rembourse pas).
-  const taxAmount =
-    before && rate ? (before.isNegative() || before.isZero() ? Money.zero() : before.mul(rate.div(100)).round()) : null;
-  const after = before && taxAmount ? before.round().sub(taxAmount) : null;
-  const taxWarnings = tax.notSubject
+/** Ce qu'il faut savoir de l'impôt estimé : société non soumise, taux par défaut, perte, exercice partiel. */
+function avertissementsImpot(tax: EffectiveTaxRate, rate: D | null, before: Money | null): string[] {
+  return tax.notSubject
     ? [
         "Société déclarée non soumise à l'impôt sur les sociétés (Réglages › Mes restaurants) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici.",
       ]
@@ -386,6 +373,31 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
             ]
           : []),
       ];
+}
+
+/** Le calcul de l'impôt, en toutes lettres. */
+function formuleImpot(tax: EffectiveTaxRate): string {
+  return tax.notSubject
+    ? "Société non soumise à l'impôt sur les sociétés : aucun impôt estimé"
+    : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, ${tax.annualisedProfit === null ? "pas encore connu" : `soit ${formatEUR(Money.of(tax.annualisedProfit))}`} : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${formatEURRond(Money.of(tax.settings.reducedThreshold))} puis ` : ""}${tax.settings.normalRatePct} %)`;
+}
+
+/** Ligne de bénéfice d'une tranche à partir de son résultat opérationnel estimé et du taux effectif retenu. */
+export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate): ProfitLine {
+  const base = r.operatingResult;
+  const payrollAmount = r.chargesByCategory.find((c) => c.category === "payroll");
+  const cogs = money(r.costOfGoods) ?? Money.zero();
+  const charges = money(r.chargesHt) ?? Money.zero();
+  const payroll = payrollAmount ? Money.of(payrollAmount.amountHt) : null;
+  const other = charges.sub(cogs).sub(payroll ?? Money.zero());
+  const before = money(r.operatingResult);
+  const revenue = money(r.revenueHt);
+  const rate = tax.ratePct === null ? null : new D(tax.ratePct);
+  // FIN-08 : pas d'impôt sur une tranche en perte (un déficit se reporte, il ne se rembourse pas).
+  const taxAmount =
+    before && rate ? (before.isNegative() || before.isZero() ? Money.zero() : before.mul(rate.div(100)).round()) : null;
+  const after = before && taxAmount ? before.round().sub(taxAmount) : null;
+  const taxWarnings = avertissementsImpot(tax, rate, before);
   const taxRel = (r: Reliability): Reliability =>
     minRel(minRel(r, tax.settings.isDefault ? "medium" : "high"), tax.partial ? "low" : "high");
   const rel = r.operatingResult.reliability;
@@ -453,9 +465,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
       value: taxAmount ? taxAmount.toFixed() : null,
       status: taxAmount ? "estimated" : "missing",
       reliability: taxAmount ? taxRel(rel) : "none",
-      formula: tax.notSubject
-        ? "Société non soumise à l'impôt sur les sociétés : aucun impôt estimé"
-        : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, ${tax.annualisedProfit === null ? "pas encore connu" : `soit ${formatEUR(Money.of(tax.annualisedProfit))}`} : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${formatEURRond(Money.of(tax.settings.reducedThreshold))} puis ` : ""}${tax.settings.normalRatePct} %)`,
+      formula: formuleImpot(tax),
       sources: [tax.settings.sourceNote ?? "Paramètres d'impôt de la société (Finance › Bénéfice)"],
       warnings: taxWarnings,
     }),

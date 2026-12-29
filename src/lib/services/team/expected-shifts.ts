@@ -14,7 +14,8 @@ const S = schema.shifts,
   A = schema.planningAbsences,
   C = schema.clockEvents,
   E = schema.employees,
-  K = schema.employeeContracts;
+  K = schema.employeeContracts,
+  N = schema.planningNotices;
 /** Motifs d'absence, constantes du code : écrits dans la requête, et non passés en paramètres. */
 const absentKinds = sql.raw(sqlInList([...ABSENT_ALL_DAY_KINDS]));
 
@@ -92,6 +93,8 @@ const COL = {
   day: sql.raw(`"shifts"."date"`),
   from: sql.raw(`"shifts"."start_time"`),
   to: sql.raw(`"shifts"."end_time"`),
+  place: sql.raw(`"shifts"."establishment_id"`),
+  team: sql.raw(`"shifts"."team"`),
 };
 /** Le salarié n'est pas attendu au début de ce service : journée, matin (service commencé avant 14 h) ou après-midi (C02-075). */
 export function awayAtStart(): SQL<boolean> {
@@ -99,6 +102,22 @@ export function awayAtStart(): SQL<boolean> {
     and pa.kind in (${absentKinds})
     and (pa.part = 'journee' or (pa.part = 'matin' and ${COL.from} < '14:00')
       or (pa.part = 'apres_midi' and ${COL.from} >= '14:00')))`;
+}
+
+/**
+ * Ce service est-il montré à son salarié ? À lire avec `planning_weeks` joint sur le restaurant et la semaine du service. Même
+ * règle que Mon planning (tour 157) : chez lui, l'équipe de sa fiche, ou une semaine déjà reçue avant de changer d'équipe
+ * (commis passé serveur en cours de mois) ; en prêt, l'équipe du service.
+ */
+export function publishedToEmployee(): SQL<boolean> {
+  const week = sql.raw(`"planning_weeks"."week_start"`),
+    teams = sql.raw(`"planning_weeks"."published_teams"`);
+  return sql<boolean>`(${sql.raw(`"planning_weeks"."published_at"`)} is not null and (${teams} is null
+    or exists (select 1 from ${E} mine where mine.id = ${COL.who} and mine.establishment_id = ${COL.place}
+      and (mine.team = any(${teams}) or exists (select 1 from ${N} told where told.employee_id = mine.id
+        and told.establishment_id = ${COL.place} and told.week_start = ${week})))
+    or (${COL.team} = any(${teams}) and not exists (select 1 from ${E} mine where mine.id = ${COL.who}
+      and mine.establishment_id = ${COL.place}))))`;
 }
 
 /** Absence posée qui couvre tout le service, autre qu'une absence injustifiée : « Pas venu » n'est pas une faute (C02-076). */

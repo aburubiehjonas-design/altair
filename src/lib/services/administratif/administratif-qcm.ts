@@ -23,8 +23,7 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { drawFor, loadGuide, quizAudience, quizNotes } from "@/lib/services/administratif/administratif-ventes";
 import { parisDate, parisHHMM, serviceDay, stateAfter, type ClockKind } from "@/lib/team/clock";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
-import { publishedForTeam } from "@/lib/team/planning";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { expectedShift, publishedToEmployee } from "@/lib/services/team/expected-shifts";
 import { DomainError } from "@/lib/errors";
 
 export class QuizError extends DomainError {}
@@ -69,9 +68,7 @@ async function onDuty(
     .select({
       start: S.startTime,
       end: S.endTime,
-      team: S.team,
-      publishedAt: W.publishedAt,
-      publishedTeams: W.publishedTeams,
+      published: publishedToEmployee(),
     })
     .from(S)
     .innerJoin(
@@ -83,7 +80,7 @@ async function onDuty(
   const t = parisHHMM(now);
   const at = parisDate(now) === day ? t : `${String(Number(t.slice(0, 2)) + 24)}${t.slice(2)}`;
   return shifts.some((s) => {
-    if (!publishedForTeam(s, s.team)) return false;
+    if (!s.published) return false;
     const end = s.end > s.start ? s.end : `${String(Number(s.end.slice(0, 2)) + 24)}${s.end.slice(2)}`;
     return s.start <= at && at < end;
   });
@@ -287,9 +284,7 @@ async function plannedSince(ctx: AccessContext, ids: string[], day: string, now:
       id: S.employeeId,
       date: S.date,
       start: S.startTime,
-      team: S.team,
-      publishedAt: W.publishedAt,
-      publishedTeams: W.publishedTeams,
+      published: publishedToEmployee(),
     })
     .from(S)
     .innerJoin(
@@ -310,9 +305,7 @@ async function plannedSince(ctx: AccessContext, ids: string[], day: string, now:
       ),
     );
   const at = `${parisDate(now)} ${parisHHMM(now)}`;
-  return new Set(
-    rows.filter((x) => publishedForTeam(x, x.team) && `${x.date} ${x.start}` <= at).flatMap((x) => x.id ?? []),
-  );
+  return new Set(rows.filter((x) => x.published && `${x.date} ${x.start}` <= at).flatMap((x) => x.id ?? []));
 }
 
 /* ── Résultats (direction) ─────────────────────────────────────────────── */

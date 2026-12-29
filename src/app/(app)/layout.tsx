@@ -59,6 +59,43 @@ import { menuDeLaPage } from "./cadre-menu";
 import { avisLienHorsAcces, restaurantChoices } from "./cadre-restaurants";
 import { cadreTablette } from "./cadre-tablette";
 
+/** Barre du bas sur téléphone. */
+function BarreDuBas({
+  tabs,
+  s,
+  storeApp,
+  categories,
+}: {
+  tabs: string[];
+  s: Awaited<ReturnType<typeof requirePage>>;
+  storeApp: Awaited<ReturnType<typeof storeAppFromUserAgent>>;
+  categories: Awaited<ReturnType<typeof menuDeLaPage>>["categories"];
+}) {
+  return (
+    <TabBar
+      tabs={tabs}
+      purchasing={
+        hasPermission(s.ctx, "purchases.view")
+          ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") }
+          : null
+      }
+      rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
+      finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null}
+      reglages={
+        !storeApp
+          ? {
+              admin: hasPermission(s.ctx, "structure.view"),
+              members: hasPermission(s.ctx, "members.manage"),
+              journal: hasPermission(s.ctx, "audit.view"),
+            }
+          : null
+      }
+      haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null}
+      categories={storeApp ? [] : categories}
+    />
+  );
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage(undefined, { arret: true });
   const refusal = (await cookies()).get(REFUSAL_COOKIE)?.value ?? null;
@@ -212,29 +249,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ) : !storeApp && !limited ? (
         <UnifiedTabBar categories={categories} home="/" actions={quickActionsFor(s.ctx, viewOf(s.org))} />
       ) : (
-        <TabBar
-          tabs={tabs}
-          purchasing={
-            hasPermission(s.ctx, "purchases.view")
-              ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") }
-              : null
-          }
-          rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
-          finance={
-            !storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null
-          }
-          reglages={
-            !storeApp
-              ? {
-                  admin: hasPermission(s.ctx, "structure.view"),
-                  members: hasPermission(s.ctx, "members.manage"),
-                  journal: hasPermission(s.ctx, "audit.view"),
-                }
-              : null
-          }
-          haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null}
-          categories={storeApp ? [] : categories}
-        />
+        <BarreDuBas tabs={tabs} s={s} storeApp={storeApp} categories={categories} />
       )}
     </div>
   );

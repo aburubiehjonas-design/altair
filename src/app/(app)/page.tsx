@@ -36,13 +36,11 @@ import { loadScope } from "./scope-data";
 import { SetupCard } from "@/components/home/setup-card";
 export const metadata: Metadata = { title: "Accueil" };
 
-export default async function Dashboard({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const s0 = await requirePage();
-  const view = viewOf(s0.org);
+type Session = Awaited<ReturnType<typeof requirePage>>;
+type EnBref = Pick<BriefInput, "urgent" | "tonight" | "openShifts" | "away" | "openAt" | "awayAt" | "lateDeliveries">;
+
+/** Comptes qui n'ont pas l'accueil d'un restaurant : envoyés sur leur page d'arrivée. */
+async function renvoiHorsAccueil(s0: Session, view: ReturnType<typeof viewOf>) {
   // Administration ALTAIR (v0.234) : l'administrateur principal n'a pas de restaurant ; sans établissement dans le compte
   // ouvert, l'accueil d'un membre de l'équipe ALTAIR (super-administrateur ou pôle) est l'espace administrateur.
   // v0.330 : le compte ALTAIR lui-même (société de test) n'est jamais un restaurant, même s'il garde un établissement.
@@ -52,6 +50,35 @@ export default async function Dashboard({
   // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
   if (!hasPermission(s0.ctx, "dashboard.view"))
     redirect(landingFor(s0.ctx, { hasEmployee: false, view, centralPurchasing: isCentralPurchasing(s0.user) }));
+}
+
+/** Ce que « En bref » dit de la journée : tâches, équipe et livraisons en retard. */
+function enBref(
+  tasks: Awaited<ReturnType<typeof homeTodo>>["tasks"],
+  briefing: ServiceBriefing,
+  place: string | null,
+): EnBref {
+  const urgent = tasks.filter((t) => t.level === "urgent");
+  const tonight = tasks.filter((t) => t.level === "jour");
+  return {
+    urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
+    tonight: { count: tonight.length, first: tonight[0]?.title ?? null, hour: tonight[0]?.hour ?? null },
+    openShifts: briefing.team?.open ?? 0,
+    away: briefing.team?.away ?? 0,
+    openAt: briefing.team?.openAt ?? place ?? undefined,
+    awayAt: briefing.team?.awayAt ?? place ?? undefined,
+    lateDeliveries: briefing.deliveries?.late ?? 0,
+  };
+}
+
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s0 = await requirePage();
+  const view = viewOf(s0.org);
+  await renvoiHorsAccueil(s0, view);
   const canManageModules = hasPermission(s0.ctx, "structure.manage") && (await coversAllEstablishments(s0.ctx));
   // Restaurant inscrit qui n'a pas encore choisi ses modules (v0.348) : écran de choix à la première connexion.
   if (!s0.org.modulesChosenAt && canManageModules) {
@@ -101,17 +128,7 @@ export default async function Dashboard({
   const withFigures = canSeeHomeFigures(s0.ctx, view.packs) && ids.length > 0;
   // Un restaurant qui a déjà des ventes voit ses chiffres d'abord, même si sa mise en place est peu avancée.
   const hasNumbers = !!early && early !== "error" && (!early.noSales || !!early.lastSale);
-  const urgent = todo.tasks.filter((t) => t.level === "urgent");
-  const tonight = todo.tasks.filter((t) => t.level === "jour");
-  const brief = {
-    urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
-    tonight: { count: tonight.length, first: tonight[0]?.title ?? null, hour: tonight[0]?.hour ?? null },
-    openShifts: briefing.team?.open ?? 0,
-    away: briefing.team?.away ?? 0,
-    openAt: briefing.team?.openAt ?? place ?? undefined,
-    awayAt: briefing.team?.awayAt ?? place ?? undefined,
-    lateDeliveries: briefing.deliveries?.late ?? 0,
-  };
+  const brief = enBref(todo.tasks, briefing, place);
   const bookingsHref =
     !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "reservations.view")
       ? "/reservations-google"
@@ -140,23 +157,13 @@ export default async function Dashboard({
       displayOpen={sp.affichage === "1"}
       display={<DisplayForm hidden={hidden} withFigures={withFigures} />}
       figures={
-        <Suspense
-          fallback={
-            withFigures ? (
-              <FiguresSkeleton
-                count={hidden.has("chiffres") ? 0 : HOME_TILES.filter((t) => !hidden.has(t.key)).length}
-                brief={hidden.has("bref") ? 0 : expectedBriefLines(brief)}
-              />
-            ) : null
-          }
-        >
-          <FiguresBlock
-            figures={figures}
-            hidden={hidden}
-            brief={brief}
-            connectHref={hasPermission(s0.ctx, "structure.manage") ? "/administration/connexions" : null}
-          />
-        </Suspense>
+        <Chiffres
+          figures={figures}
+          withFigures={withFigures}
+          hidden={hidden}
+          brief={brief}
+          connectHref={hasPermission(s0.ctx, "structure.manage") ? "/administration/connexions" : null}
+        />
       }
       briefing={
         hidden.has("jour") ? null : (
@@ -179,6 +186,36 @@ export default async function Dashboard({
 /** Attente maximale des chiffres avant d'envoyer la page sans eux (ils suivent dans la même réponse). */
 const FIGURES_WAIT_MS = 400;
 
+/** Les chiffres, ou leur place réservée pendant leur calcul. */
+function Chiffres({
+  figures,
+  withFigures,
+  hidden,
+  brief,
+  connectHref,
+}: {
+  figures: Promise<HomeFigures | null | "error">;
+  withFigures: boolean;
+  hidden: ReadonlySet<HomeItemKey>;
+  brief: EnBref;
+  connectHref: string | null;
+}) {
+  return (
+    <Suspense
+      fallback={
+        withFigures ? (
+          <FiguresSkeleton
+            count={hidden.has("chiffres") ? 0 : HOME_TILES.filter((t) => !hidden.has(t.key)).length}
+            brief={hidden.has("bref") ? 0 : expectedBriefLines(brief)}
+          />
+        ) : null
+      }
+    >
+      <FiguresBlock figures={figures} hidden={hidden} brief={brief} connectHref={connectHref} />
+    </Suspense>
+  );
+}
+
 /** « En bref » puis « Chiffres clés », selon ce que la personne a choisi d'afficher. */
 async function FiguresBlock({
   figures,
@@ -188,7 +225,7 @@ async function FiguresBlock({
 }: {
   figures: Promise<HomeFigures | null | "error">;
   hidden: ReadonlySet<HomeItemKey>;
-  brief: Pick<BriefInput, "urgent" | "tonight" | "openShifts" | "away" | "openAt" | "awayAt" | "lateDeliveries">;
+  brief: EnBref;
   connectHref: string | null;
 }) {
   const f = await figures;

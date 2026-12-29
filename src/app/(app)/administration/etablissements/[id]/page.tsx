@@ -25,6 +25,8 @@ import { EstablishmentEditForm } from "../../forms";
 import { listEstablishments, siretOtherCompany } from "@/lib/services/account/structure";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { logged } from "@/lib/fallback";
+import type { Employer } from "@/lib/team/documents";
+import type { DpaeLoginView, DpaeMandateView } from "@/lib/services/team/dpae-login";
 
 export const metadata: Metadata = { title: "Fiche de l'établissement" };
 
@@ -35,6 +37,211 @@ const DESCRIPTION: Record<string, string> = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ce que la fiche contient, et ce qui manque pour les documents. */
+function EtatDeLaFiche({
+  missing,
+  e,
+  otherCompany,
+  employer,
+  needEmployer,
+  href,
+  need,
+}: {
+  missing: string[];
+  e: Awaited<ReturnType<typeof requireEstablishment>>;
+  otherCompany: { legalName: string; siren: string } | null;
+  employer: Employer | null;
+  needEmployer: string[];
+  href: (code: string) => string;
+  need: string[];
+}) {
+  return (
+    <Card>
+      <CardTitle>État de la fiche</CardTitle>
+      {/* Une seule phrase d'état ; le détail est ligne par ligne dessous (avant : deux encadrés et la même liste). */}
+      {missing.length ? (
+        <Badge tone="warning" className="max-sm:whitespace-normal">
+          {pluriel(missing.length, "information")} à compléter
+        </Badge>
+      ) : (
+        <Badge tone="success">Fiche complète</Badge>
+      )}
+      <dl className="mt-3 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
+        <dt className="text-muted">Adresse</dt>
+        <dd className={e.addressLine ? undefined : "text-wait-deep"}>
+          {e.addressLine ? adresseEnLigne(e) : "Donnée manquante"}
+        </dd>
+        <dt className="text-muted">SIRET</dt>
+        <dd className={e.siret ? "num" : "text-wait-deep"}>
+          {e.siret ? `${e.siret}${isValidSiret(e.siret) ? "" : " (clé de contrôle invalide)"}` : "Donnée manquante"}
+          {otherCompany && (
+            <span className="block text-xs text-wait-deep" data-siret-autre-societe>
+              Ce n&apos;est pas celui de « {otherCompany.legalName} » (SIREN {otherCompany.siren}). Corrigez le SIRET
+              ici, ou le SIREN dans la fiche de la société.
+            </span>
+          )}
+        </dd>
+        <dt className="text-muted">Code APE</dt>
+        <dd>
+          <span className={e.apeCode ? "num" : "text-wait-deep"}>{e.apeCode ?? "Donnée manquante"}</span>
+          {isOutdatedApe(e.apeCode) && (
+            <span className="block text-xs text-muted">
+              Code d'avant 2027. ALTAIR reprend le nouveau chaque jour dans l'annuaire public, dès qu'il y paraît.
+            </span>
+          )}
+        </dd>
+        <dt className="text-muted">Convention</dt>
+        <dd className={idccLabel(e.idcc) ? undefined : "text-wait-deep"}>
+          {idccLabel(e.idcc) ?? "Donnée manquante"}
+          {e.idcc && <span className="block text-xs text-muted">À confirmer avec votre expert-comptable.</span>}
+        </dd>
+      </dl>
+      {employer &&
+        (needEmployer.length ? (
+          <div className="mt-4 border-t border-border pt-3 text-sm" data-contract-missing>
+            <p>
+              Pour remplir les contrats, il manque : <span className="text-wait-deep">{needEmployer.join(", ")}.</span>
+            </p>
+            <Link href={href("employeur")} className={`${buttonClass("secondary", "sm")} mt-3`}>
+              Compléter les mentions employeur
+            </Link>
+          </div>
+        ) : (
+          need.length === 0 && (
+            <p className="mt-3 text-sm text-ok" data-contract-ready>
+              <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Tout ce qu&apos;il faut pour remplir les
+              contrats est renseigné.
+            </p>
+          )
+        ))}
+    </Card>
+  );
+}
+
+/** Mentions de l'employeur reprises sur les contrats. */
+function MentionsEmployeur({
+  employer,
+  forAll,
+  needIdentity,
+  href,
+  e,
+  locked,
+  showDpae,
+  dpaeLogin,
+  dpaeMandate,
+}: {
+  employer: Employer;
+  forAll: string;
+  needIdentity: string[];
+  href: (code: string) => string;
+  e: Awaited<ReturnType<typeof requireEstablishment>>;
+  locked: boolean;
+  showDpae: boolean;
+  dpaeLogin: DpaeLoginView | null;
+  dpaeMandate: DpaeMandateView | null;
+}) {
+  return (
+    <div className="grid items-start gap-6 max-xl:max-w-3xl xl:grid-cols-2" data-employeur-cartes>
+      <Card id="mentions-employeur">
+        <CardTitle
+          hint={`Société ${employer.companyName}${forAll} : reprises dans les contrats, avenants, attestations et certificats`}
+        >
+          Mentions employeur
+        </CardTitle>
+        {needIdentity.length > 0 && (
+          <p className="mb-4 text-sm text-muted" data-contract-identity>
+            Il manque aussi : {needIdentity.join(", ")}.{" "}
+            <Link href={href("identite")} className="text-accent hover:underline">
+              Compléter dans Identité
+            </Link>
+          </p>
+        )}
+        <EmployerForm key={e.id} establishmentId={e.id} compact locked={locked} values={employer} />
+      </Card>
+      {showDpae && dpaeLogin && dpaeMandate && (
+        <Card id="dpae-urssaf">
+          <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">
+            Envoi des DPAE à l&apos;URSSAF
+          </CardTitle>
+          <DpaeLoginCard
+            establishmentId={e.id}
+            login={dpaeLogin}
+            mandate={dpaeMandate}
+            defaultSiret={e.siret}
+            {...splitName(employer.representativeName)}
+          />
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/** Adresse de la fiche du restaurant retenu, ou du premier. */
+async function ficheCourante(ctx: Parameters<typeof loadScope>[0], asked: string | string[] | undefined) {
+  const { establishments, selection } = await loadScope(ctx, {}, { allowAll: false });
+  const current = selection === "all" ? establishments[0]?.id : selection;
+  if (!current) return "/administration";
+  const tab = asked === "employeur" || asked === "signature" ? `?onglet=${asked}` : "";
+  return `/administration/etablissements/${current}${tab}`;
+}
+
+/** Les onglets de la fiche ; `null` : partie que ce compte ne voit pas. Vrai : il y reste quelque chose à compléter. */
+function parties(todo: { identite: boolean; employeur: boolean | null; signature: boolean | null }) {
+  return [
+    { code: "identite", label: "Identité", todo: todo.identite },
+    ...(todo.employeur === null ? [] : [{ code: "employeur", label: "Employeur", todo: todo.employeur }]),
+    ...(todo.signature === null ? [] : [{ code: "signature", label: "Signature", todo: todo.signature }]),
+  ];
+}
+
+/** Les parties de la fiche, avec un point orange sur celles à compléter. */
+function Onglets({
+  tabs,
+  tab,
+  href,
+}: {
+  tabs: { code: string; label: string; todo: boolean }[];
+  tab: string;
+  href: (code: string) => string;
+}) {
+  return (
+    <nav
+      aria-label="Parties de la fiche"
+      className="mb-5 flex gap-1 overflow-x-auto border-b border-border"
+      data-fiche-tabs
+    >
+      {tabs.map((t) => (
+        <Link
+          key={t.code}
+          href={href(t.code)}
+          aria-current={t.code === tab ? "page" : undefined}
+          data-tab={t.code}
+          className={`-mb-px inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-4 text-sm font-semibold no-underline ${t.code === tab ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}
+        >
+          {t.label}
+          {t.todo && <span aria-label="à compléter" className="h-2 w-2 rounded-full bg-warning" />}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Au téléphone : liens vers les deux dernières parties de l'onglet Employeur. */
+function AccesDirect({ dpae }: { dpae: boolean }) {
+  return (
+    <nav aria-label="Dans cet onglet" className="mb-4 flex flex-wrap gap-2 sm:hidden">
+      {dpae && (
+        <a href="#dpae-urssaf" className={buttonClass("secondary", "sm")}>
+          Envoi des DPAE
+        </a>
+      )}
+      <a href="#trames-contrat" className={buttonClass("secondary", "sm")}>
+        Trames de contrat
+      </a>
+    </nav>
+  );
+}
 
 export default async function EstablishmentPage({
   params,
@@ -48,11 +255,7 @@ export default async function EstablishmentPage({
   const asked = (await searchParams).onglet;
   // Adresse de la recherche (audit 360° C07-001) : la fiche du restaurant retenu, ou du premier, au bon onglet.
   if (id === CURRENT_ESTABLISHMENT) {
-    const { establishments, selection } = await loadScope(s.ctx, {}, { allowAll: false });
-    const current = selection === "all" ? establishments[0]?.id : selection;
-    if (!current) redirect("/administration");
-    const tab = asked === "employeur" || asked === "signature" ? `?onglet=${asked}` : "";
-    redirect(`/administration/etablissements/${current}${tab}`);
+    redirect(await ficheCourante(s.ctx, asked));
   }
   if (!UUID.test(id)) notFound();
   let e: Awaited<ReturnType<typeof requireEstablishment>>;
@@ -93,37 +296,19 @@ export default async function EstablishmentPage({
   const { identite: needIdentity, employeur: needEmployer } = splitMentions(need);
   // C07-111 : SIRET corrigé après l'autorisation DPAE, plus aucune DPAE ne part.
   const dpaeOutdated = contracts && !!dpaeMandate?.outdated && dpaeMandate.available && !dpaeLogin?.configured;
-  const tabs = [
-    { code: "identite", label: "Identité", todo: missing.length > 0 },
-    ...(employer ? [{ code: "employeur", label: "Employeur", todo: needEmployer.length > 0 || dpaeOutdated }] : []),
-    ...(signatory ? [{ code: "signature", label: "Signature", todo: contracts && !signatory.dataUrl }] : []),
-  ];
+  const tabs = parties({
+    identite: missing.length > 0,
+    employeur: employer ? needEmployer.length > 0 || dpaeOutdated : null,
+    signature: signatory ? contracts && !signatory.dataUrl : null,
+  });
   const tab = tabs.find((t) => t.code === asked)?.code ?? "identite";
+  const employeur = tab === "employeur" ? employer : null;
   const href = (code: string) =>
     `/administration/etablissements/${e.id}${code === "identite" ? "" : `?onglet=${code}`}`;
   return (
     <>
       <PageHeader eyebrow="Mes restaurants" title={`Fiche de « ${e.name} »`} description={DESCRIPTION[tab]} />
-      {tabs.length > 1 && (
-        <nav
-          aria-label="Parties de la fiche"
-          className="mb-5 flex gap-1 overflow-x-auto border-b border-border"
-          data-fiche-tabs
-        >
-          {tabs.map((t) => (
-            <Link
-              key={t.code}
-              href={href(t.code)}
-              aria-current={t.code === tab ? "page" : undefined}
-              data-tab={t.code}
-              className={`-mb-px inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-4 text-sm font-semibold no-underline ${t.code === tab ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}
-            >
-              {t.label}
-              {t.todo && <span aria-label="à compléter" className="h-2 w-2 rounded-full bg-warning" />}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {tabs.length > 1 && <Onglets tabs={tabs} tab={tab} href={href} />}
       {tab === "identite" && (
         <div className="grid items-start gap-6 xl:grid-cols-[1.4fr_1fr]">
           <Card>
@@ -144,119 +329,34 @@ export default async function EstablishmentPage({
               }}
             />
           </Card>
-          <Card>
-            <CardTitle>État de la fiche</CardTitle>
-            {/* Une seule phrase d'état ; le détail est ligne par ligne dessous (avant : deux encadrés et la même liste). */}
-            {missing.length ? (
-              <Badge tone="warning" className="max-sm:whitespace-normal">
-                {pluriel(missing.length, "information")} à compléter
-              </Badge>
-            ) : (
-              <Badge tone="success">Fiche complète</Badge>
-            )}
-            <dl className="mt-3 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
-              <dt className="text-muted">Adresse</dt>
-              <dd className={e.addressLine ? undefined : "text-wait-deep"}>
-                {e.addressLine ? adresseEnLigne(e) : "Donnée manquante"}
-              </dd>
-              <dt className="text-muted">SIRET</dt>
-              <dd className={e.siret ? "num" : "text-wait-deep"}>
-                {e.siret
-                  ? `${e.siret}${isValidSiret(e.siret) ? "" : " (clé de contrôle invalide)"}`
-                  : "Donnée manquante"}
-                {otherCompany && (
-                  <span className="block text-xs text-wait-deep" data-siret-autre-societe>
-                    Ce n&apos;est pas celui de « {otherCompany.legalName} » (SIREN {otherCompany.siren}). Corrigez le
-                    SIRET ici, ou le SIREN dans la fiche de la société.
-                  </span>
-                )}
-              </dd>
-              <dt className="text-muted">Code APE</dt>
-              <dd>
-                <span className={e.apeCode ? "num" : "text-wait-deep"}>{e.apeCode ?? "Donnée manquante"}</span>
-                {isOutdatedApe(e.apeCode) && (
-                  <span className="block text-xs text-muted">
-                    Code d'avant 2027. ALTAIR reprend le nouveau chaque jour dans l'annuaire public, dès qu'il y paraît.
-                  </span>
-                )}
-              </dd>
-              <dt className="text-muted">Convention</dt>
-              <dd className={idccLabel(e.idcc) ? undefined : "text-wait-deep"}>
-                {idccLabel(e.idcc) ?? "Donnée manquante"}
-                {e.idcc && <span className="block text-xs text-muted">À confirmer avec votre expert-comptable.</span>}
-              </dd>
-            </dl>
-            {employer &&
-              (needEmployer.length ? (
-                <div className="mt-4 border-t border-border pt-3 text-sm" data-contract-missing>
-                  <p>
-                    Pour remplir les contrats, il manque :{" "}
-                    <span className="text-wait-deep">{needEmployer.join(", ")}.</span>
-                  </p>
-                  <Link href={href("employeur")} className={`${buttonClass("secondary", "sm")} mt-3`}>
-                    Compléter les mentions employeur
-                  </Link>
-                </div>
-              ) : (
-                need.length === 0 && (
-                  <p className="mt-3 text-sm text-ok" data-contract-ready>
-                    <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Tout ce qu&apos;il faut pour
-                    remplir les contrats est renseigné.
-                  </p>
-                )
-              ))}
-          </Card>
+          <EtatDeLaFiche
+            missing={missing}
+            e={e}
+            otherCompany={otherCompany}
+            employer={employer}
+            needEmployer={needEmployer}
+            href={href}
+            need={need}
+          />
         </div>
       )}
       {/* Au téléphone, l'onglet fait cinq écrans : accès direct aux deux dernières parties. */}
-      {tab === "employeur" && employer && canTeam && contracts && (
-        <nav aria-label="Dans cet onglet" className="mb-4 flex flex-wrap gap-2 sm:hidden">
-          {dpaeLogin && dpaeMandate && (
-            <a href="#dpae-urssaf" className={buttonClass("secondary", "sm")}>
-              Envoi des DPAE
-            </a>
-          )}
-          <a href="#trames-contrat" className={buttonClass("secondary", "sm")}>
-            Trames de contrat
-          </a>
-        </nav>
-      )}
+      {employeur && canTeam && contracts && <AccesDirect dpae={!!dpaeLogin && !!dpaeMandate} />}
       {/* Sur grand écran, les deux formulaires côte à côte et les trames sur toute la largeur (C02-207). */}
-      {tab === "employeur" && employer && (
-        <div className="grid items-start gap-6 max-xl:max-w-3xl xl:grid-cols-2" data-employeur-cartes>
-          <Card id="mentions-employeur">
-            <CardTitle
-              hint={`Société ${employer.companyName}${forAll} : reprises dans les contrats, avenants, attestations et certificats`}
-            >
-              Mentions employeur
-            </CardTitle>
-            {needIdentity.length > 0 && (
-              <p className="mb-4 text-sm text-muted" data-contract-identity>
-                Il manque aussi : {needIdentity.join(", ")}.{" "}
-                <Link href={href("identite")} className="text-accent hover:underline">
-                  Compléter dans Identité
-                </Link>
-              </p>
-            )}
-            <EmployerForm key={e.id} establishmentId={e.id} compact locked={locked} values={employer} />
-          </Card>
-          {showDpae && dpaeLogin && dpaeMandate && (
-            <Card id="dpae-urssaf">
-              <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">
-                Envoi des DPAE à l&apos;URSSAF
-              </CardTitle>
-              <DpaeLoginCard
-                establishmentId={e.id}
-                login={dpaeLogin}
-                mandate={dpaeMandate}
-                defaultSiret={e.siret}
-                {...splitName(employer.representativeName)}
-              />
-            </Card>
-          )}
-        </div>
+      {employeur && (
+        <MentionsEmployeur
+          employer={employeur}
+          forAll={forAll}
+          needIdentity={needIdentity}
+          href={href}
+          e={e}
+          locked={locked}
+          showDpae={showDpae}
+          dpaeLogin={dpaeLogin}
+          dpaeMandate={dpaeMandate ?? null}
+        />
       )}
-      {tab === "employeur" && employer && canTeam && contracts && (
+      {employeur && canTeam && contracts && (
         <ContractTramesCard ctx={s.ctx} establishmentId={e.id} className="mt-6 max-xl:max-w-3xl" wide />
       )}
       {tab === "signature" && signatory && (

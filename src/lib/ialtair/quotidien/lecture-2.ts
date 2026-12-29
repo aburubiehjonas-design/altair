@@ -1,7 +1,7 @@
 import { PRODUIT, MOIS, avec } from "./mots";
 
-/** Les ventes et les achats qui changent, les congés, les factures et les charges à venir. La première règle reconnue répond. */
-export function lecture2(texte: string): string | null {
+/** Les ventes et les achats qui changent, les prix de la carte, l'effectif. */
+function ventesEtAchats(texte: string): string | null {
   // « Quel jour de la semaine je fais le moins de chiffre ? » : tous les jours de la semaine, et non la semaine en cours.
   const jourFort =
     /^quels? (?:est le )?jours?(?: de la semaine)? (?:est ce que |ou |que )?(?:(?:je|on|nous) (?:fais|fait|faisons|vends|vend|vendons|encaisse)|(?:j|on) (?:ai|a)|ca (?:marche|travaille)) (?:le )?(plus|moins|mieux|pire)(?: bien)?(?: (?:de |d )(?:chiffre(?: d affaires)?|ca|ventes|recettes|argent|monde|clients))?$/.exec(
@@ -81,7 +81,11 @@ export function lecture2(texte: string): string | null {
     /^(?:est ce que |pourquoi )?(?:mes |les |nos |le nombre de )(?:clients|couverts) (?:baiss|augment|diminu|recul|progress)\w*(?: ou (?:pas|non))?(?: depuis quand)?$/;
   if (clients.test(texte)) return "couverts et ticket moyen";
   if (/^(?:est ce que )?(?:mes |les )?ventes (?:sont|restent) stables?$/.test(texte)) return "mes ventes baissent";
+  return null;
+}
 
+/** Les factures, les congés, les charges à venir et ce que rapporte un produit. */
+function facturesEtCharges(texte: string): string | null {
   // « Est-ce que la boucherie est payée », « factures en attente »
   const chez =
     /^(?:est ce que )?(?:la |le |l |mon |ma )(boucherie|boucher|poissonnerie|poissonnier|primeur|maraicher|boulangerie|boulanger|cremerie|brasseur|caviste) (?:est|a ete|a bien ete) (?:bien |deja )*(?:payee?|reglee?)$/.exec(
@@ -169,4 +173,9 @@ export function lecture2(texte: string): string | null {
     return "les derniers mauvais avis";
 
   return null;
+}
+
+/** Les ventes et les achats qui changent, les congés, les factures et les charges à venir. La première règle reconnue répond. */
+export function lecture2(texte: string): string | null {
+  return ventesEtAchats(texte) ?? facturesEtCharges(texte);
 }

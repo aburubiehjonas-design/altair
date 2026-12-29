@@ -8,7 +8,7 @@ import {
   isConform,
   productTempCheck,
 } from "@/lib/haccp/rules";
-import { toDecimal } from "@/lib/finance";
+import { toDecimal, type D } from "@/lib/finance";
 import type { Definition } from "./savoir";
 
 /**
@@ -278,6 +278,70 @@ function produitMesure(dit: string): Definition | null {
   };
 }
 
+/** Un aliment et son degré, sans verbe. */
+function alimentSeul(dit: string): Definition | null {
+  // « Surgelés à 4 degrés », « glace à 2 », « poisson décongelé à 5 » : l'aliment et son degré, sans verbe.
+  const nu = ALIMENT_A.exec(dit);
+  if (nu && !BUFFET_FROID.test(dit) && PRODUITS.some(([mots]) => mots.exec(nu[1]!)?.index === 0)) {
+    const degres = `${nu[2] ? "-" : ""}${nu[3]!.replace(",", ".")}`;
+    const lu = toDecimal(degres).lt(nu[4] ? 20 : 11) ? verdict(nu[1]!, degres) : null;
+    if (lu && (nu[4] || nu[2])) return lu;
+    // Sans « degrés », le nombre peut être un prix ou une quantité.
+    if (lu)
+      return { ...lu, texte: `Si vous parlez de ${formatTemperature(degres)} : ${lu.texte}`, certitude: "partielle" };
+  }
+  return null;
+}
+
+/** L'aliment suivant, au degré dit juste avant ; `undefined` : la phrase dit autre chose. */
+function memeDegre(dit: string, avant?: string | null): Definition | null | undefined {
+  // « Le poisson livré est à 6 degrés », puis « et la viande ? » : le même degré, avec la limite de cet aliment.
+  const autre =
+    /^(?:(?:et|ok|oui) )*(?:pour |si c est )?(?:le |la |les |l |du |de la |des )?([a-z]+(?: [a-z]+)?)$/.exec(dit)?.[1];
+  const avantCela = autre && avant ? PRODUITS.find(([mots]) => mots.test(avant)) : null;
+  if (
+    avantCela &&
+    /(?<= |^)(?:degres?|°c?|\d+ ?c)(?= |$)/.test(avant!) &&
+    PRODUITS.some(([mots]) => mots.test(autre!))
+  ) {
+    const m = new RegExp(DEGRES.source).exec(avant!);
+    const degres = m && (m[2] ? `${m[1] ? "-" : ""}${m[2]}` : `-${m[4]!}`).replace(",", ".");
+    const recu = /(?<= |^)(?:livr\w*|recue?s?|arrivee?s?|reception)(?= |$)/.test(avant!) ? " livre" : "";
+    if (degres && toDecimal(degres).lt(20)) return verdict(`${autre}${recu}`, degres);
+  }
+  return undefined;
+}
+
+/** « Arrivé à 7 » : des degrés, ou l'heure. */
+function arriveA(texte: string): Definition | null {
+  // « Le poisson est arrivé à 7 » : 7 degrés ou 7 heures, la réponse le dit.
+  const arrive = ARRIVE_A.exec(texte);
+  const recu = arrive && !NOMME.test(texte) && verdict(texte, `${arrive[1] ? "-" : ""}${arrive[2]!.replace(",", ".")}`);
+  if (recu) {
+    const degre = formatTemperature(`${arrive[1] ? "-" : ""}${arrive[2]!.replace(",", ".")}`);
+    // Un signe moins ne peut pas être une heure.
+    if (arrive[1]) return recu;
+    return { ...recu, texte: `Si vous parlez de ${degre} : ${recu.texte}`, certitude: "partielle" };
+  }
+  return null;
+}
+
+/** Un nombre écrit près de l'appareil. */
+function nombreSeul(texte: string): Definition | null {
+  // « Frigo : 9 » : un nombre seul près de l'appareil. Sans certitude, mais jamais le dernier relevé à la place.
+  const seul = NOMBRE_SEUL.exec(texte);
+  if (!seul) return null;
+  const lu = `${seul[1] ? "-" : ""}${seul[2]!.replace(",", ".")}`;
+  const suite = verdict(texte, lu);
+  return (
+    suite && {
+      ...suite,
+      texte: `Si vous parlez de ${formatTemperature(lu)} : ${suite.texte}${seul[1] ? "" : ` Pour le relevé d'un appareil qui porte ce numéro, demandez « température du ${NOMME.exec(texte)![0]} ${seul[2]} ».`}`,
+      certitude: "partielle",
+    }
+  );
+}
+
 /**
  * « Le frigo était à 9 hier soir », « la chambre froide est montée à 12 » : un degré annoncé pour un appareil froid. Se lit sur les mots
  * de la personne, avant toute récriture : une fois le degré perdu, le dernier relevé noté rassurait à tort (C15-468).
@@ -305,30 +369,10 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
     const recu = verdict(`${livre[1]} livre`, `${livre[2] ? "-" : ""}${livre[3]!.replace(",", ".")}`);
     if (recu) return recu;
   }
-  // « Surgelés à 4 degrés », « glace à 2 », « poisson décongelé à 5 » : l'aliment et son degré, sans verbe.
-  const nu = ALIMENT_A.exec(dit);
-  if (nu && !BUFFET_FROID.test(dit) && PRODUITS.some(([mots]) => mots.exec(nu[1]!)?.index === 0)) {
-    const degres = `${nu[2] ? "-" : ""}${nu[3]!.replace(",", ".")}`;
-    const lu = toDecimal(degres).lt(nu[4] ? 20 : 11) ? verdict(nu[1]!, degres) : null;
-    if (lu && (nu[4] || nu[2])) return lu;
-    // Sans « degrés », le nombre peut être un prix ou une quantité.
-    if (lu)
-      return { ...lu, texte: `Si vous parlez de ${formatTemperature(degres)} : ${lu.texte}`, certitude: "partielle" };
-  }
-  // « Le poisson livré est à 6 degrés », puis « et la viande ? » : le même degré, avec la limite de cet aliment.
-  const autre =
-    /^(?:(?:et|ok|oui) )*(?:pour |si c est )?(?:le |la |les |l |du |de la |des )?([a-z]+(?: [a-z]+)?)$/.exec(dit)?.[1];
-  const avantCela = autre && avant ? PRODUITS.find(([mots]) => mots.test(avant)) : null;
-  if (
-    avantCela &&
-    /(?<= |^)(?:degres?|°c?|\d+ ?c)(?= |$)/.test(avant!) &&
-    PRODUITS.some(([mots]) => mots.test(autre!))
-  ) {
-    const m = new RegExp(DEGRES.source).exec(avant!);
-    const degres = m && (m[2] ? `${m[1] ? "-" : ""}${m[2]}` : `-${m[4]!}`).replace(",", ".");
-    const recu = /(?<= |^)(?:livr\w*|recue?s?|arrivee?s?|reception)(?= |$)/.test(avant!) ? " livre" : "";
-    if (degres && toDecimal(degres).lt(20)) return verdict(`${autre}${recu}`, degres);
-  }
+  const aliment = alimentSeul(dit);
+  if (aliment) return aliment;
+  const suivi = memeDegre(dit, avant);
+  if (suivi !== undefined) return suivi;
   // « Il était à 9 hier soir », « 9 degrés » : l'appareil de la question d'avant.
   const deja = NOMME.test(dit)
     ? null
@@ -343,15 +387,8 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
       return `${moins ? "-" : ""}${valeur.replace(",", ".")}`;
     }),
   );
-  // « Le poisson est arrivé à 7 » : 7 degrés ou 7 heures, la réponse le dit.
-  const arrive = ARRIVE_A.exec(texte);
-  const recu = arrive && !NOMME.test(texte) && verdict(texte, `${arrive[1] ? "-" : ""}${arrive[2]!.replace(",", ".")}`);
-  if (recu) {
-    const degre = formatTemperature(`${arrive[1] ? "-" : ""}${arrive[2]!.replace(",", ".")}`);
-    // Un signe moins ne peut pas être une heure.
-    if (arrive[1]) return recu;
-    return { ...recu, texte: `Si vous parlez de ${degre} : ${recu.texte}`, certitude: "partielle" };
-  }
+  const recu = arriveA(texte);
+  if (recu) return recu;
   const appareil = EQUIPEMENTS.find(([mots]) => mots.test(texte));
   const e = appareil && typeNomme(texte, appareil[1]);
   if (!e || !NOMME.test(texte)) {
@@ -367,18 +404,7 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
     };
   // « Monté à 9 puis redescendu à 3 » : un seul degré hors limite suffit à le dire.
   if (dits.length) return verdict(texte, dits.find((d) => !isConform(d, e.min, e.max)) ?? dits[0]!);
-  // « Frigo : 9 » : un nombre seul près de l'appareil. Sans certitude, mais jamais le dernier relevé à la place.
-  const seul = NOMBRE_SEUL.exec(texte);
-  if (!seul) return null;
-  const lu = `${seul[1] ? "-" : ""}${seul[2]!.replace(",", ".")}`;
-  const suite = verdict(texte, lu);
-  return (
-    suite && {
-      ...suite,
-      texte: `Si vous parlez de ${formatTemperature(lu)} : ${suite.texte}${seul[1] ? "" : ` Pour le relevé d'un appareil qui porte ce numéro, demandez « température du ${NOMME.exec(texte)![0]} ${seul[2]} ».`}`,
-      certitude: "partielle",
-    }
-  );
+  return nombreSeul(texte);
 }
 
 /** Ce qui demande vraiment un relevé, une page ou un autre renseignement. */
@@ -621,6 +647,62 @@ function cuissonDemandee(texte: string, viande: boolean): Definition | null {
   };
 }
 
+/** Un degré mesuré dans un plat chaud ou une cuisson ; `undefined` : c'est un plat froid. */
+function jugerLeChaud(
+  texte: string,
+  lu: string,
+  t: D,
+  { cuire, tenu }: { cuire: boolean; tenu: boolean },
+): Definition | undefined {
+  // À moins de 20 °C, on parle d'un plat froid : les autres règles répondent.
+  if (t.lt(20)) return undefined;
+  const vu = formatTemperature(lu.replace(",", "."));
+  const hache = !tenu && HACHE.test(texte) && !BLANCHE.test(texte);
+  // Volaille et porc : 70 °C à cœur, la même valeur que dans les autres réponses (CA15-171).
+  if (cuire && VOLAILLE_OU_PORC.test(texte) && !PLAT_CHAUD.test(texte))
+    return {
+      titre: "Température de cuisson",
+      texte: `${vu} : ${
+        t.lt(70)
+          ? "ce n'est pas assez pour cuire une volaille ou du porc, il faut 70 °C à cœur. Continuez la cuisson, puis mesurez de nouveau au milieu du morceau."
+          : `c'est ${t.eq(70) ? "juste les" : "au-dessus des"} 70 °C à cœur conseillés pour une volaille ou du porc, si vous avez mesuré au milieu du morceau.`
+      }${t.lt(70) && t.gte(HAUT) ? ` Si le produit est déjà cuit et gardé au chaud, ${HAUT} °C suffisent.` : ""} Votre plan de maîtrise sanitaire passe avant. Source : Anses.`,
+      page: PAGE_PRODUIT,
+      source: SOURCE_70,
+      certitude: "partielle",
+    };
+  // Une viande entière se sert bleue ou saignante sur demande : 63 °C n'y est pas un minimum de cuisson.
+  if (cuire && !hache && t.lt(HAUT) && ENTIERE.test(texte))
+    return {
+      titre: "Température de cuisson",
+      texte: `${vu} : je ne peux pas dire si c'est assez. Une pièce entière se sert parfois rosée ou saignante, à la demande du client : votre plan de maîtrise sanitaire dit laquelle et comment. Pour la tenir au chaud, il faut ${HAUT} °C au moins.`,
+      page: PAGE_PRODUIT,
+      certitude: "partielle",
+    };
+  // Les 63 °C valent pour servir chaud un plat déjà cuit : ils ne disent jamais qu'une viande est assez cuite (CA15-63).
+  if (cuire && !hache && t.gte(HAUT))
+    return {
+      titre: "Température de cuisson",
+      texte: `${vu} : je ne peux pas dire si c'est assez cuit. ${HAUT} °C est le minimum pour servir chaud un plat déjà cuit, pas une température de cuisson. Pour la cuisson, suivez votre plan de maîtrise sanitaire ; en cas de doute, continuez à cuire, puis mesurez de nouveau au milieu du produit.`,
+      page: PAGE_PRODUIT,
+      certitude: "partielle",
+    };
+  const mini = hache ? 70 : HAUT;
+  const suite = hache
+    ? "Ce repère vaut surtout pour les enfants, les femmes enceintes et les personnes fragiles. Pour les autres clients, suivez votre plan de maîtrise sanitaire. Source : Santé.fr."
+    : cuire
+      ? "Ce minimum vaut pour servir chaud : pour cuire une volaille ou une viande, votre plan de maîtrise sanitaire peut demander plus."
+      : "Votre plan de maîtrise sanitaire passe avant.";
+  return {
+    titre: "Température d'un plat chaud",
+    texte: t.gte(mini)
+      ? `${vu} : c'est ${t.eq(mini) ? "juste" : "au-dessus"} ${hache ? `${t.eq(mini) ? "les" : "des"} 70 °C conseillés` : `${t.eq(mini) ? "le" : "du"} minimum de ${mini} °C`}. ${suite}`
+      : `${vu} : ce n'est pas assez, ${hache ? "il est conseillé d'atteindre 70 °C à cœur" : `il faut ${mini} °C au moins`}. ${cuire || hache ? "Continuez la cuisson, puis mesurez de nouveau au milieu du produit." : "Remontez-le vite en température, et jetez-le si vous ne savez pas depuis combien de temps il a refroidi."} ${suite}`,
+    page: PAGE_PRODUIT,
+    ...(hache ? { source: SOURCE_HACHE } : {}),
+  };
+}
+
 /** Cuisson, réchauffage et service : une température haute. `undefined` : la question parle d'autre chose. */
 function plutotChaud(ecrit: string): Definition | null | undefined {
   // « Magret mesuré à 54 » : la mesure est donnée, et non demandée. « Sort du four » dit où était le plat, pas l'appareil.
@@ -643,55 +725,8 @@ function plutotChaud(ecrit: string): Definition | null | undefined {
   // « Mon poulet rôti est à 68 degrés, je sers ? » : à plus de 40 °C, ce n'est plus un produit gardé au froid.
   const tenu = !!t?.gte(40) && TENU_AU_CHAUD.test(texte) && !/(?<= |^)(?:cru\w*|cuire|cuisson)(?= |$)/.test(texte);
   const cuire = !rechauffer && !tenu && (cuisson || (viande && !!t?.gte(40) && !AU_FROID.test(texte)));
-  if (lu && t && (cuire || rechauffer || tenu || PLAT_CHAUD.test(texte)) && !MESURE.test(texte)) {
-    // À moins de 20 °C, on parle d'un plat froid : les autres règles répondent.
-    if (t.lt(20)) return undefined;
-    const vu = formatTemperature(lu.replace(",", "."));
-    const hache = !tenu && HACHE.test(texte) && !BLANCHE.test(texte);
-    // Volaille et porc : 70 °C à cœur, la même valeur que dans les autres réponses (CA15-171).
-    if (cuire && VOLAILLE_OU_PORC.test(texte) && !PLAT_CHAUD.test(texte))
-      return {
-        titre: "Température de cuisson",
-        texte: `${vu} : ${
-          t.lt(70)
-            ? "ce n'est pas assez pour cuire une volaille ou du porc, il faut 70 °C à cœur. Continuez la cuisson, puis mesurez de nouveau au milieu du morceau."
-            : `c'est ${t.eq(70) ? "juste les" : "au-dessus des"} 70 °C à cœur conseillés pour une volaille ou du porc, si vous avez mesuré au milieu du morceau.`
-        }${t.lt(70) && t.gte(HAUT) ? ` Si le produit est déjà cuit et gardé au chaud, ${HAUT} °C suffisent.` : ""} Votre plan de maîtrise sanitaire passe avant. Source : Anses.`,
-        page: PAGE_PRODUIT,
-        source: SOURCE_70,
-        certitude: "partielle",
-      };
-    // Une viande entière se sert bleue ou saignante sur demande : 63 °C n'y est pas un minimum de cuisson.
-    if (cuire && !hache && t.lt(HAUT) && ENTIERE.test(texte))
-      return {
-        titre: "Température de cuisson",
-        texte: `${vu} : je ne peux pas dire si c'est assez. Une pièce entière se sert parfois rosée ou saignante, à la demande du client : votre plan de maîtrise sanitaire dit laquelle et comment. Pour la tenir au chaud, il faut ${HAUT} °C au moins.`,
-        page: PAGE_PRODUIT,
-        certitude: "partielle",
-      };
-    // Les 63 °C valent pour servir chaud un plat déjà cuit : ils ne disent jamais qu'une viande est assez cuite (CA15-63).
-    if (cuire && !hache && t.gte(HAUT))
-      return {
-        titre: "Température de cuisson",
-        texte: `${vu} : je ne peux pas dire si c'est assez cuit. ${HAUT} °C est le minimum pour servir chaud un plat déjà cuit, pas une température de cuisson. Pour la cuisson, suivez votre plan de maîtrise sanitaire ; en cas de doute, continuez à cuire, puis mesurez de nouveau au milieu du produit.`,
-        page: PAGE_PRODUIT,
-        certitude: "partielle",
-      };
-    const mini = hache ? 70 : HAUT;
-    const suite = hache
-      ? "Ce repère vaut surtout pour les enfants, les femmes enceintes et les personnes fragiles. Pour les autres clients, suivez votre plan de maîtrise sanitaire. Source : Santé.fr."
-      : cuire
-        ? "Ce minimum vaut pour servir chaud : pour cuire une volaille ou une viande, votre plan de maîtrise sanitaire peut demander plus."
-        : "Votre plan de maîtrise sanitaire passe avant.";
-    return {
-      titre: "Température d'un plat chaud",
-      texte: t.gte(mini)
-        ? `${vu} : c'est ${t.eq(mini) ? "juste" : "au-dessus"} ${hache ? `${t.eq(mini) ? "les" : "des"} 70 °C conseillés` : `${t.eq(mini) ? "le" : "du"} minimum de ${mini} °C`}. ${suite}`
-        : `${vu} : ce n'est pas assez, ${hache ? "il est conseillé d'atteindre 70 °C à cœur" : `il faut ${mini} °C au moins`}. ${cuire || hache ? "Continuez la cuisson, puis mesurez de nouveau au milieu du produit." : "Remontez-le vite en température, et jetez-le si vous ne savez pas depuis combien de temps il a refroidi."} ${suite}`,
-      page: PAGE_PRODUIT,
-      ...(hache ? { source: SOURCE_HACHE } : {}),
-    };
-  }
+  if (lu && t && (cuire || rechauffer || tenu || PLAT_CHAUD.test(texte)) && !MESURE.test(texte))
+    return jugerLeChaud(texte, lu, t, { cuire, tenu });
   if (rechauffer && !MESURE.test(texte))
     return {
       titre: "Réchauffer un plat",

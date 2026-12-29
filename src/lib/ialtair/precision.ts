@@ -826,7 +826,8 @@ const SI_TICKET = ici(
 const POUR_FAIRE = ici(
   "combien (?:de |d )(?:couverts?|clients?|personnes?) (?:\\w+ ){0,3}pour (?:faire|atteindre|realiser|arriver a|avoir) (\\d{1,8}(?:,\\d{1,2})?)(?! (?:couverts?|clients?|personnes?|%))",
 );
-export function simulationDemandee(texte: string): Simulation | null {
+/** « Si j'augmente le burger de 1 € » : le prix d'un seul plat. */
+function prixDUnPlat(texte: string): Simulation | null {
   const un = SI_UN_PRIX.exec(texte);
   const mode = !un ? null : un[3] === "a " ? "prix" : /^(?:%|pour)/.test(un[5]!) ? "taux" : "ecart";
   // « Si je vends 10 % de plus », « si je passe à 25 euros » : pas un prix de la carte ; « à 10 % » n'en est pas un non plus.
@@ -844,6 +845,12 @@ export function simulationDemandee(texte: string): Simulation | null {
     const n = centimes ? un[4]!.padStart(3, "0").replace(/(\d\d)$/, ".$1") : un[4]!.replace(",", ".");
     return { genre: "prix_plat", mode, nombre: n, sens: /baisse|diminue/.test(un[1]!) ? -1 : 1, plat: un[2]! };
   }
+  return null;
+}
+
+export function simulationDemandee(texte: string): Simulation | null {
+  const plat = prixDUnPlat(texte);
+  if (plat) return plat;
   const prix = SI_PRIX.exec(texte);
   if (prix && Number.parseInt(prix[2]!, 10) + (prix[2]!.includes(",") ? 1 : 0) > 0)
     return { genre: "prix", nombre: prix[2]!.replace(",", "."), sens: /augmente|monte/.test(prix[1]!) ? 1 : -1 };

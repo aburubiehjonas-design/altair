@@ -141,6 +141,137 @@ function LinkRow({
   );
 }
 
+/** Google, réseaux, caisse et comptabilité. */
+function ComptesARelier({
+  google,
+  googleState,
+  flash,
+  s,
+  meta,
+  metaState,
+  metaFlash,
+  sp,
+  xhsAll,
+  club,
+  clubs,
+  clubState,
+  gmail,
+  view,
+  mailState,
+  cashpad,
+  cashpadState,
+  pennylane,
+  pennylaneState,
+}: {
+  google: boolean;
+  googleState: LineState | null;
+  flash: (k: string) => string | null;
+  s: Awaited<ReturnType<typeof requirePage>>;
+  meta: boolean;
+  metaState: Awaited<ReturnType<typeof lineState>> | null;
+  metaFlash: boolean;
+  sp: Record<string, string | string[] | undefined>;
+  xhsAll: Awaited<ReturnType<typeof xhsStates>> | null;
+  club: boolean;
+  clubs: Awaited<ReturnType<typeof clubStates>> | null;
+  clubState: Awaited<ReturnType<typeof lineState>> | null;
+  gmail: boolean;
+  view: Awaited<ReturnType<typeof viewOf>>;
+  mailState: LineState | null;
+  cashpad: boolean;
+  cashpadState: Awaited<ReturnType<typeof lineState>> | null;
+  pennylane: boolean;
+  pennylaneState: Awaited<ReturnType<typeof lineState>> | null;
+}) {
+  return (
+    <div className="max-w-2xl divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-xs">
+      {google && (
+        <Row
+          id="google"
+          icon={MapPin}
+          tone="marketing"
+          title="Google"
+          hint="Fiche, avis, réponses et actualités"
+          state={googleState}
+          open={!!(flash("relie") || flash("erreur"))}
+        >
+          <GoogleConnectionView s={s} back={CONNECTIONS_PATH} />
+        </Row>
+      )}
+      {meta && (
+        <Row
+          id="meta"
+          icon={Share2}
+          tone="marketing"
+          title="Facebook et Instagram"
+          hint="Publications et statistiques, une connexion pour les deux"
+          state={metaState}
+          open={metaFlash}
+        >
+          <NetworkConnection s={s} network="instagram" sp={sp} path={CONNECTIONS_PATH} embedded />
+        </Row>
+      )}
+      {xhsAll && (
+        <Row
+          id="xiaohongshu"
+          icon={BookHeart}
+          tone="marketing"
+          title="Xiaohongshu"
+          hint="Le réseau des voyageurs chinois, un compte par établissement"
+          state={countState(xhsAll.filter((x) => x.profile.linked).length, xhsAll.length)}
+        >
+          <XhsConnectionView s={s} states={xhsAll} />
+        </Row>
+      )}
+      {club && clubs && (
+        <Row
+          id="club"
+          icon={Users}
+          tone="clients"
+          title="Club des groupes"
+          hint="Les groupes arrivent tout seuls, un compte par établissement"
+          state={clubState}
+        >
+          <ClubConnectionView s={s} states={clubs} />
+        </Row>
+      )}
+      {gmail && (
+        <LinkRow
+          id="gmail"
+          icon={Mail}
+          tone="reglages"
+          title="Boîte Gmail d'envoi"
+          hint={gmailHint(view)}
+          state={mailState}
+          href="/equipe/emails"
+        />
+      )}
+      {cashpad && (
+        <LinkRow
+          id="cashpad"
+          icon={Receipt}
+          tone="finance"
+          title="Caisse Cashpad"
+          hint="Ventes de chaque service, un accès par établissement"
+          state={cashpadState}
+          href="/ventes/caisse"
+        />
+      )}
+      {pennylane && (
+        <LinkRow
+          id="pennylane"
+          icon={Landmark}
+          tone="finance"
+          title="Pennylane"
+          hint="Comptabilité et banque"
+          state={pennylaneState}
+          href="/banque/pennylane"
+        />
+      )}
+    </div>
+  );
+}
+
 /**
  * Réglages › Connexions : le seul endroit où l'on relie les comptes et les fiches (v0.569, puis v0.634.2 à la demande
  * du porteur du 19/12/2026 : « c'est vraiment sur cette page qu'on lie tout », au plus simple). Une ligne par compte avec
@@ -245,91 +376,27 @@ export default async function ConnectionsPage({
           Demandez à la direction de relier les comptes du restaurant.
         </EmptyState>
       ) : (
-        <div className="max-w-2xl divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-xs">
-          {google && (
-            <Row
-              id="google"
-              icon={MapPin}
-              tone="marketing"
-              title="Google"
-              hint="Fiche, avis, réponses et actualités"
-              state={googleState}
-              open={!!(flash("relie") || flash("erreur"))}
-            >
-              <GoogleConnectionView s={s} back={CONNECTIONS_PATH} />
-            </Row>
-          )}
-          {meta && (
-            <Row
-              id="meta"
-              icon={Share2}
-              tone="marketing"
-              title="Facebook et Instagram"
-              hint="Publications et statistiques, une connexion pour les deux"
-              state={metaState}
-              open={metaFlash}
-            >
-              <NetworkConnection s={s} network="instagram" sp={sp} path={CONNECTIONS_PATH} embedded />
-            </Row>
-          )}
-          {xhsAll && (
-            <Row
-              id="xiaohongshu"
-              icon={BookHeart}
-              tone="marketing"
-              title="Xiaohongshu"
-              hint="Le réseau des voyageurs chinois, un compte par établissement"
-              state={countState(xhsAll.filter((x) => x.profile.linked).length, xhsAll.length)}
-            >
-              <XhsConnectionView s={s} states={xhsAll} />
-            </Row>
-          )}
-          {club && clubs && (
-            <Row
-              id="club"
-              icon={Users}
-              tone="clients"
-              title="Club des groupes"
-              hint="Les groupes arrivent tout seuls, un compte par établissement"
-              state={clubState}
-            >
-              <ClubConnectionView s={s} states={clubs} />
-            </Row>
-          )}
-          {gmail && (
-            <LinkRow
-              id="gmail"
-              icon={Mail}
-              tone="reglages"
-              title="Boîte Gmail d'envoi"
-              hint={gmailHint(view)}
-              state={mailState}
-              href="/equipe/emails"
-            />
-          )}
-          {cashpad && (
-            <LinkRow
-              id="cashpad"
-              icon={Receipt}
-              tone="finance"
-              title="Caisse Cashpad"
-              hint="Ventes de chaque service, un accès par établissement"
-              state={cashpadState}
-              href="/ventes/caisse"
-            />
-          )}
-          {pennylane && (
-            <LinkRow
-              id="pennylane"
-              icon={Landmark}
-              tone="finance"
-              title="Pennylane"
-              hint="Comptabilité et banque"
-              state={pennylaneState}
-              href="/banque/pennylane"
-            />
-          )}
-        </div>
+        <ComptesARelier
+          google={google}
+          googleState={googleState}
+          flash={flash}
+          s={s}
+          meta={meta}
+          metaState={metaState}
+          metaFlash={metaFlash}
+          sp={sp}
+          xhsAll={xhsAll}
+          club={club}
+          clubs={clubs}
+          clubState={clubState}
+          gmail={gmail}
+          view={view}
+          mailState={mailState}
+          cashpad={cashpad}
+          cashpadState={cashpadState}
+          pennylane={pennylane}
+          pennylaneState={pennylaneState}
+        />
       )}
     </>
   );

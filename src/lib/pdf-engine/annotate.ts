@@ -44,6 +44,99 @@ const color = (v: unknown): v is EditColor => typeof v === "string" && Object.ha
 const num = (v: unknown, min: number, max: number) =>
   typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 
+type Raw = Record<string, unknown>;
+/** Texte écrit par la personne, borné. */
+const written = (v: unknown) => (typeof v === "string" ? v.replace(/\r\n?/g, "\n").slice(0, EDIT_LIMITS.text) : "");
+const boxOf = (o: Raw) => ({ x: o.x as number, y: o.y as number, w: o.w as number, h: o.h as number });
+
+function readText(o: Raw, p: number): Edit | null {
+  const v = written(o.v);
+  if (!v.trim() || !frac(o.x) || !frac(o.y) || !num(o.s, 4, 96) || !color(o.c)) return null;
+  return { t: "texte", p, x: o.x as number, y: o.y as number, s: o.s as number, c: o.c, v };
+}
+
+function readShape(o: Raw, p: number): Edit | null {
+  if (!fracBox(o)) return null;
+  const box = boxOf(o);
+  if (o.t === "masquer") return { t: "masquer", p, ...box };
+  if (!color(o.c)) return null;
+  if (o.t === "surligner") return { t: "surligner", p, c: o.c, ...box };
+  if (!num(o.e, 0.5, 12)) return null;
+  return { t: "forme", p, c: o.c, e: o.e as number, ...box };
+}
+
+function readDrawing(o: Raw, p: number): Edit | null {
+  if (!color(o.c) || !num(o.e, 0.5, 12) || !Array.isArray(o.pts) || !o.pts.length) return null;
+  const strokes: [number, number][][] = [];
+  for (const s of o.pts as unknown[]) {
+    if (!Array.isArray(s) || !s.length) return null;
+    const stroke: [number, number][] = [];
+    for (const pt of s as unknown[]) {
+      if (!Array.isArray(pt) || pt.length !== 2 || !frac(pt[0]) || !frac(pt[1])) return null;
+      stroke.push([pt[0] as number, pt[1] as number]);
+    }
+    strokes.push(stroke);
+  }
+  return { t: "dessin", p, c: o.c, e: o.e as number, pts: strokes };
+}
+
+function readNote(o: Raw, p: number): Edit | null {
+  const v = written(o.v);
+  if (!v.trim() || !frac(o.x) || !frac(o.y) || !color(o.c)) return null;
+  return { t: "note", p, x: o.x as number, y: o.y as number, c: o.c, v };
+}
+
+function readImage(o: Raw, p: number): Edit | null {
+  const box = boxOf(o);
+  const rank = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 10_000;
+  if (o.t === "image") {
+    if (!fracBox(o) || !rank(o.i)) return null;
+    return { t: "image", p, i: o.i, ...box };
+  }
+  // Une image du document peut dépasser de la page (fond à bords perdus) : son cadre n'est pas borné à 0-1.
+  const near = (v: unknown) => num(v, -20, 20);
+  if (!rank(o.k) || !near(o.x) || !near(o.y) || !num(o.w, 0.001, 40) || !num(o.h, 0.001, 40)) return null;
+  if (o.i !== undefined && !rank(o.i)) return null;
+  return {
+    t: "image-doc",
+    p,
+    k: o.k,
+    ...(o.i !== undefined ? { i: o.i as number } : {}),
+    ...(o.d === true ? { d: true } : {}),
+    ...box,
+  };
+}
+
+function readField(o: Raw, p: number): Edit | null {
+  if (typeof o.n !== "string" || !o.n || o.n.length > 1000 || typeof o.v !== "string") return null;
+  return { t: "champ", p, n: o.n, v: o.v.replace(/\r\n?/g, "\n").slice(0, 2000) };
+}
+
+function readReplacement(o: Raw, p: number): Edit | null {
+  const v = typeof o.v === "string" ? o.v.replace(/\s+/g, " ").trim().slice(0, EDIT_LIMITS.text) : null;
+  const orig = typeof o.o === "string" ? o.o.slice(0, 2000) : "";
+  const font = typeof o.f === "string" ? o.f.slice(0, 200) : "";
+  if (v === null || !orig || !font || !fracBox(o) || !num(o.s, 2, 300)) return null;
+  if (typeof o.k !== "string" || !/^#[0-9a-f]{6}$/i.test(o.k)) return null;
+  const box = boxOf(o);
+  const a = o.a === "c" || o.a === "d" ? o.a : "g";
+  return { t: "remplacer", p, v, o: orig, f: font, s: o.s as number, k: o.k.toLowerCase(), a, ...box };
+}
+
+/** Un lecteur par sorte d'ajout ; `null` : l'ajout est incomplet ou sort des règles. */
+const READERS: Record<Edit["t"], (o: Raw, p: number) => Edit | null> = {
+  texte: readText,
+  surligner: readShape,
+  masquer: readShape,
+  forme: readShape,
+  dessin: readDrawing,
+  note: readNote,
+  image: readImage,
+  "image-doc": readImage,
+  champ: readField,
+  remplacer: readReplacement,
+};
+
 /** Lit et vérifie les ajouts envoyés par le navigateur ; tout ce qui sort des règles est refusé. Règle pure. */
 export function parseEdits(json: string, pages: number): Edit[] {
   if (!json || json.length > EDIT_LIMITS.json) throw new PdfEngineError("Ajouts illisibles ou trop nombreux.");
@@ -62,90 +155,11 @@ export function parseEdits(json: string, pages: number): Edit[] {
     const bad = () => new PdfEngineError("Un ajout est incomplet : recommencez-le.");
     if (!Number.isInteger(o.p) || (o.p as number) < 1 || (o.p as number) > pages) throw bad();
     const p = o.p as number;
-    switch (o.t) {
-      case "texte": {
-        const v = typeof o.v === "string" ? o.v.replace(/\r\n?/g, "\n").slice(0, EDIT_LIMITS.text) : "";
-        if (!v.trim() || !frac(o.x) || !frac(o.y) || !num(o.s, 4, 96) || !color(o.c)) throw bad();
-        out.push({ t: "texte", p, x: o.x as number, y: o.y as number, s: o.s as number, c: o.c, v });
-        break;
-      }
-      case "surligner":
-      case "masquer":
-      case "forme": {
-        if (!fracBox(o)) throw bad();
-        const box = { x: o.x as number, y: o.y as number, w: o.w as number, h: o.h as number };
-        if (o.t === "masquer") out.push({ t: "masquer", p, ...box });
-        else if (!color(o.c)) throw bad();
-        else if (o.t === "surligner") out.push({ t: "surligner", p, c: o.c, ...box });
-        else if (!num(o.e, 0.5, 12)) throw bad();
-        else out.push({ t: "forme", p, c: o.c, e: o.e as number, ...box });
-        break;
-      }
-      case "dessin": {
-        if (!color(o.c) || !num(o.e, 0.5, 12) || !Array.isArray(o.pts) || !o.pts.length) throw bad();
-        const strokes: [number, number][][] = [];
-        for (const s of o.pts as unknown[]) {
-          if (!Array.isArray(s) || !s.length) throw bad();
-          const stroke: [number, number][] = [];
-          for (const pt of s as unknown[]) {
-            if (!Array.isArray(pt) || pt.length !== 2 || !frac(pt[0]) || !frac(pt[1])) throw bad();
-            stroke.push([pt[0] as number, pt[1] as number]);
-          }
-          points += stroke.length;
-          strokes.push(stroke);
-        }
-        if (points > EDIT_LIMITS.points) throw new PdfEngineError("Dessin trop détaillé : simplifiez-le.");
-        out.push({ t: "dessin", p, c: o.c, e: o.e as number, pts: strokes });
-        break;
-      }
-      case "note": {
-        const v = typeof o.v === "string" ? o.v.replace(/\r\n?/g, "\n").slice(0, EDIT_LIMITS.text) : "";
-        if (!v.trim() || !frac(o.x) || !frac(o.y) || !color(o.c)) throw bad();
-        out.push({ t: "note", p, x: o.x as number, y: o.y as number, c: o.c, v });
-        break;
-      }
-      case "image":
-      case "image-doc": {
-        const box = { x: o.x as number, y: o.y as number, w: o.w as number, h: o.h as number };
-        const rank = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 10_000;
-        if (o.t === "image") {
-          if (!fracBox(o) || !rank(o.i)) throw bad();
-          out.push({ t: "image", p, i: o.i, ...box });
-          break;
-        }
-        // Une image du document peut dépasser de la page (fond à bords perdus) : son cadre n'est pas borné à 0-1.
-        const near = (v: unknown) => num(v, -20, 20);
-        if (!rank(o.k) || !near(o.x) || !near(o.y) || !num(o.w, 0.001, 40) || !num(o.h, 0.001, 40)) throw bad();
-        if (o.i !== undefined && !rank(o.i)) throw bad();
-        out.push({
-          t: "image-doc",
-          p,
-          k: o.k,
-          ...(o.i !== undefined ? { i: o.i as number } : {}),
-          ...(o.d === true ? { d: true } : {}),
-          ...box,
-        });
-        break;
-      }
-      case "champ": {
-        if (typeof o.n !== "string" || !o.n || o.n.length > 1000 || typeof o.v !== "string") throw bad();
-        out.push({ t: "champ", p, n: o.n, v: o.v.replace(/\r\n?/g, "\n").slice(0, 2000) });
-        break;
-      }
-      case "remplacer": {
-        const v = typeof o.v === "string" ? o.v.replace(/\s+/g, " ").trim().slice(0, EDIT_LIMITS.text) : null;
-        const orig = typeof o.o === "string" ? o.o.slice(0, 2000) : "";
-        const font = typeof o.f === "string" ? o.f.slice(0, 200) : "";
-        if (v === null || !orig || !font || !fracBox(o) || !num(o.s, 2, 300)) throw bad();
-        if (typeof o.k !== "string" || !/^#[0-9a-f]{6}$/i.test(o.k)) throw bad();
-        const box = { x: o.x as number, y: o.y as number, w: o.w as number, h: o.h as number };
-        const a = o.a === "c" || o.a === "d" ? o.a : "g";
-        out.push({ t: "remplacer", p, v, o: orig, f: font, s: o.s as number, k: o.k.toLowerCase(), a, ...box });
-        break;
-      }
-      default:
-        throw bad();
-    }
+    const edit = typeof o.t === "string" && Object.hasOwn(READERS, o.t) ? READERS[o.t as Edit["t"]](o, p) : null;
+    if (!edit) throw bad();
+    if (edit.t === "dessin") points += edit.pts.reduce((n, s) => n + s.length, 0);
+    if (points > EDIT_LIMITS.points) throw new PdfEngineError("Dessin trop détaillé : simplifiez-le.");
+    out.push(edit);
   }
   return out;
 }

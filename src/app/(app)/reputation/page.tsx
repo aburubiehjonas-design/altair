@@ -32,6 +32,149 @@ import { ThemesAvis } from "./avis-themes";
 
 export const metadata: Metadata = { title: "Avis" };
 
+/** Recherche, filtres et liste des avis. */
+function AvisColumn({
+  inApp,
+  bulkEst,
+  old,
+  filter,
+  manage,
+  link,
+  theme,
+  total,
+  q,
+  sp,
+  perPage,
+  rows,
+  sansRecherche,
+  gone,
+  pubs,
+  scope,
+  page,
+  showAll,
+  pages,
+}: {
+  inApp: boolean;
+  bulkEst:
+    { id: string; name: string; companyName: string; city: string | null; postalCode: string | null } | undefined;
+  old: Awaited<ReturnType<typeof oldReviewsState>> | null;
+  filter: "tous" | "a_repondre" | "a_relire" | "negatifs" | "transmis";
+  manage: boolean;
+  link: Lien;
+  theme: "cuisine" | "reservation" | "quantite" | "prix" | "service" | "attente" | "ambiance" | "proprete" | undefined;
+  total: number;
+  q: string;
+  sp: Record<string, string | string[] | undefined>;
+  perPage: 5 | 10 | 20 | 50 | 100;
+  rows: Awaited<ReturnType<typeof listReviews>>["rows"];
+  sansRecherche: string;
+  gone: Awaited<ReturnType<typeof assigneesGone>>;
+  pubs: Awaited<ReturnType<typeof publicationsFor>>;
+  scope: Awaited<ReturnType<typeof loadScope>>;
+  page: number;
+  showAll: boolean;
+  pages: number;
+}) {
+  return (
+    <div className="min-w-0">
+      {!inApp && bulkEst && old && old.ready && !old.demo && (old.unanswered > 0 || old.pending > 0) && (
+        <AnciensAvis old={old} estId={bulkEst.id} />
+      )}
+      <FilterChips
+        label="Filtrer les avis"
+        active={filter}
+        items={REVIEW_FILTERS.filter(
+          // « À relire » : ouvert depuis Aujourd'hui, pas un choix de plus dans la barre le reste du temps.
+          (f) => (f !== "transmis" || manage) && (f !== "a_relire" || filter === f),
+        ).map((f) => ({
+          key: f,
+          label: LABEL[f]!,
+          href: link(f, theme),
+        }))}
+      />
+      {(total > 0 || q) && (
+        <form
+          method="get"
+          action="/reputation"
+          role="search"
+          className="mb-4 flex items-center gap-2"
+          data-reviews-search
+        >
+          <input type="hidden" name="f" value={filter} />
+          {typeof sp.e === "string" && <input type="hidden" name="e" value={sp.e} />}
+          {theme && <input type="hidden" name="t" value={theme} />}
+          {perPage !== DEFAULT_PER_PAGE && <input type="hidden" name="n" value={perPage} />}
+          <label htmlFor="avis-q" className="sr-only">
+            Chercher un avis
+          </label>
+          <Input
+            // Recherche effacée par un lien : la case suit l'adresse.
+            key={q}
+            id="avis-q"
+            name="q"
+            type="search"
+            enterKeyHint="search"
+            maxLength={80}
+            defaultValue={q}
+            placeholder="Nom du client ou mot de l'avis"
+            className="w-full sm:max-w-sm"
+          />
+        </form>
+      )}
+      {theme && (
+        <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" id="theme-choisi" data-theme-filter={theme}>
+          Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge>
+          <span className="text-xs text-muted">12 derniers mois</span>
+          <Link href={link(filter)} className="text-accent underline">
+            Retirer ce thème
+          </Link>
+        </p>
+      )}
+      {rows.length === 0 && q ? (
+        <EmptyState title="Aucun avis ne correspond">
+          Rien pour « {q} »{filter !== "tous" || theme ? " parmi les avis affichés" : ""}.{" "}
+          <Link
+            href={filter !== "tous" || theme ? link("tous") : sansRecherche}
+            className="text-accent underline"
+            data-search-wider
+          >
+            {filter !== "tous" || theme ? "Chercher dans tous les avis" : "Revenir à tous les avis"}
+          </Link>
+        </EmptyState>
+      ) : rows.length === 0 ? (
+        <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>
+          Les avis Google arrivent ici automatiquement une fois votre fiche reliée (Réglages › Connexions), avec une
+          réponse écrite pour chacun.
+        </EmptyState>
+      ) : (
+        <ListeAvis rows={rows} gone={gone} pubs={pubs} tous={scope.selection === "all"} />
+      )}
+      {total > 0 && (
+        <PiedAvis
+          montres={rows.length}
+          total={total}
+          page={page}
+          perPage={perPage}
+          showAll={showAll}
+          filter={filter}
+          theme={theme}
+          link={link}
+        />
+      )}
+      <Pager
+        page={page}
+        pages={pages}
+        href={(n) => `${link(filter, theme, n)}#avis`}
+        label="Pages des avis"
+        className="mt-4"
+        all={
+          pages > 1 ? { href: link(filter, theme, "tout"), active: showAll, pagedHref: link(filter, theme) } : undefined
+        }
+      />
+    </div>
+  );
+}
+
 export default async function ReputationPage({
   searchParams,
 }: {
@@ -102,104 +245,27 @@ export default async function ReputationPage({
       {!inApp && <ChiffresAvis stats={stats} figs={figs} monthly={monthly} />}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-        <div className="min-w-0">
-          {!inApp && bulkEst && old && old.ready && !old.demo && (old.unanswered > 0 || old.pending > 0) && (
-            <AnciensAvis old={old} estId={bulkEst.id} />
-          )}
-          <FilterChips
-            label="Filtrer les avis"
-            active={filter}
-            items={REVIEW_FILTERS.filter(
-              // « À relire » : ouvert depuis Aujourd'hui, pas un choix de plus dans la barre le reste du temps.
-              (f) => (f !== "transmis" || manage) && (f !== "a_relire" || filter === f),
-            ).map((f) => ({
-              key: f,
-              label: LABEL[f]!,
-              href: link(f, theme),
-            }))}
-          />
-          {(total > 0 || q) && (
-            <form
-              method="get"
-              action="/reputation"
-              role="search"
-              className="mb-4 flex items-center gap-2"
-              data-reviews-search
-            >
-              <input type="hidden" name="f" value={filter} />
-              {typeof sp.e === "string" && <input type="hidden" name="e" value={sp.e} />}
-              {theme && <input type="hidden" name="t" value={theme} />}
-              {perPage !== DEFAULT_PER_PAGE && <input type="hidden" name="n" value={perPage} />}
-              <label htmlFor="avis-q" className="sr-only">
-                Chercher un avis
-              </label>
-              <Input
-                // Recherche effacée par un lien : la case suit l'adresse.
-                key={q}
-                id="avis-q"
-                name="q"
-                type="search"
-                enterKeyHint="search"
-                maxLength={80}
-                defaultValue={q}
-                placeholder="Nom du client ou mot de l'avis"
-                className="w-full sm:max-w-sm"
-              />
-            </form>
-          )}
-          {theme && (
-            <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" id="theme-choisi" data-theme-filter={theme}>
-              Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge>
-              <span className="text-xs text-muted">12 derniers mois</span>
-              <Link href={link(filter)} className="text-accent underline">
-                Retirer ce thème
-              </Link>
-            </p>
-          )}
-          {rows.length === 0 && q ? (
-            <EmptyState title="Aucun avis ne correspond">
-              Rien pour « {q} »{filter !== "tous" || theme ? " parmi les avis affichés" : ""}.{" "}
-              <Link
-                href={filter !== "tous" || theme ? link("tous") : sansRecherche}
-                className="text-accent underline"
-                data-search-wider
-              >
-                {filter !== "tous" || theme ? "Chercher dans tous les avis" : "Revenir à tous les avis"}
-              </Link>
-            </EmptyState>
-          ) : rows.length === 0 ? (
-            <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>
-              Les avis Google arrivent ici automatiquement une fois votre fiche reliée (Réglages › Connexions), avec une
-              réponse écrite pour chacun.
-            </EmptyState>
-          ) : (
-            <ListeAvis rows={rows} gone={gone} pubs={pubs} tous={scope.selection === "all"} />
-          )}
-          {total > 0 && (
-            <PiedAvis
-              montres={rows.length}
-              total={total}
-              page={page}
-              perPage={perPage}
-              showAll={showAll}
-              filter={filter}
-              theme={theme}
-              link={link}
-            />
-          )}
-          <Pager
-            page={page}
-            pages={pages}
-            href={(n) => `${link(filter, theme, n)}#avis`}
-            label="Pages des avis"
-            className="mt-4"
-            all={
-              pages > 1
-                ? { href: link(filter, theme, "tout"), active: showAll, pagedHref: link(filter, theme) }
-                : undefined
-            }
-          />
-        </div>
+        <AvisColumn
+          inApp={inApp}
+          bulkEst={bulkEst}
+          old={old}
+          filter={filter}
+          manage={manage}
+          link={link}
+          theme={theme}
+          total={total}
+          q={q}
+          sp={sp}
+          perPage={perPage}
+          rows={rows}
+          sansRecherche={sansRecherche}
+          gone={gone}
+          pubs={pubs}
+          scope={scope}
+          page={page}
+          showAll={showAll}
+          pages={pages}
+        />
         {!inApp && <ThemesAvis themes={themes} themeTrend={themeTrend} theme={theme} link={link} />}
       </div>
       {!inApp && cmp && <ComparisonCard cmp={cmp} />}

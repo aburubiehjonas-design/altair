@@ -224,19 +224,18 @@ export interface PackEmployeeInput {
 /** Contrats sans salarié au sens de la DPAE et du contrat (choix ALTAIR, à valider). */
 const NOT_EMPLOYEE = new Set(["dirigeant", "stage"]);
 
-export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
-  const out: PieceCheck[] = [];
-  const until = i.leftOn && i.leftOn < i.today ? i.leftOn : i.today;
-  const noEmp = NOT_EMPLOYEE.has(i.contractKind);
-  const manager = i.contractKind === "dirigeant";
-  out.push(
-    manager
-      ? { code: "registre", status: "na", detail: "Dirigeant : pas au registre du personnel" }
-      : i.registerGaps.length
-        ? { code: "registre", status: "alerte", detail: `Fiche à compléter : ${i.registerGaps.join(", ")}` }
-        : { code: "registre", status: "ok", detail: "Toutes les mentions sont sur la fiche" },
-  );
+interface Embauche {
+  i: PackEmployeeInput;
+  /** Dernier jour regardé : aujourd'hui, ou le départ. */
+  until: string;
+  /** Sans contrat de travail (dirigeant, stage). */
+  noEmp: boolean;
+  manager: boolean;
+}
 
+/** DPAE de l'embauche. */
+function pieceDpae({ i, noEmp }: Embauche): PieceCheck[] {
+  const out: PieceCheck[] = [];
   if (noEmp)
     out.push({
       code: "dpae",
@@ -259,7 +258,12 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
       detail: `${rangedFor(i.shared.dpae, i.shared.hires)} : vérifiez celle du ${fr(i.hiredOn)}`,
     });
   else out.push({ code: "dpae", status: "manquant", detail: `Aucune DPAE pour l'embauche du ${fr(i.hiredOn)}` });
+  return out;
+}
 
+/** Contrat signé. */
+function pieceContrat({ i, noEmp }: Embauche): PieceCheck[] {
+  const out: PieceCheck[] = [];
   if (noEmp) out.push({ code: "contrat", status: "na", detail: "Pas de contrat de travail" });
   else if (i.contract.signed || i.contract.file)
     out.push({
@@ -283,7 +287,12 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
         ? "Cerfa signé à déposer (« Contrat et avenant signés »)"
         : "Aucun contrat signé dans ALTAIR",
     });
+  return out;
+}
 
+/** Planning signé et jours pointés. */
+function planningEtPresence({ i, manager }: Embauche): PieceCheck[] {
+  const out: PieceCheck[] = [];
   const worked = i.months.filter((m) => m.planned);
   if (manager) {
     // Sans contrat de travail, ni horaire à signer ni heures à relever (C02-260).
@@ -315,7 +324,12 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
         : { code: "presence", status: "ok", detail: "Chaque jour prévu est pointé ou validé" },
     );
   }
+  return out;
+}
 
+/** Autorisation de travail. */
+function pieceTitre({ i, until, manager }: Embauche): PieceCheck[] {
+  const out: PieceCheck[] = [];
   if (manager && i.permit)
     out.push({ code: "titre", status: "na", detail: "Dirigeant : pas d'autorisation de travail salarié" });
   else if (!i.permit)
@@ -353,7 +367,12 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
       });
     else out.push({ code: "titre", status: "ok", detail: `Valable jusqu'au ${fr(p.expiry)}, copie déposée` });
   }
+  return out;
+}
 
+/** Visite médicale. */
+function pieceVisite({ i, until, manager }: Embauche): PieceCheck[] {
+  const out: PieceCheck[] = [];
   const visit = i.medical && nextMedicalVisit({ ...i.medical, last: i.medical.lastVisit, next: i.medical.nextDue });
   if (!i.medical)
     out.push({ code: "visite", status: "reserve", detail: "Réservé aux rôles qui voient les données de santé" });
@@ -385,6 +404,30 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
             : { code: "visite", status: "alerte", detail: `À faire au plus tard le ${fr(first.limit)}` },
     );
   }
+  return out;
+}
+
+export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
+  const out: PieceCheck[] = [];
+  const until = i.leftOn && i.leftOn < i.today ? i.leftOn : i.today;
+  const noEmp = NOT_EMPLOYEE.has(i.contractKind);
+  const manager = i.contractKind === "dirigeant";
+  out.push(
+    manager
+      ? { code: "registre", status: "na", detail: "Dirigeant : pas au registre du personnel" }
+      : i.registerGaps.length
+        ? { code: "registre", status: "alerte", detail: `Fiche à compléter : ${i.registerGaps.join(", ")}` }
+        : { code: "registre", status: "ok", detail: "Toutes les mentions sont sur la fiche" },
+  );
+
+  const embauche: Embauche = { i, until, noEmp, manager };
+  out.push(
+    ...pieceDpae(embauche),
+    ...pieceContrat(embauche),
+    ...planningEtPresence(embauche),
+    ...pieceTitre(embauche),
+    ...pieceVisite(embauche),
+  );
   return out;
 }
 
