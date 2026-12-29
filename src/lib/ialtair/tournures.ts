@@ -18,6 +18,11 @@ const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week 
 const JOUR_SEUL = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 /** « Le frigo est à combien ? », « ma marge est à combien ? » : ni l'un ni l'autre n'est un produit acheté. */
+/** Des charges, jamais des achats de marchandises. */
+const CHARGE_DITE =
+  "(?:telephone|internet|nettoyage|menage|essence|carburant|honoraires|comptab\\w+|livraisons?|impots?|taxes?|extras?|interim\\w*|abonnements?|logiciels?|assurances?|frais bancaires|commissions?|cotisations?)";
+/** Ce qui suit « je dépense en… » sans être un produit acheté. */
+const PAS_ACHETE = `(?:${CHARGE_DITE}|tout|total|moyenne|quoi|combien|salaires?|personnel|equipe|charges?|depenses?|frais|electricite|energie|gaz|eau|loyers?|credits?|emprunts?|publicite|pub|marketing|communication|redevances?|tva|travaux|entretien|reparations?|maintenance|location|formations?|achats?|marchandises?|matieres?|produits?|nourriture|boissons?|investissements?|banque|argent|plus|moins|trop|plein|materiel|equipements?|decoration|mobilier|vaisselle|semaine|mois|noel|(?:lun|mar|mercre|jeu|vendre|same)di|dimanche|${MOIS_DIT}|cette|une|un|mon|ma|mes|les|des|la|le)(?= |$)`;
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
@@ -806,6 +811,20 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   [
     /^combien (?:est ce que )?(?:je |on |nous )?(?:depense|depensons|achete|achetons|j achete) (?:en |de |du |d |pour (?:le |la |les |l )?)(?!tout|total|moyenne|salaires?|personnel|charges|electricite|energie|gaz|eau|loyer|publicite|assurances?|quoi)(\w+(?: \w+)?) (?:par|chaque) (mois|semaine)$/,
     (m) => `combien j ai achete de ${m[1]} ${m[2] === "mois" ? "ce mois ci" : "cette semaine"}`,
+  ],
+  // « Combien je dépense en tomates ? » : les factures de ce produit, comme avec « j'ai dépensé » (C19-499).
+  [
+    new RegExp(
+      `^combien (?:est ce que )?(?:(?:je |on |nous )(?:depense|depensons)|(?:je vais|on va|nous allons) (?:depenser|acheter)) (?:en |de |d )(?!${PAS_ACHETE})(\\w{3,})( (?:en|ce|cette|la|le|du|depuis|l) .+)?$`,
+    ),
+    (m) => `combien j ai depense en ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Combien j'ai dépensé en téléphone ? » : une charge, et non un achat de marchandises jamais trouvé (C19-500).
+  [
+    new RegExp(
+      `^combien (?:est ce que )?(?:j ai|on a|nous avons|ai je) (?:depense|paye|mis) (?:en |de |d |pour (?:le |la |les |l )?)(${CHARGE_DITE})(?= |$)(.*)$`,
+    ),
+    (m) => `combien je depense en ${m[1]}${m[2]}`,
   ],
   [
     /^(?:mes |les |total des )?achats? (?:de |d |en )(?!marchandises?|matieres?|la |le |cette |ce |cet |l |mes |mon |hier|\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|nourriture|boissons?|produits?|noel|tout|demain|(?:lun|mar|mercre|jeu|vendre|same)di|dimanche|septembre|semaine|fournisseurs?)([a-z]{3,})$/,
