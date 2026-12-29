@@ -125,10 +125,15 @@ export async function controlesSecurite(d: Demande): Promise<Bloc | null> {
           },
         }
       : {}),
-    aSavoir:
-      d.sites.length > SITES_MAX
+    aSavoir: [
+      // « Rien n'est noté » ne doit pas faire croire que l'hygiène du jour est à jour (C01-530).
+      ...(!cles.length && !/securite/.test(d.texte)
+        ? ["Ce sont les contrôles du bâtiment et du matériel. Pour l'hygiène, demandez « HACCP aujourd'hui »."]
+        : []),
+      ...(d.sites.length > SITES_MAX
         ? [`Je lis ${SITES_MAX} établissements à la fois : précisez le nom d'un établissement pour les autres.`]
-        : [],
+        : []),
+    ],
     liens: [lienSite(d, "/administratif/securite", "Ouvrir le registre de sécurité")],
   });
 }

@@ -24,6 +24,12 @@ describe("questions de cuisine, tour 139", () => {
     ["c est a qui de nettoyer la plonge", "le nettoyage de la plonge est fait"],
     ["on peut faire le haccp sans internet", "comment faire un releve sans reseau"],
     ["un client avec un chien", "on peut refuser un chien"],
+    ["j ai du saumon rappele", "que faire d un lot rappele"],
+    ["verifie les rappels", "les produits rappeles"],
+    ["on a eu quelle note au controle", "quel est notre niveau alim confiance"],
+    ["qu est ce que je dis au controleur", "le controleur arrive je fais quoi"],
+    ["resume la semaine en hygiene", "le bilan haccp de cette semaine"],
+    ["dernier etalonnage du thermometre", "quels thermometres sont a verifier"],
   ])("%s", (question, attendu) => {
     expect(enClair(question, true)).toBe(attendu);
   });
@@ -47,6 +53,10 @@ describe("questions de cuisine, tour 139", () => {
   it("la suite garde le registre d'avant", () => {
     expect(suiteDuRegistre("et la plus haute", "quelle temperature ce matin")).toBe(
       "la temperature la plus haute ce matin",
+    );
+    expect(suiteDuRegistre("qui les a fermes", "les ecarts du mois")).toBe("les ecarts clos");
+    expect(suiteDuRegistre("c etait quoi le probleme", "la derniere analyse du labo")).toBe(
+      "que faire apres un resultat non conforme",
     );
     expect(suiteDuRegistre("elles marchent", "quels thermometres sont a verifier")).toBe(
       "quels thermometres sont a verifier",

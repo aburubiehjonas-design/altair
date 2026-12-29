@@ -236,6 +236,17 @@ function detailDuRegistre(
     if (/^(?:et )?(?:pour |de |c est )?quels? produits?$/.test(texte)) return avant;
     if (/^(?:je peux |on peut |comment )(?:les? |la )?reimprimer$/.test(texte)) return GESTE.etiquettes!;
   }
+  // « Qui les a fermés ? », « et demain ? », « c'était quoi le problème ? » (C01-531).
+  if (
+    (registre === "ecarts" || registre === "clos") &&
+    /^(?:et )?qui (?:les |l )?a (?:fermee?s?|clos|cloturee?s?|traitee?s?|corrigee?s?)$/.test(texte)
+  )
+    return "les ecarts clos";
+  if (registre === "nettoyage" && /^(?:et )?(?:pour )?(?:demain|apres demain)$/.test(texte)) return avant;
+  if (registre === "entames" && /^(?:et )?(?:pour )?apres demain$/.test(texte))
+    return "quels produits periment cette semaine";
+  if (registre === "analyses" && /^(?:et )?(?:c est |c etait )?quoi le (?:probleme|souci)$/.test(texte))
+    return "que faire apres un resultat non conforme";
   const hote = /^nettoyes?$|^nettoyage$/.test(registre)
     ? /^et (?:(?:pour|de|du) )?(?:le |la |l |les )(?!mains?$)([a-z]{3,}(?: [a-z]+)?)$/.exec(texte)?.[1]
     : null;

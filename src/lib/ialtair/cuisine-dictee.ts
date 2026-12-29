@@ -7,6 +7,43 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 140 (C01-530) : « Aucun produit sous son minimum » ou les avis clients répondaient à une alerte sanitaire.
+  [
+    /^(?:j ai|on a|il (?:me |nous )?reste) (?:du |de la |des |de l |un |une )([a-z]+(?: [a-z]+){0,2}) rappelee?s?$/,
+    () => "que faire d un lot rappele",
+  ],
+  [
+    /^(?:verifie|regarde|controle)(?: moi)? (?:les |s il y a (?:des |un )?)rappels?(?: (?:de )?produits?)?$/,
+    () => "les produits rappeles",
+  ],
+  [
+    /^(?:on a eu |j ai eu |c etait )?(?:quelle|quel) (?:note|resultat|niveau) (?:au|du|a notre|a mon|pour le) (?:dernier )?controle(?: sanitaire| d hygiene)?$/,
+    () => "quel est notre niveau alim confiance",
+  ],
+  [
+    /^(?:qu est ce que je|je|on|que) (?:dis|dit|reponds|repond|montre)(?: quoi)? (?:au|a l|a un) (?:controleur|inspecteur)$/,
+    () => "le controleur arrive je fais quoi",
+  ],
+  [
+    /^(?:resume|resumer|bilan|resume moi)(?: de)? (?:la |cette )(semaine|journee) (?:en |d |de |du )?(?:hygiene|haccp)$/,
+    (m) => (m[1] === "semaine" ? "le bilan haccp de cette semaine" : "le bilan haccp d aujourd hui"),
+  ],
+  [
+    /^(?:date du |quand est le |c est quand le )?dernier(?:e)? etalonnage (?:du |des |de nos )thermometres?$/,
+    () => "quels thermometres sont a verifier",
+  ],
+  [
+    /^(?:combien de fois|quand) (?:le |la |les )(?:frigos?|congelateurs?|chambres? froides?|vitrines?)(?: [a-z]+){0,2} (?:a|ont|est|sont) (?:depasse|ete trop chaude?s?|ete hors limites?)$/,
+    () => "quel frigo a eu le plus de releves hors limites ce mois ci",
+  ],
+  [
+    /^combien (?:on a|a t on|j ai) jete (?:de |des )?produits? perimee?s? ((?:cette|ce|la|le|hier|aujourd)(?: [a-z]+){0,2})$/,
+    (m) => `qu est ce qu on a jete ${m[1]}`,
+  ],
+  [
+    /^quand (?:refaire|renouveler|repasser) (?:la |les )?formations? (?:a l |d )?hygiene$/,
+    () => "qui est forme a l hygiene",
+  ],
   // Tour 139 (C01-527)
   [
     /^(?:on fait |il faut faire |faire )(?:les |des |une )analyses? (?:du labo(?:ratoire)? )?(?:tous les combien|combien de fois(?: par an)?|quand)$|^(?:les )?analyses? (?:du labo(?:ratoire)? )?(?:c est )?tous les combien$/,
