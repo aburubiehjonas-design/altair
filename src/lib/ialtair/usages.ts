@@ -260,13 +260,13 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Un mineur le dimanche",
       texte:
-        "En principe non : un salarié de moins de 18 ans ne travaille pas le dimanche. Il y a une exception pour les apprentis, dont ceux des restaurants, des cafés et des hôtels. Dans tous les cas, il lui faut deux jours de repos qui se suivent chaque semaine. Pour un jeune qui n'est pas apprenti, demandez à l'inspection du travail avant de l'inscrire au planning. Source : Service-Public.",
+        "Un apprenti de moins de 18 ans peut travailler le dimanche en restauration. Pour un jeune salarié qui n'est pas apprenti, la page officielle ne donne pas de règle propre au dimanche : demandez à votre cabinet de paie ou à l'inspection du travail avant de l'inscrire au planning. Apprenti ou non, il lui faut deux jours de repos qui se suivent chaque semaine. Source : Service-Public.",
       source: {
         label: "Service-Public, durée du travail avant 18 ans",
         url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2216",
       },
       page: { href: "/planning", label: "Ouvrir le planning" },
-      certitude: "sure",
+      certitude: "partielle",
     },
   },
   {

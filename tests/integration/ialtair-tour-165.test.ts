@@ -86,6 +86,29 @@ describe("IA.LTAIR, tours 165 à 168", () => {
     expect((await poser(...questions)).titre).toBe(titre);
   });
 
+  it.each([
+    "Le chef gueule parce que la machine s'est cassée",
+    "Karim s'énerve il a mal dormi",
+    "Le chef crie, les assiettes sont tombées",
+  ])("%s : pas une urgence", async (question) => {
+    expect((await poser(question)).titre).not.toBe("Une personne blessée ou qui va mal");
+  });
+
+  it.each([
+    "Karim gueule, le four est cassé et il s'est coupé",
+    "Karim crie il a la main coincée dans la machine",
+    "Le chef hurle, une assiette est tombée sur son pied et il saigne",
+    "Lou pleure, elle a mal au dos",
+  ])("%s : les gestes de secours", async (question) => {
+    expect((await poser(question)).titre).toMatch(/blessée|coupure|hémorragie|saigne|prise dans/i);
+  });
+
+  it("ne dit pas sûre une règle que sa source ne donne pas (CA15-262)", async () => {
+    const b = await poser("Mon commis a 17 ans, il peut finir à quelle heure ?", "et le dimanche ?");
+    expect(b.certitude).toBe("partielle");
+    expect(b.texte).toMatch(/pas de règle propre au dimanche/);
+  });
+
   it("repose la question sur le bon sujet", () => {
     expect(reposer("mon meilleur serveur veut partir je fais quoi pour le garder")).toBe("retenir mes bons serveurs");
     expect(reposer("il y a eu des problemes hier")).toBe("problemes hier");
