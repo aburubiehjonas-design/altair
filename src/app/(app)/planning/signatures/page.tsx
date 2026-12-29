@@ -202,10 +202,10 @@ export default async function SendSignaturePage({
                 {candidates.map((c) => {
                   const can = c.canSign && c.state.status !== "signe";
                   return (
-                    <li key={c.id}>
+                    <li key={c.id} className="flex flex-wrap items-center justify-end">
                       <label
                         className={cn(
-                          "flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm",
+                          "flex min-w-0 flex-1 basis-52 flex-wrap items-center gap-3 px-3 py-2.5 text-sm",
                           can ? "cursor-pointer" : "opacity-80",
                         )}
                       >
@@ -225,6 +225,16 @@ export default async function SendSignaturePage({
                         </span>
                         <StateBadge st={c.state} reason={c.reason} />
                       </label>
+                      {/* Ce qui bloque se règle sur sa fiche : la page le disait sans y mener (C02-307). */}
+                      {c.accessToFix && (
+                        <Link
+                          href={`/equipe/${c.id}?onglet=acces`}
+                          className={buttonClass("secondary", "sm") + " my-2 mr-3"}
+                          aria-label={`Régler l'accès de ${c.name}`}
+                        >
+                          Régler l&apos;accès
+                        </Link>
+                      )}
                     </li>
                   );
                 })}
@@ -234,7 +244,7 @@ export default async function SendSignaturePage({
                 <p className="text-sm text-muted" data-signature-none>
                   {candidates.every((c) => c.state.status === "signe")
                     ? "Tout le monde a signé."
-                    : "Aucun envoi possible pour l'instant : corrigez ce qui est indiqué en rouge pour chaque salarié."}
+                    : "Aucun envoi possible pour l'instant : réglez l'accès des salariés signalés en rouge."}
                 </p>
               )}
             </ActionForm>
