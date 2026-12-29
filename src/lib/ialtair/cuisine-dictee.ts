@@ -39,7 +39,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   ],
   // Tour 140 (C01-531) : « Aucun produit sous son minimum » ou les avis clients répondaient à une alerte sanitaire.
   [
-    /^(?:j ai|on a|il (?:me |nous )?reste) (?:du |de la |des |de l |un |une )([a-z]+(?: [a-z]+){0,2}) rappelee?s?$/,
+    /^(?:j ai|on a|il (?:me |nous )?reste) (?:du |de la |des |de l |un |une )(?!(?:clients?|clientes?|employee?s?|salariee?s?|serveu\w+|cuisini\w+|fournisseurs?|livreurs?|candidat\w*|extras?|apprentie?s?|plongeu\w+|collegues?|chefs?|equipier\w*|personnes?|gens|messieurs|monsieur|dames?|numeros?) )([a-z]+(?: [a-z]+){0,2}) rappelee?s?$/,
     () => "que faire d un lot rappele",
   ],
   [

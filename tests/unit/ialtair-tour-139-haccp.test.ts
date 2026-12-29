@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { enClair } from "@/lib/ialtair/cuisine-dictee";
-import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
+import { appareilDecrit, degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
 import { suiteDuRegistre } from "@/lib/ialtair/registres-suite";
 import { usageDemande } from "@/lib/ialtair/usages";
 
@@ -11,6 +11,14 @@ describe("questions de cuisine, tour 139", () => {
     expect(lire("la vitrine chaude est a 55")).toContain("63 °C");
     expect(lire("la vitrine chaude est a 55")).toContain("pas assez chaud");
     expect(lire("la vitrine chaude est a 55")).not.toContain("autre appareil");
+    for (const q of ["ma vitrine chaude est a 45 depuis 3 heures", "la soupe est a 45 depuis 3 heures"]) {
+      expect(lire(q)).toContain("jetez les plats");
+      expect(lire(q)).not.toContain("emontez-le vite");
+    }
+    expect(lire("ma vitrine chaude est a 45 depuis une heure")).toContain("Réchauffez vite");
+    expect(appareilDecrit("la vitrine chaude ne chauffe plus")?.titre).toBe(
+      "Un appareil de maintien au chaud à vérifier",
+    );
     expect(lire("la vitrine chaude est a 70")).toContain("dans la limite");
     expect(lire("la vitrine est trop chaude 8 degres")).toContain("Vitrine réfrigérée");
   });
@@ -51,7 +59,18 @@ describe("questions de cuisine, tour 139", () => {
   });
 
   it("le verbe « montrer » n'est pas la montre du cuisinier", () => {
-    expect(usageDemande("l ecran montre la cuisine")?.titre).not.toBe("Montre, alliance et vernis en cuisine");
+    for (const q of [
+      "l ecran montre la cuisine",
+      "montre en detail le planning de la cuisine",
+      "montre au jour le jour les ventes cuisine",
+    ])
+      expect(usageDemande(q)?.titre).not.toBe("Montre, alliance et vernis en cuisine");
+    expect(usageDemande("on peut porter une montre en cuisine")?.titre).toBe("Montre, alliance et vernis en cuisine");
+  });
+
+  it("une personne rappelée n'est pas un produit rappelé", () => {
+    expect(enClair("j ai un client rappele", true)).toBeNull();
+    expect(enClair("j ai un employe rappele", true)).toBeNull();
   });
 
   it("le temps de pause reste celui de l'équipe", () => {

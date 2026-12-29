@@ -1878,7 +1878,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:ma|sa|mes|leurs?|une|la|des|les) montres?|montre (?:en|au|pendant)|alliances?|vernis|faux ongles|ongles",
+        "(?:ma|sa|mes|leurs?|une|la|des|les) montres?|(?:porter|garder|avoir) (?:une |sa |la )?montre|alliances?|vernis|faux ongles|ongles",
       ),
       mots("peux|peut|peuvent|droit|interdi\\w*|autoris\\w*|permis\\w*|garder|cuisine|cuisinier\\w*|hygiene|haccp"),
     ],

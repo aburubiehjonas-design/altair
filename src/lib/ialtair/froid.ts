@@ -102,6 +102,7 @@ const QUANTITE = /^(?!.*(?:°|degre|temperature)).*(?<= |^)(?:stocks?|inventaire
 
 function horsLimite(ecrit: string): Definition | null {
   if (QUANTITE.test(ecrit)) return null;
+  const longtemps = LONGTEMPS.test(ecrit);
   // « Depuis ce matin » dit la durée, pas un relevé à lire.
   const texte = ecrit
     .replace(PLACE, "$1")
@@ -114,7 +115,7 @@ function horsLimite(ecrit: string): Definition | null {
     );
   const lu = DEGRES.exec(texte) ?? APPAREIL_A.exec(texte);
   if (!lu || !(QUE_FAIRE.test(texte) || CONSTAT.test(texte)) || MESURE.test(texte)) return null;
-  return verdict(texte, `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`);
+  return verdict(texte, `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`, longtemps);
 }
 
 /** L'équipement et ses limites ; un buffet froid garde son nom. */
@@ -131,7 +132,7 @@ function categorieNommee(texte: string) {
 }
 
 /** Le degré dit dans la question, face à la limite du produit ou de l'appareil nommé. */
-function verdict(texte: string, degres: string): Definition | null {
+function verdict(texte: string, degres: string, longtemps = LONGTEMPS.test(texte)): Definition | null {
   const recu = /(?<= |^)(?:livraisons?|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
   const p = categorieNommee(texte);
   // « Poisson à -8 » : frais ou surgelé, la limite change tout. Les deux sont dites, jamais une seule.
@@ -180,7 +181,7 @@ function verdict(texte: string, degres: string): Definition | null {
   if (!bon && equipement[1] === "maintien_chaud")
     return {
       titre: "Température d'un appareil",
-      texte: `${e.label} : ${plage(e.min, e.max)}. À ${formatTemperature(degres)}, ce n'est pas assez chaud. Réchauffez vite les plats à ${formatTemperature(e.min!)} au moins, puis remettez-les quand l'appareil est assez chaud. Jetez-les si vous ne savez pas depuis combien de temps ils ont refroidi. Notez ce que vous avez fait, et signalez la panne si la température ne remonte pas.`,
+      texte: `${e.label} : ${plage(e.min, e.max)}. À ${formatTemperature(degres)}, ce n'est pas assez chaud. ${longtemps ? JETER_LE_TIEDE : `Réchauffez vite les plats à ${formatTemperature(e.min!)} au moins, puis remettez-les quand l'appareil est assez chaud. Jetez-les s'ils sont tièdes depuis plus de deux heures, ou si vous ne savez pas depuis quand.`} Notez ce que vous avez fait, et signalez la panne si la température ne remonte pas.`,
       page: { href: "/haccp/temperatures", label: "Noter un relevé" },
     };
   return {
@@ -188,13 +189,14 @@ function verdict(texte: string, degres: string): Definition | null {
     texte: `${e.label} : ${plage(e.min, e.max)}. ${
       bon
         ? `À ${formatTemperature(degres)}, c'est dans la limite.`
-        : `À ${formatTemperature(degres)}, c'est hors limite. Vérifiez la porte et le réglage, déplacez les produits dans un autre appareil, puis refaites un relevé. ${LONGTEMPS.test(texte) ? "Après plusieurs heures au-dessus, jetez les produits fragiles : viande, poisson, plats cuisinés, crème, œufs cassés. Ne les remettez pas au froid pour les servir." : "Jetez les produits fragiles si vous ne savez pas depuis combien de temps."} Notez ce que vous avez fait, et signalez la panne si la température ne revient pas.`
+        : `À ${formatTemperature(degres)}, c'est hors limite. Vérifiez la porte et le réglage, déplacez les produits dans un autre appareil, puis refaites un relevé. ${longtemps ? "Après plusieurs heures au-dessus, jetez les produits fragiles : viande, poisson, plats cuisinés, crème, œufs cassés. Ne les remettez pas au froid pour les servir." : "Jetez les produits fragiles si vous ne savez pas depuis combien de temps."} Notez ce que vous avez fait, et signalez la panne si la température ne revient pas.`
     }`,
     page: { href: "/haccp/temperatures", label: "Noter un relevé" },
   };
 }
 
 /** « Depuis ce matin », « depuis 4 heures » : la durée est dite, et elle est longue. */
+const JETER_LE_TIEDE = "Après deux heures ou plus sous 63 °C, jetez les plats : les réchauffer ne les rend pas sûrs.";
 const LONGTEMPS =
   /(?<= |^)depuis (?:ce matin|hier(?: soir)?|cette nuit|la nuit|(?:plus de )?(?:[2-9]|1\d|2\d|deux|trois|quatre|plusieurs|des) ?h(?:eures?)?)(?= |$)/;
 const APPAREIL =
@@ -461,6 +463,14 @@ export function appareilDecrit(ecrit: string, avant?: string | null): Definition
   const appareil = EQUIPEMENTS.find(([mots]) => mots.test(texte));
   const e = appareil && typeNomme(texte, appareil[1]);
   if (!e) return null;
+  // « La vitrine chaude ne marche plus » : le risque est l'inverse de celui d'un frigo.
+  if (appareil[1] === "maintien_chaud")
+    return {
+      ...(defaut ? {} : { certitude: "partielle" as const }),
+      titre: "Un appareil de maintien au chaud à vérifier",
+      texte: `Mesurez la température des plats maintenant : il faut ${HAUT} °C au moins. En dessous, réchauffez-les vite, ou jetez-les s'ils sont tièdes depuis plus de deux heures ou si vous ne savez pas depuis quand. Gardez les autres plats au chaud ailleurs, notez le relevé et signalez la panne.`,
+      page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+    };
   return {
     ...(defaut ? {} : { certitude: "partielle" as const }),
     titre: "Un appareil froid à vérifier",
@@ -661,7 +671,7 @@ function jugerLeChaud(
   texte: string,
   lu: string,
   t: D,
-  { cuire, tenu }: { cuire: boolean; tenu: boolean },
+  { cuire, tenu, longtemps }: { cuire: boolean; tenu: boolean; longtemps: boolean },
 ): Definition | undefined {
   // À moins de 20 °C, on parle d'un plat froid : les autres règles répondent.
   if (t.lt(20)) return undefined;
@@ -706,7 +716,7 @@ function jugerLeChaud(
     titre: "Température d'un plat chaud",
     texte: t.gte(mini)
       ? `${vu} : c'est ${t.eq(mini) ? "juste" : "au-dessus"} ${hache ? `${t.eq(mini) ? "les" : "des"} 70 °C conseillés` : `${t.eq(mini) ? "le" : "du"} minimum de ${mini} °C`}. ${suite}`
-      : `${vu} : ce n'est pas assez, ${hache ? "il est conseillé d'atteindre 70 °C à cœur" : `il faut ${mini} °C au moins`}. ${cuire || hache ? "Continuez la cuisson, puis mesurez de nouveau au milieu du produit." : "Remontez-le vite en température, et jetez-le si vous ne savez pas depuis combien de temps il a refroidi."} ${suite}`,
+      : `${vu} : ce n'est pas assez, ${hache ? "il est conseillé d'atteindre 70 °C à cœur" : `il faut ${mini} °C au moins`}. ${cuire || hache ? "Continuez la cuisson, puis mesurez de nouveau au milieu du produit." : longtemps ? JETER_LE_TIEDE : "Remontez-le vite en température, et jetez-le si vous ne savez pas depuis combien de temps il a refroidi."} ${suite}`,
     page: PAGE_PRODUIT,
     ...(hache ? { source: SOURCE_HACHE } : {}),
   };
@@ -715,7 +725,13 @@ function jugerLeChaud(
 /** Cuisson, réchauffage et service : une température haute. `undefined` : la question parle d'autre chose. */
 function plutotChaud(ecrit: string): Definition | null | undefined {
   // « Magret mesuré à 54 » : la mesure est donnée, et non demandée. « Sort du four » dit où était le plat, pas l'appareil.
+  const longtemps = LONGTEMPS.test(ecrit);
   const texte = ecrit
+    // « La soupe est à 45 depuis 3 heures » : la durée est lue à part, le degré reste (C01-528).
+    .replace(
+      /(?<=\d(?: ?(?:°c?|degres?|c))?) depuis (?:ce (?:matin|midi)|hier(?: soir)?|(?:plus d(?:e |))?[a-z0-9]+ ?(?:h|heures?|min\w*))$/,
+      "",
+    )
     .replace(/(?<= |^)(?:mesuree?s?|relevee?s?|controlee?s?) (?=a \d)/, "est ")
     // « Température du plat chaud à 58 » : le degré est donné. Sans lui, le dernier relevé rassurait à tort.
     .replace(
@@ -735,7 +751,7 @@ function plutotChaud(ecrit: string): Definition | null | undefined {
   const tenu = !!t?.gte(40) && TENU_AU_CHAUD.test(texte) && !/(?<= |^)(?:cru\w*|cuire|cuisson)(?= |$)/.test(texte);
   const cuire = !rechauffer && !tenu && (cuisson || (viande && !!t?.gte(40) && !AU_FROID.test(texte)));
   if (lu && t && (cuire || rechauffer || tenu || PLAT_CHAUD.test(texte)) && !MESURE.test(texte))
-    return jugerLeChaud(texte, lu, t, { cuire, tenu });
+    return jugerLeChaud(texte, lu, t, { cuire, tenu, longtemps });
   if (rechauffer && !MESURE.test(texte))
     return {
       titre: "Réchauffer un plat",
