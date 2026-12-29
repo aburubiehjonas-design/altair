@@ -2,6 +2,7 @@
 
 import { lirePeriode, seulementPeriode } from "./periode";
 import { normaliser } from "./texte";
+import { dangerDit } from "./urgences";
 
 /** Une comparaison ou une condition relie les morceaux : la phrase se lit alors en entier. */
 const LIEES =
@@ -42,6 +43,25 @@ export function demandesDatees(brut: string, today: string, suite = false): stri
     const dates = lues.map((p) => lirePeriode(p, today));
     if (dates.some((d) => !d)) continue;
     if (new Set(dates.map((d) => `${d!.entiere.from} ${d!.entiere.to}`)).size > 1) return lues;
+  }
+  return null;
+}
+
+const SUR_LE_DANGER =
+  /^(?:est ce que )?(?:je|on|il|elle) (?:ne )?(?:peux|peut|dois|doit|fais|fait|continue|reprend\w*)(?= |$)/;
+
+/** « Je me suis coupé, et le CA d'hier ? » : le danger dit à côté d'une autre demande, et cette demande (CA15-265). */
+export function dangerEtDemande(brut: string): { danger: string; demande: string } | null {
+  if (brut.length > 240 || dangerDit(normaliser(brut))) return null;
+  for (const coupe of COUPES) {
+    const parties = brut
+      .split(coupe)
+      .map((x) => normaliser(x).trim())
+      .filter(Boolean);
+    const i = parties.length > 1 ? parties.findIndex((x) => dangerDit(x)) : -1;
+    // « Je me suis coupé, je peux cuisiner ? » : la suite parle de la blessure, la phrase se lit en entier.
+    if (i >= 0 && parties.some((x) => SUR_LE_DANGER.test(x))) return null;
+    if (i >= 0) return { danger: parties[i]!, demande: parties.filter((_, j) => j !== i).join(" ") };
   }
   return null;
 }

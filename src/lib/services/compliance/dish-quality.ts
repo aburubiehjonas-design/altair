@@ -4,6 +4,7 @@
  * - Saisie : haccp.record (comptes cuisine et tablette HACCP compris) ; cibles par plat : recipes.manage.
  * - Jamais modifié ni supprimé, seulement annulé avec un motif (haccp.manage) ; la cible est recopiée au moment du contrôle (la fiche peut changer ensuite).
  */
+import { garder } from "@/lib/web/saisie-fusion";
 import { rangerParNom } from "@/lib/format/ordre";
 import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -278,11 +279,18 @@ export const dishTargetSchema = z.object({
 });
 
 /** Poids de portion, tolérance et dressage attendu d'un plat (fiche technique). */
-export async function setDishTarget(ctx: AccessContext, input: z.input<typeof dishTargetSchema>, dbx: DB = defaultDb) {
+export async function setDishTarget(
+  ctx: AccessContext,
+  input: z.input<typeof dishTargetSchema>,
+  dbx: DB = defaultDb,
+  /** Champs que la personne n'a pas touchés : ils gardent ce qu'un collègue y a mis entre-temps (C07-250). */
+  untouched: ReadonlySet<string> = new Set(),
+) {
   assertPermission(ctx, "recipes.manage");
-  const d = dishTargetSchema.parse(input);
-  const before = await loadRecipe(ctx, d.recipeId, dbx);
+  const saisie = dishTargetSchema.parse(input);
   await dbx.transaction(async (tx) => {
+    const before = await loadRecipe(ctx, saisie.recipeId, tx);
+    const d = garder(saisie, before, untouched);
     await tx
       .update(schema.recipes)
       .set({

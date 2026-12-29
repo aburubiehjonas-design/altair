@@ -83,23 +83,47 @@ export const etapesEchanges = (now: Date): SchedulerStep[] => [
         info(`accès Meta : retiré pour ${r.revoked} page(s), revenu pour ${r.restored} page(s)`);
     },
   },
-  // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
+  // Réseaux sociaux : publications automatiques préparées et images dessinées, avant l'envoi de la même passe.
   {
     name: "réseaux sociaux",
     module: "instagram",
     run: async () => {
       const sg = await generateAutoPosts(now);
+      if (sg) info(`réseaux sociaux : ${sg} préparée(s)`);
+    },
+  },
+  {
+    name: "images des publications",
+    module: "instagram",
+    run: async () => {
       const si = await renderPendingImages();
       if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
+    },
+  },
+  // Étapes à part (C04-406) : une panne de la préparation ou des statistiques n'empêche plus une publication de partir.
+  {
+    name: "publications Instagram et Facebook",
+    module: "instagram",
+    run: async () => {
+      const sp = await runSocialPublisher(now, publicAppUrl());
+      if (sp.published || sp.failed)
+        info(`publications Instagram et Facebook : ${sp.published} publiée(s), ${sp.failed} en échec`);
+    },
+  },
+  {
+    name: "statistiques Instagram et Facebook",
+    module: "instagram",
+    run: async () => {
       const ss = await refreshSocialStats(now);
+      if (ss) info(`statistiques Instagram et Facebook : ${ss} relue(s)`);
+    },
+  },
+  {
+    name: "vidéos publiées à effacer",
+    module: "instagram",
+    run: async () => {
       const sv = await purgeSocialVideos(now);
       if (sv) info(`réseaux sociaux : ${sv} vidéo(s) effacée(s) après publication`);
-      // En dernier : son échec, signalé à la supervision, n'empêche pas ce qui précède.
-      const sp = await runSocialPublisher(now, publicAppUrl());
-      if (sg || sp.published || sp.failed || ss)
-        info(
-          `réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`,
-        );
     },
   },
   // Étape à part : un échec ici ne retient pas les publications.

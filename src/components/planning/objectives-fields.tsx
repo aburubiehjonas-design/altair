@@ -7,6 +7,7 @@ import {
   parseObjectiveInput,
   type CaseObjectif as Key,
 } from "@/lib/finance/planning-objectives";
+import { cn } from "@/components/ui/cn";
 import { Input, Label } from "@/components/ui/primitives";
 
 /**
@@ -67,7 +68,8 @@ export function ObjectivesFields({
           onChange={set(k)}
           placeholder={`ex. ${example}`}
           disabled={disabled}
-          className={auto ? "bg-surface-2 pr-12" : "pr-12"}
+          // « € », « h » et « % » tiennent dans 32 px : à 320 px, l'exemple d'un montant se lisait « ex. 1… » (C07-251).
+          className={cn(suffix.length > 1 ? "pr-12" : "pr-8", auto && "bg-surface-2")}
           data-auto={auto ? "" : undefined}
         />
         <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">
@@ -90,9 +92,9 @@ export function ObjectivesFields({
       </div>
       <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Mois</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {field("targetMonthlySalesHt", "CA HT visé", "€", "100000")}
-        {field("maxMonthlyCost", "Coût max", "€", "25000", true)}
-        {field("maxMonthlyHours", "Heures max", "h", "1350", true)}
+        {field("targetMonthlySalesHt", "CA HT visé", "€", "60000")}
+        {field("maxMonthlyCost", "Coût max", "€", "15000", true)}
+        {field("maxMonthlyHours", "Heures max", "h", "810", true)}
       </div>
     </div>
   );

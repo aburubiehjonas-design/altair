@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { insecable } from "@/lib/format/espaces";
 import {
   answerLang,
   foundText,
@@ -178,8 +179,9 @@ export default async function MyHelpPage({
   const urgent = danger !== null;
   // « Where is my payslip » : lue dans la langue de la personne, puis cherchée en français (tour 204).
   const lue = autreLangue(q);
-  const demande = lue?.fr ?? q;
-  const { hits: found, asked } = q
+  // Langue reconnue, question non comprise : la chercher en français donnait des guides au hasard (tour 225).
+  const demande = lue ? (lue.fr ?? "") : q;
+  const { hits: found, asked } = demande
     ? pageAnswer(demande, MY_TABS, searchHelp(demande, help.guides, 4, help.answers), help.guides)
     : { hits: null, asked: [] };
   const hits: HelpHits | null =
@@ -195,7 +197,7 @@ export default async function MyHelpPage({
   const maybe = hits?.maybe ?? [];
   const list = (items: readonly HelpGuide[], opens = !hits?.maybe) =>
     items.map((g, i) => (
-      <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0 && opens}>
+      <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(demande) && i === 0 && opens}>
         <GuideSteps guide={g} />
         {g.href !== from && (
           <Link href={g.href} className={`${buttonClass("primary")} mt-4 w-full sm:w-auto`}>
@@ -231,7 +233,7 @@ export default async function MyHelpPage({
           data-help-missing
           lang={answerLang(hits.missing)}
         >
-          {hits.missing}
+          {insecable(hits.missing)}
           {!urgent && <CallNumbers text={hits.missing} />}
         </p>
       )}
@@ -255,7 +257,7 @@ export default async function MyHelpPage({
             {hits.terms.map((t) => (
               <div key={t.slug}>
                 <dt className="font-semibold">{t.term}</dt>
-                <dd>{t.text}</dd>
+                <dd>{insecable(t.text)}</dd>
               </div>
             ))}
           </dl>

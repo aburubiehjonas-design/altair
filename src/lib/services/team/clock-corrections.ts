@@ -108,7 +108,8 @@ export async function addManualEvent(
   const { e, establishmentId } = await manualTarget(ctx, v, dbx);
   const kind = v.kind as ClockKind;
   const events = await dayEvents(ctx, establishmentId, [v.day], dbx, e.id);
-  const opener = kind === "in" && opensEarly(v.time) && (await isOpener(ctx, establishmentId, e.id, v.day, dbx));
+  const opener =
+    kind === "in" && opensEarly(v.time) && (await isOpener(ctx, establishmentId, e.id, v.day, dbx, v.time));
   const at = parisInstant(
     forgottenDate(v.day, v.time, kind, events as ClockEventLite[], { opener, now }),
     v.time,

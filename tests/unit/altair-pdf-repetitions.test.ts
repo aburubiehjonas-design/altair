@@ -8,7 +8,7 @@ import { widenColumns } from "@/lib/pdf-engine/column-widths";
 import { fitSheets } from "@/lib/pdf-engine/sheet-fit";
 import { withPdfLib } from "@/lib/pdf-engine/helpers";
 import { drawings, exposeText } from "@/lib/pdf-engine/hidden";
-import { hiddenSlides } from "@/lib/pdf-engine/office";
+import { hiddenSlides } from "@/lib/pdf-engine/office-hidden";
 import { listImages } from "@/lib/pdf-engine/page-objects";
 import { DOCUMENT_MAX_BYTES, MAX_ANNOTS, contentBytes, tooManyAnnots } from "@/lib/pdf-engine/stream-bytes";
 

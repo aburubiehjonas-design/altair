@@ -34,6 +34,9 @@ const ENFERMEE: Definition = {
     "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Si c'est vous qui êtes dedans, poussez le bouton ou la barre d'ouverture à l'intérieur, tapez sur la porte et appelez le 112. Dans des toilettes ou une réserve : cherchez la clé ou le passe, tournez le verrou de l'extérieur avec une pièce, ou démontez la poignée. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
 };
 
+const LIEUX =
+  "restos?|restaurants?|etablissement|cuisines?|salle|reserve|cave|bar|comptoir|terrasse|toit|toiture|hotte|local|vestiaires?|bureau|immeuble|batiment|appartement|cage d escalier|escaliers?";
+
 const FEU_EN_CUISINE: Definition = {
   titre: "Un feu en cuisine",
   texte:
@@ -774,6 +777,27 @@ const URGENCES: readonly RegleDite[] = [
         "Appelez le 18 ou le 112 et dites qu'une personne est brûlée. Faites sortir tout le monde. Une fois à l'abri, refroidissez la brûlure sous l'eau du robinet tempérée, et continuez comme les secours vous le disent. Retirez les vêtements s'ils ne collent pas, ne percez pas les cloques et ne mettez rien sur la peau. Même éteint, le feu peut repartir : ne retournez pas à l'intérieur s'il reste de la fumée. Source : Pompiers de France.",
       source: { label: "Pompiers de France, brûlure", url: "https://www.pompiers.fr/brulure/" },
     },
+  },
+  // « Ma langue brûle après avoir goûté le plat », « ma gorge gratte » : peut-être une allergie.
+  {
+    si: [
+      mots("(?:langue|gorge|bouche|levres?|palais)"),
+      mots("(?:me |lui |qui )?(?:brule(?:nt)?|pique(?:nt)?|picote(?:nt)?|gratte(?:nt)?|demange(?:nt)?)"),
+    ],
+    sauf: mots("vin|epice\\w*|piments?|piquante?s?|poivre|combien|recettes?|rhume|angine|langue de"),
+    dit: ALLERGIE,
+  },
+  // « Le resto brûle », « ça brûle en cuisine » : un lieu qui brûle est un incendie (CA15-264).
+  {
+    si: [
+      mots(
+        `(?:${LIEUX}) (?:(?:est |sont )?en train de |(?:se met|commence|a commence) a |est |a )?(?:brule(?:nt|r)?|crame(?:nt|r)?|flambe(?:nt|r)?)|(?:ca|cela|tout|quelque chose) (?:est en train de |commence a )?(?:brule|bruler|crame|cramer|flambe|flamber) (?:\\w+ ){0,2}(?:${LIEUX})`,
+      ),
+    ],
+    sauf: mots(
+      `${PAS_UN_INCENDIE}|(?:brule|flambe|crame) (?:de |d |du )(?:monde|clients?)|argent|cash|tresorerie|budget|caisse|marge|calories?|lampes?|ampoules?|bougies?|poubelles?|yeux|gorge|langue|bouche|peau|portes?|rideaux?|combien de fois`,
+    ),
+    dit: FEU_EN_CUISINE,
   },
   // « La poubelle fume », « un feu de poubelle dehors » : un feu ordinaire, et non celui d'une friteuse (CA15-251).
   {

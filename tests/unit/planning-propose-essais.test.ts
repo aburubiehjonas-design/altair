@@ -1,6 +1,6 @@
 /** Planning proposé : les alertes déjà connues d'une personne ne sont pas recalculées à chaque essai (vitesse, C10-140). */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AutoEmployee } from "@/lib/team/auto-planning";
+import { proposePlanning, type AutoEmployee } from "@/lib/team/auto-planning";
 import { staffPlan } from "@/lib/team/auto-planning-personnes";
 import * as planning from "@/lib/team/planning";
 
@@ -72,5 +72,47 @@ describe("essais du planning proposé", () => {
     const soir = { ...midi, startTime: "18:00", endTime: "23:00" };
     const e = personne({ birthDate: "2008-12-10" });
     expect(jours.slice(0, 5).map((d) => plan().canTake(e, d, soir))).toEqual([false, false, false, true, true]);
+  });
+
+  it("grande équipe : les règles de chacun ne sont vérifiées que jusqu'au premier qui convient (C10-166)", async () => {
+    const equipe = Array.from({ length: 60 }, (_, i) => ({
+      ...personne({ birthDate: "1990-01-01", contractMinutes: 35 * 60, partTime: false }),
+      id: `p${i}`,
+      name: `Personne ${String(i).padStart(2, "0")}`,
+      contractMinutes: 35 * 60,
+      // Un sur trois a déjà 11 semaines très chargées : ses règles le refusent souvent.
+      ...(i % 3 ? {} : { checks: { birthDate: "1990-01-01", previousWeeksMinutes: Array(11).fill(2910) } }),
+    }));
+    const soir = { ...midi, startTime: "18:00", endTime: "23:30" };
+    const input = {
+      monday: LUN,
+      days: jours.map((date) => ({ date, forecastHt: null, closed: false, labels: [] })),
+      targetProductivityHt: null,
+      historyRevenueHt: null,
+      history: equipe.flatMap((e, i) =>
+        jours
+          .filter((_, j) => (i + j) % 7 < 5)
+          .map((d) => ({ ...(i % 2 ? midi : soir), employeeId: e.id, date: planning.addDays(d, -7) })),
+      ),
+      historyWeeks: 1,
+      employees: equipe,
+      existing: [],
+      previousDay: [],
+      absences: [],
+    };
+    const r = await proposePlanning(input);
+    expect(r.shifts.length).toBeGreaterThan(250);
+    // Vérifier chaque règle pour les 60 personnes à chaque service demandait plus de 15 000 contrôles.
+    expect(essais.n).toBeLessThan(r.shifts.length * 6);
+    // Chaque personne proposée pouvait prendre le service, et un service à pourvoir ne convenait à personne.
+    const suivi = staffPlan(input);
+    for (const d of jours)
+      for (const s of r.shifts.filter((x) => x.date === d)) {
+        const p = { ...midi, startTime: s.startTime, endTime: s.endTime };
+        const libres = equipe.filter((e) => suivi.canTake(e, d, p)).map((e) => e.id);
+        if (s.employeeId) expect(libres).toContain(s.employeeId);
+        else expect(libres).toEqual([]);
+        suivi.addToPlan({ ...p, id: s.key, employeeId: s.employeeId, date: d });
+      }
   });
 });

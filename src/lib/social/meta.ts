@@ -118,6 +118,12 @@ const IG_REFUSALS: Record<number, [string, boolean]> = {
 };
 /** Publication prise pour du spam : même code 4 que la limite d'appels, mais réessayer tout seul aggraverait le blocage. */
 const IG_SPAM = 2207051;
+/**
+ * Limites d'appels de Meta, toutes passagères : application, personne, page, publicité, Instagram. Documentation « Rate Limits »
+ * et « Handling Errors » de Graph API, lue le 29/12/2026. Prises pour un refus définitif, elles arrêtaient la lecture de la
+ * publicité jusqu'à ce qu'une personne la relie de nouveau.
+ */
+const LIMITES = new Set([4, 9, 17, 32, 341, 613, 80000, 80001, 80002, 80003, 80004, 80005, 80006, 80008, 80009, 80014]);
 
 async function call(
   fetcher: MetaFetcher,
@@ -177,6 +183,9 @@ async function call(
       false,
       err.code === 190,
     );
+  // Limite d'appels : passagère. Avant le 403, qui accompagne parfois ce refus et ferait croire à un droit retiré (C04-411).
+  if (LIMITES.has(Number(err.code)) && err.error_subcode !== IG_SPAM)
+    throw known("Trop de demandes vers Meta pour le moment : nouvel essai plus tard.", true);
   if (res.status === 403 || err.code === 10 || err.code === 200)
     throw known(
       "Permission Meta manquante : reliez de nouveau le compte dans Réglages › Connexions et acceptez toutes les demandes.",
@@ -189,8 +198,8 @@ async function call(
     );
   const refusal = typeof err.code === "number" ? IG_REFUSALS[err.code] : undefined;
   if (refusal) throw new MetaError(...refusal);
-  if (err.code === 9 || err.code === 4 || err.code === 32)
-    throw known("Trop de demandes vers Meta pour le moment : nouvel essai plus tard.", true);
+  // Codes 1 et 2 : panne passagère de Meta, quel que soit le statut HTTP. Rien n'a été mis en ligne par une simple lecture.
+  if (!goesLive && (err.code === 1 || err.code === 2)) throw known("Meta ne répond pas pour le moment.", true);
   throw new MetaError(
     `Meta a refusé la requête (${msg.replace(/\.$/, "")}).`,
     res.status === 429 || res.status >= 500,

@@ -9,6 +9,7 @@
  * son équipe et pas encore terminées sont suivies.
  */
 import { aLieu } from "@/lib/format/lieu";
+import { jourParis } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNotNull, isNull, like, lte, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -21,9 +22,12 @@ import { parisHHMM } from "@/lib/team/clock";
 import { addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
 import {
   NOTICE_QUIET_MINUTES,
+  URGENT_QUIET_MINUTES,
   changedDays,
   changesLabel,
+  correctedHours,
   firstShiftLabel,
+  urgentDays,
   weekLines,
   type NoticeLine,
 } from "@/lib/team/planning-notices";
@@ -33,6 +37,8 @@ import { authorOrTeam } from "@/lib/services/core/notification-reglages";
 import { enqueueMail, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
 import { nightDays, untilMorning } from "@/lib/notify/priority";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { periodContent } from "@/lib/services/team/planning-signatures-commun";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Employee = typeof schema.employees.$inferSelect;
@@ -137,6 +143,9 @@ export const missedNames = (names: readonly string[]) =>
 export const opensMySpace = async (dbx: DB | Tx, organizationId: string, employeeId: string): Promise<boolean> =>
   (await employeesWithAccess(organizationId, [employeeId], dbx)).has(employeeId);
 
+/** Semaine finie : plus rien à organiser, la cloche suffit (tour 180). */
+const weekOver = (monday: string) => addDays(monday, 6) < jourParis();
+
 const weekHref = (monday: string) => `/mon-planning?date=${monday}`;
 const weekTitle = (state: "publié" | "modifié" | "retiré", monday: string, place?: string | null) =>
   `Planning ${state}${place ? ` ${aLieu(place)}` : ""} : semaine du ${monday.slice(8, 10)}/${monday.slice(5, 7)}`;
@@ -186,6 +195,7 @@ export async function sendWithdrawnNotice(
     await replaceWeekNotice(dbx, organizationId, e, { monday: o.monday, place: o.place, days: [] });
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
+      bellOnly: weekOver(o.monday) ? [e.userId] : [],
       title: weekTitle("retiré", o.monday, o.place),
       body: "Les horaires reçus ne sont plus valables. La nouvelle version arrivera dès sa publication.",
       href: weekHref(o.monday),
@@ -215,6 +225,8 @@ export async function sendWeekNotice(
     cfg: MailConfig | null;
     /** Restaurant qui accueille le salarié en prêt : écrit dans l'alerte, pour ne pas la confondre avec son planning habituel. */
     place?: string | null;
+    /** Il avait signé ces horaires : sa signature ne vaut plus (tour 182). */
+    unsigned?: boolean;
   },
 ): Promise<NoticeMail> {
   if (!e.email && !e.userId) return null;
@@ -238,7 +250,7 @@ export async function sendWeekNotice(
   // Seuls des jours déjà passés ont changé (heures corrigées après coup) : dit dans la cloche, sans sonnerie ni e-mail
   // (l'e-mail reste pour un salarié sans accès, qui ne le saurait pas autrement).
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-  const past = o.changed && o.changedDays.length > 0 && o.changedDays.every((d) => d < today);
+  const past = weekOver(o.monday) || (o.changed && o.changedDays.length > 0 && o.changedDays.every((d) => d < today));
   const nightOk = touchesTonight(o.changedDays.length ? o.changedDays : weekDays(o.monday));
   if (e.userId && (await opensMySpace(dbx, organizationId, e.id))) {
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
@@ -246,7 +258,7 @@ export async function sendWeekNotice(
       bellOnly: past ? [e.userId] : [],
       title: weekTitle(o.changed ? "modifié" : "publié", o.monday, o.place),
       body: o.changedDays.length
-        ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${changesLabel(o.changedDays, o.lines)}. ${planned}`
+        ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${changesLabel(o.changedDays, o.lines)}. ${planned}${o.unsigned ? " Vous aviez signé ces horaires : relisez-les et signez à nouveau." : ""}`
         : [planned, firstShiftLabel(o.lines, today, parisHHMM(new Date()))].filter(Boolean).join(" "),
       href,
       nightOk,
@@ -455,16 +467,76 @@ async function changedAlone(tx: Tx, organizationId: string, userId: string | nul
   return by.length === 1 && by[0]!.userId === userId;
 }
 
+/** Semaine finie puis corrigée : suivie deux jours, le temps que la passe la voie. */
+const CORRECTED_FOLLOWED_MS = 48 * 3600_000;
+/** La passe pressée ne reprend que les changements récents : la passe habituelle a déjà vu les autres. */
+const URGENT_FOLLOWED_MS = 30 * 60_000;
+
+/** Qui suit cette semaine : les équipes publiées, les salariés qui l'ont reçue avec une autre équipe (tour 157) et les prêts. */
+function followers(week: Awaited<ReturnType<typeof loadWeek>>, monday: string, teams: string[] | null) {
+  const { shifts, absences, notices } = week;
+  return [
+    ...week.emps
+      .filter((e) => !e.archivedAt && (!teams || teams.includes(e.team) || notices.some((x) => x.employeeId === e.id)))
+      .map((e) => ({ e, place: null, cur: employeeWeek(monday, e, shifts, absences) })),
+    ...week.guests.map((e) => ({ e, place: week.place, cur: guestWeek(monday, e, shifts, teams) })),
+  ].map((p) => {
+    const prev = notices.find((x) => x.employeeId === p.e.id);
+    return { ...p, prev, days: changedDays(prev?.lines ?? [], p.cur.lines) };
+  });
+}
+
+/** Un changement attend encore d'être dit à quelqu'un, dans les équipes restées publiées (tour 180). */
+export async function stillToTell(
+  tx: Tx,
+  organizationId: string,
+  establishmentId: string,
+  monday: string,
+  teams: string[] | null,
+) {
+  const week = await loadWeek(tx, organizationId, establishmentId, monday);
+  return week.notices.length > 0 && followers(week, monday, teams).some((p) => p.days.length > 0);
+}
+
+/** Il avait signé une période qui contient ces jours, et ses horaires n'y sont plus les mêmes. */
+async function signatureLost(tx: Tx, organizationId: string, employeeId: string, days: readonly string[]) {
+  const P = schema.planningSignatures;
+  const signed = await tx
+    .select({ start: P.weekStart, end: P.periodEnd, hash: P.contentHash })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, organizationId),
+        eq(P.employeeId, employeeId),
+        lte(P.weekStart, days.at(-1)!),
+        gte(P.weekStart, addDays(days[0]!, -31)),
+      ),
+    );
+  for (const s of signed) {
+    const end = s.end ?? addDays(s.start, 6);
+    if (!days.some((d) => d >= s.start && d <= end)) continue;
+    if ((await periodContent(tx as unknown as DB, organizationId, employeeId, s.start, end)).hash !== s.hash)
+      return true;
+  }
+  return false;
+}
+
 /**
- * Passe du planificateur : semaines publiées, pas terminées, modifiées depuis la publication et sans nouvelle modification
- * depuis 10 minutes. Une semaine publiée avant la v0.395 (aucune version gardée) sert d'abord de référence, sans alerte.
+ * Passe du planificateur : semaines publiées, modifiées depuis la publication et sans nouvelle modification depuis 10 minutes.
+ * Une semaine publiée avant la v0.395 (aucune version gardée) sert d'abord de référence, sans alerte. Une semaine finie n'est
+ * suivie que deux jours après une correction, pour les seuls horaires (tour 182).
+ *
+ * `urgent` (chaque minute, tour 181) : seulement les salariés dont les horaires d'aujourd'hui ont changé, ou ceux de demain à
+ * partir de 18 h, trois minutes après la dernière modification. Avant, jusqu'à 25 minutes, le temps d'être déjà en route.
  */
 export async function runPlanningNotices(
   now = new Date(),
   dbx: DB = defaultDb,
+  opts: { urgent?: boolean } = {},
 ): Promise<{ notified: number; weeks: number }> {
-  const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-  const quiet = new Date(now.getTime() - NOTICE_QUIET_MINUTES * 60_000);
+  const today = jourParis(now);
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  const soon = urgentDays(today, parisHHMM(now));
   const W = schema.planningWeeks;
   const weeks = await dbx
     .select({
@@ -485,8 +557,10 @@ export async function runPlanningNotices(
         organisationOuverte(W.organizationId),
         isNotNull(W.publishedAt),
         isNotNull(W.changedAt),
-        lte(W.changedAt, quiet),
-        gte(W.weekStart, mondayOf(today)),
+        lte(W.changedAt, ago((opts.urgent ? URGENT_QUIET_MINUTES : NOTICE_QUIET_MINUTES) * 60_000)),
+        opts.urgent
+          ? and(inArray(W.weekStart, [...new Set(soon.map(mondayOf))]), gte(W.changedAt, ago(URGENT_FOLLOWED_MS)))
+          : or(gte(W.weekStart, mondayOf(today)), gte(W.changedAt, ago(CORRECTED_FOLLOWED_MS))),
       ),
     );
   let notified = 0,
@@ -495,81 +569,7 @@ export async function runPlanningNotices(
   for (const w of weeks) {
     // Une semaine en échec ne prive pas les autres restaurants de leurs avis ; l'échec est signalé à la fin de la passe.
     try {
-      notified += await dbx.transaction(async (tx) => {
-        const week = await loadWeek(tx, w.organizationId, w.establishmentId, w.weekStart);
-        const { shifts, absences, notices } = week;
-        const baseline = notices.length === 0;
-        const cfg = baseline ? null : await teamMailConfig(w.organizationId, tx);
-        let n = 0;
-        const told: string[] = [],
-          missed: string[] = [];
-        const people = [
-          ...week.emps
-            // Changé d'équipe depuis la publication : il a reçu cette semaine, ses changements lui sont dits (tour 157).
-            .filter(
-              (e) =>
-                !e.archivedAt && (!w.teams || w.teams.includes(e.team) || notices.some((x) => x.employeeId === e.id)),
-            )
-            .map((e) => ({ e, place: null, cur: employeeWeek(w.weekStart, e, shifts, absences) })),
-          ...week.guests.map((e) => ({ e, place: week.place, cur: guestWeek(w.weekStart, e, shifts, w.teams) })),
-        ];
-        for (const { e, place, cur } of people) {
-          const prev = notices.find((x) => x.employeeId === e.id);
-          if (!prev && cur.empty) continue;
-          const days = changedDays(prev?.lines ?? [], cur.lines);
-          if (!days.length && prev) continue;
-          if (baseline) {
-            await saveNotice(tx, {
-              organizationId: w.organizationId,
-              establishmentId: w.establishmentId,
-              employeeId: e.id,
-              monday: w.weekStart,
-              lines: cur.lines,
-              changedDays: [],
-            });
-            continue;
-          }
-          const news = await replaceWeekNotice(tx, w.organizationId, e, {
-            monday: w.weekStart,
-            place,
-            days,
-            before: prev?.changedDays,
-          });
-          await saveNotice(tx, {
-            organizationId: w.organizationId,
-            establishmentId: w.establishmentId,
-            employeeId: e.id,
-            monday: w.weekStart,
-            lines: cur.lines,
-            changedDays: news,
-          });
-          if (await changedAlone(tx, w.organizationId, e.userId, prev?.notifiedAt ?? w.publishedAt)) continue;
-          // Un salarié qui n'avait rien cette semaine et reçoit un shift est prévenu comme d'une modification.
-          const mailed = await sendWeekNotice(tx, w.organizationId, e, {
-            monday: w.weekStart,
-            lines: cur.lines,
-            minutes: cur.minutes,
-            changed: true,
-            changedDays: news,
-            cfg,
-            place,
-          });
-          if (mailed === "manque") missed.push(`${e.firstName} ${e.lastName}`.trim());
-          told.push(e.id);
-          n++;
-        }
-        if (missed.length) await tellMissed(tx, w, missed);
-        if (n)
-          await writeAudit(tx, {
-            organizationId: w.organizationId,
-            userId: null,
-            action: "planning.change_notice",
-            entityType: "establishment",
-            entityId: w.establishmentId,
-            after: { weekStart: w.weekStart, employees: told },
-          });
-        return n;
-      });
+      notified += await dbx.transaction((tx) => tellWeek(tx, w, { today, soon: opts.urgent ? soon : null }));
       seen++;
     } catch (e) {
       failures.push(e);
@@ -577,4 +577,74 @@ export async function runPlanningNotices(
   }
   if (failures.length) throw failures[0];
   return { notified, weeks: seen };
+}
+
+type FollowedWeek = {
+  organizationId: string;
+  establishmentId: string;
+  weekStart: string;
+  publishedAt: Date | null;
+  publishedBy: string | null;
+  teams: string[] | null;
+};
+async function tellWeek(tx: Tx, w: FollowedWeek, o: { today: string; soon: string[] | null }) {
+  // Les deux passes, ou une publication au même moment : la seconde relit les versions et ne redit rien.
+  await unSeulGeste(tx, `publication:${w.establishmentId}:${w.weekStart}`);
+  const week = await loadWeek(tx, w.organizationId, w.establishmentId, w.weekStart);
+  const over = addDays(w.weekStart, 6) < o.today;
+  const baseline = week.notices.length === 0;
+  if (baseline && (over || o.soon)) return 0;
+  const cfg = baseline ? null : await teamMailConfig(w.organizationId, tx);
+  const told: string[] = [],
+    missed: string[] = [];
+  for (const { e, place, cur, prev, days: all } of followers(week, w.weekStart, w.teams)) {
+    if (!prev && cur.empty) continue;
+    if (!all.length && prev) continue;
+    const version = {
+      organizationId: w.organizationId,
+      establishmentId: w.establishmentId,
+      employeeId: e.id,
+      monday: w.weekStart,
+      lines: cur.lines,
+    };
+    if (baseline) {
+      await saveNotice(tx, { ...version, changedDays: [] });
+      continue;
+    }
+    if (o.soon && !all.some((d) => o.soon!.includes(d))) continue;
+    const days = over ? correctedHours(all, prev?.lines ?? [], cur.lines) : all;
+    if (!days.length) continue;
+    const news = await replaceWeekNotice(tx, w.organizationId, e, {
+      monday: w.weekStart,
+      place,
+      days,
+      before: prev?.changedDays,
+    });
+    await saveNotice(tx, { ...version, changedDays: news });
+    if (await changedAlone(tx, w.organizationId, e.userId, prev?.notifiedAt ?? w.publishedAt)) continue;
+    // Un salarié qui n'avait rien cette semaine et reçoit un shift est prévenu comme d'une modification.
+    const mailed = await sendWeekNotice(tx, w.organizationId, e, {
+      monday: w.weekStart,
+      lines: cur.lines,
+      minutes: cur.minutes,
+      changed: true,
+      changedDays: news,
+      cfg,
+      place,
+      unsigned: await signatureLost(tx, w.organizationId, e.id, days),
+    });
+    if (mailed === "manque") missed.push(`${e.firstName} ${e.lastName}`.trim());
+    told.push(e.id);
+  }
+  if (missed.length) await tellMissed(tx, w, missed);
+  if (told.length)
+    await writeAudit(tx, {
+      organizationId: w.organizationId,
+      userId: null,
+      action: "planning.change_notice",
+      entityType: "establishment",
+      entityId: w.establishmentId,
+      after: { weekStart: w.weekStart, employees: told },
+    });
+  return told.length;
 }

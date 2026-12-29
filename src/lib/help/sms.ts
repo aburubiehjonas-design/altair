@@ -2,6 +2,7 @@
  * « c koi un avoir », « jarive pas a pointé » : les raccourcis du téléphone, remis en toutes lettres avant de chercher
  * (tour 168). Seulement des écritures qui ne sont pas aussi un mot français ; les autres fautes sont rattrapées plus loin.
  */
+const GENS = "(?:lui|elle|il|monsieur|madame|coll[eè]gue|chef|client|cliente)";
 const RACCOURCIS: readonly (readonly [string, string])[] = [
   ["(?:kes ?ke?|keske?|kesk)", "qu'est ce que"],
   ["koi", "quoi"],
@@ -35,6 +36,10 @@ const RACCOURCIS: readonly (readonly [string, string])[] = [
     "moi(?= (?:br[uû]l[eé]|coup[eé]|bless[eé]) (?:la |le |ma |mon )?(?:main|doigt|bras|visage|pied|jambe|oeil|œil|t[eê]te))",
     "je me suis",
   ],
+  // « Lui tombé pas bouger », « madame pas respirer » (CA17-17).
+  [`${GENS} (?:tomb[eé]e? )?(?:pas|plus) bouger?`, "une personne ne bouge plus"],
+  [`${GENS} (?:pas|plus) (?:bien )?respirer?`, "une personne ne respire plus"],
+  [`${GENS} tomb[eé]e?(?= *$)`, "un salarié est tombé"],
   ["(?:c|ses|cest)(?= (?:br[uû]l[eé]e?|coup[eé]e?|bless[eé]e?|[eé]vanoui|fait mal))", "s'est"],
   ["sa(?= br[uû]le)", "ça"],
   ["bagg?are", "bagarre"],

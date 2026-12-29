@@ -5,6 +5,7 @@
  * 2. Application : la personne corrige les rapprochements, choisit de créer les produits absents, puis ALTAIR crée un
  *    inventaire en BROUILLON. Il se relit et se valide comme un comptage normal ; validé, il est figé (triggers).
  */
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -277,6 +278,7 @@ const qty = z
   .string()
   .trim()
   .transform((v) => v.replace(",", "."))
+  .refine(pasTropGrand, tropGrand("Quantité"))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité illisible (ex. 2,5).");
 export const applyImportSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),

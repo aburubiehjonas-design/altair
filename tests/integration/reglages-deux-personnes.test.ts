@@ -48,6 +48,24 @@ describe("C07-017 : la seconde personne ne défait plus la première", () => {
     expect([e!.contactPhone, e!.contactEmail]).toEqual([expect.stringContaining("1"), "a@b.fr"]);
   });
 
+  it("code postal impossible refusé, l'ancien laissé tel quel ne bloque pas (C07-253)", async () => {
+    for (const postalCode of ["-5", "abc", "12,345"]) {
+      await expect(updateEstablishment(A.ctx, paris, { name: "Paris", postalCode })).rejects.toThrow(/Code postal/);
+      await expect(createEstablishment(A.ctx, { companyId: company, name: "Lyon", postalCode })).rejects.toThrow(
+        /Code postal/,
+      );
+      await expect(updateEmployer(A.ctx, paris, { postalCode })).rejects.toThrow(/Code postal/);
+    }
+    await db.update(schema.establishments).set({ postalCode: "abc" }).where(eq(schema.establishments.id, paris));
+    await updateEstablishment(A.ctx, paris, { name: "Paris", postalCode: "abc" });
+    expect((await updateEstablishment(A.ctx, paris, { name: "Paris", postalCode: "75 011" })).postalCode).toBe("75011");
+    // Un restaurant à l'étranger garde son code.
+    expect((await updateEstablishment(A.ctx, paris, { name: "Paris", postalCode: "SW1A 1AA" })).postalCode).toBe(
+      "SW1A 1AA",
+    );
+    await updateEstablishment(A.ctx, paris, { name: "Paris", postalCode: "" });
+  });
+
   it("un champ vidé exprès est bien vidé", async () => {
     const lue = { name: "Paris", contactEmail: "" };
     await updateEstablishment(A.ctx, paris, lue, undefined, new Set(["name"]));

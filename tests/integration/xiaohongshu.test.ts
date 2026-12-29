@@ -371,12 +371,13 @@ describe("préparation automatique", () => {
       closed: true,
       createdBy: A.ctx.userId,
     });
-    // Panne au moment de prévenir (C16-233) : rien n'est préparé sans annonce, la passe suivante refait les deux.
+    // Panne au moment de prévenir (C16-233) : rien n'est préparé sans annonce, la passe suivante refait les deux. La panne est
+    // signalée à la supervision (C04-408) au lieu de rester dans le journal du serveur.
     await db.execute(
       sql`alter table notifications add constraint panne_test check (kind <> 'xiaohongshu_a_valider') not valid`,
     );
     try {
-      expect(await prepareXhsPosts(NOW)).toBe(0);
+      await expect(prepareXhsPosts(NOW)).rejects.toThrow(/préparation Xiaohongshu : 1 sur 1 en échec/);
     } finally {
       await db.execute(sql`alter table notifications drop constraint panne_test`);
     }
@@ -662,6 +663,16 @@ describe("sans validation et jours choisis (v0.2510)", () => {
       autoWeekdays: [3],
       autoTime: "19:00",
     });
+    // Les jours aussi (C07-249) : page ouverte avec mercredi seul, un collègue a ajouté lundi, la personne ajoute vendredi.
+    await saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [1, 3], changedWeekdays: [1] });
+    await saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [3, 5], changedWeekdays: [5] });
+    expect(await getXhsProfile(A.ctx, other.id)).toMatchObject({ autoWeekdays: [1, 3, 5] });
+    await saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [3], changedWeekdays: [1, 5] });
+    // Chacun retire un jour différent : il en reste toujours au moins un.
+    await expect(
+      saveXhsSettings(A.ctx, other.id, {}, NOW, undefined, { weekdays: [5], changedWeekdays: [3] }),
+    ).rejects.toThrow(/au moins un jour/);
+    expect(await getXhsProfile(A.ctx, other.id)).toMatchObject({ autoWeekdays: [3] });
     await saveXhsSettings(A.ctx, other.id, { autoMenus: false }, NOW);
     await prepareXhsPosts(NOW);
     const [p] = await db

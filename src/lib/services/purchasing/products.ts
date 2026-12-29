@@ -100,7 +100,8 @@ export async function findProductByBarcode(ctx: AccessContext, raw: string, dbx:
 
 /**
  * Nombre d'utilisations d'un produit (factures, commandes et réceptions, inventaires, fiches, pertes, seuils de stock,
- * historique de prix catalogue, transferts entre établissements, offres fournisseurs) : au-delà de 0, son unité est figée, car ces quantités et prix sont exprimés dans l'unité de stock.
+ * historique de prix catalogue, transferts entre établissements, avoirs, demandes de prix, lots à date limite, offres
+ * fournisseurs) : au-delà de 0, la fiche prévient avant un changement d'unité, car ces quantités et prix gardent leur nombre.
  */
 async function usageCount(itemId: string, dbx: DB) {
   const r = await dbx.execute<{ n: number }>(sql`select
@@ -112,6 +113,10 @@ async function usageCount(itemId: string, dbx: DB) {
     (select count(*) from item_stock_settings where item_id = ${itemId} and (min_stock is not null or target_stock is not null)) +
     (select count(*) from catalog_price_changes where item_id = ${itemId}) +
     (select count(*) from stock_transfer_lines where item_id = ${itemId}) +
+    (select count(*) from credit_request_lines where item_id = ${itemId}) +
+    (select count(*) from price_request_lines where item_id = ${itemId}) +
+    (select count(*) from reception_control_lines where item_id = ${itemId} and quantity is not null) +
+    (select count(*) from stock_expiry_lots where item_id = ${itemId}) +
     (select count(*) from supplier_offers where item_id = ${itemId}) as n`);
   return Number(r.rows[0]?.n ?? 0);
 }

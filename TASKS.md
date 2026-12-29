@@ -2,6 +2,17 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] **v0.3389.0** (29/12/2026) : Marketing, tours 151 à 153 : un compte qui s'arrête prévient, une limite passagère de Meta n'arrête plus rien, pannes des boucles rapides supervisées (C04-409 à C04-412).
+- [x] Marketing, tours 148 à 150 (v0.3380.0) : C04-406 à C04-408, planificateur des réseaux sociaux.
+- [x] v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.
+- [x] v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
+- [x] Marketing, tour 147 (v0.3372.0) : C04-405, accueil et connexion Meta.
+- [x] v0.3373.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
+- [x] v0.24500.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
+- [x] v0.3382.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
+- [x] v0.3387.0 : aide, tour 225 (audit 360°, chantier 17) : fumée, chute, produit avalé et personne qui ne bouge plus reconnus en sept autres langues, centre antipoison à toucher.
+- [x] v0.25000.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
+- [x] v0.24700.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
 - [x] v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.
 - [x] v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
 - [x] Marketing, tour 147 (v0.3372.0) : C04-405, accueil et connexion Meta.
@@ -19,6 +30,9 @@
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
+- [x] v0.3381.0 (audit 360°, chantier 20, tour 122) : AltairPDF, « Office en PDF » ne montre plus les objets masqués, accepte tout document avec du texte masqué et signale les corrections suivies partout (CA20-274 à CA20-276)
+- [x] v0.3390.0 (audit 360°, chantier 20, tour 123) : AltairPDF, « Office en PDF » garde les montants des formules récentes d'Excel, les dates automatiques et les totaux de Word (CA20-277 à CA20-279)
+- [x] v0.22400.0 (audit 360°, chantier 20, tour 122) : AltairPDF, « Office en PDF » ne montre plus les objets masqués, accepte tout document avec du texte masqué et signale les corrections suivies partout (CA20-274 à CA20-276)
 - [x] v0.3366.0 (audit 360°, chantier 20, tour 121) : AltairPDF, factures électroniques (Factur-X) et PDF d'archivage gardés conformes, ou signalés quand ils ne le sont plus (CA20-271 à CA20-273)
 - [x] v0.3350.0 (audit 360°, chantier 20, tours 119 et 120) : AltairPDF, « Comparer » voit un chiffre changé dans un scan qui porte aussi du texte ; noms de fichiers longs, à émojis ou en double (CA20-268 à CA20-270)
 - [x] v0.3336.0 (audit 360°, chantier 20, tours 117 et 118) : AltairPDF, « Réparer » retrouve les pages d'un PDF reçu incomplet et nomme celles où du contenu manque ; « Vérifier une facture » lit tous les tableaux de TVA (CA20-263 à CA20-266)
@@ -114,6 +128,8 @@
 - [x] v0.3334.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 196 à 198. Fermetures : rendez-vous un jour fermé signalé (C06-396), dépanneur attendu pendant les congés rappelé avant (C06-397), travaux finis à noter au registre (C06-398).
 - [x] v0.3345.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 202 à 204. Document unique à relire après des travaux (C06-402), pour une nouvelle équipe (C06-403), pour une nouvelle machine à risque (C06-404).
 - [x] v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
+- [x] v0.3384.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 220 et 221. Déménagement vu quand les rues se ressemblent (C06-420), révision d'extincteur à venir pas comptée comme faite (C06-421).
+- [x] v0.3379.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 217 à 219. Contrôle rare rappelé au-delà de 1 000 lignes (C06-417), lectures refaites supprimées (C06-418), changement d'équipe suivi (C06-419).
 - [x] v0.3371.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 214 à 216. Dépanneur retiré de l'annuaire signalé (C06-414), plus proposé à l'ajout (C06-415), équipements à revoir nommés au retrait (C06-416).
 - [x] v0.3361.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 211 à 213. Personne mutée encore citée sur l'affiche d'incendie et dans les actions (C06-411), dernier secouriste muté (C06-412), formation aux lieux après une mutation (C06-413).
 - [x] v0.3358.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 208 à 210. Formation à la sécurité des arrivées (C06-408), secouristes tous absents (C06-409), équipement de protection des arrivées (C06-410).
@@ -629,7 +645,8 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 147 et 148 (v0.3340) : groupe de plusieurs restaurants : ceux sans aucune vente sont nommés dans les totaux (C07-231), changer de restaurant depuis une fiche ne mène plus à « page introuvable » (C07-232).
 - [x] Audit 360°, chantier 07, Réglages, tours 149 à 152 (v0.3351) : envois en masse : adresses refusées, nuit et messages bloqués (C07-238 à C07-240) ; connexions : page Facebook du bon restaurant (C07-233), caisse en erreur jamais reliée deux fois (C07-234), compte Google commun (C07-235, C07-237), refus de Facebook expliqués (C07-236).
 - [x] Audit 360°, chantier 07, Réglages, tours 153 et 154 (v0.3368) : rôles et droits : tablettes d'un responsable parti annoncées et remises en service (C07-241, C07-242), neuf liens refusés avec des droits sur mesure (C07-243).
-- [x] Audit 360°, chantier 07, Réglages, tours 155 et 156 (v0.24800) : import et export : salariés et fournisseurs de l'archive réimportables (C07-244, C07-245), vidéos dans l'archive (C07-246), fichiers abîmés refusés avec leur ligne (C07-247), relevés HACCP annulés (C07-248), e-mails d'un restaurant supprimé tous arrêtés (CA07-02).
+- [x] Audit 360°, chantier 07, Réglages, tours 155 et 156 (v0.3385) : import et export : salariés et fournisseurs de l'archive réimportables (C07-244, C07-245), vidéos dans l'archive (C07-246), fichiers abîmés refusés avec leur ligne (C07-247), relevés HACCP annulés (C07-248), e-mails d'un restaurant supprimé tous arrêtés (CA07-02).
+- [x] Audit 360°, chantier 07, Réglages, tours 157 à 160 (v0.25600) : deux personnes à la fois (C07-249, C07-250), exemples de montants au téléphone (C07-251), messages d'erreur (C07-252 à C07-255).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -1123,6 +1140,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
+- [x] Chantier appli Planning, tours 180 à 182 (v0.3378.0) : publication par équipe, changement du jour dit en trois minutes, semaine finie corrigée et signature à refaire.
 - [x] Chantier appli Planning, tours 177 à 179 (v0.3365.0) : planning et pointeuse (départ oublié entre deux services, départ pointé trop tard, heures validées sous les pointages dites au salarié).
 - [x] Chantier appli Planning, tours 174 à 176 (v0.3356) : fichiers du comptable complets et additionnables, « Mes heures » dit ce que la paie compte.
 - [x] Chantier appli Planning, tours 171 à 173 (v0.3355) : deux personnes sur le même shift, « Annuler » limité à son propre geste, envois répétés après une coupure, copie hors ligne relue au retour du réseau.
@@ -1130,7 +1148,7 @@
 - [x] Chantier appli Planning, tours 165 à 167 (v0.3335) : plusieurs contrats ou restaurants, heures complémentaires et supplémentaires dans « Mes heures ».
 - [x] Chantier appli Planning, tours 162 à 164 (v0.3321) : demande refusée puis accordée, absence saisie après coup annoncée, soldes et heures vérifiés.
 - [x] Chantier appli Planning, tours 159 à 161 (v0.3310) : heures de nuit, fériés travaillés et semaines de paie dans « Mes heures ».
-- [x] Chantier appli Planning, tours 156 à 158 (v0.22400) : changement de poste ou de durée en cours de mois, le planning déjà publié reste visible et les rappels suivent.
+- [x] Chantier appli Planning, tours 156 à 158 (v0.3381) : changement de poste ou de durée en cours de mois, le planning déjà publié reste visible et les rappels suivent.
 - [x] Chantier appli Planning, tours 153 à 155 (v0.3284) : pointer même si l'appli s'ouvre sans réseau, pointage en double signalé, date d'arrivée d'un nouveau salarié.
 - [x] Chantier appli Planning, tours 149 à 152 (v0.3273) : mêmes heures en paie et dans Mes heures (deux restaurants, changement d'heure), jours de congés vraiment décomptés.
 - [x] Chantier appli Planning, tours 145 à 148 (v0.3262) : boutons du responsable nommés au lecteur d'écran.

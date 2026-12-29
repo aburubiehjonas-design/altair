@@ -16,6 +16,10 @@ export type Refus = {
   maximum?: number | bigint;
   minimum?: number | bigint;
   exact?: boolean;
+  /** Type attendu (« number », « int »). */
+  expected?: string;
+  /** Champ facultatif : un refus par forme possible (vide, absent, nombre). */
+  errors?: readonly (readonly { code?: string; expected?: string }[])[];
   /** Champ refusé : ["lignes", 2, "quantity"]. */
   path?: readonly PropertyKey[];
 };
@@ -37,6 +41,14 @@ const VIDE = "Un champ obligatoire est vide.";
 const PERIME = "Un choix n'est plus possible : rechargez la page, puis recommencez.";
 
 const vide = (v: unknown) => v === undefined || v === null || v === "";
+
+/** « abc » ou « 12,5 » dans une case de nombre : recharger la page n'y changeait rien (C07-252). */
+function nombreAttendu(r: Refus): string | null {
+  const refus = r.code === "invalid_union" ? (r.errors ?? []).flat() : [r];
+  const attendu = refus.find((x) => x.code === "invalid_type" && (x.expected === "number" || x.expected === "int"));
+  if (!attendu || (typeof r.input !== "string" && typeof r.input !== "number")) return null;
+  return attendu.expected === "int" ? "Nombre entier attendu, sans virgule." : "Nombre attendu, en chiffres et sans virgule.";
+}
 
 function motif(r: Refus): string {
   const texte = r.origin === "string";
@@ -62,7 +74,7 @@ function motif(r: Refus): string {
   if (r.code === "invalid_format")
     return FORMATS[r.format ?? ""] ?? "Un champ n'est pas rempli comme attendu : vérifiez votre saisie.";
   if (r.code === "not_multiple_of") return "Nombre trop précis : enlevez des décimales.";
-  return PERIME;
+  return nombreAttendu(r) ?? PERIME;
 }
 
 /** Champs saisis à l'écran qui ne sont pas au journal sous ce nom. Un champ absent des deux listes garde le message général. */
@@ -104,6 +116,8 @@ const CHAMPS: Record<string, string> = {
   maxQuantityKg: "quantité maximale",
   renewYears: "validité en années",
   slotMinutes: "durée d'un créneau",
+  slotCapacity: "couverts par créneau",
+  serviceCapacity: "couverts par service",
   maxCovers: "nombre de couverts au plus",
   invoiceRef: "numéro de facture",
   quoteRef: "numéro de devis",

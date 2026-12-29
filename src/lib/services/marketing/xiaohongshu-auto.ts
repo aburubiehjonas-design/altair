@@ -1,4 +1,5 @@
 /** Xiaohongshu : publications préparées toutes seules, avertissements et rappels. AUCUN appel à Xiaohongshu. */
+import { chacun } from "@/lib/ops/chacun";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { and, eq, isNotNull, or, ne, lt, gte, isNull, inArray, sql, asc, lte } from "drizzle-orm";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
@@ -94,8 +95,9 @@ export async function prepareXhsPosts(now = new Date(), dbx: DB = defaultDb): Pr
       ),
     );
   let total = 0;
-  for (const { f, name } of list) {
-    try {
+  const suite = chacun("préparation Xiaohongshu");
+  for (const { f, name } of list)
+    await suite.essayer(`établissement ${f.establishmentId}`, async () => {
       // Avec leur annonce (C16-233) : une panne entre les deux laissait des publications à valider que personne ne voyait, et
       // la passe suivante, sans rien de neuf à préparer, n'en disait rien.
       total += await dbx.transaction(async (t) => {
@@ -104,10 +106,8 @@ export async function prepareXhsPosts(now = new Date(), dbx: DB = defaultDb): Pr
         if (n) await annoncer(f, name, f.autoReady && !held, tx);
         return n;
       });
-    } catch (e) {
-      console.error("[xiaohongshu] préparation", f.establishmentId, e);
-    }
-  }
+    });
+  suite.conclure();
   return total;
 }
 
@@ -499,6 +499,7 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
       .limit(200),
   ]);
   let sent = 0;
+  const suite = chacun("rappels Xiaohongshu");
   for (const p of toPublish) {
     try {
       const why = await changedSince(p, now, dbx);
@@ -552,7 +553,7 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
         sent++;
       });
     } catch (e) {
-      console.error("[xiaohongshu] rappel de publication", p.id, e);
+      suite.rater(`rappel de publication ${p.id}`, e);
     }
   }
   for (const p of toRead) {
@@ -577,8 +578,9 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
         sent++;
       });
     } catch (e) {
-      console.error("[xiaohongshu] rappel des commentaires", p.id, e);
+      suite.rater(`rappel des commentaires ${p.id}`, e);
     }
   }
+  suite.conclure();
   return sent;
 }

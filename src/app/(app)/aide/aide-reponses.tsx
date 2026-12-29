@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { insecable } from "@/lib/format/espaces";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { answerLang, ownGuide, type HelpGuide, type HelpHits } from "@/lib/help";
 import { elsewhereGuide, lockedGuide, otherModuleGuide } from "@/lib/help/access";
@@ -160,8 +161,9 @@ export async function reponsesAide({
     !pages.length;
   return (
     <div className="max-w-3xl space-y-6" data-help-results>
+      {hits.states && <Nomme asked={asked} hits={hits} />}
       <GesteAilleurs other={other} chooses={chooses} away={away} locked={locked} own={own} missing={hits.missing} />
-      <Nomme asked={asked} hits={hits} />
+      {!hits.states && <Nomme asked={asked} hits={hits} />}
       {rule && !rule.after && <RegleConnue rule={rule} />}
       {!away && hits.defined && <MotsTrouves terms={hits.terms} />}
       {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}
@@ -188,7 +190,7 @@ export function ApresUrgence({ guides, missing }: { guides: readonly HelpGuide[]
       {(guides.length > 0 || missing) && (
         <Card>
           <CardTitle>Une fois tout le monde en sécurité</CardTitle>
-          {missing && <p className="mb-3 text-body text-fg">{missing}</p>}
+          {missing && <p className="mb-3 text-body text-fg">{insecable(missing)}</p>}
           {guides.length > 0 && <GuideList guides={guides} />}
         </Card>
       )}
@@ -233,7 +235,7 @@ function GesteAilleurs({
       {missing && (
         <Card data-help-missing>
           <p className="text-body text-fg" lang={answerLang(missing)}>
-            {missing}
+            {insecable(missing)}
           </p>
           <CallNumbers text={missing} />
         </Card>

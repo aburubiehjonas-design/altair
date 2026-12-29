@@ -42,7 +42,7 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     months: 60,
     action: "anonymiser",
     effect:
-      "Nom, naissance, adresse, coordonnées, titre de séjour, santé et contact d'urgence retirés ; documents, contrats signés en ligne, candidature, entretiens, mutuelle et signature effacés ; compte de connexion anonymisé s'il ne sert plus ailleurs. Matricule, poste, dates et heures restent. Bulletins de paie déposés dans ALTAIR gardés 50 ans, avec le nom et la date de naissance pour pouvoir les rendre au salarié.",
+      "Nom, naissance, adresse, coordonnées, titre de séjour, santé et contact d'urgence retirés ; documents, contrats signés en ligne, candidature, entretiens, mutuelle, signature, notes et motifs du planning, des absences, des heures et de la paie effacés ; compte de connexion anonymisé s'il ne sert plus ailleurs. Matricule, poste, dates et heures restent. Bulletins de paie déposés dans ALTAIR gardés 50 ans, avec le nom et la date de naissance pour pouvoir les rendre au salarié.",
     source: `${CNIL_RH} ; Code du travail R1221-26 (registre unique du personnel) et D3243-8 (bulletins)`,
   },
   {
@@ -89,7 +89,7 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     key: "clients",
     label: "Clients inactifs",
     where: "Clientèle",
-    start: "Dernière visite, réservation, tampon de fidélité ou modification",
+    start: "Dernière visite, réservation, demande, devis, tampon de fidélité ou modification",
     months: 36,
     action: "anonymiser",
     effect:

@@ -3,6 +3,7 @@ import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 import { META_PROVIDER } from "@/lib/services/marketing/social-commun";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import { LISTING_PHOTO_GONE } from "@/lib/google/listing-photos";
+import { CLUB_PROVIDER } from "@/lib/integrations/club-groupes";
 import type { CorrectiveSource } from "@/lib/haccp/automation";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { awayAtStart } from "@/lib/services/team/expected-shifts";
@@ -346,9 +347,18 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   {
     // C04-250 : groupe du Club ouvert par un responsable, ou passé.
     kinds: ["groupe_club"],
-    open: sql`select 1 from ${schema.groupBookings} x where x.unseen and x.day >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')::date
+    // Lecture du Club arrêtée (C04-409) : réglé quand le compte est de nouveau relié, ou délié exprès.
+    open: sql`select 1 from ${schema.integrationConnections} x where x.provider = ${CLUB_PROVIDER} and x.status = 'error'
+        and ${HREF} like '/administration/connexions%' and ${sameScope(sql`x`)}
+      union all select 1 from ${schema.groupBookings} x where x.unseen and x.day >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')::date
       and x.organization_id = ${N}.organization_id
       and (${HREF} = '/groupes/' || x.id::text or ${HREF} = '/groupes?e=' || x.establishment_id::text)`,
+  },
+  {
+    // Lecture de la publicité arrêtée (C04-410) : réglé une fois reliée. Une alerte de budget, elle, reste à lire.
+    kinds: ["publicite_budget"],
+    open: sql`select 1 where ${N}.title not like '%lecture arrêtée' or exists (
+      select 1 from ${schema.integrationConnections} x where x.provider = 'meta_ads' and x.status = 'error' and ${sameScope(sql`x`)})`,
   },
   {
     // C16-134 : jour de la réservation passé (sa date est dans le lien), ou plus aucune réservation à confirmer ce jour-là.

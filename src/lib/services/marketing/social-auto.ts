@@ -9,6 +9,7 @@
  * - Préparée au plus deux jours avant, une par jour au plus, jamais en démonstration ni pendant l'arrêt d'urgence.
  * Droits : `marketing.view` (voir), `marketing.manage` (régler). Chaque écriture est auditée.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { ALCOHOL_HOLD, mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { randomBytes } from "node:crypto";
@@ -305,9 +306,11 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
       and(eq(O.isDemo, false), moduleOuvert(S.organizationId, "marketing"), eq(S.autoPhotos, true)),
     );
   let created = 0;
-  for (const { s: st } of list) {
-    try {
-      if ((await automationState(st.organizationId, dbx)).paused) continue;
+  // Un restaurant en panne ne retient pas les autres, et la supervision d'ALTAIR le sait (C04-408).
+  const suite = chacun("préparation Instagram et Facebook");
+  for (const { s: st } of list)
+    await suite.essayer(`établissement ${st.establishmentId}`, async () => {
+      if ((await automationState(st.organizationId, dbx)).paused) return;
       const r = await prepareFor(st, now, dbx);
       created += r.created;
       if (r.toApprove) {
@@ -334,10 +337,8 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
           });
         });
       }
-    } catch (e) {
-      console.error("[réseaux sociaux] préparation", st.establishmentId, e);
-    }
-  }
+    });
+  suite.conclure();
   return created;
 }
 

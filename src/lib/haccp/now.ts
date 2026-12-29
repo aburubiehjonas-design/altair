@@ -323,7 +323,7 @@ export function dueLabel(t: Pick<NowTask, "dueBy" | "state">, nowHHMM: string): 
   const h = heure(t.dueBy);
   if (t.state !== "en_retard") return `Avant ${h}`;
   const late = toMinutes(nowHHMM) - toMinutes(t.dueBy);
-  return late < 60 ? `${h} · retard ${late} min` : `${h} · en retard`;
+  return late > 0 && late < 60 ? `${h} · retard ${late} min` : `${h} · en retard`;
 }
 
 /**
