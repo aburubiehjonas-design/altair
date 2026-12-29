@@ -4,11 +4,19 @@ import { pluriel } from "@/lib/format/pluriel";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { reportStep } from "./exec";
+import { reportStep, runEngine } from "./exec";
 import { type ToolRun, assertLang, pageImage, ocrImageFile, uprightForOcr, eraseImages } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB, RENDER_MAX_PAGES } from "./limits";
-import { renderPage, SCAN_COMPARE_DPI, pageChange, renderPages, COMPARE_DPI } from "./page-raster";
-import { pageList } from "./parse";
+import {
+  renderPage,
+  SCAN_COMPARE_DPI,
+  pageChange,
+  type PageChange,
+  renderPages,
+  COMPARE_DPI,
+  PICTURE_COMPARE_DPI,
+} from "./page-raster";
+import { imageShares, pageList, SCAN_SHARE } from "./parse";
 import { textsAside } from "./aside";
 import { type InputFile, preparePdf, requirePdfPermission, type PreparedPdf } from "./prepare";
 import { pageRuns } from "./qc";
@@ -18,6 +26,61 @@ import { pairPages, splitMoved, lineDiff } from "./diff";
 
 /** Texte de chaque page. Un filigrane ajouté est une ligne de plus, pas dix morceaux de mot au milieu du tableau. */
 const writtenTexts = async (dir: string, p: PreparedPdf) => [...(await textsAside(dir, p.viewPath, p.seenText)).texts];
+
+/** Pages dont une bonne part est une image : ce qui y est écrit ne se lit pas dans le texte du PDF. */
+async function picturePages(dir: string, p: PreparedPdf): Promise<Set<number>> {
+  const quiet = { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 };
+  const list = await runEngine("pdfimages", ["-list", p.viewPath], quiet);
+  const sizes = await runEngine("pdfinfo", ["-f", "1", "-l", String(p.info.pages), p.viewPath], quiet);
+  const shares = imageShares(list.stdout.toString("utf8"), sizes.stdout.toString("utf8"), p.info.pages);
+  return new Set(shares.flatMap((v, i) => (v >= SCAN_SHARE ? [i + 1] : [])));
+}
+
+/**
+ * Scan qui porte aussi du texte (pied de page, tampon, lecture OCR d'un autre logiciel) : un chiffre changé dans l'image ne
+ * se voit ni dans ce texte, ni sur une petite image de la page. Elle est regardée de plus près.
+ */
+function closerLook(dir: string, a: PreparedPdf, b: PreparedPdf) {
+  let pictures: Promise<Set<number>[]> | null = null;
+  return async (x: { a: number; b: number }): Promise<PageChange | null> => {
+    pictures ??= Promise.all([picturePages(dir, a), picturePages(dir, b)]);
+    const [pa, pb] = await pictures;
+    if (!pa!.has(x.a) && !pb!.has(x.b)) return null;
+    const one = await renderPage(dir, a.viewPath, x.a, PICTURE_COMPARE_DPI, true);
+    const two = one && (await renderPage(dir, b.viewPath, x.b, PICTURE_COMPARE_DPI, true));
+    return one && two ? pageChange(one, two) : null;
+  };
+}
+
+/** Aspect de chaque page mise face à face : changé ou non, et où. */
+async function looksOf(dir: string, a: PreparedPdf, b: PreparedPdf, seen: { a: number; b: number }[]) {
+  const visual: { page: number; changed: boolean; where: string }[] = [];
+  const closer = closerLook(dir, a, b);
+  const BATCH = 20;
+  for (let at = 0; at < seen.length; at += BATCH) {
+    const part = seen.slice(at, at + BATCH);
+    reportStep(`Comparaison des pages ${at + 1} à ${at + part.length} sur ${seen.length}`);
+    const both = async (list: typeof part, dpi: number) =>
+      [
+        await renderPages(dir, a.viewPath, pageRuns(list.map((x) => x.a)), dpi),
+        await renderPages(dir, b.viewPath, pageRuns(list.map((x) => x.b)), dpi),
+      ] as const;
+    const [ia, ib] = await both(part, COMPARE_DPI);
+    for (const x of part) {
+      let [pa, pb] = [ia.get(x.a), ib.get(x.b)];
+      // Page immense : comparée plus petite plutôt que pas du tout.
+      if (!pa || !pb) {
+        const [sa, sb] = await both([x], COMPARE_DPI / 2);
+        [pa, pb] = [sa.get(x.a), sb.get(x.b)];
+      }
+      let look = (await pageChange(pa, pb)) ?? { changed: true, where: "" };
+      // Au point près, rien n'a bougé : inutile d'y regarder de plus près.
+      if (!look.changed && pa && pb && Buffer.compare(pa.data, pb.data)) look = (await closer(x)) ?? look;
+      visual.push({ page: x.b, ...look });
+    }
+  }
+  return visual;
+}
 
 export async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const a = await preparePdf(dir, 0, inputs[0]!);
@@ -95,27 +158,7 @@ export async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRu
   const seen = facing.slice(0, RENDER_MAX_PAGES);
   const added = pairs.flatMap((x) => (x.a === null ? [x.b!] : []));
   const removed = pairs.flatMap((x) => (x.b === null ? [x.a!] : []));
-  const visual: { page: number; changed: boolean; where: string }[] = [];
-  const BATCH = 20;
-  for (let at = 0; at < seen.length; at += BATCH) {
-    const part = seen.slice(at, at + BATCH);
-    reportStep(`Comparaison des pages ${at + 1} à ${at + part.length} sur ${seen.length}`);
-    const both = async (list: typeof part, dpi: number) =>
-      [
-        await renderPages(dir, a.viewPath, pageRuns(list.map((x) => x.a)), dpi),
-        await renderPages(dir, b.viewPath, pageRuns(list.map((x) => x.b)), dpi),
-      ] as const;
-    const [ia, ib] = await both(part, COMPARE_DPI);
-    for (const x of part) {
-      let [pa, pb] = [ia.get(x.a), ib.get(x.b)];
-      // Page immense : comparée plus petite plutôt que pas du tout.
-      if (!pa || !pb) {
-        const [sa, sb] = await both([x], COMPARE_DPI / 2);
-        [pa, pb] = [sa.get(x.a), sb.get(x.b)];
-      }
-      visual.push({ page: x.b, ...((await pageChange(pa, pb)) ?? { changed: true, where: "" }) });
-    }
-  }
+  const visual = await looksOf(dir, a, b, seen);
   const money = changed.filter((d) => /\d[.,]\d{2}/.test(d.text));
   // Image, trait ou couleur changés sans toucher au texte : le rapport doit le dire aussi.
   const looks = visual.filter((v) => v.changed);

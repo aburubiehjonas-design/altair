@@ -3715,6 +3715,97 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)objectif(?= |$)/,
     question: "est ce que je vais atteindre mon objectif",
   },
+  // Tour 168.
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle )?(?:veut|demande|exige) (?:etre remboursee?|un remboursement|qu on (?:le |la )?rembourse)|(?:et )?(?:je |on )(?:le |la )?rembourse(?: ou pas)?",
+    ),
+    dite: /(?<= |^)(?:clients?|clientes?|table)(?= |$)/,
+    question: "un client veut etre rembourse",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?(?:un |une |mon |ma )?(?:cuisini(?:er|ere)|serveu(?:r|se)|chef(?: de partie| de rang)?|commis|plongeur|barman|second)(?: confirmee?| qualifiee?| debutante?)?",
+    ),
+    dite: /(?<= |^)(?:smic|salaires? minimums?|salaire minimal|minimum (?:legal|en restauration))(?= |$)/,
+    question: "grille des salaires hcr",
+  },
+  {
+    mots: seule("(?:et )?(?:a |en )?(?:mi temps|temps partiel)"),
+    dite: /^(?!.*\d)(?=.*(?<= )cout).*(?<= )(plongeur|serveu(?:r|se)|cuisini(?:er|ere)|commis|barman)(?= |$)/,
+    question: (_, derniere) =>
+      `cout d un ${/(?:plongeur|serveu(?:r|se)|cuisini(?:er|ere)|commis|barman)/.exec(derniere)![0]} a mi temps`,
+  },
+  // Tours 166 et 167.
+  {
+    mots: seule("(?:et )?(?:pour |a |avec )?(\\d{4}) ?(?:euros?|€)?(?: brut)?"),
+    dite: /(?<= |^)(?:coute?|coutent)(?= ).*(?<= )(?:cuisini(?:er|ere)|serveu(?:r|se)|commis|chef|plongeur|salariee?|manager|barman)(?= ).*(?<= )\d{4}/,
+    question: (m, derniere) => derniere.replace(/\d{4}/, /\d{4}/.exec(m[0])![0]),
+  },
+  {
+    mots: seule("(?:et )?par (jour|semaine)"),
+    dite: /(?<= |^)duree(?= ).*(?<= )max\w*(?= |$)/,
+    question: (m) => `duree maximale du travail par ${m[0].split(" ").at(-1)}`,
+  },
+  {
+    mots: seule("(?:et )?(?:c est )?(?:de )?combien (?:de clients |de couverts )?(?:de |en )?plus|(?:et )?de combien"),
+    dite: /(?<= |^)plus de (?:clients|monde|couverts)(?= ).*(?<= )midi(?= ).*(?<= )soir/,
+    question: (_, derniere) => derniere,
+  },
+  {
+    mots: seule(
+      "et (?:de |des |les |d )(?!autres?|hier|semaine|mois|clients?|couverts?|combien)([a-z]{3,}(?: [a-z]{3,})?)",
+    ),
+    dite: /^(?:j ai |on a )?(?:vendu )?combien de [a-z]+ .*(?<= )(?:hier|ce) (?:soir|midi)$|^(?:j ai|on a) vendu combien de [a-z]+ (?:hier|ce) (?:soir|midi)$/,
+    question: (m, derniere) =>
+      `${m[0].replace(/^et (?:de |des |les |d )/, "")} vendus ${/(?:hier|ce) (?:soir|midi)$/.exec(derniere)![0]}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?(?:la |le |celle de la |piste )?(?:premiere?|deuxieme|seconde?|troisieme|derniere)(?: piste| idee)?(?: (?:je |on )(?:fais|fait|commence|m y prends) (?:comment|par quoi)| comment (?:faire|je fais|on fait|je m y prends))|(?:et )?(?:je |on )(?:commence|m y prends) (?:comment|par quoi|par laquelle)",
+    ),
+    dite: /(?<= |^)(?:idees?|pistes?|conseils?|gagner plus|rentab\w+)(?= |$)/,
+    question: "appliquer une piste de rentabilite",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle )?(?:me |nous )?(?:demande|reclame|veut) (?:de l argent|un remboursement|des dommages|un dedommagement|une indemnite)",
+    ),
+    dite: /(?<= |^)(?:clients?|clientes?|table)(?= ).*(?<= )(?:malades?|intoxi\w*|vomi\w*)(?= |$)/,
+    question: "un client malade demande de l argent",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:les |le |la )?remplace(?:r)?(?: les| le| la)? par quoi|(?:et )?(?:je |on )(?:fais|fait) (?:quoi|comment) (?:sans|pour le service)",
+    ),
+    dite: /(?<= |^)(?:pas livre|oublie|livraison|manque|livreur|rupture)(?= |$)/,
+    question: "rupture d un produit en plein service",
+  },
+  {
+    mots: seule("(?:et )?(?:ca |il |c est )?(?:a (?:monte|augmente) )?depuis (?:quand|combien de temps|longtemps)"),
+    dite: /^(?:est ce que )?(?:le )?prix (?:du |de la |des |de l |de |d )[a-z ]+ (?:a |ont )?(?:monte|augmente|baisse)\w*$/,
+    question: (_, derniere) => derniere,
+  },
+  // Tour 165. « Lequel de mes restaurants gagne le plus ? », puis « et le mois dernier ? » : la comparaison reste.
+  {
+    mots: seule(
+      "(?:et )?(?:pour |en )?(le mois dernier|la semaine derniere|hier|cette annee|l annee derniere|cette semaine|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)",
+    ),
+    dite: /(?<= |^)(?:lequel|laquelle|quel|quelle)(?= ).*(?<= )(?:restaurants?|etablissements?|adresses?)(?= ).*(?<= )(?:gagne|rapporte|vend|rentable|marche)/,
+    question: (m) => `quel restaurant gagne le plus ${m[0].replace(/^(?:et )?(?:pour |en )?/, "")}`,
+  },
+  {
+    mots: seule("(?:et )?(?:pour |sur |au )?(?:un |le |les )?verres?(?: de vin)?"),
+    dite: /(?<= |^)bouteille(?= ).*?(?<= )(?:achetee?|paye[e]?|coute) (\d+(?:[.,]\d+)?)(?= ).*(?<= )(?:vendue?|a) (\d+(?:[.,]\d+)?)/,
+    question: "combien de verres dans une bouteille",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour |le |les |un )?(?:dimanches?|week ends?)(?: aussi| alors)?|(?:et )?(?:il |elle )(?:peut|a le droit de) travailler le dimanche",
+    ),
+    dite: /^(?!.*apprenti).*(?<= |^)(?:mineure?s?|1[67] ans)(?= |$)/,
+    question: "faire travailler un mineur le dimanche",
+  },
   // Tour 164. « Je veux passer mes serveurs à 39 heures », puis « ça change quoi sur la paie ? ».
   {
     mots: seule(
@@ -8994,7 +9085,7 @@ const APRES_UNE_REGLE: readonly {
     mots: seule(
       "(?:et )?(?:est ce que )?(?:je |on )(?:garde|jette|sers|peux garder|peux servir|peut garder|peut servir|dois jeter|doit jeter) (?:quand meme )?(?:la |le |les |l |mes |ma |mon )?(?:viandes?|poissons?|poulets?|produits?|glaces?|sauces?|legumes?|cremes?|desserts?|fromages?|surgeles?|tout)",
     ),
-    dite: /(?<= |^)congelateurs?(?: [a-z]+){0,2} (?:en panne|ne marche plus|casse|hs|arrete)/,
+    dite: /(?<= |^)(?:congelateurs?|congelos?)(?: [a-z]+){0,2} (?:en panne|(?:ne )?(?:marche|fonctionne) (?:plus|pas)|casse|hs|arrete|lache|mort)/,
     question: "des surgeles ont commence a fondre",
   },
 ];

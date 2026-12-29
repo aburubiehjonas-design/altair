@@ -13,6 +13,7 @@ import { restoreShifts, shiftStates } from "@/lib/services/team/planning-retabli
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning-validation";
 import { shiftVu } from "@/lib/team/planning";
 import { validateEmargement } from "@/lib/services/team/emargement";
+import { deleteShiftsById, moveShift } from "@/lib/services/team/planning-rapide";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
@@ -207,6 +208,7 @@ describe("planning à deux", () => {
   const etats = (id: string) => shiftStates(A.ctx, paris, LUNDI, LUNDI).then((l) => l.filter((s) => s.id === id));
   const shift = (employeeId: string) =>
     createShift(A.ctx, { establishmentId: paris, employeeId, date: LUNDI, startTime: "11:00", endTime: "15:00" });
+  const lu = async (id: string) => (await db.select().from(schema.shifts).where(eq(schema.shifts.id, id)))[0]!;
   const horaires = (employeeId: string, startTime: string, endTime: string) => ({
     establishmentId: paris,
     employeeId,
@@ -249,6 +251,52 @@ describe("planning à deux", () => {
     await deleteShift(A.ctx, s.id);
     await restoreShifts(A.ctx, paris, { put: after, remove: [], expect: [] });
     expect(await etats(s.id)).toEqual(after);
+  });
+
+  it("supprimer, déplacer, dévalider : le changement ou la validation d'un collègue n'est pas effacé sans le voir (tour 171)", async () => {
+    const ana = await embauche("Ana");
+    const s = await shift(ana);
+    const vu = shiftVu({ ...s, validated: false });
+    await updateShift(A.ctx, s.id, horaires(ana, "11:00", "18:00"));
+    for (const geste of [
+      () => deleteShift(A.ctx, s.id, undefined, vu),
+      () => deleteShiftsById(A.ctx, [s.id], undefined, { [s.id]: vu }),
+      () => moveShift(A.ctx, s.id, { startTime: "09:00" }, undefined, vu),
+    ])
+      await expect(geste()).rejects.toThrow(ShiftChangedError);
+    expect(await lu(s.id)).toMatchObject({ startTime: "11:00", endTime: "18:00" });
+    // Mêmes horaires, mais validé entre-temps : la suppression emporterait des heures de paie.
+    const avant = await lu(s.id);
+    const affiche = shiftVu({ ...avant, validated: false });
+    await validateShift(A.ctx, s.id, { meals: "0" });
+    const refus = await deleteShift(A.ctx, s.id, undefined, affiche).catch((e: unknown) => e);
+    expect(refus).toBeInstanceOf(ShiftChangedError);
+    expect((refus as ShiftChangedError).message).toContain("validé");
+    await updateShift(A.ctx, s.id, horaires(ana, "12:00", "18:00"));
+    await expect(unvalidateShift(A.ctx, s.id, null, undefined, affiche)).rejects.toThrow(ShiftChangedError);
+    expect((await lu(s.id)).validatedAt).not.toBeNull();
+    // Deuxième demande, en connaissance de cause.
+    const dernier = await deleteShift(A.ctx, s.id, undefined, affiche).catch(
+      (e: unknown) => (e as ShiftChangedError).vu,
+    );
+    await deleteShift(A.ctx, s.id, undefined, dernier as string);
+    expect(await lu(s.id)).toBeUndefined();
+  });
+
+  it("suppression groupée : un shift déjà parti n'empêche pas les autres ; changé au même instant, rien ne part", async () => {
+    const eva = await embauche("Eva");
+    const a = await shift(eva),
+      b = await createShift(A.ctx, { ...horaires(eva, "18:00", "22:00") });
+    await deleteShift(A.ctx, a.id);
+    expect(await deleteShiftsById(A.ctx, [a.id, b.id])).toMatchObject({ deleted: 1, ids: [b.id] });
+    await expect(deleteShiftsById(A.ctx, [a.id, b.id])).rejects.toMatchObject({ code: "introuvable" });
+    const c = await shift(eva);
+    const r = await croise(
+      (tx) => updateShift(A.ctx, c.id, horaires(eva, "11:00", "17:00"), tx),
+      () => deleteShiftsById(A.ctx, [c.id]),
+    );
+    expect(r.status).toBe("rejected");
+    expect(await lu(c.id)).toMatchObject({ endTime: "17:00" });
   });
 
   it("shift prolongé pendant la validation : les anciens horaires ne partent pas en paie (C12-075)", async () => {

@@ -6,7 +6,7 @@
  */
 import nodemailer, { type SendMailOptions, type Transporter } from "nodemailer";
 import { dansLaDuree } from "@/lib/mail/duree-totale";
-import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { ADDRESS_REFUSED, MESSAGE_BLOCKED } from "@/lib/mail/refus";
 
 export const logTransport = () => process.env.ALTAIR_MAIL_TRANSPORT === "log";
 
@@ -34,6 +34,7 @@ const REFUS_SIMULES: Record<string, () => Error> = {
   "@boite-refusee.invalid": () => Object.assign(new Error("simulé"), { code: "EAUTH" }),
   // Les deux refus 550 de Gmail : adresse qui n'existe pas, limite du jour.
   "@refus-definitif.invalid": () => Object.assign(new Error("550 5.1.1 simulé"), { responseCode: 550 }),
+  "@message-bloque.invalid": () => Object.assign(new Error("550-5.7.1 likely unsolicited mail"), { responseCode: 550 }),
   "@limite-du-jour.invalid": () =>
     Object.assign(new Error("550 5.4.5 Daily user sending limit exceeded"), { responseCode: 550 }),
 };
@@ -96,7 +97,7 @@ export function explain(e: unknown): string {
     return "Gmail refuse l'identification : vérifiez l'adresse et le mot de passe d'application (validation en deux étapes activée sur le compte Google).";
   if (err.code === "ECONNECTION" || err.code === "ETIMEDOUT" || err.code === "ESOCKET" || err.code === "EDNS")
     return "Impossible de joindre le serveur de Gmail depuis ALTAIR pour l'instant.";
-  if (isPermanentRefusal(e)) return ADDRESS_REFUSED;
+  if (isPermanentRefusal(e)) return /\b5\.7\.\d+\b/.test(err.message ?? "") ? MESSAGE_BLOCKED : ADDRESS_REFUSED;
   if (err.responseCode === 421 || err.responseCode === 454)
     return "Gmail limite temporairement les envois : nouvel essai plus tard.";
   return (err.message ?? "Erreur inconnue").slice(0, 300);

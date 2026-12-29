@@ -249,7 +249,12 @@ export async function cancelMyAdvance(ctx: AccessContext, id: string, dbx: DB = 
         ),
       )
       .returning();
-    if (!r) throw new PayrollDeductionError("Seule une demande en attente peut être retirée.");
+    if (!r) {
+      const [now] = await tx.select({ status: T.status }).from(T).where(eq(T.id, id));
+      // Déjà retirée, réponse perdue par une coupure de réseau (tour 172) : la ligne n'existe plus, c'est ce qui est demandé.
+      if (!now) return;
+      throw new PayrollDeductionError("Seule une demande en attente peut être retirée.");
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -329,7 +334,16 @@ export async function decideAdvance(
       .set({ status: accept ? "accepte" : "refuse", decidedBy: ctx.userId, decidedAt: new Date(), decisionNote })
       .where(and(eq(T.id, id), eq(T.status, "demande")))
       .returning({ id: T.id });
-    if (!done) throw new PayrollDeductionError("Cette demande a déjà été traitée.");
+    if (!done) {
+      const [now] = await tx.select().from(T).where(eq(T.id, id));
+      if (!now) throw new PayrollDeductionError("Le salarié vient de retirer cette demande.", { code: "conflit" });
+      // La même réponse qui repart après une coupure de réseau : déjà enregistrée (tour 172).
+      const same = now.status === (accept ? "accepte" : "refuse") && now.decidedBy === ctx.userId;
+      if (same && now.decidedAt && Date.now() - now.decidedAt.getTime() < 10 * 60_000) return;
+      throw new PayrollDeductionError(`Cette demande a déjà été ${now.status === "refuse" ? "refusée" : "acceptée"}.`, {
+        code: "conflit",
+      });
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

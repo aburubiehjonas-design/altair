@@ -29,6 +29,29 @@ function diffStates(a: Map<string, ShiftState>, b: Map<string, ShiftState>): Und
 }
 
 /**
+ * La part d'un changement qui vient du geste. La page rafraîchie apporte aussi ce qu'un collègue a fait entre-temps : sans ce tri,
+ * « Annuler » défaisait son travail avec le nôtre (tour 171). `null` : rien ne vient de ce geste.
+ */
+export function ownPart(e: UndoEntry, mine: (x: ShiftState) => boolean): UndoEntry | null {
+  const before = e.before.filter(mine),
+    after = e.after.filter(mine);
+  return before.length || after.length ? { before, after } : null;
+}
+
+/** Formulaire sans réponse : le shift modifié, ou les shifts ajoutés sur la case demandée. */
+export function formPart(e: UndoEntry, f: { id: string; employeeId: string; team: string; date: string }) {
+  if (f.id) return ownPart(e, (x) => x.id === f.id);
+  const known = new Set(e.before.map((x) => x.id));
+  return ownPart(
+    e,
+    (x) =>
+      !known.has(x.id) &&
+      x.date === f.date &&
+      (f.employeeId ? x.employeeId === f.employeeId : !x.employeeId && (!f.team || x.team === f.team)),
+  );
+}
+
+/**
  * Changement à mettre dans la mémoire, `null` tant que rien n'a bougé, « perime » si l'écran ne montre plus la même chose.
  * L'établissement compte autant que la semaine : sans lui, changer de restaurant juste après un geste faisait passer tous
  * les shifts du nouveau pour des ajouts, et « Annuler » les supprimait (C12-249).

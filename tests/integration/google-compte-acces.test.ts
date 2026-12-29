@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import {
+  assertCanReplace,
   beginGoogleConnect,
   disconnectGoogleAccount,
   finishGoogleConnect,
@@ -14,6 +15,7 @@ import {
 import { call, type GoogleFetcher } from "@/lib/google/business";
 import { readFiche } from "@/lib/google/fiche-edit";
 import { runAccountClosures } from "@/lib/services/account/account-closure";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { deleteClientNow } from "@/lib/services/platform/platform-admin";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -175,6 +177,32 @@ describe("reconnexion", () => {
     await link(A, { email: "autre@exemple.fr", refresh: null, access: "at-2" });
     expect(readGoogleTokens((await row(A))!.secretEnc)!.refreshToken).toBeNull();
     expect((await row(A))!.publicConfig).toMatchObject({ offline: false });
+  });
+
+  it("C07-237 : même compte relié de nouveau, l'ancien refus d'une fiche n'est plus affiché", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Premier SAS" });
+    const est = await createEstablishment(A.ctx, { companyId: co.id, name: "Salle" });
+    await link(A);
+    await db.insert(IC).values({
+      organizationId: A.org.id,
+      establishmentId: est.id,
+      provider: "google_business",
+      status: "connected",
+      lastError: "Accès refusé par Google.",
+      publicConfig: { locationName: "locations/1", title: "Salle", accessAlertAt: now.toISOString() },
+    });
+    await link(A, { refresh: null, access: "at-2" });
+    const [fiche] = await db.select().from(IC).where(eq(IC.establishmentId, est.id));
+    expect(fiche).toMatchObject({ lastError: null, status: "connected" });
+    expect(fiche!.publicConfig).toEqual({ locationName: "locations/1", title: "Salle" });
+  });
+
+  it("C07-235 : compte commun, refusé avant de partir chez Google à qui ne voit pas tous les restaurants", async () => {
+    const limite = { ...A.ctx, establishmentIds: [] };
+    await expect(assertCanReplace(limite, db)).resolves.toBeUndefined(); // rien de relié : première liaison permise
+    await link(A);
+    await expect(assertCanReplace(limite, db)).rejects.toBeInstanceOf(GoogleAccountError);
+    await expect(assertCanReplace(A.ctx, db)).resolves.toBeUndefined();
   });
 
   it("case des fiches non cochée : le retour le dit", async () => {

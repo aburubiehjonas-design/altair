@@ -92,7 +92,7 @@ describe("ce qu'on sort d'un PDF", () => {
     const read = Object.fromEntries(Object.entries(files).map(([n, b]) => [n, Buffer.from(b).toString()]));
     expect(read).toEqual({
       "facture.xml": "facture",
-      ".._.._dossier_été €.xml": "accent",
+      "_.._dossier_été €.xml": "accent",
       "devis signé.txt": "devis",
     });
     expect(notes).toContain("posées sur une page (page 1)");

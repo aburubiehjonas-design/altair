@@ -1074,13 +1074,17 @@ const TOUTES: readonly RegleDite[] = [
 const danger = (texte: string) =>
   TOUTES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
 
+/** Une chose abîmée ou un mal qui n'est pas une blessure : « la machine s'est cassée », « il a mal dormi » (CA15-263). */
+const CHOSE_CASSEE =
+  /(?<= |^)(?:machine|four|frigo|hotte|friteuse|caisse|assiettes?|verres?|plats?|porte|imprimante|tablette|plonge|lave vaisselle|vitre|chaise|table|robot|mixeur|trancheuse|camion|voiture|livraison|commande|service)s? (?:s est |est |a ete |sont |se sont )?(?:encore )?(?:cassee?s?|coupee?s?|ouverte?s?|tombee?s?|coincee?s?|brulee?s?|ecrasee?s?)(?= |$)|(?<= )mal (?:dormi|mange|organise\w*|fait|range\w*|nettoye\w*|cuit\w*|lu|vu|note\w*|vecu|entendu)(?= |$)/;
 /** Un cri, dans tous les sens du mot : seul, il peut dire la colère ; avec une blessure, il dit la douleur (CA15-260). */
-const CRI = /(?<= |^)(?:hurl|cri|pleur|gemi)(?:e|es|ent|er|ait|aient|t|ssait)?(?: (?:tres |si )?fort)?(?= |$)/;
+const CRI =
+  /(?<= |^)(?:hurl|cri|pleur|gemi|gueul|engueul|insult|jur|enerv)(?:e|es|ent|er|ait|aient|t|ssait)?(?: (?:tres |si )?fort)?(?= |$)/;
 const APPEL_A_L_AIDE = mots(
   "(?:cri|hurl|appel)\\w* (?:tres fort |fort )?(?:au secours|a l aide|de douleur|sa douleur)|(?:au secours|a l aide) .*(?:cri|hurl)\\w*",
 );
 const DOULEUR = mots(
-  "(?:il |elle |s |se |a |est )(?:\\w+ )?(?:saigne\\w*|coince\\w*|ecrase\\w*|ebouillante\\w*|tombee?|mal)|du sang|(?:main|doigts?|bras|jambe|pied|tete|cheville|genou|poignet|dos) (?:coince\\w*|casse\\w*|coupe\\w*|ouverte?|ecrase\\w*|brule\\w*|en sang)",
+  "(?:il |elle |s |se |a |est )(?:\\w+ )?(?:saigne\\w*|coince\\w*|ecrase\\w*|ebouillante\\w*|tombee?|mal)|du sang|(?:main|doigts?|bras|jambe|pied|tete|cheville|genou|poignet|dos) (?:coince\\w*|casse\\w*|coupe\\w*|ouverte?|ecrase\\w*|brule\\w*|en sang)|s est (?:ouverte?|entaille\\w*|casse\\w*|plante\\w*) (?:la |le |l |les |une |un )(?:mains?|doigts?|pouce|bras|avant bras|jambe|genou|tete|crane|front|pied|poignet|cheville|paume)",
 );
 const TOMBE_SANS_MAL = mots(
   "tombee? (?:en panne|enceinte|amoureu\\w+|d accord|sur (?:un |une )?(?:os|avis|client|erreur))|mal (?:paye|parl|repond|regarde|compris|pris|servi)\\w*|parl\\w* mal",
@@ -1090,8 +1094,9 @@ const TOMBE_SANS_MAL = mots(
 function blesseQuiCrie(texte: string): Definition | null {
   if (APPEL_A_L_AIDE.test(texte)) return PERSONNE_BLESSEE;
   if (!CRI.test(texte) || PAS_UN_MAL.test(texte) || TOMBE_SANS_MAL.test(texte)) return null;
-  if (S_EST_BRULE.test(texte)) return consigne("Une brûlure");
-  return S_EST_BLESSE.test(texte) || DOULEUR.test(texte) ? PERSONNE_BLESSEE : null;
+  const reste = texte.replace(CHOSE_CASSEE, " ");
+  if (S_EST_BRULE.test(reste)) return consigne("Une brûlure");
+  return S_EST_BLESSE.test(reste) || DOULEUR.test(reste) ? PERSONNE_BLESSEE : null;
 }
 
 /** Un danger pour quelqu'un, et rien d'autre ; la personne peut être dite par son seul prénom (CA15-214). */

@@ -143,6 +143,7 @@ const PX_PER_STEP = 10;
  * par pas de 15 minutes, horaires affichés pendant le geste, enregistrés au lâcher (mêmes contrôles serveur qu'un déplacement).
  */
 function useEdgeResize(shift: ShiftView) {
+  const g = useGrid();
   const { pending, run } = useRun();
   const [preview, setPreview] = useState<{ startTime: string; endTime: string; minutes: number } | null>(null);
   const drag = useRef<{ x: number; side: "start" | "end"; s: number; e: number; moved: boolean } | null>(null);
@@ -201,7 +202,15 @@ function useEdgeResize(shift: ShiftView) {
         setPreview(null);
         return;
       }
-      run(moveShiftDnd({ id: shift.id, startTime: toHHMM(r.s), endTime: toHHMM(r.e) }), () => setPreview(null));
+      run(
+        moveShiftDnd({
+          id: shift.id,
+          startTime: toHHMM(r.s),
+          endTime: toHHMM(r.e),
+          vu: g.history.seen(shift.id),
+        }),
+        () => setPreview(null),
+      );
     },
     onPointerCancel: () => {
       drag.current = null;

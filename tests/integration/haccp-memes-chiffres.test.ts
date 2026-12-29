@@ -7,7 +7,12 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { readDossier } from "@/lib/services/haccp/haccp-dossier-lecture";
 import { dossierCounts } from "@/lib/services/haccp/haccp-dossier-synthese";
-import { haccpHistoryExport, haccpHistoryPage, type HistoryModule } from "@/lib/services/haccp/haccp-history";
+import {
+  filtreNonConformes,
+  haccpHistoryExport,
+  haccpHistoryPage,
+  type HistoryModule,
+} from "@/lib/services/haccp/haccp-history";
 import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
@@ -186,6 +191,16 @@ describe("les mêmes chiffres partout", () => {
     });
     const d = dossierCounts(await readDossier(A.ctx, est, DEC, NOW, db, 1000)).find((c) => c.label === dossier)!;
     expect([d.n, d.nc, d.cancelled]).toEqual([page.active, page.nonConform, page.cancelled]);
+  });
+
+  // Tour 215 de l'appli HACCP : la tuile « 5 non conformes » ouvrait 1 475 relevés où il fallait chercher les mauvais.
+  it.each(REGISTRES.filter((r) => r[3] !== null))("%s : les non conformes seulement", async (module) => {
+    expect(filtreNonConformes(module)).toBe(true);
+    const page = await haccpHistoryPage(A.ctx, [est], module, DEC, { size: 50, nc: true });
+    expect([page.active, page.nonConform, page.cancelled, page.shown.length]).toEqual([1, 1, 1, 2]);
+    const { rows } = await haccpHistoryExport(A.ctx, [est], module, DEC, null, undefined, undefined, true);
+    expect(rows.map((r) => r.id)).toEqual(page.shown.map((r) => r.id));
+    expect(rows.every((r) => r.conform === false)).toBe(true);
   });
 
   it("décongélations, plats témoins et nuisibles, séparés ou réunis selon la page", async () => {

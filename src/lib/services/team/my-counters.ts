@@ -7,11 +7,11 @@
  */
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { dueWeeklyHours, isActiveOn } from "@/lib/team/hr";
-import { chooseDayMinutes, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
+import { chooseDayMinutes, dayMeals, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
 import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes, weekDates } from "@/lib/team/planning";
 import { weekDue } from "@/lib/services/team/planning-commun";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
@@ -57,6 +57,8 @@ export interface MyWeekHours {
   /** Heures attendues : contrat de la semaine moins les congés et arrêts, comme pour le responsable ; null si inconnues. */
   contract: number | null;
 }
+/** `day` : jour où le service commence, qui décide du mois de paie (nuit du 31 décembre : décembre). */
+export type MyHoliday = { date: string; label: string; minutes: number; eve: boolean; day: string };
 export interface MyMonthHours {
   month: string;
   label: string;
@@ -78,9 +80,12 @@ export interface MyMonthHours {
   /** Dont heures de nuit (22 h à 7 h), comme dans la préparation de paie (tour 159). */
   night: number;
   /** Jours fériés travaillés, mêmes lignes qu'en paie ; `eve` : heures faites après minuit la veille du férié (tour 160). */
-  holidays: { date: string; label: string; minutes: number; eve: boolean }[];
-  /** Semaines de la paie du mois (celles dont le lundi y tombe) et leurs heures : ce ne sont pas les jours du calendrier. */
-  pay: { from: string; to: string; minutes: number };
+  holidays: MyHoliday[];
+  /**
+   * Semaines de la paie du mois (celles dont le lundi y tombe) : ce ne sont pas les jours du calendrier. Mêmes heures, nuits,
+   * repas et fériés que la ligne envoyée au comptable (tour 174) ; `holidays` : seulement ceux qui tombent hors du mois.
+   */
+  pay: { from: string; to: string; minutes: number; night: number; meals: number; holidays: MyHoliday[] };
   /**
    * Heures au-delà du contrat des semaines finies de la paie, dans tous les restaurants de la société (tour 166) : même calcul que
    * la préparation de paie. Null avec la bande d'heures (son compteur les suit), en forfait jours, ou sans semaine finie.
@@ -178,6 +183,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
             eq(schema.planningAbsences.employeeId, me.id),
             gte(schema.planningAbsences.date, firstMonday),
             lte(schema.planningAbsences.date, lastSunday),
+            absenceWhileEmployed(),
           ),
         ),
     () =>
@@ -193,6 +199,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
           kind: schema.clockEvents.kind,
           at: schema.clockEvents.at,
           status: schema.clockEvents.status,
+          mealTaken: schema.clockEvents.mealTaken,
         })
         .from(schema.clockEvents)
         .where(
@@ -233,8 +240,16 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     contracts.filter((c) => isActiveOn(c, d)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null;
 
   // Journée par journée et par restaurant (un service en prêt se pointe là où il a lieu), comme la préparation de la paie.
-  const days: { date: string; est: string; validated: number; clocked: number; planned: number; night: number }[] = [];
-  const holidays: MyMonthHours["holidays"] = [];
+  const days: {
+    date: string;
+    est: string;
+    validated: number;
+    clocked: number;
+    planned: number;
+    night: number;
+    meals: number;
+  }[] = [];
+  const holidays: MyHoliday[] = [];
   const groups = new Set([
     ...shifts.map((s) => `${s.date}|${s.establishmentId}`),
     ...clock.map((e) => `${e.day}|${e.est}`),
@@ -255,17 +270,18 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     // Journée en partie validée, semaine pas publiée : ses seules heures comptées sont celles des services validés.
     const counted = h.method ? h : { method: "validated" as const, minutes: real };
     const services = h.method ? kept : kept.filter((s) => s.validatedAt);
-    if (date >= from && date <= to && counted.minutes > 0) {
+    if (counted.minutes > 0) {
       const department = departmentOf(places.find((x) => x.id === est)?.postalCode);
       const next = addDays(date, 1);
       const onDay = publicHolidayOn(date, department),
         onNext = publicHolidayOn(next, department);
       const late = onNext ? dayMinutesAfterMidnight(date, services, events, counted) : 0;
-      if (onDay) holidays.push({ date, label: onDay, minutes: counted.minutes, eve: false });
-      if (onNext && late > 0) holidays.push({ date: next, label: onNext, minutes: late, eve: true });
+      if (onDay) holidays.push({ date, label: onDay, minutes: counted.minutes, eve: false, day: date });
+      if (onNext && late > 0) holidays.push({ date: next, label: onNext, minutes: late, eve: true, day: date });
     }
     days.push({
       night: dayNightMinutes(services, events, counted),
+      meals: dayMeals(services, events, h.method ? h : { ...h, method: "validated" }),
       date,
       est,
       validated: h.method === "clock" ? 0 : real,
@@ -323,7 +339,10 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
       contract: complete && due !== "inconnu" ? due : null,
     });
   }
+  holidays.sort((a, b) => a.date.localeCompare(b.date) || Number(b.eve) - Number(a.eve));
+  const inCalendar = (d: { day: string }) => d.day >= from && d.day <= to;
   const payWeeks = weekRows.filter((w) => w.monday >= from);
+  const payDays = days.filter((d) => d.date >= payWeeks[0]!.monday);
   const own = places.find((x) => x.id === home(to));
   // Une autre société du groupe est un autre employeur : ses heures ne s'ajoutent pas au seuil.
   const sameEmployer = days
@@ -352,11 +371,14 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
       .sort((a, b) => b.days - a.days),
     weeks: weekRows,
     night: inMonth.reduce((n, d) => n + d.night, 0),
-    holidays: holidays.sort((a, b) => a.date.localeCompare(b.date) || Number(b.eve) - Number(a.eve)),
+    holidays: holidays.filter(inCalendar),
     pay: {
       from: payWeeks[0]!.monday,
       to: addDays(payWeeks.at(-1)!.monday, 6),
       minutes: payWeeks.reduce((n, w) => n + w.minutes, 0),
+      night: payDays.reduce((n, d) => n + d.night, 0),
+      meals: payDays.reduce((n, d) => n + d.meals, 0),
+      holidays: holidays.filter((h) => h.day >= payWeeks[0]!.monday && !inCalendar(h)),
     },
     beyond,
     unpublished,

@@ -8,6 +8,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { departNewsletter } from "@/lib/marketing/heures-envoi";
 import { MAX_MARKETING_PER_DAY } from "@/lib/marketing/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -47,6 +48,28 @@ const canGoAgain = (now: Date) =>
     gt(o.createdAt, new Date(now.getTime() - RESEND_DAYS * 86_400_000)),
     sql`${o.lastError} is distinct from ${ADDRESS_REFUSED}`,
   );
+
+/** Une adresse refusée n'est plus écrite pendant ce temps-là, puis essayée de nouveau. */
+const REFUSED_REST_DAYS = 90;
+
+/**
+ * Adresses que Gmail a refusées pour de bon : chaque newsletter les reprenait, au détriment de la limite du jour et de la
+ * réputation de la boîte (C07-238). Un e-mail passé depuis rouvre l'envoi, une adresse corrigée aussi.
+ */
+export async function adressesRefusees(organizationId: string, dbx: DB, now: Date = new Date()): Promise<Set<string>> {
+  const rows = await dbx
+    .select({ to: sql<string>`lower(${o.toEmail})` })
+    .from(o)
+    .where(and(eq(o.organizationId, organizationId), inArray(o.status, ["echec", "envoye"])))
+    .groupBy(sql`lower(${o.toEmail})`)
+    .having(
+      and(
+        sql`max(${o.createdAt}) filter (where ${o.status} = 'echec' and ${o.lastError} = ${ADDRESS_REFUSED}) > ${new Date(now.getTime() - REFUSED_REST_DAYS * 86_400_000)}`,
+        sql`max(${o.createdAt}) filter (where ${o.status} = 'echec' and ${o.lastError} = ${ADDRESS_REFUSED}) >= coalesce(max(${o.createdAt}) filter (where ${o.status} = 'envoye'), '-infinity'::timestamptz)`,
+      ),
+    );
+  return new Set(rows.map((r) => r.to));
+}
 
 /** Où en est l'envoi : e-mails encore en file, e-mails refusés, et ceux qui peuvent repartir. */
 export async function campaignDeliveries(ids: string[], organizationId: string, dbx: DB, now: Date = new Date()) {
@@ -150,7 +173,7 @@ export async function resendCampaign(
       );
     await tx
       .update(o)
-      .set({ status: "en_attente", attempts: 0, nextAttemptAt: now, lastError: null })
+      .set({ status: "en_attente", attempts: 0, nextAttemptAt: departNewsletter(now) ?? now, lastError: null })
       .where(
         and(
           eq(o.organizationId, ctx.organizationId),

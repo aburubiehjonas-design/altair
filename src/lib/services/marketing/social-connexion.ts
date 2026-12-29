@@ -3,7 +3,7 @@ import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { randomBytes } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { TtlCache } from "@/lib/cache/ttl";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -262,8 +262,35 @@ async function storeMetaPageUneFois(
 }
 
 /**
- * Retour de la fenêtre Facebook : échange du code, jeton longue durée, pages administrées. Une seule page (ou une seule avec
- * Instagram) : reliée tout de suite. Plusieurs : la personne choisit (jetons gardés chiffrés en attendant, jamais affichés).
+ * Plusieurs pages rendues par Facebook : celle qui se relie sans demander, ou null (la personne choisit). Accès refusé ou à
+ * renouveler : la même page qu'avant. Première liaison : la seule qui a Instagram, sauf si elle est déjà celle d'un autre
+ * restaurant. Avant (C07-233), « Relier de nouveau » pouvait donner à un restaurant sans Instagram la page de son voisin.
+ */
+async function pageEvidente(
+  ctx: AccessContext,
+  establishmentId: string,
+  pages: GrantedPage[],
+  dbx: DB,
+  now: Date,
+): Promise<GrantedPage | null> {
+  const rows = await dbx
+    .select({ establishmentId: IC.establishmentId, status: IC.status, cfg: IC.publicConfig })
+    .from(IC)
+    .where(and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, META_PROVIDER), isNotNull(IC.secretEnc)));
+  const ici = rows.find((r) => r.establishmentId === establishmentId);
+  const cfg = (ici?.cfg ?? null) as Partial<MetaConfig> | null;
+  if (cfg?.pageId) {
+    const reprise = ici!.status === "error" || !!metaRenewal(cfg.expiry, !!cfg.igUserId, now);
+    return (reprise && pages.find((p) => p.id === cfg.pageId)) || null;
+  }
+  const ailleurs = new Set(rows.map((r) => (r.cfg as Partial<MetaConfig> | null)?.pageId));
+  const withIg = pages.filter((p) => p.igUserId);
+  return withIg.length === 1 && !ailleurs.has(withIg[0]!.id) ? withIg[0]! : null;
+}
+
+/**
+ * Retour de la fenêtre Facebook : échange du code, jeton longue durée, pages administrées. Une seule page (ou une
+ * évidente, `pageEvidente`) : reliée tout de suite. Plusieurs : la personne choisit (jetons gardés chiffrés en attendant, jamais affichés).
  */
 export async function finishMetaConnect(
   ctx: AccessContext,
@@ -311,8 +338,7 @@ export async function finishMetaConnect(
     throw new SocialError(
       "Aucune page Facebook trouvée : vous devez être administrateur de la page du restaurant, et la cocher dans la fenêtre Facebook.",
     );
-  const withIg = pages.filter((p) => p.igUserId);
-  const only = pages.length === 1 ? pages[0]! : withIg.length === 1 ? withIg[0]! : null;
+  const only = pages.length === 1 ? pages[0]! : await pageEvidente(ctx, e.id, pages, dbx, now);
   if (only) {
     await storeMetaPage(ctx, e.id, only, dbx, now);
     return { back, linked: only.igUsername ? `${only.name} et @${only.igUsername}` : only.name };

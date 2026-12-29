@@ -183,6 +183,16 @@ function HeuresTravaillees({ r }: { r: Ligne }) {
   return (
     <>
       {hh(r.workedMin)}
+      {(r.nightMin > 0 || r.holidays.length > 0) && (
+        <span className="block text-xs font-normal text-muted" data-paie-nuit-feries>
+          {[
+            r.nightMin > 0 && `dont ${hh(r.nightMin)} de nuit`,
+            r.holidays.length > 0 && `${hh(r.holidays.reduce((t, x) => t + x.minutes, 0))} un jour férié`,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+        </span>
+      )}
       {r.leaveThresholdMin > 0 && (
         <span className="block text-xs font-normal text-muted" data-paie-conges-seuil>
           + {hh(r.leaveThresholdMin)} de congés payés, comptées dans le seuil des heures sup.

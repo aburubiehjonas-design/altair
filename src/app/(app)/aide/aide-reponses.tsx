@@ -7,12 +7,16 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { answerLang, ownGuide, type HelpGuide, type HelpHits } from "@/lib/help";
 import { elsewhereGuide, lockedGuide, otherModuleGuide } from "@/lib/help/access";
+import type { PageAsked } from "@/lib/help/page-demandee";
 import type { KnownRule } from "@/lib/help/regle-connue";
 import { HURT_GUIDES } from "@/lib/help/search-rules";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { searchPages } from "@/lib/search/pages";
 import { CallNumbers } from "@/components/emergency-notice";
+import { BoutonDemande } from "@/components/help/bouton";
 import { Elsewhere } from "@/components/help/elsewhere";
+import { EtatDemande } from "@/components/help/etat";
+import { PageDemandee } from "@/components/help/page-demandee";
 import { UnknownWords } from "@/components/help/unknown-words";
 import { GuideList } from "@/components/help/guide-list";
 import { TermText } from "@/components/help/steps";
@@ -33,6 +37,7 @@ type Trouve = {
   own: ReturnType<typeof ownGuide>;
   locked: Awaited<ReturnType<typeof lockedGuide>>;
   rule: KnownRule | null;
+  /** Page du menu demandée par son nom. */ asked: PageAsked[];
 };
 
 /** Guides proches de la question. */
@@ -77,6 +82,46 @@ function RienTrouve({ none, q, hits, ask }: { none: boolean; q: string; hits: Tr
   );
 }
 
+/** La page ou le bouton que la question nomme (tours 210 et 211). */
+function Nomme({ asked, hits }: Pick<Trouve, "asked" | "hits">) {
+  return (
+    <>
+      {asked.length > 0 && (
+        <Card>
+          <CardTitle>{`«\u00a0${asked[0]!.label}\u00a0»`}</CardTitle>
+          <PageDemandee pages={asked} gestures={hits.guides.length > 0} />
+        </Card>
+      )}
+      {hits.button && (
+        <Card>
+          <CardTitle>{`«\u00a0${hits.button.label}\u00a0»`}</CardTitle>
+          <BoutonDemande button={hits.button} />
+        </Card>
+      )}
+      {hits.states && (
+        <Card>
+          <CardTitle>{`«\u00a0${hits.states.label}\u00a0»`}</CardTitle>
+          <EtatDemande states={hits.states} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+/** Pages du menu qui ressemblent à la question, que ce compte et cette application ouvrent. */
+function pagesProches(
+  s: Trouve["s"],
+  demande: string,
+  categories: Trouve["categories"],
+  hits: HelpHits,
+  app: ReturnType<typeof storeAppFromUserAgent>,
+) {
+  if (hits.offTopic && demande.includes(" ")) return [];
+  const can = (p: string) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]);
+  const found = searchPages(categories, demande, can, 4)?.items ?? [];
+  return found.filter((p) => !app || storeAppAllows(app, p.href));
+}
+
 /** Réponses à la question : guides, pages du menu, mots du lexique ; sinon, la question part à ALTAIR. */
 export async function reponsesAide({
   s,
@@ -91,16 +136,11 @@ export async function reponsesAide({
   own,
   locked,
   rule,
+  asked,
 }: Trouve) {
   // L'application masque les liens de ses autres modules : sans ce filtre, la carte « Ouvrir une page » restait vide.
   const app = storeAppFromUserAgent((await headers()).get("user-agent"));
-  const pages =
-    search && !(hits.offTopic && demande.includes(" "))
-      ? (
-          searchPages(categories, demande, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)
-            ?.items ?? []
-        ).filter((p) => !app || storeAppAllows(app, p.href))
-      : [];
+  const pages = search && !asked.length ? pagesProches(s, demande, categories, hits, app) : [];
   const chooses = other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
   const maybe = other || away || own || locked || rule ? [] : (hits.maybe ?? []);
   // « Un salarié s'est brûlé » sur un compte sans ce droit : « Changer son mot de passe » n'aide personne.
@@ -121,6 +161,7 @@ export async function reponsesAide({
   return (
     <div className="max-w-3xl space-y-6" data-help-results>
       <GesteAilleurs other={other} chooses={chooses} away={away} locked={locked} own={own} missing={hits.missing} />
+      <Nomme asked={asked} hits={hits} />
       {rule && !rule.after && <RegleConnue rule={rule} />}
       {!away && hits.defined && <MotsTrouves terms={hits.terms} />}
       {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}
@@ -135,7 +176,7 @@ export async function reponsesAide({
       )}
       {!away && !hits.defined && hits.terms.length > 0 && <MotsTrouves terms={hits.terms} />}
       {pages.length > 0 && <PagesTrouvees pages={pages} />}
-      <RienTrouve none={none} q={q} hits={hits} ask={ask} />
+      <RienTrouve none={none && !asked.length} q={q} hits={hits} ask={ask} />
     </div>
   );
 }
