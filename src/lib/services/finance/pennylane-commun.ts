@@ -24,6 +24,8 @@ export interface PennylaneConfig {
   tokenHint: string | null;
   lastDiagnostic?: unknown;
   lastSync?: Partial<Record<PennylaneKind, KindSync>>;
+  /** Dernière lecture réussie des factures fournisseurs : dit si elles ont manqué longtemps (C07-220). */
+  supplierReadAt?: string;
   lastLineSync?: LineSync;
   lastCategorySync?: LineSync;
   lastFileSync?: LineSync;
