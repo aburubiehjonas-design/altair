@@ -156,6 +156,28 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     ],
   },
   {
+    slug: "reprendre-les-reglages",
+    area: "reglages",
+    title: "Reprendre les réglages d'un autre restaurant",
+    steps: [
+      "Touchez « Identité » sous le nouveau restaurant.",
+      "Sous « Reprendre les réglages d'un autre restaurant », gardez cochés ceux qui vous servent.",
+      "Touchez « Reprendre ces réglages », puis ajustez-les.",
+    ],
+    tip: "Seul ce qui manque est repris. Équipements, jours de fermeture, tablettes et comptes reliés se règlent sur place.",
+    href: "/administration",
+    open: "Mes restaurants",
+    needs: ["structure.view", "structure.manage"],
+    words: [
+      "copier les réglages",
+      "copier un restaurant",
+      "dupliquer un restaurant",
+      "mêmes réglages",
+      "même plan de nettoyage",
+      "configurer le nouveau restaurant",
+    ],
+  },
+  {
     slug: "changer-son-mot-de-passe",
     area: "reglages",
     title: "Changer son mot de passe",

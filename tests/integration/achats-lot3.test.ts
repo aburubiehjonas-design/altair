@@ -220,6 +220,23 @@ describe("Commandes à valider", () => {
     await settleSolvedAlerts();
     expect(await left()).toBe(0);
   });
+
+  it("partie du restaurant avant la réponse : elle ne reçoit plus rien de ce restaurant (C07-229)", async () => {
+    const o = await createOrder(chef, { establishmentId: est, supplierId: sup, expectedDate: "2099-01-06" });
+    await saveOrderDraft(chef, o.id, {
+      expectedDate: "2099-01-06",
+      lines: [{ itemId: vin, amount: "30", unitPriceHt: "8" }],
+    });
+    expect(await sendOrRequestApproval(chef, o.id)).toMatchObject({ sent: false });
+    const mine = eq(schema.memberships.userId, chef.userId);
+    const [avant] = await db.select().from(schema.memberships).where(mine);
+    await db.delete(schema.notifications);
+    await db.update(schema.memberships).set({ allEstablishments: false }).where(mine);
+    await db.delete(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, avant!.id));
+    await rejectOrder(A.ctx, o.id, "Autre fournisseur");
+    await db.update(schema.memberships).set({ allEstablishments: avant!.allEstablishments }).where(mine);
+    expect(await db.$count(schema.notifications, eq(schema.notifications.kind, "commande_refusee"))).toBe(0);
+  });
 });
 
 describe("Commande annulée par un collègue (C16-260)", () => {

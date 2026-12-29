@@ -728,6 +728,8 @@ async function notifyApproval(
         ? `${detail ?? ""} Ce fournisseur n'a pas d'adresse e-mail : transmettez-lui le bon.`.trim()
         : detail,
     establishmentId: o.establishmentId,
+    // Son auteur a pu changer de restaurant depuis (C07-229).
+    stillAt: o.establishmentId,
     href: deleted ? "/achats/commandes" : orderHref(o.id),
   });
 }

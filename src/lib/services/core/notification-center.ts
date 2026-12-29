@@ -7,11 +7,12 @@
  * - SMS (adaptateur de prestataire ; prestataire simulé tant que le porteur n'en a pas choisi : rien n'est envoyé).
  * Chaque envoi laisse une ligne d'historique (`notification_deliveries`), sans le texte complet.
  */
+import { lienDeNotification } from "@/lib/auth/lien-ouvrable";
 import { createHash, randomUUID } from "node:crypto";
 import { eq, and, inArray, isNull, sql, or, gte, lt, desc } from "drizzle-orm";
 import { serviceDayIs } from "@/lib/db/service-day";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
-import { type AccessContext, assertPermission, hasPermission, memberSubject } from "@/lib/auth/permissions";
+import { type AccessContext, assertPermission, memberSubject } from "@/lib/auth/permissions";
 import { pathRemoved } from "@/lib/modules/removed";
 import { viewOf, pathHidden } from "@/lib/modules/packs";
 import { sujetMasque } from "@/lib/services/core/alerte-permise";
@@ -50,6 +51,9 @@ function withPlace(href: string, id: string): string {
   return `${u.pathname}${u.search}${u.hash}`;
 }
 
+/** Restaurant porté par un lien (« ?e= »). */
+const lieuDuLien = (href?: string | null) => new URLSearchParams(href?.split(/[?#]/)[1] ?? "").get("e");
+
 /**
  * Restaurant à écrire au début de l'alerte : « Chambre froide : 9 °C hors plage » ne disait pas où aller à une personne qui
  * en suit plusieurs. Rien si la société n'en a qu'un, ou si le texte le nomme déjà. Le lien vers une liste ouvre aussi ce
@@ -61,7 +65,7 @@ async function placeOf(
   n: NotificationInput,
 ): Promise<{ name: string | null; href: string | null }> {
   const none = { name: null, href: n.href ?? null };
-  const id = n.establishmentId ?? new URLSearchParams(n.href?.split(/[?#]/)[1] ?? "").get("e");
+  const id = n.establishmentId ?? lieuDuLien(n.href);
   if (!id || !UUID.test(id)) return none;
   const E = schema.establishments;
   const all = await dbx.select({ id: E.id, name: E.name }).from(E).where(eq(E.organizationId, organizationId));
@@ -269,25 +273,24 @@ export async function dispatchNotification(
       ),
     );
   if (!people.length) return res;
-  // Accès « HACCP » ou « Commande » seul : Mon planning lui est refusé. Il garde l'information (IBAN changé, pointage oublié…), sans
-  // un lien qui ouvre « Accès refusé » (C16-249).
-  if (n.href?.startsWith("/mon-planning")) {
-    const [open, shut] = [true, false].map((ok) =>
-      people.filter((p) => hasPermission(memberSubject(p), "self.view") === ok).map((p) => p.id),
-    ) as [string[], string[]];
-    if (shut.length) {
-      const [a, b] = [
-        await dispatchNotification(dbx, organizationId, open, n),
-        await dispatchNotification(dbx, organizationId, shut, { ...n, href: null }),
-      ];
-      const repeated = (a.repeated ?? 0) + (b.repeated ?? 0);
-      return {
-        inApp: a.inApp + b.inApp,
-        email: a.email + b.email,
-        push: a.push + b.push,
-        sms: a.sms + b.sms,
-        ...(repeated ? { repeated } : {}),
-      };
+  // Page refusée à une partie des personnes : elles gardent l'information (IBAN changé, écart ouvert, résumé des achats…), sans un
+  // lien qui ouvre « Accès refusé » (C16-249 pour Mon planning, C07-228 pour toutes les pages).
+  if (n.href) {
+    const parLien = new Map<string | null, string[]>();
+    for (const p of people) {
+      const lien = lienDeNotification(memberSubject(p), n.href);
+      parLien.set(lien, [...(parLien.get(lien) ?? []), p.id]);
+    }
+    if (parLien.size > 1 || !parLien.has(n.href)) {
+      let repeated = 0;
+      // Le restaurant se lisait dans le lien : sans lui, l'alerte ne dirait plus lequel.
+      const establishmentId = n.establishmentId ?? lieuDuLien(n.href);
+      for (const [href, groupe] of parLien) {
+        const r = await dispatchNotification(dbx, organizationId, groupe, { ...n, href, establishmentId });
+        for (const c of ["inApp", "email", "push", "sms"] as const) res[c] += r[c];
+        repeated += r.repeated ?? 0;
+      }
+      return { ...res, ...(repeated ? { repeated } : {}) };
     }
   }
   const place = await placeOf(dbx, organizationId, n);

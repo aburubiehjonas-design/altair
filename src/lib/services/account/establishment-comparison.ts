@@ -11,6 +11,7 @@
  *  - hausses de prix (résumé) : `priceRises`, au seuil de chaque établissement.
  * Lecture seule pour la page (aucun journal d'audit) ; l'envoi du lundi est réservé une fois par organisation et par semaine.
  */
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { chacun } from "@/lib/ops/chacun";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gt, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
@@ -462,6 +463,7 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
 /* ───────────── Résumé Achats du lundi ───────────── */
 
 export const DIGEST_CATEGORY = "resume_achats";
+const DIGEST_PAGE = "/achats/etablissements?p=semaine";
 /** Heure de Paris à partir de laquelle le résumé du lundi part (rattrapé plus tard dans la semaine si ALTAIR était arrêté). */
 export const DIGEST_HOUR = 8;
 
@@ -615,7 +617,7 @@ export async function runWeeklyPurchasingDigest(
               o.name,
               week,
               today,
-              appUrl ? `${appUrl}/achats/etablissements?p=semaine` : null,
+              appUrl && lienOuvrable(ctx, DIGEST_PAGE) ? `${appUrl}${DIGEST_PAGE}` : null,
               dbx,
             ),
           });
@@ -640,7 +642,7 @@ export async function runWeeklyPurchasingDigest(
             kind: DIGEST_CATEGORY,
             title: p.mail.subject,
             body: "Achats de la semaine, écarts de livraison, pertes, hausses de prix et avoirs en attente.",
-            href: "/achats/etablissements?p=semaine",
+            href: DIGEST_PAGE,
             email: ({ firstName }) => ({ subject: p.mail.subject, text: p.mail.text.replace("{{prenom}}", firstName) }),
           });
         }

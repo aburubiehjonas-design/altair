@@ -16,12 +16,15 @@ import { ContractTramesCard } from "@/components/team/contract-trames-card";
 import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
 import { coversCompany, requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
+import { horsHeureDeParis } from "@/lib/structure/company-facts";
 import { isOutdatedApe } from "@/lib/structure/naf";
 import { Badge, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { CURRENT_ESTABLISHMENT } from "@/lib/shell/settings-index";
 import { loadScope } from "../../../scope-data";
 import { EstablishmentEditForm } from "../../forms";
+import { Reprise } from "./reprise";
+import { sourcesReprise } from "@/lib/services/account/reprise-reglages";
 import { listEstablishments, siretOtherCompany } from "@/lib/services/account/structure";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { logged } from "@/lib/fallback";
@@ -72,6 +75,14 @@ function EtatDeLaFiche({
         <dd className={e.addressLine ? undefined : "text-wait-deep"}>
           {e.addressLine ? adresseEnLigne(e) : "Donnée manquante"}
         </dd>
+        {horsHeureDeParis(e.postalCode) && (
+          <>
+            <dt className="text-muted">Heures</dt>
+            <dd className="text-wait-deep">
+              Heure de Paris partout : pointages, relevés et rappels ne suivent pas l&apos;heure locale.
+            </dd>
+          </>
+        )}
         <dt className="text-muted">SIRET</dt>
         <dd className={e.siret ? "num" : "text-wait-deep"}>
           {e.siret ? `${e.siret}${isValidSiret(e.siret) ? "" : " (clé de contrôle invalide)"}` : "Donnée manquante"}
@@ -175,6 +186,12 @@ function MentionsEmployeur({
       )}
     </div>
   );
+}
+
+/** Ce que ce restaurant peut reprendre d'un autre, sur l'onglet Identité seulement (C07-227). */
+async function reprisesDe(s: Awaited<ReturnType<typeof requirePage>>, id: string, tab: string) {
+  if (tab !== "identite") return [];
+  return sourcesReprise(s.ctx, id, viewOf(s.org).packs).catch(logged("etablissements/[id] reprise", []));
 }
 
 /** Adresse de la fiche du restaurant retenu, ou du premier. */
@@ -303,6 +320,7 @@ export default async function EstablishmentPage({
   });
   const tab = tabs.find((t) => t.code === asked)?.code ?? "identite";
   const employeur = tab === "employeur" ? employer : null;
+  const reprises = await reprisesDe(s, e.id, tab);
   const href = (code: string) =>
     `/administration/etablissements/${e.id}${code === "identite" ? "" : `?onglet=${code}`}`;
   return (
@@ -329,15 +347,18 @@ export default async function EstablishmentPage({
               }}
             />
           </Card>
-          <EtatDeLaFiche
-            missing={missing}
-            e={e}
-            otherCompany={otherCompany}
-            employer={employer}
-            needEmployer={needEmployer}
-            href={href}
-            need={need}
-          />
+          <div className="grid gap-6">
+            <EtatDeLaFiche
+              missing={missing}
+              e={e}
+              otherCompany={otherCompany}
+              employer={employer}
+              needEmployer={needEmployer}
+              href={href}
+              need={need}
+            />
+            <Reprise key={e.id} establishmentId={e.id} sources={reprises} />
+          </div>
         </div>
       )}
       {/* Au téléphone, l'onglet fait cinq écrans : accès direct aux deux dernières parties. */}
