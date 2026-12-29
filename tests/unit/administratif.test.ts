@@ -8,6 +8,7 @@ import {
   controlByCode,
   extraPieces,
   isComplete,
+  periodMatters,
   progressOf,
   shownPieces,
 } from "@/lib/administratif/catalogue";
@@ -920,4 +921,11 @@ describe("choix des pièces envoyé vide (C05-111)", () => {
     expect(shownPieces(["kbis", "bail"], ["kbis"], true)).toEqual(["kbis"]);
     expect(shownPieces(["kbis", "bail"], [], true)).toEqual([]);
   });
+});
+
+it("la période ne se choisit que si une pièce du dossier la suit (C06-461)", () => {
+  const dit = (code: string) => periodMatters(controlByCode(code)!.pieces);
+  expect(["securite", "accessibilite", "sacem", "cnil"].map(dit)).toEqual([false, false, false, false]);
+  expect(["travail", "urssaf", "hygiene", "caisse", "fraudes"].map(dit)).toEqual([true, true, true, true, true]);
+  expect(periodMatters(["elec", "doc:inconnu"])).toBe(false);
 });

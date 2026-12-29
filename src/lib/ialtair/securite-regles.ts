@@ -6,6 +6,7 @@
 import { TOPICS } from "@/lib/admin/registers";
 import { controlesDemandes } from "./controles";
 import { mots, type RegleDite } from "./regles-dites";
+import { REGLES_CUISINE } from "./securite-regles-cuisine";
 import { REGLES_LOCAUX, REGLES_PRIORITAIRES } from "./securite-regles-locaux";
 import { REGLES_QUOTIDIENNES } from "./securite-regles-quotidien";
 import { REGLES_REGISTRE } from "./securite-regles-registre";
@@ -311,7 +312,7 @@ const REGLES: readonly RegleDite[] = [
         "chaussures? (?:de )?(?:securite|cuisine|antiderapantes?)|epi|gants? (?:anti ?coupures?|thermiques?)|equipements? de protection",
       ),
       mots(
-        "faut|quelles?|quels?|obligatoires?|oblige\\w*|qui (?:paie|paye|achete|fournit|doit)|a la charge|payer|fournir|gratuit\\w*|rembours\\w*",
+        "faut|quelles?|quels?|obligatoires?|oblige\\w*|qui (?:les |la |l |le |me les |nous les )?(?:paie|paye|achete|fournit|rembourse|doit)|a la charge|payer|fournir|gratuit\\w*|rembours\\w*",
       ),
     ],
     sauf: mots("refuse\\w*|combien|prix"),
@@ -550,6 +551,7 @@ export function regleSecurite(texte: string): Definition | null {
     frequence(texte) ??
     [
       ...REGLES_PRIORITAIRES,
+      ...REGLES_CUISINE,
       ...REGLES_SALLE,
       ...REGLES,
       ...REGLES_SUITE,

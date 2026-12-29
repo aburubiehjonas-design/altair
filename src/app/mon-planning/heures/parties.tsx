@@ -9,6 +9,8 @@ import { Alert } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { deMois } from "@/lib/home/dates";
 import { cn } from "@/components/ui/cn";
+import { Glisser } from "@/components/team/my-space/glisser";
+import { spokenLength } from "@/lib/team/dit-a-voix-haute";
 import { signedHours } from "./format";
 
 const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
@@ -23,6 +25,7 @@ type Mois = NonNullable<Compteurs["month"]>;
 export function ChoixDuMois({ month, label, current }: { month: string; label: string; current: boolean }) {
   return (
     <div className="@container mb-4">
+      <Glisser before="Mois précédent" after="Mois suivant" />
       <div className="flex items-center gap-2 @max-[15rem]:flex-wrap @max-[15rem]:justify-between">
         <Link
           href={`/mon-planning/heures?mois=${shiftMonth(month, -1)}`}
@@ -231,7 +234,8 @@ function SemaineParSemaine({ weeks, today }: { weeks: Mois["weeks"]; today: stri
                   {fmtHours(w.minutes)}
                   {w.published && w.contract !== null && (
                     <span className={cn("ml-2 text-xs", diffTone(w.minutes - w.contract))}>
-                      {signedHours(w.minutes - w.contract)}
+                      <span className="sr-only">, écart au contrat : {spokenLength(w.minutes - w.contract)}</span>
+                      <span aria-hidden>{signedHours(w.minutes - w.contract)}</span>
                     </span>
                   )}
                   {!w.published && <span className="ml-2 text-xs font-normal text-muted">pointées</span>}
@@ -284,6 +288,14 @@ export function MaBande({ bank, today }: { bank: NonNullable<Compteurs["bank"]>;
             </p>
           );
         })()}
+      {bank.blank > 0 && (
+        <p className="mt-2 text-xs text-fg" data-bank-blank>
+          {bank.blank === 1
+            ? "1 semaine sans planning publié ni pointage y compte pour 0 h."
+            : `${bank.blank} semaines sans planning publié ni pointage y comptent pour 0 h.`}{" "}
+          Vous avez travaillé ? Dites-le à votre responsable.
+        </p>
+      )}
       {bank.daysToPost > 0 && hourBankYearEndAlert(today) && (
         <div className="mt-3">
           <Alert tone="warning" title={`À ramener à 0 avant le ${shortDate(nextStart)}`} />

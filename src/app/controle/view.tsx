@@ -245,7 +245,8 @@ function AdminShareView({ info, token }: { info: Extract<ShareInfo, { kind: "adm
         <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle</h1>
         <p className="text-lg font-semibold">{info.establishment}</p>
         <p className="mt-1 text-sm text-muted">
-          Période&nbsp;: {info.period} · transmis par {info.createdByName} · lien valable jusqu&apos;au{" "}
+          {info.period && <>Période&nbsp;: {info.period} · </>}
+          {info.period ? "transmis" : "Transmis"} par {info.createdByName} · lien valable jusqu&apos;au{" "}
           {when(info.expiresAt)}
         </p>
       </header>

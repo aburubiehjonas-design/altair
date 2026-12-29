@@ -4,7 +4,7 @@
  * l'heure se lit « 24:30 » pour rester après 23:30. La pointeuse garde sa propre limite (5 h, src/lib/team/clock.ts).
  * Sert à comparer avec les heures limites ; l'heure enregistrée et affichée reste l'heure réelle.
  */
-import { parisHHMM, serviceDay as clockServiceDay } from "@/lib/team/clock";
+import { parisHHMM, serviceDay as clockServiceDay } from "@/lib/team/heure-paris";
 
 /** Heure (Paris) avant laquelle un enregistrement HACCP compte pour la journée de la veille. */
 export const HACCP_DAY_CUTOFF_HOUR = 4;

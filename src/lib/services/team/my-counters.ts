@@ -85,7 +85,16 @@ export interface MyMonthHours {
    * Semaines de la paie du mois (celles dont le lundi y tombe) : ce ne sont pas les jours du calendrier. Mêmes heures, nuits,
    * repas et fériés que la ligne envoyée au comptable (tour 174) ; `holidays` : seulement ceux qui tombent hors du mois.
    */
-  pay: { from: string; to: string; minutes: number; night: number; meals: number; holidays: MyHoliday[] };
+  pay: {
+    from: string;
+    to: string;
+    minutes: number;
+    night: number;
+    meals: number;
+    holidays: MyHoliday[];
+    /** Restaurants où ces heures sont faites : chacun envoie sa part au cabinet (tour 203). */
+    places: string[];
+  };
   /**
    * Heures au-delà du contrat des semaines finies de la paie, dans tous les restaurants de la société (tour 166) : même calcul que
    * la préparation de paie. Null avec la bande d'heures (son compteur les suit), en forfait jours, ou sans semaine finie.
@@ -222,7 +231,6 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
           id: schema.establishments.id,
           postalCode: schema.establishments.postalCode,
           companyId: schema.establishments.companyId,
-          hourBank: schema.establishments.hourBank,
         })
         .from(schema.establishments)
         .where(eq(schema.establishments.organizationId, ctx.organizationId)),
@@ -353,8 +361,11 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     .filter((d) => places.find((x) => x.id === d.est)?.companyId === own?.companyId)
     .map((d) => ({ date: d.date, minutes: minutesOf(d) }));
   const finished = payWeeks.map((w) => w.monday).filter((m) => addDays(m, 6) < todayParis());
-  const beyond = own && !own.hourBank ? beyondContract(finished, sameEmployer, contractOn, absences) : null;
-  if (beyond?.overtime) beyond.asRest = (await restRules(ctx.organizationId, dbx)).restOn(home(to), ym);
+  // Réglages de ce mois-là : une année finie garde sa bande d'heures, comme sur la paie (C07-269).
+  const rules = await restRules(ctx.organizationId, dbx);
+  const banked = !!own && rules.bankOn(own.id, payWeeks[0]!.monday);
+  const beyond = own && !banked ? beyondContract(finished, sameEmployer, contractOn, absences) : null;
+  if (beyond?.overtime) beyond.asRest = rules.restOn(home(to), ym);
   return {
     month: ym,
     label: monthLabel(ym),
@@ -383,6 +394,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
       night: payDays.reduce((n, d) => n + d.night, 0),
       meals: payDays.reduce((n, d) => n + d.meals, 0),
       holidays: holidays.filter((h) => h.day >= payWeeks[0]!.monday && !inCalendar(h)),
+      places: [...new Set(payDays.filter((d) => minutesOf(d) > 0).map((d) => d.est))],
     },
     beyond,
     unpublished: listed.filter((w) => !w.published).length,
@@ -406,6 +418,36 @@ export async function myWeekMinutes(
   if (monday >= mondayOf(opts.today ?? todayParis())) return null;
   const month = await myMonthHours(ctx, monday.slice(0, 7), dbx);
   return month?.weeks.find((w) => w.monday === monday)?.minutes ?? null;
+}
+
+/**
+ * Semaines comptées 0 h par la bande sans planning reçu ni pointage (tour 205) : le retard qu'elles creusent vient peut-être
+ * d'un planning jamais publié. Le calcul reste celui du responsable, le salarié sait seulement d'où vient l'écart.
+ */
+async function blankWeeks(
+  ctx: AccessContext,
+  me: NonNullable<Awaited<ReturnType<typeof myEmployee>>>,
+  weeks: readonly { monday: string; base: number; done: number }[],
+  dbx: DB,
+) {
+  const empty = weeks.filter((w) => w.done === 0 && w.base > 0).map((w) => w.monday);
+  if (!empty.length) return 0;
+  const W = schema.planningWeeks;
+  const rows = await dbx
+    .select({ monday: W.weekStart, publishedAt: W.publishedAt, teams: W.publishedTeams })
+    .from(W)
+    .where(
+      and(
+        eq(W.organizationId, ctx.organizationId),
+        eq(W.establishmentId, me.establishmentId),
+        inArray(W.weekStart, empty),
+      ),
+    );
+  const told = await weeksTold(me, empty[0]!, empty.at(-1)!, dbx);
+  const known = new Set(
+    rows.filter((r) => r.publishedAt && (!r.teams || r.teams.includes(me.team))).map((r) => r.monday),
+  );
+  return empty.filter((m) => !known.has(m) && !told.has(me.establishmentId, m)).length;
 }
 
 /**
@@ -446,6 +488,14 @@ export async function myCounters(
   const ended =
     bank && bankAsOf < `${hourBankYear(bankAsOf)}-04-01` ? await myHourBank(ctx, me, addDays(bankFrom, -1), dbx) : null;
   const bankUntil = addDays(mondayOf(bankAsOf), 6);
+  const blank = bank
+    ? await blankWeeks(
+        ctx,
+        me,
+        bank.weeks.filter((w) => w.monday <= mondayOf(bankAsOf)),
+        dbx,
+      )
+    : 0;
   return {
     month,
     bank: bank
@@ -461,6 +511,7 @@ export async function myCounters(
             .reduce((n, a) => n + a.minutes, 0),
           reportedOut: bank.reportedOut,
           until: bankUntil,
+          blank,
           contractMinutes: bank.contractMinutes,
           weeks: bank.weeks
             .filter((w) => w.monday <= mondayOf(bankAsOf))

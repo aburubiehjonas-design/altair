@@ -62,11 +62,16 @@ describe("suppression impossible (C07-144)", () => {
   for (const quoi of ["etablissements", "societes"])
     it(`${quoi} : la raison passe avant l'archive, sans numéro d'étape`, () => {
       const t = lire(`src/app/(app)/administration/${quoi}/[id]/supprimer/page.tsx`);
-      const [avant, raison, apres] = ["{!blocked && archive}", "Avant de supprimer", "{blocked && archive}"].map((x) =>
-        t.indexOf(x),
-      );
+      // Bloquée : la raison, puis l'archive. Possible : les étapes numérotées, seulement dans l'autre branche (C07-263).
+      const [avant, raison, archive, etapes] = [
+        "{blocked ? (",
+        "Avant de supprimer",
+        "Garder une archive",
+        "<Etapes>",
+      ].map((x) => t.indexOf(x));
       expect(avant).toBeGreaterThan(0);
       expect(raison).toBeGreaterThan(avant!);
-      expect(apres).toBeGreaterThan(raison!);
+      expect(archive).toBeGreaterThan(raison!);
+      expect(etapes).toBeGreaterThan(archive!);
     });
 });

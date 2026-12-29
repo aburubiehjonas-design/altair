@@ -48,6 +48,7 @@ import { readPhotoMode } from "@/lib/services/team/clock-preuves";
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning-validation";
 import { DomainError, raisonLisible } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { souffleur } from "@/lib/web/souffleur";
 
 const isoDate = z
   .string()
@@ -615,11 +616,17 @@ export async function matchingShifts(
       )
       .orderBy(asc(S.date))
   ).map((x) => x.date);
+  const souffler = souffleur();
   // Audit vitesse du 23/12/2026 : toutes les journées lues ensemble (avant : cinq requêtes par jour du mois), par mois au plus.
   for (let i = 0; i < dates.length; i += 31) {
     const part = dates.slice(i, i + 31);
     const data = await loadEmargement(ctx, establishmentId, part, dbx);
-    for (const r of part.flatMap((d) => dayRows(ctx, d, now, data).rows)) {
+    const rows: EmargementRow[] = [];
+    for (const d of part) {
+      await souffler();
+      rows.push(...dayRows(ctx, d, now, data).rows);
+    }
+    for (const r of rows) {
       if (!r.shiftId || r.status !== "a_traiter" || !r.planned || r.real?.source !== "pointage") continue;
       if (!matchesPlan(r.planned, r.real)) continue;
       items.push({

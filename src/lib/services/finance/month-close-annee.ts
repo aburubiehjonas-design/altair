@@ -10,6 +10,7 @@ import { type AccessContext } from "@/lib/auth/permissions";
 import { workRegime } from "@/lib/team/heures-legales";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
+import { convertir, parcourir, rangerLong } from "@/lib/web/souffleur";
 import { CAPPED_LEAVES, capsSince, leavesOverCap } from "@/lib/team/leave-caps";
 
 /** Journée d'un salarié dans un établissement : un service non manqué ou un pointage, et ses minutes retenues. */
@@ -121,12 +122,13 @@ async function yearDaysUncached(
       ),
     )
     .orderBy(asc(CE.at));
-  const eventsBy = groupBy(events, (e) => `${e.employeeId}|${e.day}|${e.establishmentId}`);
-  const dayShifts = groupBy(
+  // Une année pour 100 salariés : les autres pages passent pendant le calcul (C10-175).
+  const eventsBy = await rangerLong(events, (e) => `${e.employeeId}|${e.day}|${e.establishmentId}`);
+  const dayShifts = await rangerLong(
     shifts.filter((x) => x.employeeId && !x.noShow),
     (x) => `${x.employeeId}|${x.date}|${x.establishmentId}`,
   );
-  return [...new Set([...dayShifts.keys(), ...eventsBy.keys()])].map((key) => {
+  return convertir(new Set([...dayShifts.keys(), ...eventsBy.keys()]), (key) => {
     const [employeeId, date] = key.split("|") as [string, string, string];
     const { minutes } = chooseDayMinutes(dayShifts.get(key) ?? [], eventsBy.get(key) ?? [], { plannedFallback: "any" });
     return { employeeId, date, minutes };
@@ -166,21 +168,20 @@ export async function yearCounters(
     (contractsBy.get(id) ?? []).findLast((c) => c.startDate <= d && (!c.endDate || c.endDate >= d)) ?? null;
   const extraDays = new Map<string, Set<string>>();
   const weekly = new Map<string, Map<string, number>>();
-  for (const x of days) {
+  await parcourir(days, (x) => {
     const c = active(x.employeeId, x.date);
     if (c?.kind === "extra" && x.date >= qStart && x.date <= last) {
       const set = extraDays.get(x.employeeId) ?? new Set<string>();
       set.add(x.date);
       extraDays.set(x.employeeId, set);
     }
-    if (!c || c.kind === "extra" || workRegime(c) !== "heures" || !c.weeklyHours || Number(c.weeklyHours) < 35)
-      continue;
+    if (!c || c.kind === "extra" || workRegime(c) !== "heures" || !c.weeklyHours || Number(c.weeklyHours) < 35) return;
     const k = mondayOf(x.date);
-    if (k < yearStart) continue;
+    if (k < yearStart) return;
     const w = weekly.get(x.employeeId) ?? new Map<string, number>();
     w.set(k, (w.get(k) ?? 0) + x.minutes);
     weekly.set(x.employeeId, w);
-  }
+  });
   return {
     extrasDays: [...extraDays].map(([id, set]) => ({ id, name: nameOf.get(id) ?? "Salarié", days: set.size })),
     overtimeYear: [...weekly].map(([id, w]) => ({

@@ -11,6 +11,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { db, schema } from "@/lib/db/pool";
 import { Money, formatEUR } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
+import { cleNom } from "@/lib/format/sans-accent";
 import { lirePeriode } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
 import { dangerDit } from "@/lib/ialtair/urgences";
@@ -362,16 +363,20 @@ async function depenses(e: Echange, sites: Site[]): Promise<Lu | null> {
   const ht = lignes.filter((x) => x.amountHt !== null);
   const sansHt = lignes.length - ht.length;
   const total = (xs: typeof ht) => xs.reduce((n, x) => n.add(Money.of(x.amountHt!)), Money.zero());
-  const par = new Map<string, typeof ht>();
+  // « Froid Express » et « FROID EXPRESS » sont le même réparateur, comme sur la page des coûts (C06-447).
+  const par = new Map<string, { nom: string; xs: typeof ht }>();
   for (const x of ht) {
     const nom = parReparateur
-      ? (x.repairer ?? "Réparateur non noté")
+      ? x.repairer?.trim() || "Réparateur non noté"
       : sites.length > 1
         ? `${x.site} : ${x.equipmentName}`
         : x.equipmentName;
-    par.set(nom, [...(par.get(nom) ?? []), x]);
+    const cle = parReparateur ? cleNom(nom) || nom : x.equipmentId;
+    const deja = par.get(cle);
+    if (deja) deja.xs.push(x);
+    else par.set(cle, { nom, xs: [x] });
   }
-  const rangs = [...par].map(([nom, xs]) => ({ nom, n: xs.length, ht: total(xs) }));
+  const rangs = [...par.values()].map(({ nom, xs }) => ({ nom, n: xs.length, ht: total(xs) }));
   rangs.sort((a, b) => b.ht.amount.comparedTo(a.ht.amount));
   const quand = `du ${fr(du)} au ${fr(au)}`;
   return {

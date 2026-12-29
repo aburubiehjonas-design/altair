@@ -3,6 +3,7 @@
  * heures validées ou pointées). Les reprises de solde sont un secours, motivées et journalisées.
  * Direction : team.view (lecture), team.manage (réglages, reprises). Salarié : self.view, sa propre fiche seulement.
  */
+import { anneePlausible } from "@/lib/team/date-plausible";
 import { HIDDEN_ABSENCE, seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { and, asc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
@@ -48,6 +49,7 @@ import { departmentOf } from "@/lib/forecast/calendar";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { parcourir, souffleur } from "@/lib/web/souffleur";
 
 export class LeaveError extends DomainError {}
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
@@ -106,17 +108,17 @@ async function settingsFor(ctx: AccessContext, establishmentIds: string[], dbx: 
   return map;
 }
 
-/** Lignes par salarié, puis par jour. */
-function groupByDay<T extends { employeeId: string | null }>(rows: readonly T[], dayOf: (r: T) => string) {
+/** Lignes par salarié, puis par jour. Tout l'historique d'une grande équipe : les autres pages passent (C10-175). */
+async function groupByDay<T extends { employeeId: string | null }>(rows: readonly T[], dayOf: (r: T) => string) {
   const out = new Map<string, Map<string, T[]>>();
-  for (const r of rows) {
-    if (!r.employeeId) continue;
+  await parcourir(rows, (r) => {
+    if (!r.employeeId) return;
     let days = out.get(r.employeeId);
     if (!days) out.set(r.employeeId, (days = new Map()));
     const day = days.get(dayOf(r));
     if (day) day.push(r);
     else days.set(dayOf(r), [r]);
-  }
+  });
   return out;
 }
 
@@ -173,30 +175,32 @@ export async function lireJoursTravailles(org: string, some: string[], today: st
         and p.status = 'ok' and f.date is null
       group by 1, 2, 3`),
   ]);
-  const shiftsOf = groupByDay(
+  const shiftsOf = await groupByDay(
       shifts.map(({ valide, ...x }) => ({ ...x, validatedAt: valide ? VALIDE : null })),
       (x) => x.date,
     ),
-    eventsOf = groupByDay(
+    eventsOf = await groupByDay(
       clocked.rows.flatMap(({ punches, ...x }) =>
         punches.map(([kind, at]) => ({ ...x, kind, at: new Date(at), status: "ok" })),
       ),
       (x) => x.day,
     );
-  return new Map(
-    some.map((id) => {
-      const mine = shiftsOf.get(id),
-        ev = eventsOf.get(id);
-      const days = [...new Set([...(mine?.keys() ?? []), ...(ev?.keys() ?? [])])].sort().flatMap((day) => {
-        const minutes = dayMinutesAcross(mine?.get(day) ?? [], ev?.get(day) ?? [], {
-          plannedFallback: "published",
-          published: false,
-        });
-        return minutes > 0 ? [[day, minutes] as const] : [];
+  const out = new Map<string, (readonly [day: string, minutes: number])[]>(),
+    souffler = souffleur();
+  for (const id of some) {
+    await souffler();
+    const mine = shiftsOf.get(id),
+      ev = eventsOf.get(id);
+    const days = [...new Set([...(mine?.keys() ?? []), ...(ev?.keys() ?? [])])].sort().flatMap((day) => {
+      const minutes = dayMinutesAcross(mine?.get(day) ?? [], ev?.get(day) ?? [], {
+        plannedFallback: "published",
+        published: false,
       });
-      return [id, days] as const;
-    }),
-  );
+      return minutes > 0 ? [[day, minutes] as const] : [];
+    });
+    out.set(id, days);
+  }
+  return out;
 }
 
 /**
@@ -282,7 +286,10 @@ async function computeFor(
     dbx,
   );
 
-  return people.map((p) => {
+  const out: LeaveRow[] = [],
+    souffler = souffleur();
+  for (const p of people) {
+    await souffler();
     const st = settings.get(p.establishmentId) ?? DEFAULT_LEAVE_SETTINGS;
     const own = contracts
       .filter((c) => c.employeeId === p.id)
@@ -321,7 +328,7 @@ async function computeFor(
       adjustments: adj,
       weeks,
     });
-    return {
+    out.push({
       employee: {
         id: p.id,
         name: `${p.firstName} ${p.lastName || p.birthName}`.trim(),
@@ -334,8 +341,9 @@ async function computeFor(
       current,
       settings: st,
       ...KEPT_COUNTERS.lire(inputs, "", () => countersOf(inputs)),
-    };
-  });
+    });
+  }
+  return out;
 }
 
 /** Tableau des compteurs (comme « Compteurs de congés payés ») pour les établissements accessibles demandés. */
@@ -643,7 +651,8 @@ export const leaveAdjustmentSchema = z.object({
   effectiveDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
-    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .superRefine(anneePlausible({ avant: 10, apres: 1 })),
   amount: z
     .string()
     .trim()

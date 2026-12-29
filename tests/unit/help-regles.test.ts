@@ -112,7 +112,8 @@ describe("règles de la recherche d'aide", () => {
     const terms = (q: string) => searchHelp(q, guides).terms.map((t) => t.slug);
     for (const q of ["un salarié s'est brûlé", "le chèque du fournisseur est parti", "un robinet goutte"])
       expect(terms(q), q).toEqual([]);
-    expect(terms("mon fournisseur a changé de rib")).toContain("iban");
+    // « Mon fournisseur a changé de RIB » reçoit depuis le tour 238 l'alerte à l'arnaque, sans définition en plus.
+    expect(terms("changer le rib de mon fournisseur")).toContain("iban");
     expect(terms("que veut dire franco")[0]).toBe("franco");
     expect(terms("je comprends pas le prime cost")[0]).toBe("prime-cost");
     expect(terms("marge")[0]).toBe("marge-brute");

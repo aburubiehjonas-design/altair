@@ -10,6 +10,9 @@ import { listChecklistTemplates, saveChecklistTemplate } from "@/lib/services/ha
 import { listCoolingMethods, saveCoolingMethod } from "@/lib/services/haccp/haccp-cooling";
 import { saveClosedWeekdays, saveHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { membresSansAcces } from "@/lib/services/account/members";
+import { getLeaveSettings, saveLeaveSettings } from "@/lib/services/team/leave";
+import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import { saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -186,5 +189,67 @@ describe("reprendre les réglages d'un autre restaurant", () => {
       reprendreReglages({ ...A.ctx, establishmentIds: [neuf] }, { from: bistrot, to: neuf, parties: TOUT }, PACKS),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(sourcesReprise({ ...A.ctx, role: "employee" } as never, neuf, PACKS)).rejects.toThrow();
+  });
+
+  it("C07-273 : charges, repas et congés repris au sein d'une même société, avec les dernières valeurs connues", async () => {
+    const charges = { establishmentId: bistrot, sourceNote: "Taux fictif" };
+    await savePayrollParameters(A.ctx, {
+      ...charges,
+      effectiveFrom: "2026-01-01",
+      employerChargePct: "32",
+      mealValue: "4,25",
+    });
+    // Une version suivante ne redit que ce qui change.
+    await savePayrollParameters(A.ctx, { ...charges, effectiveFrom: "2026-06-01", employerChargePct: "33,5" });
+    await saveLeaveSettings(A.ctx, { establishmentId: bistrot, cpUnit: "ouvres", overtimeAsRest: true });
+    const neuf = await place("La Halle");
+    const parties = (await sourcesReprise(A.ctx, neuf, ["rh"]))[0]!.parties;
+    expect(parties.slice(1).map((p) => [p.code, p.detail])).toEqual([
+      ["charges", "charges 33,5 %, repas 4,25 €"],
+      ["conges", "jours ouvrés, heures en plus en repos"],
+    ]);
+    await reprendreReglages(A.ctx, { from: bistrot, to: neuf, parties: ["charges", "conges"] }, ["rh"]);
+    const P = schema.payrollParameters;
+    expect(await db.select().from(P).where(eq(P.establishmentId, neuf))).toMatchObject([
+      { effectiveFrom: "2026-06-01", employerChargePct: "33.50", mealValue: "4.2500", laborAlertPct: null },
+    ]);
+    expect(await getLeaveSettings(A.ctx, neuf)).toEqual({ cpUnit: "ouvres", overtimeAsRest: true });
+    // Une autre société a son accord et son cabinet de paie : ces deux-là ne sont pas proposés.
+    const autre = await createCompany(A.ctx, { legalName: "Autre SAS" });
+    const loin = (await createEstablishment(A.ctx, { companyId: autre.id, name: "Au loin" })).id;
+    for (const s of await sourcesReprise(A.ctx, loin, ["rh"]))
+      expect(s.parties.map((p) => p.code)).toEqual(["horaires"]);
+    // Sans le droit de fixer les objectifs : les charges restent hors de vue.
+    const sans = {
+      ...A.ctx,
+      role: "manager",
+      permissions: new Set(["structure.manage", "structure.view", "team.manage"]),
+    };
+    const vus = (await sourcesReprise(sans as never, await place("Le Port"), ["rh"])).flatMap((s) => s.parties);
+    expect(vus.map((p) => p.code)).not.toContain("charges");
+  });
+
+  it("C07-274 : les membres limités à un autre restaurant ne voient pas le nouveau, les salariés ne sont pas comptés", async () => {
+    const neuf = await place("Le Canal");
+    const ajouter = async (nom: string, role: "director" | "staff", ests: string[] | null) => {
+      const [u] = await db
+        .insert(schema.users)
+        .values({ email: `${nom}@essai.test`, displayName: nom, passwordHash: "x" })
+        .returning();
+      const [m] = await db
+        .insert(schema.memberships)
+        .values({ userId: u!.id, organizationId: A.org.id, role, allEstablishments: !ests })
+        .returning();
+      for (const establishmentId of ests ?? [])
+        await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId });
+    };
+    expect(await membresSansAcces(A.ctx, neuf)).toBe(0);
+    await ajouter("limite", "director", [bistrot]);
+    await ajouter("ici", "director", [bistrot, neuf]);
+    await ajouter("partout", "director", null);
+    await ajouter("salarie", "staff", [bistrot]);
+    expect(await membresSansAcces(A.ctx, neuf)).toBe(1);
+    expect(await membresSansAcces({ ...A.ctx, role: "chef" }, neuf)).toBe(0);
+    await expect(membresSansAcces(B.ctx, neuf)).rejects.toThrow();
   });
 });

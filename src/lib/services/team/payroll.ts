@@ -23,6 +23,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { lireMoisDePaie } from "@/lib/services/team/payroll-lectures";
 import { ligneDePaie } from "@/lib/services/team/payroll-salarie";
+import { souffleur } from "@/lib/web/souffleur";
 
 export class PayrollError extends DomainError {}
 /** Dernier jour d'un mois « AAAA-MM ». */
@@ -257,10 +258,16 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   // Journée de service en cours : un salarié encore en service n'est pas un oubli.
   const today = serviceDay(new Date());
   const lu = await lireMoisDePaie(ctx, establishmentId, month, monthLast, dbx);
-  const { from, to, people, siblings, hourBank, overtimeAsRest, cpUnit, legalSites } = lu;
+  const { from, to, people, siblings, bankOn, overtimeAsRest, cpUnit, legalSites } = lu;
   const mois = { ...lu, establishmentId, month, monthLast, mondays, today, department };
   const ailleursCache = siblings.some((x) => !canAccessEstablishment(ctx, x));
-  const lignes = people.map((p) => ligneDePaie(p, mois, fullName(p), ailleursCache));
+  // Un mois pour 100 salariés : les autres pages passent entre deux personnes (C10-176).
+  const souffler = souffleur(),
+    lignes: ReturnType<typeof ligneDePaie>[] = [];
+  for (const p of people) {
+    await souffler();
+    lignes.push(ligneDePaie(p, mois, fullName(p), ailleursCache));
+  }
   const legal = lignes.map((x) => x.legal);
   const rows = lignes
     .map((x) => x.row)
@@ -283,7 +290,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     from,
     to,
     weeks: mondays.length,
-    hourBank,
+    hourBank: mondays.some(bankOn),
     overtimeAsRest,
     /** Jours ouvrables ou ouvrés : ce que décompte un congé payé. */
     cpUnit,

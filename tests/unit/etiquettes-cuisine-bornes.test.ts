@@ -3,11 +3,9 @@ import {
   allergenLine,
   allergensToCheck,
   avisConservationLongue,
-  buildComposition,
   compositionSegments,
   compositionText,
   formatLotNumber,
-  gramsOf,
   isLabelFormat,
   LABEL_FORMATS,
   joursSaisis,
@@ -20,9 +18,8 @@ import {
   lotPrefix,
   nomLibrePossible,
   shelfText,
-  type CompositionItem,
-  type CompositionRecipe,
 } from "@/lib/haccp/kitchen-labels";
+import { buildComposition, gramsOf, type CompositionItem, type CompositionRecipe } from "@/lib/haccp/composition";
 
 /** Étiquettes de cuisine aux dates limites : attendus écrits à la main (audit 360°, chantier 12, tour 160). */
 const day = "2026-12-30";

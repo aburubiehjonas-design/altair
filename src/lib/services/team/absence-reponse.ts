@@ -7,12 +7,13 @@ import { schema, type DB } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { jourParis } from "@/lib/format/date-heure";
 import { deNom } from "@/lib/format/lieu";
+import { nightDays } from "@/lib/notify/priority";
 import { absenceDecisionMail, keptDaysText, pointerMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail, mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { describeRequest } from "@/lib/services/team/employee-commun";
-import { opensMySpace } from "@/lib/services/team/planning-notices";
+import { absenceAlreadyTold, opensMySpace } from "@/lib/services/team/planning-notices";
 import { addDays, freeParts } from "@/lib/team/planning";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -55,15 +56,7 @@ export async function tellAbsenceAnswer(
   o: { accept: boolean; note: string | null; keptDays: number },
 ): Promise<NotTold> {
   const cfg = await teamMailConfig(ctx.organizationId, tx);
-  const [e] = await tx
-    .select({
-      email: schema.employees.email,
-      firstName: schema.employees.firstName,
-      lastName: schema.employees.lastName,
-      userId: schema.employees.userId,
-    })
-    .from(schema.employees)
-    .where(eq(schema.employees.id, r.employeeId));
+  const [e] = await tx.select().from(schema.employees).where(eq(schema.employees.id, r.employeeId));
   if (e) await settleAbsence(tx, ctx.organizationId, e, r);
   // Refus pas encore lu, puis accordé : seule la dernière réponse reste à lire (tour 163).
   if (e?.userId && r.status === "refusee")
@@ -87,15 +80,19 @@ export async function tellAbsenceAnswer(
     });
   if (e?.userId && (await opensMySpace(tx, ctx.organizationId, r.employeeId))) {
     // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
-    await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+    const sent = await dispatchNotification(tx, ctx.organizationId, [e.userId], {
       category: "absences",
       kind: "absence_reponse",
       title: o.accept ? ANSWER.yes : ANSWER.no,
       body: answerBody(r, o.keptDays, o.note),
       // Absences de Mon espace : « /moi/profil » renvoyait un compte « Mon planning » à son planning, sans la réponse.
       href: "/mon-planning/absences",
+      // Absence de cette nuit ou du lendemain : la réponse sonne tout de suite, elle change la journée qui vient (tour 196).
+      nightOk: nightDays(new Date()).some((d) => d >= r.startDate && d <= r.endDate),
       email: ({ cfg: c }) => mail(`${c.appUrl}/mon-planning/absences`, c.senderName),
     });
+    if (o.accept && (sent.inApp || sent.push || sent.email))
+      await absenceAlreadyTold(tx, ctx.organizationId, e, r.startDate, r.endDate);
     // Rien de parti : alertes d'absence coupées par le salarié lui-même, pas d'e-mail à l'adresse de sa fiche malgré son choix.
     return null;
   }
@@ -108,7 +105,10 @@ export async function tellAbsenceAnswer(
       { kind: "absence_reponse", to: e.email, ...mail(null, cfg.senderName) },
       cfg,
     ));
-  if (queued) return null;
+  if (queued) {
+    if (o.accept) await absenceAlreadyTold(tx, ctx.organizationId, e, r.startDate, r.endDate);
+    return null;
+  }
   return (await mailLimitReached(ctx.organizationId, tx)) ? "limite" : "envoi";
 }
 

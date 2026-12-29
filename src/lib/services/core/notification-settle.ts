@@ -3,6 +3,7 @@ import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 import { META_PROVIDER } from "@/lib/services/marketing/social-commun";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import { LISTING_PHOTO_GONE } from "@/lib/google/listing-photos";
+import { REVIEW_GONE } from "@/lib/google/moderation";
 import { CLUB_PROVIDER } from "@/lib/integrations/club-groupes";
 import type { CorrectiveSource } from "@/lib/haccp/automation";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -27,6 +28,9 @@ const sameScope = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id
 
 /** Restaurant nommé par un lien. */
 const estIn = (href: SQL) => sql`substring(${href} from '[?&]e=([0-9a-f-]{36})')`;
+
+/** Avis `x` encore présent chez Google. */
+const notGone = sql`not exists (select 1 from ${schema.reviewPublications} g where g.review_id = x.id and g.last_error = ${REVIEW_GONE})`;
 
 /** Salarié à qui l'alerte s'adresse. */
 const mine = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id and ${t}.user_id = ${N}.user_id`;
@@ -211,7 +215,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         and n2.title ~ '^[0-9]' and ${N}.title ~ '^[0-9]' and (n2.title like '%à valider') = (${N}.title like '%à valider'))`,
   },
   {
-    // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.
+    // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes celles de son restaurant.
     // Accès retiré par Facebook (tour 72) : réglé quand la page de ce restaurant est de nouveau reliée, ou déliée exprès.
     kinds: ["social_echec"],
     // Instagram détaché de la page (tour 80) : réglé une fois un compte retrouvé. Compte remplacé : une information, à lire.
@@ -227,7 +231,8 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER} and x.status = 'error' and ${sameScope(sql`x`)})
       else exists (
         select 1 from ${schema.socialPosts} x where x.organization_id = ${N}.organization_id
-          and x.status in ('echec', 'partiel') and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')) end`,
+          and x.status in ('echec', 'partiel') and ${sameScope(sql`x`)}
+          and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')) end`,
   },
   {
     // « C'est l'heure de publier » : fait, ou publication annulée.
@@ -256,6 +261,8 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // Un avis précis (C16-108) : réglé quand quelqu'un y a répondu depuis l'alerte, ou quand l'avis n'existe plus.
     // Fiche affichée fermée par Google (tour 81) : réglé dès qu'elle est de nouveau ouverte, ou déliée.
     // C04-255 : actualité corrigée, publiée ou écartée ; réglages enregistrés de nouveau ; réponses en attente reparties.
+    // C04-425 : alertes groupées (anciens avis à relire, réponses annulées ou non parties, avis reçus ensemble) : réglées quand plus
+    // aucun de ces avis n'attend. Avis supprimé chez Google : plus personne ne peut y répondre.
     // Photo refusée par Google (C16-297) : réglé quand elle est renvoyée ou retirée de la photothèque.
     kinds: ["avis_alerte", "avis_transmis", "avis_repris"],
     open: sql`select 1 where case
@@ -267,7 +274,8 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           and x.public_config #>> '{insights,info,openStatus}' like 'CLOSED%' and ${sameScope(sql`x`)})
       when ${HREF} ~ '^/reputation/[0-9a-f-]{36}' then exists (
         select 1 from ${schema.reviews} x where x.organization_id = ${N}.organization_id
-          and x.id::text = substring(${HREF} from 13 for 36) and (x.replied_at is null or x.replied_at < ${N}.created_at))
+          and x.id::text = substring(${HREF} from 13 for 36) and (x.replied_at is null or x.replied_at < ${N}.created_at)
+          and ${notGone})
       when ${HREF} ~ '^/reputation/actualites/[0-9a-f-]{36}' then exists (
         select 1 from ${schema.googlePosts} x where x.organization_id = ${N}.organization_id
           and x.id::text = substring(${HREF} from 24 for 36) and (x.status in ('brouillon', 'bloque', 'echec')
@@ -279,12 +287,20 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           where x.status = 'echec' and x.last_error = ${LISTING_PHOTO_GONE} and ${sameScope(sql`x`)})
       when ${HREF} like '/reputation/reponses%' then exists (
         select 1 from ${schema.reviewAutopublish} x where x.paused_reason is not null and ${sameScope(sql`x`)})
-      when ${N}.title like '%avis à relire :%' then exists (
+      when ${N}.title like '%avis à relire :%' or ${N}.title like 'Anciens avis :%' then exists (
         select 1 from ${schema.reviewPublications} x join ${schema.reviews} v on v.id = x.review_id and v.reply_text is null
           where x.status = 'blocked' and ${sameScope(sql`x`)})
       when ${N}.title like 'Réponses aux avis en attente%' then exists (
         select 1 from ${schema.reviewPublications} x where x.status in ('scheduled', 'failed', 'publishing')
           and x.next_attempt_at is not null and x.last_error is not null and ${sameScope(sql`x`)})
+      when ${N}.title like 'Réponses aux avis %' then exists (
+        select 1 from ${schema.reviewPublications} p join ${schema.reviews} x on x.id = p.review_id
+          where p.status = 'cancelled' and x.replied_at is null
+            and p.updated_at between ${N}.created_at - interval '1 hour' and ${N}.created_at + interval '1 minute' and ${sameScope(sql`x`)} and ${notGone})
+      when ${HREF} like '/reputation?%f=a_repondre%' then exists (
+        select 1 from ${schema.reviews} x where x.replied_at is null and ${sameScope(sql`x`)} and ${notGone}
+          and x.created_at between ${N}.created_at - interval '1 hour' and ${N}.created_at + interval '1 minute'
+          and (${N}.title !~ 'avis [1-5] ★' or ${N}.title like '%avis ' || x.rating::text || ' ★%'))
       else true end`,
   },
   {

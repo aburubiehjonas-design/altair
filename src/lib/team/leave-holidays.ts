@@ -68,18 +68,21 @@ export const MAX_REQUEST_DAYS = 62;
 
 /**
  * À lire avant d'envoyer une demande de congés payés : trop longue, sans aucun jour décompté (un dimanche), ou au-delà du
- * solde du jour. `left` : solde après les congés déjà posés, en demi-journées, null s'il n'est pas sûr. Jamais bloquant ici.
+ * solde du jour. `left` : solde après les congés déjà posés, en demi-journées, null s'il n'est pas sûr ; `waiting` : demandes de
+ * congés encore sans réponse, qui prendront le même solde (tour 197). Jamais bloquant ici.
  */
 export function leaveRequestAdvice(
   r: { part: string; startDate: string; endDate: string },
   unit: "ouvrables" | "ouvres",
-  left: { half: number; text: string } | null,
+  left: { half: number; text: string; waiting?: number } | null,
 ): string | null {
   const days = Math.round((Date.parse(r.endDate) - Date.parse(r.startDate)) / 86_400_000) + 1;
   if (days > MAX_REQUEST_DAYS) return `${MAX_REQUEST_DAYS} jours au maximum par demande : raccourcissez les dates.`;
   const half = leaveHalfDays(r, unit);
   if (!half)
     return "Ces dates ne prennent aucun jour de congé. Pour ne pas travailler ce jour-là, choisissez « Repos hebdomadaire » ou « Indisponibilité ».";
+  if (left?.waiting && half <= left.half && half + left.waiting > left.half)
+    return `Avec vos demandes en attente (${leaveDaysText(left.waiting)}), c'est plus que votre solde d'aujourd'hui (${left.text}). Vous pouvez envoyer la demande : votre responsable décide.`;
   if (left && half > left.half)
     return `C'est plus que votre solde d'aujourd'hui, congés déjà posés déduits (${left.text}). Vous pouvez envoyer la demande : votre responsable décide.`;
   return null;

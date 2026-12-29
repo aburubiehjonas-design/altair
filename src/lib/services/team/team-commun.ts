@@ -1,3 +1,4 @@
+import { anneeInvraisemblable } from "@/lib/team/date-plausible";
 import { type TypedUnits, typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { canonicalNationality } from "@/lib/team/nationalities";
@@ -344,6 +345,13 @@ export const contractSchema = z
       ctx.addIssue({ code: "custom", path: ["endDate"], message: "La fin précède le début" });
     if (c.trialEndDate && c.trialEndDate < c.startDate)
       ctx.addIssue({ code: "custom", path: ["trialEndDate"], message: "La période d'essai finit avant le début" });
+    // Aucun essai ne dépasse huit mois, renouvellement compris (L1221-21) ; deux ans laissent la place aux absences (C02-310).
+    else if (c.trialEndDate && anneeInvraisemblable(c.trialEndDate, { apres: 2 }, c.startDate))
+      ctx.addIssue({
+        code: "custom",
+        path: ["trialEndDate"],
+        message: "La période d'essai finit plus de deux ans après le début : vérifiez l'année",
+      });
     if (c.kind === "cdd" && !c.cddReason)
       ctx.addIssue({ code: "custom", path: ["cddReason"], message: "Motif du CDD obligatoire" });
     if (c.cddReason === "remplacement" && !c.replacedPerson)

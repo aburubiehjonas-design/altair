@@ -1,3 +1,4 @@
+import { anneePlausible } from "@/lib/team/date-plausible";
 import { type ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 import { and, eq, sql, ne, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -27,7 +28,7 @@ export const shiftSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null),
-    date: isoDate,
+    date: isoDate.superRefine(anneePlausible({ avant: 5, apres: 2 })),
     startTime: time,
     endTime: time,
     breakMinutes: z

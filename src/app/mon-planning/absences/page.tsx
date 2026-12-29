@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { ChevronRight, Wallet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { REQUEST_STATUS_LABEL, requestableFor, myAbsenceRequests } from "@/lib/services/team/employee-demandes";
+import {
+  REQUEST_STATUS_LABEL,
+  requestableFor,
+  myAbsenceRequests,
+  myPlannedShifts,
+} from "@/lib/services/team/employee-demandes";
 import { describeRequest } from "@/lib/services/team/employee-commun";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { myLeaveBalance } from "@/lib/services/team/leave";
@@ -16,6 +21,7 @@ import {
   fmtRestHours,
   isNegative,
 } from "@/lib/team/leave";
+import { leaveHalfDays } from "@/lib/team/leave-holidays";
 import { leftOn } from "@/lib/team/hr";
 import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -24,6 +30,8 @@ import { FoldedList } from "@/components/team/my-space/folded-list";
 import { isRecent, topFirst } from "@/components/team/my-space/recent-first";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
+import { mySickNotes } from "@/lib/services/team/arrets-envoyes";
+import { MesArrets } from "./mes-arrets";
 import { LeaveCount } from "./leave-count";
 import { FeriesEtNuits } from "./feries-et-nuits";
 import { cancelMyRequestAction, requestMyAbsenceAction } from "../espace-actions";
@@ -45,11 +53,13 @@ export default async function MyAbsences() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
   if (!me) return <NotLinked title="Absences" />;
-  const [requests, leave, contracts, rights] = await Promise.all([
+  const [requests, leave, contracts, rights, planned, sickNotes] = await Promise.all([
     myAbsenceRequests(s.ctx),
     myLeaveBalance(s.ctx),
     contractDates(s.ctx.organizationId, me.id),
     myHolidayRights(s.ctx),
+    myPlannedShifts(s.ctx, me),
+    mySickNotes(s.ctx, me),
   ]);
   // Contrat terminé et aucun autre à venir : toute demande serait refusée, autant le dire à la place du formulaire.
   const left = leftOn(contracts, todayParis());
@@ -204,21 +214,25 @@ export default async function MyAbsences() {
                   <Input id="ab-end" name="endDate" type="date" min={todayParis()} className={myDateField} />
                 </div>
               </div>
-              {leave?.cp.eligible && (
-                <LeaveCount
-                  unit={leave.settings.cpUnit}
-                  department={leave.department}
-                  left={
-                    // Solde à confirmer avec le responsable : pas de comparaison sur un chiffre incertain.
-                    leave.cp.toConfirm
-                      ? null
-                      : {
-                          half: toDecimal(leave.cp.projected).times(2).floor().toNumber(),
-                          text: fmtDays(leave.cp.projected),
-                        }
-                  }
-                />
-              )}
+              <LeaveCount
+                unit={leave?.cp.eligible ? leave.settings.cpUnit : null}
+                department={leave?.department ?? null}
+                planned={planned}
+                left={
+                  // Solde à confirmer avec le responsable : pas de comparaison sur un chiffre incertain.
+                  !leave?.cp.eligible || leave.cp.toConfirm
+                    ? null
+                    : {
+                        half: toDecimal(leave.cp.projected).times(2).floor().toNumber(),
+                        text: fmtDays(leave.cp.projected),
+                        waiting: requests
+                          .filter(
+                            (r) => r.status === "en_attente" && r.kind === "conge_paye" && r.endDate >= todayParis(),
+                          )
+                          .reduce((n, r) => n + leaveHalfDays(r, leave.settings.cpUnit), 0),
+                      }
+                }
+              />
               <div>
                 <Label htmlFor="ab-comment">Message</Label>
                 <Input id="ab-comment" name="comment" maxLength={500} placeholder="Facultatif" />
@@ -235,6 +249,7 @@ export default async function MyAbsences() {
               envoyez votre arrêt
             </Link>
           </p>
+          <MesArrets notes={sickNotes} />
           <h3 className="mb-1 mt-5 text-sm font-bold text-fg">Mes demandes</h3>
           {requests.length ? (
             <FoldedList>
@@ -269,7 +284,7 @@ export default async function MyAbsences() {
                     {r.status === "en_attente" && <WaitingLine sentAt={r.createdAt} lastDay={r.endDate} />}
                     {r.decisionNote && <span className="block text-xs text-muted">Réponse : {r.decisionNote}</span>}
                   </span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
                     <Badge tone={r.removedDays.length ? "warning" : STATUS_TONE[r.status]}>
                       {REQUEST_STATUS_LABEL[r.status]}
                     </Badge>

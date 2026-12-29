@@ -1,3 +1,4 @@
+import { anneePlausible } from "@/lib/team/date-plausible";
 import { rangerParNom } from "@/lib/format/ordre";
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -137,7 +138,7 @@ const reviewKind = z.enum(REVIEW_KINDS.map((k) => k.code) as [ReviewKind, ...Rev
 export const planReviewSchema = z.object({
   employeeId: z.string().uuid("Salarié obligatoire"),
   kind: reviewKind,
-  scheduledOn: isoDate,
+  scheduledOn: isoDate.superRefine(anneePlausible({ avant: 5, apres: 3 })),
   reviewerId: z
     .string()
     .optional()

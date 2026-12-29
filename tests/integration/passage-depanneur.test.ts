@@ -1,9 +1,11 @@
 /** Audit 360°, chantier 06, tours 76 et 77 : passage prévu d'un dépanneur (C06-211, C06-212). Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PERMISSIONS } from "@/lib/auth/permissions";
 import { pool } from "@/lib/db/pool";
 import { dayWords, newsText, visitMoment } from "@/lib/maintenance/passage";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { cancelIntervention, recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
 import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
@@ -169,5 +171,34 @@ describe("IA.LTAIR dit quand passe le dépanneur (C06-214)", () => {
     await addIssueNote(A.ctx, issue.id, "", undefined, null);
     await planEquipmentVisit(A.ctx, hotte, null);
     expect(JSON.stringify(await bloc("Quand passe le dépanneur ?"))).toMatch(/Aucune date de passage/);
+  });
+
+  it("« La hotte est aux normes ? » : ses dates, ou le dire quand rien n'est noté (C06-464)", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Voisin SAS" });
+    const bEst = (await createEstablishment(B.ctx, { companyId: co.id, name: "Cantine Fictive" })).id;
+    const rien = await bloc("La hotte est aux normes ?", B.ctx);
+    expect([rien.titre, rien.certitude]).toEqual(["Entretien de la hotte", "absente"]);
+    await addRegisterEntry(
+      B.ctx,
+      { establishmentId: bEst, kind: "controle", topic: "hotte", performedOn: day(-3) },
+      day(0),
+    );
+    expect(JSON.stringify(await bloc("La hotte est aux normes ?", B.ctx))).toContain(
+      day(-3).split("-").reverse().join("/"),
+    );
+    // Deux restaurants : celui qui n'a rien de noté est nommé, et non passé sous silence (C06-466).
+    await createEstablishment(B.ctx, { companyId: co.id, name: "Comptoir Fictif" });
+    const deux = await bloc("La hotte est aux normes ?", B.ctx);
+    expect(deux.texte).toContain("Cantine Fictive : dernier nettoyage");
+    expect(deux.texte).toContain("Comptoir Fictif : aucun nettoyage noté");
+    // Sans le droit d'ouvrir le registre : on le dit, sans affirmer que rien n'est noté.
+    const ferme = {
+      ...B.ctx,
+      role: "manager",
+      permissions: new Set(PERMISSIONS.filter((p) => p !== "compliance.view")),
+    };
+    const muet = JSON.stringify(await bloc("La hotte est aux normes ?", ferme as typeof B.ctx));
+    expect(muet).toContain("votre compte n'ouvre pas le registre");
+    expect(muet).not.toContain("Aucun entretien de hotte n'est noté");
   });
 });
