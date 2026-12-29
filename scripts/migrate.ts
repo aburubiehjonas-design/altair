@@ -1,16 +1,15 @@
 import { config } from "dotenv";
 config({ path: ".env.local", quiet: true });
 config({ quiet: true });
-import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { ensureAppRole, journalSansDonnees } from "./db-roles";
+import { migrerSansBloquer } from "./migrations-sures";
 
 async function main() {
   const target = process.argv.includes("--test") ? process.env.TEST_DATABASE_URL : process.env.DATABASE_URL;
   if (!target) throw new Error("URL de base de données manquante (.env.local)");
   const pool = new Pool({ connectionString: target });
-  await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
+  await migrerSansBloquer(pool);
   // Sauvegarde remise en place à la main sur un serveur neuf : les tables reviennent mais pas les règles qui séparent les
   // restaurants (rôle absent), et toutes les pages s'ouvriraient vides. La mise en ligne s'arrête ici (RUNBOOK, reprise).
   const { rows: rls } = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM pg_policies");

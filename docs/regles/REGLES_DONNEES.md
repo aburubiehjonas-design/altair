@@ -373,3 +373,17 @@ PostgreSQL rend les lignes dans l'ordre qui l'arrange : un index ajouté, une li
 - Un `GROUP BY` ou un `SELECT DISTINCT` ne trie pas.
 - Après une migration qui ajoute ou retire un index : `scripts/essais-ordre-inverse.sh` rejoue les essais d'intégration avec ces
   lectures rendues à l'envers. Pour un seul écran : `aLEnvers` (`tests/aides/ordre-inverse.ts`).
+
+## 36. Une migration passe pendant que le site tourne (C12-351 à C12-353)
+
+`deploy.sh` applique les migrations avant de changer de version : l'ancienne version sert encore les pages, et reste en ligne si le
+contrôle d'affichage échoue.
+
+- Chaque migration a sa transaction. Elle attend une table 2 secondes au plus, rend la main aux pages, puis réessaie
+  (`scripts/migrations-sures.ts`). Trois minutes sans y arriver : la mise en ligne s'arrête, l'ancienne version reste.
+- Ne rien retirer ni rendre obligatoire que l'ancienne version utilise ou n'écrit pas encore, index unique compris (ses
+  « ON CONFLICT » échouent), ni fermer par une règle d'accès une table qu'elle lit : marque `-- deux-temps: <raison>`.
+- Un index sur une grande table arrête toutes ses écritures pendant sa création (30 secondes pour le journal à 1 000 restaurants) :
+  `-- hors-transaction: <raison>` en tête d'un fichier qui ne contient que des `CREATE INDEX CONCURRENTLY IF NOT EXISTS`.
+- `tests/unit/migrations-deux-temps.test.ts` contrôle ces points. `scripts/essais-ancienne-version.sh` rejoue les essais de la version
+  en ligne sur la base de la branche.
