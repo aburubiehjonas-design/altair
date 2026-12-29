@@ -121,7 +121,8 @@ export async function prefetchPennylaneInvoices(
           sql`coalesce(${R.amount}, 0) >= 0`,
           sql`${R.raw}->>'archived_at' IS NULL`,
         ),
-      ),
+      )
+      .orderBy(R.date, R.externalId),
     dbx
       .select({ orderId: P.purchaseOrderId, n: P.invoiceNumber })
       .from(P)
@@ -235,7 +236,7 @@ const refDate = (o: Order) => o.receivedDate ?? o.expectedDate;
 
 /**
  * Facture Pennylane de chaque commande ; une même facture n'est rattachée qu'à une commande : celle qui porte son numéro, sinon
- * une commande reçue, sinon la plus proche en date (à égalité, la première de la liste). Les autres commandes du même fournisseur
+ * une commande reçue, sinon la plus proche en date (à égalité, la première créée). Les autres commandes du même fournisseur
  * restent « facture pas encore dans Pennylane ». Règle unique du tableau de contrôle, des alertes, du bon de commande et des
  * demandes d'avoir (C03-027 : les trois derniers réclamaient l'écart d'une facture qui concernait une autre livraison).
  */
@@ -247,7 +248,7 @@ export async function invoicesByOrderUnchecked(
 ): Promise<Map<string, PennylaneInvoiceMatch>> {
   const data = pre ?? (await prefetchPennylaneInvoices(ctx, orders, dbx));
   const out = new Map<string, PennylaneInvoiceMatch>();
-  const owner = new Map<string, { orderId: string; rank: number; common: number; dist: number }>();
+  const owner = new Map<string, { orderId: string; rank: number; common: number; dist: number; cree: number }>();
   const souffler = souffleur();
   for (const o of orders) {
     await souffler();
@@ -260,9 +261,18 @@ export async function invoicesByOrderUnchecked(
       // Fournisseurs du même groupe : la facture va à la commande dont elle porte les produits (C03-272).
       common: pl.match?.lines.some((l) => l.expected && l.doc) ? 1 : 0,
       dist: Math.abs(Date.parse(pl.invoice.date ?? o.expectedDate) - Date.parse(refDate(o))),
+      // Jamais l'ordre de la liste : il change d'une page à l'autre, la même facture irait à deux commandes (C12-345).
+      cree: o.createdAt.getTime(),
     };
     const cur = owner.get(pl.invoice.id);
-    if (!cur || (cand.rank - cur.rank || cand.common - cur.common || cur.dist - cand.dist) > 0)
+    if (
+      !cur ||
+      (cand.rank - cur.rank ||
+        cand.common - cur.common ||
+        cur.dist - cand.dist ||
+        cur.cree - cand.cree ||
+        (cand.orderId < cur.orderId ? 1 : -1)) > 0
+    )
       owner.set(pl.invoice.id, cand);
   }
   for (const [orderId, pl] of out)
