@@ -1,3 +1,4 @@
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -43,6 +44,7 @@ export const num = (label: string, scale: number) =>
     .string()
     .trim()
     .transform((v) => typedNumber(v))
+    .refine(pasTropGrand, tropGrand(label))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`)
     .refine((v) => !/^\d{1,13}(\.\d+)?$/.test(v) || new D(v).gt(0), `${label} : doit être supérieur à 0`);
 export const optUuid = (msg: string) =>
