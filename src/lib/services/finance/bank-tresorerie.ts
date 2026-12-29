@@ -8,6 +8,7 @@ import { plannedFlows } from "@/lib/bank/planned";
 import { isBankCategory, BANK_CATEGORIES, type Flow, projectBalance } from "@/lib/bank/rules";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { amountStr, isoDate, isUuid, BankError, activeAccount } from "@/lib/services/finance/bank-commun";
 import { listAccounts } from "@/lib/services/finance/bank";
@@ -107,15 +108,19 @@ export async function savePlanItem(
       });
       return row!;
     }
-    const [row] = await tx
-      .insert(schema.cashPlanItems)
-      .values({
-        ...values,
-        organizationId: ctx.organizationId,
-        establishmentId: d.establishmentId,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    const nouveau = {
+      ...values,
+      organizationId: ctx.organizationId,
+      establishmentId: d.establishmentId,
+      createdBy: ctx.userId,
+    };
+    // Envoyé deux fois, le même flux était prévu deux fois et comptait double dans la trésorerie (C19-505).
+    const deja = await dejaSaisi(tx, schema.cashPlanItems, `flux:${ctx.organizationId}`, {
+      ...nouveau,
+      archivedAt: null,
+    });
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.cashPlanItems).values(nouveau).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
