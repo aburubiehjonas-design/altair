@@ -2509,7 +2509,8 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     (m) => `masse salariale par ${m[1]} ${m[2] ?? ""}`.trim(),
   ],
   [
-    /^(?:est ce que )?(?:je peux |on peut )?(?:preter|envoyer|faire travailler|deplacer) (?!de l |une |un |mes )(?:[a-z]+) (?:a|au|dans|chez) (?:la |le |l |mon |mes |un |une )?(?:autre |deuxieme |second )?(?!banque|medecin|hopital|formation|cuisine|salle|bar|plonge|cfa|comptable)[a-z]+(?: (?:demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|cette semaine|la semaine prochaine|ce soir))?$|^[a-z]+ peut (?:il |elle )?(?:travailler|aller|bosser) dans (?:mon |l |un )autre (?:restaurant|etablissement)$/,
+    // « Envoyer un devis à un client », « déplacer Julie à midi » : ni un salarié prêté, ni un autre restaurant.
+    /^(?:est ce que )?(?:je peux |on peut )?(?:(?:preter|faire travailler) (?!de l |une? |mes |argent |materiel |vaisselle |tables? |chaises? )[a-z]+ (?:a|au|dans) (?:la |le |l |mon |ma )?(?:(?:autre |deuxieme |second )?(?:restaurant|etablissement|brasserie|cafe|bistrot?|pizzeria|creperie|resto)|autre adresse)|(?:envoyer|deplacer) (?!de l |une? |mes |commandes? |devis |contrats? |mails? |factures? |documents? |messages? |argent |materiel |vaisselle |stocks? |marchandises? |produits? |tables? |chaises? |reservations? )[a-z]+ (?:a|au|dans) (?:l |mon |ma |le |la )?(?:autre|deuxieme|second) (?:restaurant|etablissement|resto|adresse))(?: (?:demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|cette semaine|la semaine prochaine|ce soir))?$|^[a-z]+ peut (?:il |elle )?(?:travailler|aller|bosser) dans (?:mon |l |un )autre (?:restaurant|etablissement)$/,
     "preter un salarie a mon autre restaurant",
   ],
   // Tour 180 : les réservations et les clients.

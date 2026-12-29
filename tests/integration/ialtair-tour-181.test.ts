@@ -118,4 +118,23 @@ describe("IA.LTAIR, tour 181", () => {
     const [c] = await poser("le congélateur est trop chaud", "je fais quoi ?");
     expect(plat(c!.texte)).toContain("Congélateur : −18 °C au plus");
   });
+  it.each([
+    "Envoyer commande à Metro",
+    "Envoyer devis à client",
+    "Envoyer contrat à Paul",
+    "Envoyer mail à équipe",
+    "Déplacer réservation au samedi",
+    "Déplacer Julie à midi",
+    "Je peux envoyer Paul au marché",
+    "Je peux envoyer Paul à la pharmacie",
+    "Prêter argent au restaurant",
+  ])("ne parle pas d'un autre restaurant : %s", async (q) => {
+    expect((await poser(q)).map((b) => b.titre)).not.toContain("Un salarié dans votre autre restaurant");
+  });
+  it.each(["Je peux envoyer Lou dans mon autre restaurant ?", "Faire travailler Lou au café demain"])(
+    "%s",
+    async (q) => {
+      expect((await poser(q))[0]!.titre).toBe("Un salarié dans votre autre restaurant");
+    },
+  );
 });
