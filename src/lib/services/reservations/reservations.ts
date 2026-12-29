@@ -478,10 +478,10 @@ export async function getReservation(ctx: AccessContext, id: string, dbx: DB = d
   };
 }
 
-const CHANGEE = "Cette réservation a changé entre-temps : rechargez la page.";
+export const CHANGEE = "Cette réservation a changé entre-temps : rechargez la page.";
 
 /** Statut actuel, la ligne étant tenue jusqu'à la fin de la transaction. */
-async function statutTenu(tx: Tx, id: string) {
+export async function statutTenu(tx: Tx, id: string) {
   const [r] = await tx
     .select({ status: schema.reservations.status })
     .from(schema.reservations)

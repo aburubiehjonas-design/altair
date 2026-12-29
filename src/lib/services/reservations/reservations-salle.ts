@@ -24,6 +24,8 @@ import {
   upsertCustomer,
   attachTables,
   loadReservation,
+  CHANGEE,
+  statutTenu,
 } from "@/lib/services/reservations/reservations";
 
 /* ───────── Service en direct (étape 3) ───────── */
@@ -341,6 +343,10 @@ export async function assignTables(
   try {
     return await dbx.transaction(async (tx) => {
       const rt = schema.reservationTables;
+      // Réservation tenue avant ses tables, comme à l'arrivée et au départ : partie ou annulée entre-temps, ses tables restent
+      // libres (C12-365).
+      const tenue = await statutTenu(tx, id);
+      if (!tenue || !isActive(tenue)) throw new ReservationError(CHANGEE);
       const before = await tx
         .select({ label: schema.floorItems.label })
         .from(rt)
