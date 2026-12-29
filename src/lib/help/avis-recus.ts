@@ -1076,8 +1076,8 @@ const MANAGER: readonly Notice[] = [
     courant: true,
   },
   {
-    titles: ["Boîte d'envoi Gmail coupée"],
-    label: "Boîte d'envoi Gmail coupée",
+    titles: ["Boîte Gmail d'envoi coupée"],
+    label: "Boîte Gmail d'envoi coupée",
     text: "Gmail refuse l'accès : vos commandes, plannings et réponses ne partent plus de votre adresse. Reliez la boîte à nouveau.",
     guide: "reparer-une-connexion",
     from: `${S}core/connexions-coupees.ts`,

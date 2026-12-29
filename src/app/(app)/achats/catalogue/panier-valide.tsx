@@ -18,7 +18,8 @@ import { dayLabel } from "./commun";
 const MAIL_REASON: Record<string, string> = {
   sans_adresse: "Pas d'e-mail de commande sur sa fiche.",
   adresse_invalide: "Adresse e-mail invalide sur sa fiche.",
-  sans_boite: "Aucune boîte d'envoi reliée. À relier sur le site ALTAIR : Connexions, Boîte Gmail d'envoi.",
+  sans_boite:
+    "Aucune boîte d'envoi reliée. À relier sur le site ALTAIR : Réglages › Connexions, « Boîte Gmail d'envoi ».",
   limite_envoi: "Limite d'envoi d'e-mails du jour atteinte.",
   erreur: "L'e-mail n'a pas pu être préparé.",
   aucun: "Envoi par e-mail non demandé.",

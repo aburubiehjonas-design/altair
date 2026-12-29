@@ -4,9 +4,10 @@
 
 - [x] v0.27400.0 (29/12/2026) : aide, tours 238 à 240 : une trentaine de questions graves reçoivent une vraie réponse, nouveautés 0.3400 à 0.3417 expliquées.
 - [x] v0.26500.0 (29/12/2026) : aide, tours 235 à 237 : page Assistance plus simple, étapes d'installation séparées, travail du dimanche et détresse.
-- [x] v0.26100.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
+- [x] **v0.3419.0** (29/12/2026) : Marketing, tours 160 à 162 : publicité Meta renouvelée sans perdre le compte choisi, compte Google d'avant proposé d'office et suites d'un changement dites (C04-420, C04-421).
 - [x] v0.3417.1 (29/12/2026) : au téléphone, plus de phrase, de trait ni de vide au-dessus de l'en-tête (demande de Jonas, C11-197).
 - [x] **v0.3411.0** (29/12/2026) : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
+- [x] v0.3420.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
 - [x] v0.3397.0 (29/12/2026) : aide, tours 226 à 228 : presque toutes les notifications d'ALTAIR sont expliquées, guides pour une tablette arrêtée et pour les anciens relevés, notes 0.3334 à 0.3383 comparées aux guides.
 - [x] **v0.3398.0** (29/12/2026) : Marketing, tours 154 à 156 : une réponse illisible de Meta n'efface plus rien, toutes les pages et tous les comptes proposés, lecture de la publicité en panne dite à l'accueil (C04-413 à C04-415).
 - [x] v0.3413.0 (29/12/2026) : aide, tours 229 à 231 : une question de tous les jours n'est plus prise pour une notification (CA17-21).
@@ -140,6 +141,7 @@
 - [x] v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
 - [x] v0.3415.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 229 à 233. Résultat d'un contrôle : deux personnes à la fois (C06-429), réponse d'IA.LTAIR (C06-430), documents libres (C06-431), alarme (C06-432), constats courants d'un rapport (C06-433).
 - [x] v0.3417.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 234 à 237. Matériel retiré : alerte éteinte (C06-434), ancien rendez-vous (C06-436). Longue liste de remises (C06-435), lecture des rapports (C06-437).
+- [x] v0.3422.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 238 à 243. Date de réparation d'une panne (C06-438), registre plus court et juste (C06-439, C06-440, C06-443), numéros d'urgence (C06-441), lecture des rapports (C06-442).
 - [x] v0.3399.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 222 à 224. Résultat d'un rapport de contrôle : registre imprimé (C06-422), dépôt (C06-423), registre (C06-424).
 - [x] v0.3405.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 225 à 228. Équipes et document unique : noms proches (C06-425), équipe ouverte avec quelqu'un de la maison (C06-426), majuscules (C06-427). Lecture des défauts d'un rapport (C06-428).
 - [x] v0.3384.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 220 et 221. Déménagement vu quand les rues se ressemblent (C06-420), révision d'extincteur à venir pas comptée comme faite (C06-421).
@@ -661,6 +663,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 153 et 154 (v0.3368) : rôles et droits : tablettes d'un responsable parti annoncées et remises en service (C07-241, C07-242), neuf liens refusés avec des droits sur mesure (C07-243).
 - [x] Audit 360°, chantier 07, Réglages, tours 155 et 156 (v0.3385) : import et export : salariés et fournisseurs de l'archive réimportables (C07-244, C07-245), vidéos dans l'archive (C07-246), fichiers abîmés refusés avec leur ligne (C07-247), relevés HACCP annulés (C07-248), e-mails d'un restaurant supprimé tous arrêtés (CA07-02).
 - [x] Audit 360°, chantier 07, Réglages, tours 157 à 160 (v0.3401) : deux personnes à la fois (C07-249, C07-250), exemples de montants au téléphone (C07-251), messages d'erreur (C07-252 à C07-255).
+- [x] Audit 360° chantier 07, tours 161-162 (v0.3418) : textes et noms des réglages, langue des actualités sans effet, enregistrements au même instant (C07-256 à C07-261).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

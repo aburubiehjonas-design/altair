@@ -192,7 +192,10 @@ export async function orderForPennylane(
     .from(E)
     .where(and(eq(E.organizationId, ctx.organizationId), eq(E.id, data.order.establishmentId)));
   if (!est?.addressLine || !est.postalCode || !est.city)
-    throw new PennylaneError("Adresse de l'établissement incomplète : complétez-la dans Structure.", 422);
+    throw new PennylaneError(
+      "Adresse de l'établissement incomplète : complétez-la dans Réglages › Mes restaurants.",
+      422,
+    );
   const o = data.order;
   return {
     orderId,

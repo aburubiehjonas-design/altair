@@ -12,14 +12,14 @@ import {
   teamMailState,
 } from "@/lib/services/core/mail";
 import { canResend, recentMails } from "@/lib/services/core/mail-envoi";
-import { envoisDe } from "@/lib/mail/envois";
+import { attendentVotreBoite, envoisDe, envoisDeSecours } from "@/lib/mail/envois";
 import { viewOf } from "@/lib/modules/packs";
 import { mailKindLabel } from "@/lib/mail/kinds";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { disconnectMailAction, retryMailAction, saveMailAction, testMailAction } from "./actions";
 
-export const metadata: Metadata = { title: "E-mails et signature" };
+export const metadata: Metadata = { title: "Boîte Gmail d'envoi" };
 
 const STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   connected: { label: "Connecté", tone: "success" },
@@ -50,13 +50,15 @@ export default async function MailSettingsPage() {
   const st = STATUS[m.status] ?? STATUS.not_configured!;
   // Boîte ALTAIR en secours (v0.323) : utilisée tant que le restaurant n'a pas relié sa boîte Gmail.
   const fallback = m.status !== "connected" ? await teamMailState(s.ctx.organizationId) : null;
+  const view = viewOf(s.org);
+  const attente = attendentVotreBoite(view);
   const now = new Date();
   const resendable = m.status === "connected" ? mails.filter((x) => canResend(x, now)).length : 0;
   return (
     <>
       <PageHeader
         eyebrow={canEdit ? "Réglages" : "RH & Planning"}
-        title="E-mails et signature"
+        title="Boîte Gmail d'envoi"
         description="Les e-mails d'ALTAIR partent de votre boîte Gmail, au nom du restaurant."
         actions={
           <Link
@@ -83,11 +85,15 @@ export default async function MailSettingsPage() {
           {fallback && (
             <div className="mb-3">
               <Alert tone="info" title="En attendant, ALTAIR envoie pour vous.">
-                Sans boîte Gmail reliée, les plannings, documents et périodes à signer, invitations et bons de commande
-                partent de la boîte d&apos;envoi ALTAIR, au nom du restaurant (« via ALTAIR »), dans la limite de{" "}
-                {PLATFORM_FALLBACK_PER_HOUR} e-mails par heure et {PLATFORM_FALLBACK_PER_DAY} par jour (
-                {PLATFORM_FALLBACK_NEW_PER_DAY} par jour les {PLATFORM_FALLBACK_NEW_DAYS} premiers jours). Les salariés
-                ne peuvent pas y répondre : reliez votre boîte pour qu&apos;ils puissent vous écrire directement.
+                Sans boîte Gmail reliée, ces e-mails partent de la boîte d&apos;envoi ALTAIR, au nom du restaurant
+                («&nbsp;via ALTAIR&nbsp;») : {envoisDeSecours(view)}. Au plus {PLATFORM_FALLBACK_PER_HOUR} par heure et{" "}
+                {PLATFORM_FALLBACK_PER_DAY} par jour ({PLATFORM_FALLBACK_NEW_PER_DAY} par jour les{" "}
+                {PLATFORM_FALLBACK_NEW_DAYS} premiers jours), sans réponse possible.
+                {attente && (
+                  <span className="mt-1 block font-medium" data-attend-votre-boite>
+                    {attente}
+                  </span>
+                )}
               </Alert>
             </div>
           )}
@@ -181,7 +187,7 @@ export default async function MailSettingsPage() {
         <Card>
           <CardTitle>Ce qui est envoyé</CardTitle>
           <ul className="space-y-2 text-sm" data-envois>
-            {envoisDe(viewOf(s.org)).map((e) => (
+            {envoisDe(view).map((e) => (
               <li key={e.titre}>
                 <strong>{e.titre}</strong> : {e.texte}
               </li>

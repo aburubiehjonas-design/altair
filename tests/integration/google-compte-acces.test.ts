@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import {
   assertCanReplace,
+  compteARelier,
   beginGoogleConnect,
   disconnectGoogleAccount,
   finishGoogleConnect,
@@ -203,6 +204,22 @@ describe("reconnexion", () => {
     await link(A);
     await expect(assertCanReplace(limite, db)).rejects.toBeInstanceOf(GoogleAccountError);
     await expect(assertCanReplace(A.ctx, db)).resolves.toBeUndefined();
+  });
+
+  it("accès arrêté : le compte d'avant est proposé d'office ; un autre compte dit ce qui part (C04-421)", async () => {
+    expect(await compteARelier(A.ctx, db)).toBeNull();
+    expect((await link(A)).remplace).toBeNull();
+    // Accès qui marche : le choix du compte reste libre.
+    expect(await compteARelier(A.ctx, db)).toBeNull();
+    expect(new URL(beginGoogleConnect(A.ctx, now, ENV).url).searchParams.has("login_hint")).toBe(false);
+    await db.update(IC).set({ status: "error" }).where(eq(IC.organizationId, A.ctx.organizationId));
+    const compte = await compteARelier(A.ctx, db);
+    expect(compte).toBe("resto@exemple.fr");
+    expect(await compteARelier(B.ctx, db)).toBeNull();
+    expect(new URL(beginGoogleConnect(A.ctx, now, ENV, compte).url).searchParams.get("login_hint")).toBe(compte);
+    expect((await link(A)).remplace).toBeNull();
+    const r = await link(A, { email: "autre@exemple.fr", refresh: "rt-autre", access: "at-autre" });
+    expect(r.remplace).toEqual({ account: "resto@exemple.fr", avis: 0 });
   });
 
   it("case des fiches non cochée : le retour le dit", async () => {

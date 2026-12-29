@@ -289,6 +289,12 @@ export async function setDishTarget(
   assertPermission(ctx, "recipes.manage");
   const saisie = dishTargetSchema.parse(input);
   await dbx.transaction(async (tx) => {
+    // Lue sous verrou : deux enregistrements au même instant se suivent, le second voit ce que le premier a écrit (C07-261).
+    await tx
+      .select({ id: schema.recipes.id })
+      .from(schema.recipes)
+      .where(and(eq(schema.recipes.id, saisie.recipeId), eq(schema.recipes.organizationId, ctx.organizationId)))
+      .for("no key update");
     const before = await loadRecipe(ctx, saisie.recipeId, tx);
     const d = garder(saisie, before, untouched);
     await tx

@@ -24,6 +24,7 @@ import {
   contractSchema,
   type EmployeeInput,
   type ContractInput,
+  checkContractYear,
   checkFicheContact,
   employeeSchema,
   TeamError,
@@ -80,6 +81,7 @@ export async function createEmployee(
   const data = employeeSchema.parse(input);
   checkFicheContact(data);
   const contract = input.contract ? contractSchema.parse(input.contract) : null;
+  if (contract) checkContractYear(contract);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   if ((data.socialSecurity || data.iban) && !hasPermission(ctx, "team.sensitive"))
     throw new TeamError("Votre rôle ne permet pas de saisir le NIR ou l'IBAN.");

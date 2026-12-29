@@ -4658,8 +4658,8 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Qui a accès à vos chiffres",
       texte:
-        "La page Membres montre chaque personne invitée et ce qu'elle peut voir, module par module. Vous pouvez y changer un droit ou couper un accès. Je ne donne pas cette liste ici.",
-      page: { href: "/administration/membres", label: "Ouvrir les membres" },
+        "La page « Équipe et accès » des Réglages montre chaque personne invitée et ce qu'elle peut voir, module par module. Vous pouvez y changer un droit ou couper un accès. Je ne donne pas cette liste ici.",
+      page: { href: "/administration/membres", label: "Ouvrir Équipe et accès" },
     },
   },
   {
@@ -10753,7 +10753,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Clôture des comptes",
       texte:
-        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Si vous l'avez indiquée dans ALTAIR, elle est dans Administration, « Exercice et impôt ». Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
+        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Si vous l'avez indiquée dans ALTAIR, elle est dans Réglages › Mes restaurants, sur la société : « Exercice et impôt ». Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
       certitude: "partielle",
     },
   },

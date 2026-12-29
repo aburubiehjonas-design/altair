@@ -246,9 +246,9 @@ export const SETTINGS: readonly SettingEntry[] = [
   },
   {
     href: "/equipe/emails",
-    label: "Boîte d'envoi des e-mails",
+    label: "Boîte Gmail d'envoi",
     where: "Connexions",
-    words: ["gmail", "smtp", "adresse d'envoi", "signature d'e-mail", "expediteur"],
+    words: ["gmail", "smtp", "adresse d'envoi", "envoi des e-mails", "expediteur"],
     permissions: ["team.view", "connect.manage"],
     restaurant: true,
   },
