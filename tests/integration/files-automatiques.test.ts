@@ -380,6 +380,23 @@ describe("ce qui attend chez un restaurant ne retient pas les autres", () => {
     expect((await read(id!)).statsAt).toEqual(NOW);
   });
 
+  it("statistiques : une panne chez un restaurant ne retient pas les autres, et elle est signalée (C04-406)", async () => {
+    const parue = { status: "publie", publishedAt: ago(20), external: { facebook: { id: "9" } } };
+    // La publication en panne passe la première : jamais lue, l'autre l'a déjà été.
+    const [id] = await add(post(B, relie, { ...parue, statsAt: ago(10) }));
+    const [panne] = await add(post(B, relie, parue));
+    await pool.query(
+      `CREATE FUNCTION panne_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.id = '${panne}' THEN RAISE EXCEPTION 'panne simulée'; END IF; RETURN NEW; END $$;
+       CREATE TRIGGER panne_test BEFORE UPDATE ON social_posts FOR EACH ROW EXECUTE FUNCTION panne_test();`,
+    );
+    try {
+      await expect(refreshSocialStats(NOW)).rejects.toThrow(/statistiques des publications : 1 sur 2 en échec/);
+    } finally {
+      await pool.query("DROP TRIGGER panne_test ON social_posts; DROP FUNCTION panne_test();");
+    }
+    expect((await read(id!)).statsAt).toEqual(NOW);
+  });
+
   it("205 restaurants reliés à Pennylane : tous sont suivis, pas seulement 200", async () => {
     const [e] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, sansMeta));
     const { id: _id, ...base } = e!;

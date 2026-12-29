@@ -371,12 +371,13 @@ describe("préparation automatique", () => {
       closed: true,
       createdBy: A.ctx.userId,
     });
-    // Panne au moment de prévenir (C16-233) : rien n'est préparé sans annonce, la passe suivante refait les deux.
+    // Panne au moment de prévenir (C16-233) : rien n'est préparé sans annonce, la passe suivante refait les deux. La panne est
+    // signalée à la supervision (C04-408) au lieu de rester dans le journal du serveur.
     await db.execute(
       sql`alter table notifications add constraint panne_test check (kind <> 'xiaohongshu_a_valider') not valid`,
     );
     try {
-      expect(await prepareXhsPosts(NOW)).toBe(0);
+      await expect(prepareXhsPosts(NOW)).rejects.toThrow(/préparation Xiaohongshu : 1 sur 1 en échec/);
     } finally {
       await db.execute(sql`alter table notifications drop constraint panne_test`);
     }

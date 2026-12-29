@@ -32,7 +32,7 @@ import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/l
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
 import { fireLinesGone, lastAiderLeft, orphanActions } from "./administratif-partis";
 import { workChangeText } from "@/lib/services/compliance/duerp-changements";
-import { firstAidersAway, safetyArrivals } from "./administratif-arrivees";
+import { firstAidersAway, safetyArrivals, type Arrival } from "./administratif-arrivees";
 import { rescueCare, type RescueCare } from "./administratif-secours";
 import { worksToNote } from "./administratif-fermetures";
 import { trainingsDue } from "./administratif-formations";
@@ -337,21 +337,26 @@ async function presencePoints(
   ]);
   const base = { late: false, date: null, action: "Voir" };
   const href = `/administratif/securite?e=${establishmentId}`;
-  const who = (n: number) => (n > 1 ? `${n} personnes arrivées récemment` : "une personne arrivée récemment");
+  const who = (l: readonly Arrival[]) => {
+    const moves = l.filter((x) => x.from).length;
+    if (!moves) return l.length > 1 ? `${l.length} personnes arrivées récemment` : "une personne arrivée récemment";
+    if (moves < l.length) return `${l.length} personnes arrivées ou qui changent d'équipe`;
+    return l.length > 1 ? `${l.length} personnes qui changent d'équipe` : "une personne qui change d'équipe";
+  };
   const out: SafetyReminder[] = [];
   if (a.trainingsKept && a.untrained.length)
     out.push({
       ...base,
       key: "arrivee-formation",
-      label: `Formation à la sécurité à noter pour ${who(a.untrained.length)}`,
-      detail: `première arrivée le ${fr(a.untrained[0]!.on)}`,
+      label: `Formation à la sécurité à noter pour ${who(a.untrained)}`,
+      detail: `${a.untrained[0]!.from ? "changement" : "première arrivée"} le ${fr(a.untrained[0]!.on)}`,
       href: `${href}#formations`,
     });
   if (a.unequipped.length)
     out.push({
       ...base,
       key: "arrivee-equipement",
-      label: `Équipement de protection à remettre à ${who(a.unequipped.length)}`,
+      label: `Équipement de protection à remettre à ${who(a.unequipped)}`,
       detail: "le reste de l'équipe a déjà le sien",
       href: `${href}#equipements`,
     });

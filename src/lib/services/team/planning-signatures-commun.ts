@@ -1,4 +1,5 @@
 import { groupBy } from "@/lib/cache/memo";
+import { allFor } from "@/lib/db/concurrency";
 import { createHash } from "node:crypto";
 import { and, eq, gte, lte, asc, sql, inArray, not } from "drizzle-orm";
 import { type DB, schema } from "@/lib/db/pool";
@@ -51,31 +52,33 @@ export function weekContentHash(shifts: ShiftLike[], absences: AbsenceLike[]) {
 }
 
 export async function periodContent(dbx: DB, organizationId: string, employeeId: string, start: string, end: string) {
-  const [shifts, absences] = await Promise.all([
-    dbx
-      .select()
-      .from(schema.shifts)
-      .where(
-        and(
-          eq(schema.shifts.organizationId, organizationId),
-          eq(schema.shifts.employeeId, employeeId),
-          gte(schema.shifts.date, start),
-          lte(schema.shifts.date, end),
-        ),
-      )
-      .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
-    dbx
-      .select()
-      .from(schema.planningAbsences)
-      .where(
-        and(
-          eq(schema.planningAbsences.organizationId, organizationId),
-          eq(schema.planningAbsences.employeeId, employeeId),
-          gte(schema.planningAbsences.date, start),
-          lte(schema.planningAbsences.date, end),
-        ),
-      )
-      .orderBy(asc(schema.planningAbsences.date)),
+  const [shifts, absences] = await allFor(dbx, [
+    () =>
+      dbx
+        .select()
+        .from(schema.shifts)
+        .where(
+          and(
+            eq(schema.shifts.organizationId, organizationId),
+            eq(schema.shifts.employeeId, employeeId),
+            gte(schema.shifts.date, start),
+            lte(schema.shifts.date, end),
+          ),
+        )
+        .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
+    () =>
+      dbx
+        .select()
+        .from(schema.planningAbsences)
+        .where(
+          and(
+            eq(schema.planningAbsences.organizationId, organizationId),
+            eq(schema.planningAbsences.employeeId, employeeId),
+            gte(schema.planningAbsences.date, start),
+            lte(schema.planningAbsences.date, end),
+          ),
+        )
+        .orderBy(asc(schema.planningAbsences.date)),
   ]);
   const days = [...shifts, ...absences].map((x) => x.date);
   return { shifts, absences, days, hash: weekContentHash(shifts, absences) };

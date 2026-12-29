@@ -2,7 +2,8 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { expect, it } from "vitest";
 import { widenColumns } from "@/lib/pdf-engine/column-widths";
 import { plainXml } from "@/lib/pdf-engine/parse";
-import { sheetChecks, toUtf8, withoutHiddenText } from "@/lib/pdf-engine/office";
+import { sheetChecks, toUtf8 } from "@/lib/pdf-engine/office";
+import { withoutHiddenText } from "@/lib/pdf-engine/office-hidden";
 
 const book = (sheet: string) =>
   zipSync({

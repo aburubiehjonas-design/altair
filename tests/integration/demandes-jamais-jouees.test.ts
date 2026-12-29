@@ -167,6 +167,16 @@ describe("Catalogue commun : fournisseur retiré d'un compte (C12-357)", () => {
     const [un, deux, trois] = [await base("Alpha"), await base("Bravo"), await base("Charlie")];
     await recurring(un);
     await recurring(trois);
+    // « Delta » : aucun achat, mais une photo d'étiquette HACCP au nom du produit (C12-360).
+    const quatre = await base("Delta");
+    await db.insert(schema.traceLabels).values({
+      organizationId: R.org.id,
+      establishmentId: R.est,
+      itemId: quatre.servi,
+      productLabel: "Delta servi",
+      usage: "ouverture",
+      recordedBy: R.userId,
+    });
     // « Bravo » : jamais utilisé ; « Alpha » : une commande type chaque lundi.
     await setOrganizationSuppliers(admin.userId, R.org.id, { restricted: true, supplierIds: [trois.id] });
     expect(await archived("suppliers", deux.mine)).toBe(true);
@@ -176,6 +186,10 @@ describe("Catalogue commun : fournisseur retiré d'un compte (C12-357)", () => {
     ]);
     expect(await archived("suppliers", un.mine)).toBe(false);
     expect([await archived("purchase_items", un.servi), await archived("purchase_items", un.neuf)]).toEqual([
+      false,
+      true,
+    ]);
+    expect([await archived("purchase_items", quatre.servi), await archived("purchase_items", quatre.neuf)]).toEqual([
       false,
       true,
     ]);

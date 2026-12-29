@@ -135,6 +135,464 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 175 : les grandes décisions du patron.
+  {
+    si: [/^le restaurant est il bien assure$/],
+    dit: {
+      titre: "Vérifier vos assurances",
+      texte:
+        "Je ne lis pas vos contrats d'assurance. Relisez-les une fois par an et vérifiez six points : incendie et dégât des eaux, vol, bris de matériel, perte d'exploitation, responsabilité si un client est malade, et valeur du matériel à jour. Demandez à votre assureur ce qui n'est pas couvert, par écrit, et comparez un deuxième devis.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^s associer avec un proche$/],
+    dit: {
+      titre: "S'associer avec quelqu'un",
+      texte:
+        "Écrivez tout avant de commencer : qui apporte quoi, qui travaille, qui décide, qui est payé et combien. Prévoyez aussi la sortie : comment l'un rachète l'autre en cas de désaccord. Évitez le moitié-moitié sans règle pour trancher. Faites rédiger les statuts et un pacte d'associés par un avocat.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^une offre de rachat du restaurant$/],
+    dit: {
+      titre: "On vous propose de racheter",
+      texte:
+        "Ne répondez pas tout de suite, et demandez l'offre par écrit. Je ne peux pas dire si le prix est bon : il dépend du bail, du bénéfice, du matériel et du quartier. Faites estimer le fonds par votre expert-comptable et par une autre personne. Regardez ce qu'il vous resterait après les dettes et les impôts, et si l'acheteur a son financement.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^des amis mangent gratuitement$/],
+    dit: {
+      titre: "Des proches qui ne paient pas",
+      texte:
+        "Chaque repas offert coûte les produits et une place. Fixez une règle simple, la même pour tous : par exemple un café offert ou une remise. Notez chaque repas offert en caisse, sinon votre stock et vos chiffres deviennent faux. Pour le traitement fiscal, demandez à votre expert-comptable.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^ouvrir un food truck$/],
+    dit: {
+      titre: "Se lancer avec un food truck",
+      texte:
+        "Testez d'abord sans acheter : louez un camion pour quelques marchés ou événements. Comptez le camion, l'assurance, l'emplacement, l'essence et une équipe en plus. Il faut une autorisation de la mairie pour vendre dans la rue, et les mêmes règles d'hygiène qu'en cuisine. Une carte de trois ou quatre plats suffit.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un mois faible$/],
+    dit: {
+      titre: "Préparer un mois faible",
+      texte:
+        "Mettez de l'argent de côté avant, réduisez les commandes et la carte, et posez là les congés et les travaux. Proposez une offre simple aux habitués et aux entreprises du quartier. Regardez aussi ce qui tombe ce mois-là, comme la TVA ou une assurance : demandez-moi « Quelles échéances arrivent ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^agrandir le restaurant$/],
+    dit: {
+      titre: "Agrandir le restaurant",
+      texte:
+        "Comptez d'abord les clients que vous refusez faute de place, service par service, pendant un mois. Voyez ensuite si la cuisine et l'équipe peuvent suivre. Relisez le bail et demandez à la mairie quelles autorisations il faut, car plus de places peut changer les règles de sécurité et d'accès. Pour le budget, demandez-moi « Combien de ventes pour financer 20 000 € ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^transmettre le restaurant a un proche$/],
+    dit: {
+      titre: "Transmettre le restaurant",
+      texte:
+        "Commencez tôt, avec un notaire et votre expert-comptable : donner, vendre ou louer le fonds n'ont pas les mêmes impôts. Faites estimer le restaurant et parlez-en à toute la famille. Travaillez quelques mois ensemble : fournisseurs, équipe, banque et caisse. Prévenez aussi le propriétaire des murs, car le bail peut l'exiger.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^mettre le restaurant en gerance$/],
+    dit: {
+      titre: "Mettre le restaurant en gérance",
+      texte:
+        "Vous gardez le fonds et un gérant l'exploite, contre un loyer appelé redevance. Choisissez-le avec soin : vos clients et votre nom sont entre ses mains. Relisez le bail, car le propriétaire doit souvent donner son accord. Faites écrire le contrat par un avocat ou un notaire, avec l'état du matériel et une garantie.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le bon moment pour investir$/],
+    dit: {
+      titre: "Le bon moment pour investir",
+      texte:
+        "C'est le bon moment si trois choses sont vraies : vous gagnez de l'argent depuis plusieurs mois, il vous reste deux ou trois mois de charges après l'achat, et l'achat évite une panne ou fait vendre plus. Demandez-moi « Résultat mois par mois » et « Combien de temps je tiens avec ma trésorerie ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^rembourser une dette du restaurant$/],
+    dit: {
+      titre: "Rembourser une dette",
+      texte:
+        "Listez ce que vous devez, à qui et pour quand. Payez d'abord les salaires, les cotisations et ce qui bloque l'activité. Appelez les autres avant la date et proposez un montant par mois que vous pourrez tenir. Pour une mensualité, demandez-moi « Crédit de 30 000 € sur 5 ans ». Si vous ne pouvez plus payer, voyez vite votre expert-comptable.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^embaucher un cuisinier de plus$/],
+    dit: {
+      titre: "Une personne de plus en cuisine ?",
+      texte:
+        "Regardez trois signes : des heures supplémentaires chaque semaine, des assiettes qui sortent trop tard, un plat retiré faute de bras. S'ils reviennent souvent, commencez par un extra sur le gros service. Pour le coût, demandez-moi « Combien de ventes pour payer un salarié à 2 000 € ? ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^changer de concept$/],
+    dit: {
+      titre: "Changer de concept",
+      texte:
+        "Ne changez pas tout d'un coup. Demandez à vos clients pourquoi ils viennent, puis testez la nouvelle carte un soir par semaine pendant un mois. Comptez les travaux, le matériel, la carte et les semaines de ventes plus basses. Relisez le bail : il peut limiter le type de cuisine. Gardez les plats que tout le monde demande.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le restaurant ne marche plus$/],
+    dit: {
+      titre: "Quand le restaurant marche moins bien",
+      texte:
+        "Cherchez depuis quand et où : demandez-moi « Chiffre d'affaires par mois », puis « Combien de couverts cette année par rapport à l'an dernier ? ». Moins de clients : regardez les avis, le quartier, l'accueil. Autant de clients mais moins d'argent : regardez les prix, les achats et le planning. Changez une chose à la fois, et parlez-en tôt à votre expert-comptable.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^faut il accepter les groupes$/],
+    dit: {
+      titre: "Accepter les groupes",
+      texte:
+        "Oui, si la salle garde de la place pour vos habitués. Proposez un menu unique ou deux choix, connus à l'avance avec les allergies. Demandez un acompte et le nombre exact deux jours avant. Placez-les plutôt sur un jour calme : un groupe un samedi soir plein peut vous faire perdre plus qu'il ne rapporte.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^vendre ses sauces en bocal$/],
+    dit: {
+      titre: "Vendre vos produits en bocal",
+      texte:
+        "Une conserve maison mal faite peut rendre gravement malade. Avant d'en vendre, demandez à votre direction départementale (DDPP) ce qu'il faut déclarer, et faites valider la recette, la cuisson et la durée par un laboratoire. L'étiquette porte les ingrédients, les allergènes, la date et votre adresse. Pour commencer, un atelier de conserves peut les faire pour vous.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^faire de la publicite$/],
+    dit: {
+      titre: "Faire de la publicité",
+      texte:
+        "Commencez par ce qui est gratuit : fiche Google à jour, réponses aux avis, photos chaque semaine. Payez ensuite pour un seul but, par exemple remplir le mardi soir, avec un petit budget fixé d'avance et pendant quatre semaines. Comparez avec les quatre semaines d'avant : demandez-moi « Combien de couverts le mardi ? ». Arrêtez si rien ne bouge.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^tenir une longue fermeture imposee$/],
+    dit: {
+      titre: "Tenir une fermeture imposée",
+      texte:
+        "Demandez-moi « Combien me coûte une semaine de fermeture ? » et « Combien de temps je tiens avec ma trésorerie ? » : comparez les deux. Gardez cette avance de côté. Relisez votre assurance pour savoir ce qu'elle couvre. Le jour venu, voyez tout de suite avec votre comptable le chômage partiel et les reports de charges.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^j ai de l argent de cote$/],
+    dit: {
+      titre: "De l'argent d'avance",
+      texte:
+        "Gardez d'abord de quoi payer deux ou trois mois de charges, la TVA et les salaires à venir : demandez-moi « Combien de temps je tiens avec ma trésorerie ? ». Remboursez ensuite ce qui coûte cher, comme un découvert. Avec le reste, choisissez ce qui rapporte ou évite une panne. Pour un placement, voyez votre banque et votre expert-comptable.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^amortir des travaux$/],
+    dit: {
+      titre: "Des travaux sur plusieurs années",
+      texte:
+        "L'argent sort tout de suite, mais la dépense est répartie sur plusieurs années dans vos comptes, selon la durée d'usage de chaque travail. C'est votre expert-comptable qui choisit cette durée : gardez les factures, une par type de travaux. Pour savoir si vous pouvez payer, demandez-moi « Combien ai-je en banque ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^mes prix de vente sont trop hauts$/],
+    dit: {
+      titre: "Vos prix sont-ils trop hauts ?",
+      texte:
+        "Je ne connais pas les prix du quartier : comparez cinq plats avec trois restaurants du même genre. Trois signes doivent vous alerter : moins de couverts, un ticket moyen qui baisse, des avis qui parlent du prix. Demandez-moi « Combien de couverts ce mois-ci par rapport au mois dernier ? ». Avant de baisser un prix, regardez ce que le plat vous laisse.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^arreter de perdre de l argent$/],
+    dit: {
+      titre: "Arrêter une perte",
+      texte:
+        "Une seule perte à la fois, la plus grosse d'abord. Si c'est l'équipe, allégez les services calmes. Si ce sont les achats, pesez les portions et comparez deux fournisseurs. Si ce sont les charges, relisez les contrats. Regardez le chiffre après quatre semaines : demandez-moi « Pistes de rentabilité ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^acheter les murs du restaurant$/],
+    dit: {
+      titre: "Acheter ou louer vos murs",
+      texte:
+        "Acheter vous protège des hausses de loyer et vous laisse un bien, mais demande un apport et un crédit long. Comparez la mensualité, la taxe foncière et les gros travaux avec votre loyer actuel. Gardez toujours de quoi payer deux ou trois mois de charges. Voyez un notaire et votre expert-comptable pour savoir qui achète : vous, ou une société à part.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un investisseur veut entrer au capital$/],
+    dit: {
+      titre: "Un investisseur dans votre restaurant",
+      texte:
+        "Demandez-vous d'abord à quoi servira l'argent, et si un prêt ne suffit pas. Faites estimer le restaurant avant de parler de parts. Mettez par écrit qui décide, comment les bénéfices se partagent et comment chacun peut partir. Ne signez rien sans avocat ni expert-comptable.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^ouvrir une franchise$/],
+    dit: {
+      titre: "Se lancer en franchise",
+      texte:
+        "Avant de signer, demandez à l'enseigne son document d'information, puis lisez-le avec un avocat. Additionnez le droit d'entrée, la redevance sur vos ventes, la publicité et les achats imposés. Appelez des franchisés, dont un qui est parti. Pour faire de votre restaurant une enseigne, écrivez d'abord vos recettes et vos méthodes, et prouvez qu'elles marchent ailleurs.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^arreter le restaurant$/],
+    dit: {
+      titre: "Arrêter le restaurant",
+      texte:
+        "Ne décidez pas un soir de fatigue. Voyez d'abord votre expert-comptable, et comparez vendre, mettre en gérance et fermer. Relisez le bail, les prêts et vos cautions, et comptez ce qui est dû à l'équipe. Si vous ne pouvez plus payer vos dettes, parlez-en vite à un avocat ou au tribunal de commerce : plus on y va tôt, plus il y a de solutions.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le patron passe trop de temps au restaurant$/],
+    dit: {
+      titre: "Vos heures de patron",
+      texte:
+        "Je ne compte pas vos heures. Notez-les une semaine, tâche par tâche. Rayez ce qui ne sert à rien, confiez ce qu'un autre sait faire, et gardez les chiffres, l'équipe et la qualité. Bloquez ensuite un jour entier de repos au planning, comme pour un salarié.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un euro de plus sur tous les prix$/],
+    dit: {
+      titre: "Un euro de plus partout",
+      texte:
+        "Je ne peux pas le calculer plat par plat : il faut savoir combien chaque table en commande. Demandez-moi « Si le ticket moyen augmente de 1 euro ? » pour un ordre de grandeur. Un euro ne pèse pas pareil sur un café et sur un plat : montez d'abord les plats les plus demandés, par petites hausses.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^les points forts du restaurant$/],
+    dit: {
+      titre: "Vos points forts",
+      texte:
+        "Je ne juge pas votre restaurant, mais vos chiffres le montrent. Demandez-moi « Quel est mon meilleur jour ? », « Quels produits se vendent le plus ? » et « Quels sont mes avis ? ». Ce qui revient souvent dans les bons avis est votre vrai point fort : mettez-le en avant sur la carte et sur Google.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^donner une note au restaurant$/],
+    dit: {
+      titre: "Une note pour le restaurant",
+      texte:
+        "Je ne donne pas de note : elle serait inventée. Regardez plutôt trois choses : ce qu'il vous reste (« Quel est mon résultat estimé ? »), ce que pensent vos clients (« Quels sont mes avis ? ») et ce qui cloche (« Quelles anomalies ? »).",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le restaurant est il en danger$/],
+    dit: {
+      titre: "Votre restaurant est-il en danger ?",
+      texte:
+        "Je ne peux pas le dire à votre place, mais trois chiffres préviennent. Demandez-moi « Combien de temps je tiens avec ma trésorerie ? », « Quel est mon résultat estimé ? » et « Quelles factures sont en retard ? ». Moins d'un mois d'avance, plusieurs mois de perte ou des cotisations en retard : appelez votre expert-comptable cette semaine.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^demander un delai a l urssaf$/],
+    dit: {
+      titre: "Un délai pour vos cotisations",
+      texte:
+        "Oui, demandez-le vite, sur votre espace en ligne de l'Urssaf. Deux conditions : la déclaration sociale (DSN) est envoyée et la part des salariés est entièrement payée. Le délai accordé ne dépasse pas 12 mois. Proposez un montant par mois que votre compte peut tenir, et gardez de quoi payer les prochaines échéances.",
+      source: {
+        label: "Justice.fr, délais de paiement de l'Urssaf pour un employeur",
+        url: "https://www.justice.fr/fiche/obtenir-delais-paiement-aupres-urssaf-tant-employeur",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^offrir le cafe aux clients$/],
+    dit: {
+      titre: "Offrir le café",
+      texte:
+        "À tout le monde, tous les jours, cela devient normal et coûte sans rien rapporter. Gardez-le pour un habitué, une attente trop longue ou un petit raté. Comptez le grain, le sucre et le café que le client aurait payé. Notez chaque café offert en caisse, pour que votre stock reste juste.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^passer en self service$/],
+    dit: {
+      titre: "Passer en self-service",
+      texte:
+        "Testez d'abord un midi par semaine. Vous gagnez des heures en salle, mais vous vendez moins de boissons et de desserts, et il faut de la place pour la file et les plateaux. Gardez les plats chauds à 63 °C ou plus et les froids à 4 °C au plus, avec les allergènes affichés. Comparez ensuite le ticket moyen et le coût de l'équipe.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 174.
+  {
+    si: [/^rouvrir apres un incendie$/],
+    dit: {
+      titre: "Rouvrir après un feu",
+      texte:
+        "Pas avant le feu vert des pompiers s'ils sont venus. Prenez des photos avant de ranger et prévenez votre assurance tout de suite : elle peut vouloir envoyer un expert. Faites contrôler le gaz, l'électricité, la hotte et l'appareil touché, et remplacez les extincteurs utilisés. Jetez les aliments atteints par la fumée, la chaleur ou la poudre, puis nettoyez tout. Si les dégâts sont sérieux, demandez à la mairie s'il faut une visite avant de rouvrir. Notez tout dans le registre de sécurité.",
+      page: { href: "/administratif", label: "Ouvrir l'administratif" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^prevenir l assurance apres un feu$/],
+    dit: {
+      titre: "L'assurance après un feu",
+      texte:
+        "Quand tout le monde est à l'abri, appelez votre assureur puis écrivez-lui : le délai est dans votre contrat, souvent cinq jours ouvrés. Prenez des photos avant de ranger et gardez les objets abîmés jusqu'à son accord. Listez ce qui est perdu avec les factures : matériel, marchandises, travaux. Demandez si la perte de ventes pendant la fermeture est couverte. Si les pompiers sont venus, demandez-leur l'attestation d'intervention.",
+      page: { href: "/administratif", label: "Ouvrir l'administratif" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un salarie quitte son poste en plein service$/],
+    dit: {
+      titre: "Quelqu'un part en plein service",
+      texte:
+        "D'abord le service : réduisez la carte aux plats que l'équipe sait faire, prévenez la salle, ralentissez les arrivées et appelez un extra, avec sa déclaration d'embauche avant qu'il commence. Notez l'heure du départ, ce qui a été dit et qui était là. Le lendemain, appelez la personne au calme. Un départ sous la colère n'est pas une démission : elle doit être claire. Demandez-moi « Qui est disponible ce soir ? ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^payer un salarie parti en plein service$/],
+    dit: {
+      titre: "Payer quelqu'un parti en plein service",
+      texte:
+        "Les heures travaillées sont toujours dues. Celles d'après son départ, sans raison valable, peuvent ne pas être payées. Notez l'heure exacte au planning et transmettez-la à votre cabinet de paie. N'enlevez rien d'autre : retenir de l'argent pour punir est interdit.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^saisir les tickets apres une panne de caisse$/],
+    dit: {
+      titre: "Les tickets après une panne de caisse",
+      texte:
+        "Gardez toutes les notes papier, numérotées. Quand la caisse remarche, saisissez-les une par une, à la date du service, avec le bon moyen de paiement. Comparez ensuite le total avec les espèces et les reçus de carte. Agrafez les notes au ticket de clôture et écrivez la panne, avec l'heure de début et de fin. À un client qui en veut une, donnez une note écrite à la main avec la date, votre nom, les plats et le prix.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^quel plat a la place d un produit fini$/],
+    dit: {
+      titre: "Remplacer un plat qui manque",
+      texte:
+        "Prenez un plat que la cuisine fait déjà, avec des produits à passer vite. Gardez la même garniture et un prix proche. Vérifiez les allergènes du nouveau plat avant de l'annoncer, puis prévenez toute la salle et corrigez l'ardoise et la carte en ligne. Dites-le au client avant qu'il choisisse : « Nous n'avons plus de poisson, le chef propose… ». Demandez-moi « Qu'est-ce qui arrive à sa date limite ? » pour choisir.",
+      page: { href: "/stocks", label: "Ouvrir les stocks" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un critique est dans la salle$/],
+    dit: {
+      titre: "Un critique ou un journaliste à table",
+      texte:
+        "Servez-le comme les autres, simplement très bien. Donnez-lui votre serveur le plus sûr, prévenez la cuisine sans la stresser et vérifiez chaque assiette avant l'envoi. N'offrez rien et ne lui dites pas que vous l'avez reconnu. S'il pose des questions, répondez court et vrai : l'origine des produits, le chef, la carte. Ne demandez pas à relire son article.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le vent menace la terrasse$/],
+    dit: {
+      titre: "Du vent sur la terrasse",
+      texte:
+        "Éloignez les clients d'abord, puis fermez et attachez parasols et stores, et rentrez chaises, ardoises et vases. N'essayez pas de retenir un parasol qui part. Si un objet a blessé quelqu'un, appelez le 15 ou le 112. S'il est sur la rue ou menace de tomber, éloignez les passants et appelez le 18. Prenez des photos et prévenez votre assurance. Avant une tempête annoncée, fermez la terrasse dès le matin.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un huissier vient au restaurant$/],
+    dit: {
+      titre: "La visite d'un commissaire de justice",
+      texte:
+        "Lisez d'abord son courrier : il dit qui réclame, combien et avec quelle décision. Demandez sa carte et la copie du document. Il peut remettre une lettre, constater, ou saisir si un juge ou l'administration l'y autorise. Pour une saisie, il dresse d'abord une liste et vous laisse un délai pour payer ou vendre vous-même. Du matériel loué ou en crédit-bail n'est pas à vous : montrez le contrat. Appelez votre comptable ou un avocat aujourd'hui et proposez un paiement en plusieurs fois.",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le bailleur veut reprendre le local$/],
+    dit: {
+      titre: "Le propriétaire veut reprendre le local",
+      texte:
+        "Il ne peut pas vous faire partir comme il veut : le bail commercial vous protège. Demandez-lui d'écrire sa demande, et ne signez rien. Sortez le bail et regardez la date de fin et la clause en cas de loyer impayé. S'il refuse de le renouveler, il doit en général vous payer une indemnité, sauf faute grave ou loyers non payés. Continuez à payer à l'heure, et voyez un avocat avant de répondre.",
+      page: { href: "/administratif", label: "Ouvrir l'administratif" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un soir sans clients annonce$/],
+    dit: {
+      titre: "Un soir où personne ne va venir",
+      texte:
+        "Appelez les tables réservées pour savoir qui vient. Réduisez la carte et les mises en place, gardez les produits fragiles pour demain. Proposez à ceux qui le veulent de partir plus tôt : ne l'imposez pas sans regarder leur contrat. Misez sur la vente à emporter si vous l'avez. Si l'équipe ne peut pas rentrer sans risque, fermez, et prévenez les clients et votre fiche Google. Demandez-moi « Combien de réservations ce soir ? ».",
+      page: { href: "/reservations-google", label: "Voir la fiche Google" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^l equipe pendant une greve$/],
+    dit: {
+      titre: "L'équipe un jour de grève des transports",
+      texte:
+        "Je ne peux pas savoir qui manquera : demandez à chacun ce soir comment il vient et jusqu'à quelle heure il peut rentrer. Mettez à l'ouverture et à la fermeture ceux qui habitent près. Proposez le covoiturage, échangez des horaires d'accord avec eux, et prévoyez une carte plus courte. Demandez-moi « Qui travaille demain ? » pour la liste.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^la carte bancaire sans internet$/],
+    dit: {
+      titre: "La carte bancaire sans internet",
+      texte:
+        "Cela dépend de votre terminal. S'il a une carte SIM, il marche encore. S'il passe par la box, partagez la connexion d'un téléphone. Certains acceptent des paiements hors ligne, avec un plafond : vous risquez alors un refus après coup. Faites un essai avant l'arrivée des clients, et prévenez-les à la porte si seule l'espèce passe.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^un client a perdu un objet$/],
+    dit: {
+      titre: "Un client ne retrouve pas ses affaires",
+      texte:
+        "Notez son nom, son numéro, l'heure, la table et une description. Cherchez avec lui : la banquette, les toilettes, le vestiaire, et demandez à l'équipe. Regardez aussi les tables voisines parties depuis. S'il pense à un vol, il peut appeler le 17 et bloquer ses cartes tout de suite. Ne lui montrez pas les images des caméras : elles se donnent à la police. Rappelez-le le lendemain, même si vous n'avez rien trouvé.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^enfants agites a table$/],
+    dit: {
+      titre: "Des enfants agités en salle",
+      texte:
+        "Le danger, c'est un plat chaud : prévenez l'équipe et gardez le passage libre. Parlez aux parents, pas à l'enfant, avec le sourire : « J'ai peur qu'il se brûle, nous passons avec des plats chauds. » Proposez de quoi dessiner et servez son plat en premier. Pour la suite, gardez une table un peu à l'écart pour les familles.",
+      certitude: "partielle",
+    },
+  },
   // Tour 173.
   {
     si: [/^un resultat trop haut pour etre vrai$/],

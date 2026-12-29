@@ -1076,7 +1076,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Dans « Formations à la sécurité », touchez « Noter une formation ».",
       "Choisissez le salarié et la formation : arrivée, secouriste, incendie, électricité ou une autre. Pour un groupe, cochez les autres sous « D'autres salariés ont suivi cette formation ».",
       "Écrivez la date. Pour un secouriste, ALTAIR propose deux ans ; pour les autres, choisissez la date de renouvellement.",
-      "Touchez « Noter la formation » : l'accueil et la cloche vous préviennent avant la date.",
+      "Touchez « Noter la formation » : l'accueil et la cloche vous préviennent avant la date, et quand un salarié arrive ou change d'équipe.",
       "Une erreur ? Touchez « Corriger » sous la formation : l'attestation déjà rangée reste.",
     ],
     tip: "Le registre en PDF donne le nombre de personnes formées, jamais leurs noms. Les secouristes à jour s'écrivent sur l'affiche des urgences. La formation à l'hygiène se note dans HACCP.",
