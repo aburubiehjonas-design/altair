@@ -376,19 +376,51 @@ export async function listAuditLog(
   return { rows: await readableRows(ctx, rows, dbx), total: n, pages, page: p };
 }
 
-/** Listes des filtres : auteurs et types d'objets présents dans le journal visible par ce membre. */
-export async function auditFilterOptions(ctx: AccessContext, dbx: DB = defaultDb) {
-  assertPermission(ctx, "audit.view");
+/**
+ * Valeurs différentes d'une colonne du journal, lues en sautant d'une valeur à la suivante dans l'index (société, colonne) :
+ * une lecture par valeur au lieu de tout le journal, qui grossit chaque jour (C12-341).
+ */
+async function valeursDuJournal(
+  organizationId: string,
+  col: typeof schema.auditLog.userId | typeof schema.auditLog.entityType,
+  dbx: DB,
+): Promise<string[]> {
   const A = schema.auditLog;
-  const where = and(...conditions(ctx, {}));
-  // Auteurs et types en une seule lecture du journal (deux avant, C10-056).
+  const suivante = (apres: SQL) =>
+    sql`(select ${col} from ${A} where ${A.organizationId} = ${organizationId} and ${apres} order by ${col} limit 1)`;
+  const r = await dbx.execute(sql`with recursive v(x) as (
+      ${suivante(sql`${col} is not null`)}
+      union all
+      select ${suivante(sql`${col} > v.x`)} from v where v.x is not null
+    ) select x::text as x from v where x is not null`);
+  return (r.rows as { x: string }[]).map((l) => l.x);
+}
+
+/** Les mêmes listes pour un membre limité à certains établissements : ses seules lignes, lues en une fois (C10-056). */
+async function valeursVisibles(ctx: AccessContext, dbx: DB) {
+  const A = schema.auditLog;
   const seen = await dbx
     .select({ userId: A.userId, type: A.entityType, isType: sql<boolean>`grouping(${A.userId}) = 1` })
     .from(A)
-    .where(where)
+    .where(and(...conditions(ctx, {})))
     .groupBy(sql`grouping sets ((${A.userId}), (${A.entityType}))`)
     .orderBy(A.entityType);
-  const ids = seen.flatMap((x) => (!x.isType && x.userId ? [x.userId] : []));
+  return {
+    ids: seen.flatMap((x) => (!x.isType && x.userId ? [x.userId] : [])),
+    types: seen.filter((x) => x.isType).map((x) => x.type),
+  };
+}
+
+/** Listes des filtres : auteurs et types d'objets présents dans le journal visible par ce membre. */
+export async function auditFilterOptions(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "audit.view");
+  const { ids, types } =
+    ctx.establishmentIds === null
+      ? {
+          ids: await valeursDuJournal(ctx.organizationId, schema.auditLog.userId, dbx),
+          types: await valeursDuJournal(ctx.organizationId, schema.auditLog.entityType, dbx),
+        }
+      : await valeursVisibles(ctx, dbx);
   // Auteurs réunis d'abord, comptes lus ensuite : sinon l'isolation contrôle chaque compte de tous les restaurants (C12-064).
   const authors = ids.length
     ? await dbx
@@ -400,10 +432,7 @@ export async function auditFilterOptions(ctx: AccessContext, dbx: DB = defaultDb
     : [];
   return {
     authors,
-    entityTypes: seen
-      .filter((x) => x.isType)
-      .map((x) => x.type)
-      .slice(0, 300),
+    entityTypes: types.slice(0, 300),
   };
 }
 

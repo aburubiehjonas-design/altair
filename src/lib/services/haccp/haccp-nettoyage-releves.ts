@@ -1,3 +1,4 @@
+import { derniersPassages } from "@/lib/db/dernier-passage";
 import { serviceDayOf, serviceDayIs, serviceTimeOf, serviceDayBetween } from "@/lib/db/service-day";
 import { and, eq, isNull, inArray, sql, asc, desc } from "drizzle-orm";
 import { z } from "zod";
@@ -52,17 +53,13 @@ export async function cleaningDueOn(ctx: AccessContext, establishmentId: string,
   if (!tasks.length) return [];
   const r = schema.cleaningRecords,
     ids = tasks.map((t) => t.id);
-  const before = await dbx
-    .select({ id: r.taskId, last: sql<string>`max(${serviceDayOf(r.doneAt)})::text` })
-    .from(r)
-    .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), sql`${serviceDayOf(r.doneAt)} < ${day}::date`))
-    .groupBy(r.taskId);
+  const before = await derniersPassages(dbx, ids, day);
   const onDay = await dbx
     .select({ id: r.taskId, n: sql<number>`count(*)::int` })
     .from(r)
     .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), serviceDayIs(r.doneAt, day)))
     .groupBy(r.taskId);
-  const last = new Map(before.map((x) => [x.id, x.last])),
+  const last = new Map(before.map((x) => [x.id, serviceDay(x.doneAt)])),
     n = new Map(onDay.map((x) => [x.id, Number(x.n)]));
   const zoneName = new Map(zones.map((z0) => [z0.id, z0.name]));
   return tasks.map((t) => ({
