@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.29800.0 (audit 360°, chantier 11, tours 163 et 164) : appareil trop ancien, un message dit quoi mettre à jour (C11-201).
+- [x] v0.29800.0 (audit 360°, chantier 11, tours 163 à 165) : appareil trop ancien, un message dit quoi mettre à jour (C11-201) ; contraste élevé et choix annoncés (C11-202, C11-203).
 - [x] v0.29600.0 (audit 360°, chantier 11, tour 162) : bande de l'heure claire dans les applis Android 15, même téléphone en mode sombre (C11-200).
 - [x] v0.3458.0 : Marketing, tours 172 à 174, arrêt d'un envoi groupé de réponses aux avis (C04-429 à C04-431).
 - [x] v0.3461.0 (audit 360°, chantier 11, tours 161 et 162) : haut de l'écran des 5 applis lu sur l'iPhone et l'Android simulés, aucune bande beige, trait ou bandeau.

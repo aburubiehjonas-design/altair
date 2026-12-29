@@ -289,9 +289,12 @@ label:has(input.sr-only:focus-visible) { outline: 2px solid var(--ring); outline
 /* Contrastes forcés (Windows) : les fonds disparaissent, un trait garde la forme des boutons et le nom ALTAIR reste dessiné. */
 @media (forced-colors: active) {
   :where(button, a.rounded-btn) { border: 1px solid; }
-  :where([aria-current], [aria-pressed="true"], [aria-checked="true"], label:has(input.sr-only:checked)) { outline: 3px solid Highlight; outline-offset: -3px; }
+  :where([aria-current], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], label:has(input.sr-only:checked)) { outline: 3px solid Highlight; outline-offset: -3px; }
   /* Case ou rond coché : le dessin est un fond, effacé ici. Celui du système revient, sinon tout paraît décoché (C07-193). */
   input:is([type="checkbox"], [type="radio"]):not(.sr-only) { appearance: auto !important; }
+  /* Pastille d'état, barre de progression ou de graphique : le dessin n'est qu'un fond. Il garde sa couleur, avec un trait autour (C11-202). */
+  :is(span, i, div):empty:is([class*="rounded"], [class*="inset-y-0"]):is([class*="bg-"], [style*="background"]):not(.fixed, [class*="blur"], [data-barre], [data-wordmark]) { forced-color-adjust: none; outline: 1px solid CanvasText; }
+  :is(span, div):has(> [class*="h-full"]:empty) { outline: 1px solid CanvasText; }
   [data-barre] { forced-color-adjust: none; background: CanvasText; }
   [data-wordmark] { forced-color-adjust: none; background: CanvasText; }
 }

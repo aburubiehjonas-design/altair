@@ -34,6 +34,7 @@ export function DureeEtSalaire({ c }: { c: Contrat }) {
               type="button"
               onClick={() => onPay("weeklyHours", h)}
               data-hours={h}
+              aria-pressed={heuresSaisies(pay.weeklyHours) === h}
               className={`h-11 rounded-btn border px-4 text-sm font-semibold touch-manipulation ${heuresSaisies(pay.weeklyHours) === h ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"}`}
             >
               {h} h
