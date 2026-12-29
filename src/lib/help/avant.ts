@@ -13,7 +13,7 @@ export type Before = {
 
 /** « Est-ce que… », « si je… », « qui voit… », « que se passe-t-il… » : la question porte sur la suite, pas sur le geste. */
 const BEFORE =
-  / (?:est ce qu\w*|es ce qu\w*|esque|si (?:je|j|on|un|une|il|elle|mon|ma|le|la)|qui (?:peut |pourra )?(?:voi[rt]|lire|lit|voient)|qu est ce qui se passe|que se passe|il se passe quoi|ca fait quoi|je (?:peu|pourrai|perd)|peur|risque\w*|m entrainer|c est visible|ca se voit) /;
+  / (?:(?:il|elle|equipe|salarie) (?:recoi\w*|est prevenu\w*)|est ce qu\w*|es ce qu\w*|esque|si (?:je|j|on|un|une|il|elle|mon|ma|le|la)|qui (?:peut |pourra )?(?:voi[rt]|lire|lit|voient)|qu est ce qui se passe|que se passe|il se passe quoi|ca fait quoi|je (?:peu|pourrai|perd)|peur|risque\w*|m entrainer|c est visible|ca se voit) /;
 const SEE = / (?:voi[tr]|voient|visible|lit|lire|lisent|sait|savent|acce) /;
 const TOLD =
   / (?:prevenu\w*|previen\w*|recoi\w*|recevoir|message|mail|notification|notif|alerte|sait|savent|averti\w*) /;
@@ -83,14 +83,14 @@ export const BEFORE_ACTING: readonly Before[] = [
     asks: [
       / (?:chang|modifi|corrig|decal)\w* /,
       / (?:horaire|planning|shift|service|semaine) /,
-      / (?:passe\w*|finie|fini|terminee|derniere) /,
-      TOLD,
+      / (?:hier|passe\w*|finie|fini|terminee|derniere) /,
+      either(TOLD, SEE),
     ],
     text: "Oui, mais sans sonnerie : il le lit dans la cloche de son espace. S'il avait signé ces horaires, ALTAIR lui demande de les relire et de signer à nouveau.",
     guide: "faire-signer-le-planning",
   },
   {
-    asks: [/ (?:chang|modifi|corrig|decal)\w* /, / (?:horaire|planning|shift|service) /, TOLD],
+    asks: [/ (?:chang|modifi|corrig|decal)\w* /, / (?:horaire|planning|shift|service) /, either(TOLD, SEE)],
     text: "Oui, si la semaine est publiée et s'il a un accès à ALTAIR. Pour aujourd'hui, l'alerte part 3 minutes après votre dernier changement. Pour un autre jour, il faut 10 minutes ou plus. C'est urgent ? Appelez-le aussi.",
     guide: "publier-le-planning",
   },
