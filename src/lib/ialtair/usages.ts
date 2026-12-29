@@ -1864,7 +1864,7 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
-  // Tour 139 (C01-528).
+  // Tour 139 (C01-529).
   {
     si: [/^que faire apres un resultat non conforme$/],
     dit: {

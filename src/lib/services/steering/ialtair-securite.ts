@@ -126,7 +126,7 @@ export async function controlesSecurite(d: Demande): Promise<Bloc | null> {
         }
       : {}),
     aSavoir: [
-      // « Rien n'est noté » ne doit pas faire croire que l'hygiène du jour est à jour (C01-530).
+      // « Rien n'est noté » ne doit pas faire croire que l'hygiène du jour est à jour (C01-532).
       ...(!cles.length && !/securite/.test(d.texte)
         ? ["Ce sont les contrôles du bâtiment et du matériel. Pour l'hygiène, demandez « HACCP aujourd'hui »."]
         : []),

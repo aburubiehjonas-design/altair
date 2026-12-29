@@ -1,5 +1,7 @@
 # Feuille de route
 
+**29/12/2026 (v0.26700.0)** : HACCP, tours 139 à 141 : vitrine chaude jugée à 63 °C, produit rappelé, laboratoire non conforme, torchons, camion pas froid et suites de questions dans IA.LTAIR (C01-527 à C01-533).
+
 **29/12/2026 (v0.3411.0)** : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
 
 **29/12/2026 (v0.3412.0)** : HACCP, tours 134 à 138 : questions de cuisine qui s'enchaînent dans IA.LTAIR, œufs, lait cru, glaçons, coiffe et poubelle, frigos comptés par type, équipement en double et date à la mauvaise année refusés (C01-514 à C01-526).

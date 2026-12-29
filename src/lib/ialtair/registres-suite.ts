@@ -112,7 +112,7 @@ function suiteDeLaRegle(texte: string, avant: string): string | null {
     avant,
   );
   if (sens && lue) return `${lue[1]}${/^[bf]/.test(sens) ? "basse" : "haute"}${lue[2]}`;
-  // « Et la plus haute ? » après « quelle température ce matin ? » (C01-529).
+  // « Et la plus haute ? » après « quelle température ce matin ? » (C01-530).
   const jour = /^(?:quelles? |les |la )temperatures? (ce matin|hier|aujourd hui|cette semaine|ce mois ci)$/.exec(
     avant,
   )?.[1];
@@ -236,7 +236,7 @@ function detailDuRegistre(
     if (/^(?:et )?(?:pour |de |c est )?quels? produits?$/.test(texte)) return avant;
     if (/^(?:je peux |on peut |comment )(?:les? |la )?reimprimer$/.test(texte)) return GESTE.etiquettes!;
   }
-  // « Qui les a fermés ? », « et demain ? », « c'était quoi le problème ? » (C01-531).
+  // « Qui les a fermés ? », « et demain ? », « c'était quoi le problème ? » (C01-532).
   if (
     (registre === "ecarts" || registre === "clos") &&
     /^(?:et )?qui (?:les |l )?a (?:fermee?s?|clos|cloturee?s?|traitee?s?|corrigee?s?)$/.test(texte)

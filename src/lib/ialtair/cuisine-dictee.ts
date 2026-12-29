@@ -7,7 +7,7 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
-  // Tour 141 (C01-532)
+  // Tour 141 (C01-533)
   [
     /^(?:quel est (?:le )?|c est quoi le |combien de )?temps (?:de contact|de pause|d action) (?:du|pour le|d un) (?:desinfectant|produit(?: desinfectant)?)$|^comment (?:je |on |bien )?desinfect\w+ (?:la |une |les |le |un )?(?:planches?|couteaux?|plans? de travail|surfaces?)$|^nettoyer (?:puis|ou|et) desinfecter$/,
     () => "comment utiliser un desinfectant",
@@ -37,7 +37,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^(?:c est quoi |quelle est )la temperature (?:de |d |du |pour )(?:la |une |un )?(?:salade composee|sandwichs?|quiche froide|plat prepare|entree froide)$/,
     () => "quelle temperature pour un plat prepare",
   ],
-  // Tour 140 (C01-530) : « Aucun produit sous son minimum » ou les avis clients répondaient à une alerte sanitaire.
+  // Tour 140 (C01-531) : « Aucun produit sous son minimum » ou les avis clients répondaient à une alerte sanitaire.
   [
     /^(?:j ai|on a|il (?:me |nous )?reste) (?:du |de la |des |de l |un |une )([a-z]+(?: [a-z]+){0,2}) rappelee?s?$/,
     () => "que faire d un lot rappele",
