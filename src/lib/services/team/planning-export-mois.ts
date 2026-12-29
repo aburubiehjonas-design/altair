@@ -5,9 +5,10 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { isActiveOn } from "@/lib/team/hr";
-import { addDays, fmtHours } from "@/lib/team/planning";
+import { addDays, fmtHours, mondayOf } from "@/lib/team/planning";
 import { chooseDayMinutes, dayMeals } from "@/lib/team/day-hours";
-import { hourBankEnabled, hourBankBalances } from "@/lib/services/team/hour-bank";
+import { hourBankBalances } from "@/lib/services/team/hour-bank";
+import { restRules } from "@/lib/services/team/rest-settings";
 import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
 import { monthSignatures } from "@/lib/services/team/planning-signatures";
 import {
@@ -215,8 +216,8 @@ async function colonnesDuComptable(
   rows: Ligne[],
   dbx: DB,
 ) {
-  // Bande d'heures activée : solde du compteur à la fin de la semaine du dernier jour du mois.
-  if (await hourBankEnabled(ctx, establishmentId, dbx)) {
+  // Bande d'heures en vigueur ce mois-là : solde du compteur à la fin de la semaine du dernier jour du mois.
+  if ((await restRules(ctx.organizationId, dbx)).bankOn(establishmentId, mondayOf(last))) {
     const bank = new Map((await hourBankBalances(ctx, establishmentId, last, {}, dbx)).map((b) => [b.id, b.balance]));
     for (const x of rows) {
       const m = bank.get(x.id) ?? 0;

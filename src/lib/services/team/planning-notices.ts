@@ -12,7 +12,7 @@ import { weekAway } from "@/lib/team/long-leave";
 import { aLieu } from "@/lib/format/lieu";
 import { jourParis } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, gte, inArray, isNotNull, isNull, like, lte, ne, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, like, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { employeesWithAccess } from "@/lib/services/team/employee-commun";
@@ -28,11 +28,13 @@ import {
   changesLabel,
   correctedHours,
   firstShiftLabel,
+  keptAbsences,
   urgentDays,
   weekLines,
   type NoticeLine,
 } from "@/lib/team/planning-notices";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { authorOrTeam } from "@/lib/services/core/notification-reglages";
 import { enqueueMail, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
@@ -46,6 +48,7 @@ type Employee = typeof schema.employees.$inferSelect;
 type Shift = typeof schema.shifts.$inferSelect;
 type Absence = typeof schema.planningAbsences.$inferSelect;
 const NT = schema.planningNotices;
+const W = schema.planningWeeks;
 
 /** Version envoyée (ou de référence) du planning d'un salarié pour une semaine. */
 export async function saveNotice(
@@ -152,6 +155,38 @@ const weekTitle = (state: "publié" | "modifié" | "retiré", monday: string, pl
   `Planning ${state}${place ? ` ${aLieu(place)}` : ""} : semaine du ${monday.slice(8, 10)}/${monday.slice(5, 7)}`;
 
 /**
+ * Comptes qui ont déjà une alerte ou un envoi pour cette semaine, tous restaurants. Publier pour 100 personnes cherchait
+ * trois anciennes alertes pour chacune, presque toujours en vain (C10-177).
+ */
+export async function dejaAlertes(
+  dbx: DB | Tx,
+  organizationId: string,
+  monday: string,
+  people: readonly { userId: string | null }[],
+): Promise<Set<string>> {
+  const ids = [...new Set(people.flatMap((e) => (e.userId ? [e.userId] : [])))];
+  if (!ids.length) return new Set();
+  const N = schema.notifications,
+    D = schema.notificationDeliveries,
+    href = weekHref(monday);
+  const [recues, envois] = await allFor(dbx, [
+    () =>
+      dbx
+        .selectDistinct({ id: N.userId })
+        .from(N)
+        .where(and(eq(N.organizationId, organizationId), inArray(N.userId, ids), eq(N.href, href))),
+    () =>
+      dbx
+        .selectDistinct({ id: D.userId })
+        .from(D)
+        .where(
+          and(eq(D.organizationId, organizationId), inArray(D.userId, ids), sql`${D.payload} ->> 'href' = ${href}`),
+        ),
+  ]);
+  return new Set([...recues, ...envois].flatMap((x) => (x.id ? [x.id] : [])));
+}
+
+/**
  * Alertes déjà envoyées pour cette semaine et pas encore lues : la nouvelle les remplace. Renvoie les jours à annoncer, avec
  * ceux que le salarié n'avait pas encore vus. Avant, trois modifications laissaient trois alertes « non lues ».
  */
@@ -160,8 +195,10 @@ export async function replaceWeekNotice(
   organizationId: string,
   e: Employee,
   o: { monday: string; place?: string | null; days: string[]; before?: string[] | null },
+  /** Comptes déjà alertés pour cette semaine (`dejaAlertes`) : pour les autres, rien à chercher. */
+  alertes?: ReadonlySet<string>,
 ): Promise<string[]> {
-  if (!e.userId) return o.days;
+  if (!e.userId || (alertes && !alertes.has(e.userId))) return o.days;
   let unread = 0;
   for (const state of ["publié", "modifié", "retiré"] as const)
     unread += await settleNotifications(dbx, organizationId, {
@@ -230,6 +267,8 @@ export async function sendWeekNotice(
     unsigned?: boolean;
     /** Arrêt, maternité… toute la semaine : la cloche suffit (tour 188). */
     away?: boolean;
+    /** Salariés qui ouvrent Mon planning, lus ensemble par l'appelant ; sinon lu ici. */
+    ouvrent?: ReadonlySet<string>;
   },
 ): Promise<NoticeMail> {
   if (!e.email && !e.userId) return null;
@@ -256,7 +295,7 @@ export async function sendWeekNotice(
   const told = o.changed ? o.changedDays : o.lines.map((l) => l.date);
   const past = weekOver(o.monday) || (told.length > 0 && told.every((d) => d < today));
   const nightOk = touchesTonight(o.changedDays.length ? o.changedDays : weekDays(o.monday));
-  if (e.userId && (await opensMySpace(dbx, organizationId, e.id))) {
+  if (e.userId && (o.ouvrent ? o.ouvrent.has(e.id) : await opensMySpace(dbx, organizationId, e.id))) {
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
       bellOnly: past || o.away ? [e.userId] : [],
@@ -290,14 +329,19 @@ export function employeeWeek(monday: string, e: Employee, shifts: Shift[], absen
 
 /**
  * Semaine d'un salarié prêté dans le restaurant qui l'accueille : seulement ses shifts là-bas, dans les équipes publiées. Ses
- * absences relèvent de son propre restaurant.
+ * absences relèvent de son propre restaurant, sauf celles d'avant sa mutation (`guestAbsences`).
  */
-export function guestWeek(monday: string, e: Employee, shifts: Shift[], teams: string[] | null) {
+export function guestWeek(
+  monday: string,
+  e: Employee,
+  week: Pick<Awaited<ReturnType<typeof loadWeek>>, "shifts" | "guestAbsences">,
+  teams: string[] | null,
+) {
   return employeeWeek(
     monday,
     e,
-    shifts.filter((s) => !teams || teams.includes(s.team)),
-    [],
+    week.shifts.filter((s) => !teams || teams.includes(s.team)),
+    week.guestAbsences,
   );
 }
 
@@ -377,7 +421,18 @@ export async function loadWeek(dbx: DB | Tx, organizationId: string, establishme
         .from(schema.establishments)
         .where(eq(schema.establishments.id, establishmentId))
     : [];
-  return { shifts, absences, emps, notices, guests, place: place?.name ?? null };
+  // Muté depuis : ses congés et ses repos d'ici restent dans la version reçue d'ici.
+  const transfers = guests.length ? await employeeTransfers(organizationId, dbx) : [];
+  const guestAbsences = guests.flatMap((e) =>
+    transfers.some((t) => t.employeeId === e.id && t.from === establishmentId)
+      ? keptAbsences(
+          absences.filter((a) => a.employeeId === e.id),
+          notices.find((n) => n.employeeId === e.id)?.lines ?? [],
+          (d) => homeOn(transfers, e, d) === establishmentId,
+        )
+      : [],
+  );
+  return { shifts, absences, emps, notices, guests, guestAbsences, place: place?.name ?? null };
 }
 
 /**
@@ -388,7 +443,6 @@ export async function loadWeek(dbx: DB | Tx, organizationId: string, establishme
 export async function sendWeeksToNewAddress(e: Employee, now = new Date(), dbx: DB = defaultDb): Promise<number> {
   if (!e.email || e.archivedAt) return 0;
   if (e.userId && (await opensMySpace(dbx, e.organizationId, e.id))) return 0;
-  const W = schema.planningWeeks;
   const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const weeks = await dbx
     .select({ est: NT.establishmentId, monday: NT.weekStart, lines: NT.lines, teams: W.publishedTeams })
@@ -408,9 +462,10 @@ export async function sendWeeksToNewAddress(e: Employee, now = new Date(), dbx: 
     const cfg = await teamMailConfig(e.organizationId, tx);
     let n = 0;
     for (const w of weeks) {
-      const { shifts, absences, place } = await loadWeek(tx, e.organizationId, w.est, w.monday);
+      const week = await loadWeek(tx, e.organizationId, w.est, w.monday);
+      const { shifts, absences, place } = week;
       const home = w.est === e.establishmentId;
-      const cur = home ? employeeWeek(w.monday, e, shifts, absences) : guestWeek(w.monday, e, shifts, w.teams);
+      const cur = home ? employeeWeek(w.monday, e, shifts, absences) : guestWeek(w.monday, e, week, w.teams);
       if (cur.empty || changedDays(w.lines, cur.lines).length) continue;
       const sent = await sendWeekNotice(tx, e.organizationId, e, {
         monday: w.monday,
@@ -486,7 +541,7 @@ function followers(week: Awaited<ReturnType<typeof loadWeek>>, monday: string, t
     ...week.emps
       .filter((e) => !e.archivedAt && (!teams || teams.includes(e.team) || notices.some((x) => x.employeeId === e.id)))
       .map((e) => ({ e, place: null, cur: employeeWeek(monday, e, shifts, absences) })),
-    ...week.guests.map((e) => ({ e, place: week.place, cur: guestWeek(monday, e, shifts, teams) })),
+    ...week.guests.map((e) => ({ e, place: week.place, cur: guestWeek(monday, e, week, teams) })),
   ].map((p) => {
     const prev = notices.find((x) => x.employeeId === p.e.id);
     return { ...p, prev, days: changedDays(prev?.lines ?? [], p.cur.lines) };
@@ -504,6 +559,61 @@ export async function stillToTell(
   const week = await loadWeek(tx, organizationId, establishmentId, monday);
   return week.notices.length > 0 && followers(week, monday, teams).some((p) => p.days.length > 0);
 }
+
+/**
+ * Absence que le salarié vient d'apprendre par la réponse à sa demande (tour 195) : dix minutes plus tard, « Planning modifié »
+ * lui répétait les mêmes jours. Ils passent dans les versions reçues ; tout autre changement garde son alerte. Un jour où il
+ * reste un service (demi-journée) n'est pas rangé : ses horaires sont à relire.
+ */
+export async function absenceAlreadyTold(tx: Tx, organizationId: string, e: Employee, from: string, to: string) {
+  const P = schema.planningAbsences;
+  const received = await tx
+    .select({ id: NT.id, est: NT.establishmentId, monday: NT.weekStart, lines: NT.lines, teams: W.publishedTeams })
+    .from(NT)
+    .innerJoin(W, and(eq(W.establishmentId, NT.establishmentId), eq(W.weekStart, NT.weekStart)))
+    .where(
+      and(
+        eq(NT.organizationId, organizationId),
+        eq(NT.employeeId, e.id),
+        gte(NT.weekStart, mondayOf(from)),
+        lte(NT.weekStart, to),
+        isNotNull(W.publishedAt),
+      ),
+    );
+  if (!received.length) return;
+  const off = new Set(
+    (
+      await tx
+        .select({ date: P.date })
+        .from(P)
+        .where(
+          and(
+            eq(P.organizationId, organizationId),
+            eq(P.employeeId, e.id),
+            eq(P.part, "journee"),
+            gte(P.date, from),
+            lte(P.date, to),
+          ),
+        )
+    ).map((x) => x.date),
+  );
+  for (const r of received) {
+    const week = await loadWeek(tx, organizationId, r.est, r.monday);
+    const cur =
+      r.est === e.establishmentId
+        ? employeeWeek(r.monday, e, week.shifts, week.absences)
+        : guestWeek(r.monday, e, week, r.teams);
+    const known = new Set(changedDays(r.lines, cur.lines).filter((d) => off.has(d) && !hasHours(cur.lines, d)));
+    if (!known.size) continue;
+    const lines = [...r.lines.filter((l) => !known.has(l.date)), ...cur.lines.filter((l) => known.has(l.date))];
+    await tx
+      .update(NT)
+      .set({ lines: lines.sort((a, b) => a.date.localeCompare(b.date)) })
+      .where(eq(NT.id, r.id));
+  }
+}
+const hasHours = (lines: readonly NoticeLine[], day: string) =>
+  lines.some((l) => l.date === day && /\d{2}:\d{2}/.test(l.text));
 
 /** Il avait signé une période qui contient ces jours, et ses horaires n'y sont plus les mêmes. */
 async function signatureLost(tx: Tx, organizationId: string, employeeId: string, days: readonly string[]) {
@@ -544,7 +654,6 @@ export async function runPlanningNotices(
   const today = jourParis(now);
   const ago = (ms: number) => new Date(now.getTime() - ms);
   const soon = urgentDays(today, parisHHMM(now));
-  const W = schema.planningWeeks;
   const weeks = await dbx
     .select({
       organizationId: W.organizationId,

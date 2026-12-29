@@ -1,11 +1,12 @@
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
-import { and, eq, desc, gte, not } from "drizzle-orm";
+import { and, eq, desc, gte, inArray, not } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { initialsOf, parseDrawnSignature, cleanInitials, DrawnSignatureError } from "@/lib/documents/drawn-signature";
 import { absenceLabel, addDays, fmtHours, workedMinutes } from "@/lib/team/planning";
+import { aLieu } from "@/lib/format/lieu";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
@@ -200,6 +201,24 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
     }
     return at;
   };
+  // Service dans un autre restaurant : son nom est écrit, on ne signe pas des heures sans savoir où (tour 192).
+  const range = await content(e.id, from, to);
+  const elsewhere = [...new Set(range.shifts.map((s) => s.establishmentId))].filter((x) => x !== e.establishmentId);
+  const names = elsewhere.length
+    ? await dbx
+        .select({ id: schema.establishments.id, name: schema.establishments.name })
+        .from(schema.establishments)
+        .where(
+          and(
+            eq(schema.establishments.organizationId, ctx.organizationId),
+            inArray(schema.establishments.id, elsewhere),
+          ),
+        )
+    : [];
+  const placeOf = (id: string) => {
+    const name = names.find((n) => n.id === id)?.name;
+    return name ? ` ${aLieu(name)}` : "";
+  };
   let signed = 0;
   for (const r of reqs) {
     const c = await content(e.id, r.periodStart, r.periodEnd);
@@ -213,7 +232,7 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
     for (const s of planned)
       byDay.set(s.date, [
         ...(byDay.get(s.date) ?? []),
-        `${s.startTime.slice(0, 5)} – ${s.endTime.slice(0, 5)}${s.breakMinutes ? ` (pause ${s.breakMinutes} min)` : ""}`,
+        `${s.startTime.slice(0, 5)} – ${s.endTime.slice(0, 5)}${s.breakMinutes ? ` (pause ${s.breakMinutes} min)` : ""}${placeOf(s.establishmentId)}`,
       ]);
     for (const a of c.absences)
       byDay.set(a.date, [

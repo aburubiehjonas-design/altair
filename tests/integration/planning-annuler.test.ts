@@ -161,7 +161,10 @@ describe("planning : Annuler / Rétablir", () => {
     expect((await states())[0]).toEqual(real);
     await deleteShift(A.ctx, s.id);
     await expect(
-      restoreShifts(A.ctx, est, { put: [{ ...forged, id: randomUUID(), date: "2099-01-05" }], remove: [] }),
+      restoreShifts(A.ctx, est, {
+        put: [{ ...forged, id: randomUUID(), date: `${new Date().getFullYear() + 1}-12-15` }],
+        remove: [],
+      }),
     ).rejects.toThrow(/jour arrivé/);
   });
 

@@ -2,6 +2,9 @@
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight, Pin, X } from "lucide-react";
 import type { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
+import { clockChangeNote } from "@/lib/team/heures-murales";
+import { spokenDay, spokenHours, spokenLength } from "@/lib/team/dit-a-voix-haute";
+import { Glisser } from "@/components/team/my-space/glisser";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, shortDate } from "@/lib/team/planning";
 import { Badge } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -19,6 +22,7 @@ export function ChoixSemaine({ monday, thisWeek, today }: { monday: string; this
   const year = end.slice(0, 4) === today.slice(0, 4) ? "" : `/${end.slice(0, 4)}`;
   return (
     <div className="@container mb-3">
+      <Glisser before="Semaine précédente" after="Semaine suivante" />
       <div className="flex items-center gap-2 @max-[15rem]:flex-wrap @max-[15rem]:justify-between">
         <Link href={`/mon-planning?date=${addDays(monday, -7)}`} className={navBtn} aria-label="Semaine précédente">
           <ChevronLeft className="h-4 w-4" />
@@ -78,7 +82,10 @@ export function Jour({
       )}
       aria-current={isToday ? "date" : undefined}
     >
+      {/* Un titre par jour : le lecteur d'écran passe de jour en jour, avec la date entière. */}
+      <h2 className="sr-only">{spokenDay(d, { today: isToday, changed: changed.has(d) })}</h2>
       <div
+        aria-hidden
         className={cn(
           "shrink-0 text-center xl:w-auto xl:text-left",
           // « Modifié » est plus large que le jour : il recouvrait le début du poste sur téléphone (tour 139).
@@ -136,7 +143,10 @@ export function Jour({
           <div key={x.id}>
             {/* v0.679 : horaire, poste et durée sur une ligne (2 shifts par jour tiennent sans défiler). */}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug">
-              <span className="num text-body font-bold text-fg xl:text-sm">
+              <span className="sr-only">
+                {spokenHours(x.startTime, x.endTime)}, {spokenLength(x.minutes)}
+              </span>
+              <span aria-hidden className="num text-body font-bold text-fg xl:text-sm">
                 {x.startTime} – {x.endTime}
               </span>
               {x.tag && (
@@ -145,7 +155,8 @@ export function Jour({
                 </Badge>
               )}
               <span className="text-xs text-muted">
-                {x.team} · {fmtHours(x.minutes)}
+                {x.team}
+                <span aria-hidden> · {fmtHours(x.minutes)}</span>
                 {x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}
               </span>
             </p>
@@ -155,6 +166,11 @@ export function Jour({
               </p>
             )}
             {x.note && <p className="text-xs text-muted">{x.note}</p>}
+            {!x.validated && clockChangeNote(d, x.startTime, x.endTime) && (
+              <p className="text-xs font-medium text-accent" data-heure-change>
+                {clockChangeNote(d, x.startTime, x.endTime)}
+              </p>
+            )}
             {x.validated && (
               // Une absence n'est pas une bonne nouvelle : ni coche ni vert (tour 60).
               <p className={cn("mt-0.5 flex items-center gap-1 text-xs", x.noShow ? "text-danger" : "text-success")}>

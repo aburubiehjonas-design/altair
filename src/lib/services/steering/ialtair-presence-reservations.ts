@@ -234,10 +234,15 @@ const serviceVoulu = (texte: string) => serviceDemande(texte) ?? (momentDemande(
 
 const LA_PLUS_GROSSE = /(?<= |^)(?:plus (?:gros(?:se)?s?|grande?s?)|combien .* au plus)(?= |$)/;
 /** « La première arrive à quelle heure ? », « la plus grosse table » : cette réservation d'abord. */
-const enTete = (texte: string, r: { day: string; time: string; covers: number }) => {
+type Arrivee = { day: string; time: string; covers: number };
+const enTete = (texte: string, xs: readonly Arrivee[]) => {
+  const r = xs[0]!,
+    derniere = xs.at(-1)!;
   const dite = `${frDate(r.day)} à ${r.time.slice(0, 5)}`;
   if (/(?<= |^)premiere reservation(?= |$)/.test(texte))
     return `La première arrive le ${dite}, pour ${pluriel(r.covers, "couvert")}. `;
+  if (derniere.day === r.day && /(?<= |^)derniere reservation(?= |$)/.test(texte))
+    return `La dernière arrive le ${frDate(derniere.day)} à ${derniere.time.slice(0, 5)}, pour ${pluriel(derniere.covers, "couvert")}. `;
   return LA_PLUS_GROSSE.test(texte) ? `La plus grosse : ${pluriel(r.covers, "couvert")}, le ${dite}. ` : "";
 };
 
@@ -302,7 +307,7 @@ export const reservations: Reponseur = async (d) => {
     ...(exact ? { titre: `Tables de ${pluriel(parseInt(exact, 10), "couvert")}` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
-      ? `${enTete(d.texte, xs[0]!)}${reservationsComptees(vise, xs.length)}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${enPlus}${repere}`
+      ? `${enTete(d.texte, xs)}${reservationsComptees(vise, xs.length)}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${enPlus}${repere}`
       : aucuneReservation(vise, { exact, service, sur: lues.length, enPlus, repere }),
     chiffres: [],
     certitude: xs.length && !repere ? "sure" : "partielle",

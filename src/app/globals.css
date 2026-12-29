@@ -488,6 +488,11 @@ nav.fixed a[data-ouverture] > :first-child { border-radius: 9999px; background: 
   * { animation: none !important; }
 }
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+/* iPhone couché : barres du bas, fenêtres et volets « fixed » ne suivent pas la marge du corps de page, l'encoche couvrait leurs bords
+   (C11-199). Une bordure transparente s'ajoute à leur marge sans la remplacer, et vaut 0 partout ailleurs. */
+nav.fixed.inset-x-0.bottom-0, div.fixed.inset-x-0.bottom-0, .fixed.inset-0:is(.p-3, .p-4), [data-quick-sheet] > [role=dialog] { border-inline: 0 solid transparent; border-left-width: env(safe-area-inset-left); border-right-width: env(safe-area-inset-right); }
+:is([data-drawer], [data-create-drawer]) > [role=dialog], [data-supplier-drawer] > div { border-right: env(safe-area-inset-right) solid transparent; }
+@media (max-width: 1023px) { [data-tiroir] > div.fixed { width: calc(min(300px, 88vw) + env(safe-area-inset-left)); padding-left: env(safe-area-inset-left); } }
 /* iOS agrandit la page quand un champ a une police < 16 px : jamais moins sur téléphone. Le champ grandit avec le texte choisi
    par la personne, jusqu'à 22 px ; date et heure ensemble restent à 16 px, sinon l'heure sort du champ. */
 @media (max-width: 1023px) { input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: clamp(16px, 1rem, 22px); } input[type="datetime-local"] { font-size: 16px !important; } }

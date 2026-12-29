@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { fmtAmount, listAdvances, type AdvanceFilter } from "@/lib/services/team/payroll-deductions";
+import { abovePayNote, fmtAmount, listAdvances, type AdvanceFilter } from "@/lib/services/team/payroll-deductions";
 import { pluriel } from "@/lib/format/pluriel";
 import { frShort } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
@@ -114,7 +114,7 @@ export default async function RhAdvancesPage({
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ d, firstName, lastName, granted }) => (
+                {rows.map(({ d, firstName, lastName, granted, abovePay }) => (
                   <tr key={d.id} data-advance={`${firstName} ${lastName}`}>
                     <td>
                       <b>
@@ -148,6 +148,11 @@ export default async function RhAdvancesPage({
                       ) : (
                         <span className="font-semibold text-ok">
                           Accepté<span className="font-normal text-muted"> · à verser</span>
+                        </span>
+                      )}
+                      {abovePay && (
+                        <span className="block text-xs font-semibold text-warning" data-above-pay>
+                          {abovePayNote(abovePay)}
                         </span>
                       )}
                     </td>

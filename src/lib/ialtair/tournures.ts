@@ -2474,6 +2474,56 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
     "il manque un produit a la livraison",
   ],
+  // Tour 183 : les imprévus du patron.
+  [
+    /^(?:j ai recu |on a recu |j ai )?(?:une |des |la )factures? (?:que |d une commande que |pour (?:un produit|une commande|quelque chose) que )(?:je |on )(?:n ai|n a|ai|a) (?:jamais |pas |rien )(?:commandee?s?|demandee?s?|passee?s?)$/,
+    "une facture d un fournisseur inconnu",
+  ],
+  [
+    /^(?:j ai |on a )?(?:oublie|zappe|omis) (?:de |d )(?:declarer|faire la declaration d)(?: a l urssaf)? (?:une |l |un |mon |le )?(?:embauche|salarie|extra|employe|nouveau(?: salarie)?)(?: a l urssaf)?$|^(?:une )?embauche (?:non declaree|declaree en retard|pas declaree)$|^(?:un |mon )(?:salarie|extra|employe) (?:travaille |bosse )?(?:sans etre |n est pas |pas )declare$/,
+    "j ai oublie de declarer un salarie",
+  ],
+  [
+    /^(?:la |ma |une )banque (?:me |nous |m a |nous a |a )?(?:refuse|refusee?) (?:mon |notre |le |un |de me faire un )?(?:pret|credit|emprunt|financement)$|^(?:mon |notre |le )(?:pret|credit|emprunt) (?:est |a ete )?refuse(?: par (?:la |ma )banque)?$|^(?:le |la |c est quoi (?:le |la )?)?media(?:teur|tion) du credit$/,
+    "ma banque refuse mon pret",
+  ],
+  [
+    /^(?:deux|2|trois|3|plusieurs|mes) (?:salaries|serveurs|serveuses|cuisiniers|employes|personnes) (?:veulent|demandent|ont demande|ont pose|posent|prennent) (?:les memes |leurs )?(?:vacances|conges|dates|jours|semaines)(?: (?:en meme temps|aux memes dates|de (?:conges?|vacances)))?$|^qui (?:est prioritaire|a la priorite|passe en premier|choisit en premier) (?:pour |sur )(?:les |ses )?(?:conges|vacances)$|^(?:comment )?(?:choisir|fixer|decider) (?:de )?(?:l ordre des departs?(?: en (?:conges|vacances))?|qui part en (?:conges|vacances))$/,
+    "ordre des departs en conges",
+  ],
+  [
+    /^comment (?:faire )?(?:remonter|relancer|redresser) (?:mes |les |le )?(?:ventes?|ca|chiffre(?: d affaires?)?)$/,
+    "comment vendre plus",
+  ],
+  // Tour 182 : les décisions de fin d'année.
+  [
+    /^combien (?:il |ca )?(?:me |nous )?reste(?: t il)? (?:quand|une fois que|apres que) (?:tout est (?:paye|regle)|j ai tout (?:paye|regle)|on a tout (?:paye|regle))(?: (.+))?$/,
+    (m) => `combien il me reste une fois tout paye ${m[1] ?? ""}`.trim(),
+  ],
+  [
+    /^quel jour (?:de |du mois de |d |en )(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:j ai |on a |a )(?:le mieux |le plus |mieux )(?:vendu|marche)$/,
+    (m) => `meilleur jour de vente en ${m[1]}`,
+  ],
+  [
+    /^(?:mon |le )loyer (?:est (?:il )?|n est (?:il )?pas )?(?:trop |plus )(?:cher|eleve|lourd|haut) (?:par rapport a|pour|vu|compare a) (?:mon |le |notre )(?:chiffre(?: d affaires?)?|ca)$/,
+    "mon loyer est trop cher",
+  ],
+  [
+    /^(?:qu est ce que |que |quoi )?(?:le |la |mon |ma |notre )(?:comptable|cabinet comptable|expert comptable) (?:me |nous |va me |va nous )?(?:demande|demander|veut|attend|a besoin de)(?: de moi)?(?: quoi)? (?:en |pour la |a la )fin (?:d |de l )?annee$/,
+    "quels documents donner au comptable en fin d annee",
+  ],
+  [
+    /^(?:pourquoi (?:faire |je dois faire |on fait |on doit faire |il faut faire )?(?:un |l |des |les )?inventaires?|(?:a quoi (?:sert|ca sert)|c est quoi l interet)(?: de faire| d faire| d)? ?(?:un |l |des |les )?inventaires?)(?: (?:est |c est )?(?:important|utile|obligatoire))?$/,
+    "a quoi sert un inventaire",
+  ],
+  [
+    /^(?:si je (?:prends|fais venir|appelle|embauche) )?(un|une|deux|trois) extras?(?: (?:demain|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))? (?:payee? )?a (\d+(?:[.,]\d+)?) euros (?:brut )?(?:de l |par |l )heure (?:brut )?(?:pendant |pour |sur )?(\d+(?:[.,]\d+)?) ?h(?:eures?)?(?: (?:ca |cela )?(?:me |nous )?(?:coute|coutera|fait|revient)(?: a)? combien)?$/,
+    (m) => `${m[1]} extra a ${m[2]} euros de l heure pendant ${m[3]} heures`,
+  ],
+  [
+    /^(?:si je (?:prends|fais venir|appelle) )?(un|une|deux|trois) extras? (?:de |pendant |pour )(\d+(?:[.,]\d+)?) ?h(?:eures?)? a (\d+(?:[.,]\d+)?) euros(?: (?:brut )?(?:de l |par |l )heure)?(?: (?:ca |cela )?(?:me |nous )?(?:coute|coutera|fait|revient)(?: a)? combien)?$/,
+    (m) => `${m[1]} extra a ${m[3]} euros de l heure pendant ${m[2]} heures`,
+  ],
   // Tour 181 : plusieurs restaurants.
   [
     /^quel(?:le)? (restaurant|etablissement|adresse) (?:me )?coute le plus (?:cher )?en (?:personnel|salaires?|equipe)(?: (.+))?$/,

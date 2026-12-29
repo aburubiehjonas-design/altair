@@ -4,6 +4,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { PlanningStatsDock } from "@/components/planning/stats-dock";
 import { isoWeekNumber } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
+import { pluriel } from "@/lib/format/pluriel";
 import type { PlanningView } from "./view-data";
 
 /** Panneau des heures et coûts, puis alertes de la semaine. */
@@ -64,27 +65,62 @@ export function WeekFooter({ v }: { v: PlanningView }) {
       {w.alerts.length > 0 && (
         <section id="alertes" className="mt-5 scroll-mt-24 rounded-tile border border-border bg-surface p-4">
           <h2 className="mb-2 text-lead font-semibold text-fg">Alertes de la semaine</h2>
-          <ul className="space-y-1 text-meta">
-            {w.alerts.map((a, i) => {
-              const r = w.rows.find((x) => x.employee.id === a.employeeId);
-              return (
-                <li key={i} className="flex items-start gap-2">
-                  <AlertTriangle
-                    className={cn("mt-0.5 h-4 w-4 shrink-0", a.level === "danger" ? "text-danger" : "text-warning")}
-                  />
-                  <span>
-                    <span className="font-medium">
-                      {r?.employee.firstName} {r?.employee.lastName}
-                    </span>{" "}
-                    : {a.message}
-                    {a.rule && <Hint rule={a.rule} className="ml-1.5" />}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <AlertList v={v} />
         </section>
       )}
     </>
+  );
+}
+
+type WeekAlert = PlanningView["w"]["alerts"][number];
+/** Au-delà, les alertes se rangent par personne : la page d'une grande équipe défilait sur des dizaines d'écrans (tour 200). */
+const ALERTES_A_PLAT = 25;
+
+function AlertList({ v: { w } }: { v: PlanningView }) {
+  const name = new Map(w.rows.map((r) => [r.employee.id, `${r.employee.firstName} ${r.employee.lastName}`]));
+  if (w.alerts.length <= ALERTES_A_PLAT)
+    return (
+      <ul className="space-y-1 text-meta">
+        {w.alerts.map((a, i) => (
+          <AlertLine key={i} a={a} name={name.get(a.employeeId)} />
+        ))}
+      </ul>
+    );
+  const byPerson = new Map<string, WeekAlert[]>();
+  for (const a of w.alerts) byPerson.set(a.employeeId, [...(byPerson.get(a.employeeId) ?? []), a]);
+  return (
+    <div className="divide-y divide-border text-meta" data-alerts-by-person>
+      {[...byPerson].map(([id, list]) => (
+        <details key={id}>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2">
+            <AlertIcon danger={list.some((a) => a.level === "danger")} />
+            <span className="min-w-0 flex-1 font-medium">{name.get(id)}</span>
+            <span className="shrink-0 text-muted">{pluriel(list.length, "alerte")}</span>
+          </summary>
+          <ul className="space-y-1 pb-3">
+            {list.map((a, i) => (
+              <AlertLine key={i} a={a} />
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+const AlertIcon = ({ danger }: { danger: boolean }) => (
+  <AlertTriangle aria-hidden className={cn("mt-0.5 h-4 w-4 shrink-0", danger ? "text-danger" : "text-warning")} />
+);
+
+function AlertLine({ a, name }: { a: WeekAlert; name?: string }) {
+  return (
+    <li className="flex items-start gap-2">
+      <AlertIcon danger={a.level === "danger"} />
+      <span>
+        {name && <span className="font-medium">{name} : </span>}
+        {a.message}
+        {a.rule && <Hint rule={a.rule} className="ml-1.5" />}
+      </span>
+    </li>
   );
 }

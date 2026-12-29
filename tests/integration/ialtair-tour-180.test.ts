@@ -85,4 +85,12 @@ describe("IA.LTAIR, tour 180", () => {
   ] as [string[], string][])("%j", async (questions, titre) => {
     expect((await poser(...questions))[0]!.titre).toBe(titre);
   });
+  it("donne aussi l'heure de la dernière table", async () => {
+    const [b] = await poser(
+      "Combien de réservations ce soir ?",
+      "la première arrive à quelle heure ?",
+      "et la dernière ?",
+    );
+    expect(b!.texte).toContain("La dernière arrive le 24/12/2026 à 20:30, pour 6 couverts.");
+  });
 });
