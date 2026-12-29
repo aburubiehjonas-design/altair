@@ -7,6 +7,7 @@ import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D, Money } from "@/lib/finance";
+import { serviceDay } from "@/lib/team/clock";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
@@ -61,9 +62,11 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
   }
   const quantity = inStock.toDecimalPlaces(4, D.ROUND_HALF_UP);
   if (quantity.lte(0)) throw new ProductError("Quantité trop petite.");
-  const price = (
-    await lastPricesUnchecked(ctx, [data.establishmentId], data.lossDate, [item.id], dbx, { currentUnit: true })
-  ).get(item.id);
+  const priceOn = async (day: string) =>
+    (await lastPricesUnchecked(ctx, [data.establishmentId], day, [item.id], dbx, { currentUnit: true })).get(item.id);
+  // Après minuit, la perte porte la date de la soirée en cours : un prix entré depuis minuit la chiffre quand même.
+  const tonight = data.lossDate < today() && data.lossDate === serviceDay(new Date());
+  const price = (await priceOn(data.lossDate)) ?? (tonight ? await priceOn(today()) : undefined);
   const value = price ? Money.of(quantity.times(price.price)).round() : null;
   // Plus que le stock connu : enregistré quand même (le comptage peut être en retard), mais signalé (« 100 » pour « 10 »).
   const known = (

@@ -1,7 +1,7 @@
 import { Money, formatEUR, toDecimal, D } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { monthOf, addDaysIso } from "@/lib/reports/period";
-import { type PeriodeLue, periodeParDefaut, nbJours } from "@/lib/ialtair/periode";
+import { type PeriodeLue, periodeParDefaut, nbJours, periodeTexte } from "@/lib/ialtair/periode";
 import { monthPace } from "@/lib/ialtair/regles";
 import { type Bloc, minuscule, valeur } from "@/lib/ialtair/reponse";
 import { profitability } from "@/lib/services/finance/forecast";
@@ -88,11 +88,25 @@ export const objectif: Reponseur = async (d) => {
       : null;
   const lignes = b.lines.map((x) => (x.unit === "percent" && arrete?.lines.find((y) => y.key === x.key)) || x);
   const l = b.lines.find((x) => x.key === "revenueHt");
+  // « Quel objectif pour janvier ? » : le même mois, un an avant, pour en choisir un. ALTAIR ne le fixe pas.
+  const [an, m] = mois.split("-");
+  const unAnAvant = `${Number(an) - 1}-${m}`;
+  const passe =
+    !l?.target &&
+    mois >= d.today.slice(0, 7) &&
+    /(?<= |^)(?:quel|combien|propose\w*|conseil\w*|devrait|fixer|mettre|choisir)(?= |$)/.test(d.texte)
+      ? (await budgetVsActual(d.ctx, d.ids, unAnAvant, d.today)).lines.find((x) => x.key === "revenueHt")?.actual.value
+      : null;
+  const repere = passe && !Money.of(passe).isZero() ? Money.of(passe) : null;
   if (!l?.target)
     return blocChiffres("objectif", d, lue, {
-      texte: "Aucun objectif de chiffre d'affaires n'est fixé pour ce mois.",
+      texte: `Aucun objectif de chiffre d'affaires n'est fixé pour ce mois.${
+        repere
+          ? ` Pour en choisir un, partez de ${periodeTexte(monthOf(`${unAnAvant}-01`))} : ${formatEUR(repere)} HT. Avec 5 % de plus, par exemple : ${formatEUR(repere.mul("1.05").round())} HT. C'est à vous de le fixer.`
+          : ""
+      }`,
       chiffres: [],
-      certitude: "absente",
+      certitude: repere ? "partielle" : "absente",
       aSavoir: ["Un objectif se fixe une fois, ou se calcule depuis l'an dernier dans la page Budget."],
       liens: [{ href: "/finance/budget", label: "Fixer un objectif" }],
     });
@@ -246,17 +260,19 @@ export const seuil: Reponseur = async (d) => {
 
 /** « Est-ce que je serai dans le rouge en février ? » : les ventes prévues face au seuil du dernier mois fini. */
 export async function resultatAVenir(d: Demande): Promise<Bloc | null> {
-  const p = d.periode;
-  if (!p || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
+  const lue = d.periode;
+  if (!lue || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
   // « Combien je vais gagner en janvier ? », le 4 janvier, sans aucune vente reçue : le mois entier est à prévoir (C19-488).
   const vierge =
-    p.enCours &&
-    (p.nature === "mois" || p.nature === "annee") &&
+    lue.enCours &&
+    (lue.nature === "mois" || lue.nature === "annee") &&
     /(?<= |^)(?:gagner(?:ai|a|ons)|(?:vais|va|allons) gagner|(?:serai|sera|serons|(?:vais|va|allons) etre) (?:\w+ ){0,3}(?:rouge|vert|perte|benefices?|rentables?))(?= |$)/.test(
       d.texte,
     ) &&
-    absent((await ventes(d, p.period)).ca);
-  if (!vierge && !aVenir(d, p)) return null;
+    absent((await ventes(d, lue.period)).ca);
+  if (!vierge && !aVenir(d, lue)) return null;
+  // Le montant est celui du mois entier : la période écrite aussi, et non « du 1er au 3 janvier » (C19-493).
+  const p: PeriodeLue = vierge ? { ...lue, period: lue.entiere, enCours: false } : lue;
   const titre = "Résultat d'une période à venir";
   const liens = [lienSite(d, "/finance/previsions", "Voir les prévisions")];
   const dernier = moisFini(d);
@@ -266,7 +282,7 @@ export async function resultatAVenir(d: Demande): Promise<Bloc | null> {
     loin || !mois
       ? [null, null]
       : await Promise.all([
-          calendarForecast(d.ctx, d.ids, p.entiere),
+          calendarForecast(d.ctx, d.ids, p.entiere, undefined, d.today),
           profitability(d.ctx, d.ids, dernier.period, {}, undefined, d.today),
         ]);
   const faut =

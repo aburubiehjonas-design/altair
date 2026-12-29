@@ -5,7 +5,7 @@
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
@@ -13,7 +13,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { RegisterError, correctRegisterEntry } from "@/lib/services/compliance/registers";
 
 const G = schema.auditLog,
-  R = schema.registerEntries;
+  R = schema.registerEntries,
+  E = schema.employees;
 const ACTION = "register.returned";
 
 /** Jour de retour des équipements rendus. L'appelant a vérifié les droits. */
@@ -56,11 +57,19 @@ export async function markGearReturned(
     await unSeulGeste(tx, `equipement-rendu:${id}`);
     const t = tx as unknown as DB;
     const [row] = await t
-      .select({ establishmentId: R.establishmentId, performedOn: R.performedOn, cancelledAt: R.cancelledAt })
+      .select({
+        establishmentId: R.establishmentId,
+        worksAt: E.establishmentId,
+        performedOn: R.performedOn,
+        cancelledAt: R.cancelledAt,
+      })
       .from(R)
+      .leftJoin(E, eq(E.id, R.employeeId))
       .where(and(sql`${R.id}::text = ${id}`, eq(R.organizationId, ctx.organizationId), eq(R.kind, "epi")));
     if (!row) throw new RegisterError("Équipement introuvable.", { code: "introuvable" });
-    await requireEstablishment(ctx, row.establishmentId, t);
+    // Le salarié a changé de restaurant : celui où il travaille reçoit l'équipement, sans accès à l'ancien (C06-379).
+    const here = row.worksAt && canAccessEstablishment(ctx, row.worksAt) ? row.worksAt : row.establishmentId;
+    await requireEstablishment(ctx, here, t);
     if (row.cancelledAt) throw new RegisterError("Cette ligne est annulée.");
     if (day !== null) {
       if (!isCalendarDay(day)) throw new RegisterError("Date incomplète : choisissez le jour, le mois et l'année.");
@@ -113,8 +122,9 @@ export async function gearToReturn(
 ): Promise<{ titles: string[]; establishmentId: string } | null> {
   if (!hasPermission(ctx, "compliance.manage")) return null;
   const rows = await dbx
-    .select({ id: R.id, establishmentId: R.establishmentId, title: R.title })
+    .select({ id: R.id, establishmentId: E.establishmentId, notedAt: R.establishmentId, title: R.title })
     .from(R)
+    .innerJoin(E, eq(E.id, R.employeeId))
     .where(
       and(
         eq(R.organizationId, ctx.organizationId),
@@ -124,7 +134,11 @@ export async function gearToReturn(
       ),
     )
     .orderBy(asc(R.performedOn), asc(R.createdAt));
-  const mine = rows.filter((r) => !ctx.establishmentIds || ctx.establishmentIds.includes(r.establishmentId));
+  // Il les rend là où il travaille ; qui n'a accès qu'à l'ancien restaurant garde le lien vers son registre (C06-379).
+  const mine = rows.flatMap((r) => {
+    const at = [r.establishmentId, r.notedAt].find((id) => canAccessEstablishment(ctx, id));
+    return at ? [{ id: r.id, title: r.title, establishmentId: at }] : [];
+  });
   const back = await returnedGear(
     ctx.organizationId,
     mine.map((r) => r.id),

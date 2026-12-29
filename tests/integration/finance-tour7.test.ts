@@ -70,12 +70,18 @@ const fake: Fetcher = async (url) => {
   }
   return body(null);
 };
-const access = { baseUrl: "", installationId: "INST7", email: "api@resto.example", token: "cle-api-cashpad-1234" };
+// Une caisse par restaurant : la même installation reliée deux fois est refusée (C07-216).
+const access = (est: string) => ({
+  baseUrl: "",
+  installationId: `INST${est.replace(/-/g, "")}`,
+  email: "api@resto.example",
+  token: "cle-api-cashpad-1234",
+});
 const NOW = new Date("2026-12-19T09:00:00Z"),
   NEXT = new Date("2026-12-20T09:00:00Z");
 const newEst = async (name: string) => (await createEstablishment(A.ctx, { companyId: co, name })).id;
 const link = async (est: string) => {
-  await saveCashpadAccess(A.ctx, est, access, db, fake);
+  await saveCashpadAccess(A.ctx, est, access(est), db, fake);
 };
 const conn = async (est: string) =>
   (
@@ -201,7 +207,7 @@ describe("Cashpad : aucune clôture perdue", () => {
     archives = { 1: null, 2: closure(2, "2026-12-17", [receipt(20, 11)], 15) };
     await db.insert(schema.integrationConnections).values({
       ...(await (async () => {
-        await saveCashpadAccess(A.ctx, est, access, db, async (u) =>
+        await saveCashpadAccess(A.ctx, est, access(est), db, async (u) =>
           u.includes("/archives") ? { status: 200, text: async () => '{"data":[]}' } : fake(u, { headers: {} }),
         );
         const { id: _id, ...rest } = await conn(est);

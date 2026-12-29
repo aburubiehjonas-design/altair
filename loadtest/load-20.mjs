@@ -3,10 +3,12 @@
 //  - rythme : 1 = plein service normal, 2 = rush ×2…
 //  - salariés actifs : nombre de téléphones « Mon espace » ouverts en même temps par restaurant (18 au plus)
 //  - vague : « vague » = tous les salariés ouvrent Mon planning dans la même minute (planning publié)
+//  - RAMPE=60 : la première minute (tout le monde arrive, serveur froid) est comptée à part, le total porte sur la suite
 import { existsSync, readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 const [DUR = 120, SPEED = 1, STAFF = 6] = process.argv.slice(2, 5).map(Number);
 const WAVE = process.argv[5] === "vague";
+const RAMPE = Number(process.env.RAMPE ?? 0);
 const PORT = process.env.PORT ?? "3000";
 const HOST = `http://127.0.0.1:${PORT}`;
 const R = JSON.parse(readFileSync(new URL("./restaurants.json", import.meta.url)));
@@ -25,7 +27,14 @@ const PHOTO = fileOr(
 const stats = new Map();
 const errs = new Map();
 const sizes = new Map();
+const debut = Date.now();
+const montee = [];
 const rec = (k, ms, ok, why, bytes = 0) => {
+  if (Date.now() - ms < debut + RAMPE * 1000) {
+    montee.push(ms);
+    if (!ok) errs.set(k + " (montée) " + why, (errs.get(k + " (montée) " + why) ?? 0) + 1);
+    return;
+  }
   if (!stats.has(k)) stats.set(k, []);
   stats.get(k).push(ms);
   if (bytes) sizes.set(k, Math.max(sizes.get(k) ?? 0, bytes));
@@ -33,7 +42,7 @@ const rec = (k, ms, ok, why, bytes = 0) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const think = (s) => sleep((s * 1000 * (0.5 + Math.random())) / SPEED);
-const end = Date.now() + DUR * 1000;
+const end = debut + DUR * 1000;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const addDays = (iso, n) => {
@@ -251,7 +260,8 @@ async function staff(r, k) {
         {
           kind: "conge_paye",
           part: "journee",
-          startDate: addDays(today, 20 + (k % 30)),
+          // Un autre jour à chaque fois : la même demande deux fois est refusée, à raison.
+          startDate: addDays(today, 20 + Math.floor(n / 10)),
           endDate: "",
           comment: "test de charge",
         },
@@ -322,8 +332,14 @@ console.log(
 );
 console.log(rows.join("\n"));
 console.log(
-  `TOTAL requêtes: ${total} (${(total / DUR).toFixed(1)}/s), p50=${q(all, 0.5)?.toFixed(0)}ms p95=${q(all, 0.95)?.toFixed(0)}ms, > 2 s: ${slow} (${((100 * slow) / total).toFixed(1)} %), erreurs: ${nerr} (${((100 * nerr) / total).toFixed(2)} %)`,
+  `TOTAL requêtes: ${total} (${(total / (DUR - RAMPE)).toFixed(1)}/s), p50=${q(all, 0.5)?.toFixed(0)}ms p95=${q(all, 0.95)?.toFixed(0)}ms, > 2 s: ${slow} (${((100 * slow) / total).toFixed(1)} %), erreurs: ${nerr} (${((100 * nerr) / total).toFixed(2)} %)`,
 );
+if (RAMPE) {
+  montee.sort((x, y) => x - y);
+  console.log(
+    `Montée (${RAMPE} premières secondes, à part) : ${montee.length} requêtes, p50=${q(montee, 0.5)?.toFixed(0)}ms p95=${q(montee, 0.95)?.toFixed(0)}ms`,
+  );
+}
 for (const [k, n] of errs) console.log("  ERR", n, k);
 console.log(
   `CPU par cœur: ${busy.map((b, i) => `c${i}=${b}%`).join(" ")} (appli c0-c1, base c2, générateur c3), mémoire appli max: ${Math.max(0, ...mem.map((m) => m.rssMB))} Mo`,

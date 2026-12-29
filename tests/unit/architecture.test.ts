@@ -51,6 +51,8 @@ const NO_PERMISSION: Record<string, string> = {
   "social-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une légende",
   "pennylane-synchro.ts":
     "étapes internes de la lecture Pennylane, lancées par runPennylaneSync (pennylane) ; à la main, syncPennylane vérifie bank.manage",
+  "pennylane-societe.ts":
+    "interne : bien du registre rendu à sa facture à la fin de runPennylaneSync (pennylane) ; à la main, syncPennylane vérifie bank.manage",
   "maintenance-repairs-commun.ts":
     "interne : passage de la panne en réparation, dans la transaction d'un devis (maintenance-devis), qui vérifie maintenance.manage ou maintenance.approve",
   "pennylane-write.ts": "droit pennylane.write vérifié par target (pennylane-write-commun)",

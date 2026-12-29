@@ -199,6 +199,12 @@ export async function huiles(d: Demande): Promise<Bloc> {
   return blocChiffres("haccp", d, null, {
     titre: "Huile de friture",
     texte:
+      // « Je dois changer l'huile quand ? » : la règle d'abord, puis ce qui est noté.
+      (/^(?!.*(?<= |^)(?:(?:on|j|a|ai|t) (?:a |ai |on )*changee?|derniere?s?|dernierement)(?= |$))(?=.*(?<= |^)quand(?= |$)).*(?<= |^)chang(?:er|e|ez|eons)(?= |$)/.test(
+        d.texte,
+      )
+        ? "Dès que les composés polaires dépassent 25 %, ou avant si elle fonce, mousse, fume ou sent fort. "
+        : "") +
       passages +
       (!friteuses.length
         ? "Aucune friteuse n'est créée dans HACCP : je ne peux pas suivre l'huile."

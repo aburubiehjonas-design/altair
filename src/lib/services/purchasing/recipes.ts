@@ -191,7 +191,7 @@ const recipeGraphMemo = cache((organizationId: string) =>
   ),
 );
 /** Fiches, lignes et versions relues seulement si l'une d'elles a changé (vitesse, tour 35) : une seule empreinte par page. */
-const recipesPrint = cache((org: string) =>
+export const recipesPrint = cache((org: string) =>
   empreinteDe(
     defaultDb,
     [schema.recipes, schema.recipeLines, schema.recipeVersions].map((table) => ({

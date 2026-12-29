@@ -38,7 +38,8 @@ import { payrollToConfirm } from "@/lib/services/team/payroll";
 import { getPayrollTracking, getPayrollTrackingUntil } from "@/lib/services/team/payroll-tracking";
 import { listTrackedItems } from "@/lib/services/purchasing/purchases-analyse";
 import { platformPaidSales } from "@/lib/services/purchasing/fee-rules";
-import { leaveBalancesFor } from "@/lib/services/team/leave";
+import { allergenDishesUnchecked } from "@/lib/services/haccp/allergen-matrix";
+import { leaveBalancesFor, leaveCounters } from "@/lib/services/team/leave";
 import { hourlySalesUnchecked } from "@/lib/services/administratif/administratif-objectifs";
 import { dailySales as ventesParJour } from "@/lib/services/finance/goal-pace";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
@@ -421,6 +422,26 @@ describe("bande d'heures d'une année", () => {
       ["contrat modifié", () => sql`UPDATE employee_contracts SET weekly_hours = 35 WHERE employee_id = ${lea}`],
     ]);
     expect(await lecturesDe("shifts", lire)).toBe(0);
+  });
+});
+
+describe("compteurs de congés (C10-148)", () => {
+  it("le calcul ne repart que pour le salarié qui a changé", async () => {
+    const lire = async () =>
+      new Map(
+        (await leaveCounters(A.ctx, { establishmentIds: [est], today: "2026-11-20" })).map((r) => [r.employee.id, r]),
+      );
+    const avant = await lire(),
+      encore = await lire();
+    expect(encore.get(lea)!.cp).toBe(avant.get(lea)!.cp);
+    await run(
+      sql`INSERT INTO planning_absences (organization_id, employee_id, date, kind, created_by) VALUES (${A.ctx.organizationId}, ${lea}, '2026-11-17', 'conge_paye', ${A.ctx.userId})`,
+    );
+    const apres = await lire();
+    expect(apres.get(lea)!.cp.total).not.toBe(avant.get(lea)!.cp.total);
+    expect(apres.get(max)!.cp).toBe(avant.get(max)!.cp);
+    await run(sql`DELETE FROM planning_absences WHERE date = '2026-11-17'`);
+    expect((await lire()).get(lea)!.cp).toEqual(avant.get(lea)!.cp);
   });
 });
 
@@ -908,6 +929,38 @@ describe("fiches techniques", () => {
     const voisin = await recipeGraphMaps(B.ctx);
     expect([voisin.graph.size, voisin.versions.size]).toEqual([0, 0]);
     await run(sql`DELETE FROM purchase_items WHERE name = 'Farine T35'`);
+  });
+});
+
+describe("allergènes de la carte (C10-148)", () => {
+  it("suivent la fiche, ses lignes et chaque produit, et ne sont pas recalculés sinon", async () => {
+    const org = A.ctx.organizationId;
+    const plat = sql`(SELECT id FROM recipes WHERE organization_id = ${org} AND name = 'Quiche')`,
+      lait = sql`organization_id = ${org} AND name = 'Crème fraîche'`;
+    const lire = (dbx: DB = db) => allergenDishesUnchecked(org, dbx);
+    await suivre(lire, [
+      [
+        "plat ajouté",
+        () =>
+          sql`INSERT INTO recipes (organization_id, name, course, portions, selling_price_ttc, created_by) VALUES (${org}, 'Quiche', 'plat', 1, 12, ${A.ctx.userId})`,
+      ],
+      [
+        "produit ajouté à la fiche",
+        () => sql`WITH p AS (INSERT INTO purchase_items (organization_id, name, unit, category) VALUES (${org}, 'Crème fraîche', 'kg', 'food') RETURNING id)
+          INSERT INTO recipe_lines (organization_id, recipe_id, position, item_id, quantity, unit) SELECT ${org}, ${plat}, 1, id, 1, 'kg' FROM p`,
+      ],
+      ["allergène déclaré", () => sql`UPDATE purchase_items SET allergens = ARRAY['lait'] WHERE ${lait}`],
+      ["trace déclarée", () => sql`UPDATE purchase_items SET allergen_traces = ARRAY['oeufs'] WHERE ${lait}`],
+      ["allergène retiré", () => sql`UPDATE purchase_items SET allergens = ARRAY[]::text[] WHERE ${lait}`],
+      ["allergène de la fiche", () => sql`UPDATE recipes SET allergens = ARRAY['soja'] WHERE id = ${plat}`],
+      ["plat sans prix", () => sql`UPDATE recipes SET selling_price_ttc = NULL WHERE id = ${plat}`],
+      ["plat archivé", () => sql`UPDATE recipes SET archived_at = now() WHERE id = ${plat}`],
+    ]);
+    expect(await lire()).toBe(await lire());
+    expect((await allergenDishesUnchecked(B.ctx.organizationId)).dishes).toEqual([]);
+    await run(sql`DELETE FROM recipe_lines WHERE organization_id = ${org}`);
+    await run(sql`DELETE FROM purchase_items WHERE ${lait}`);
+    await run(sql`DELETE FROM recipes WHERE organization_id = ${org} AND name = 'Quiche'`);
   });
 });
 

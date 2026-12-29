@@ -1,5 +1,9 @@
 # Feuille de route
 
+**28/12/2026 (v0.3291)** : aide, 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (tours 188 et 189).
+**28/12/2026 (v0.3294.0)** : HACCP, tours 132 et 133 : les gestes d'hygiène de base dans IA.LTAIR, les nettoyages d'une période, et les relevés oubliés justes un lundi (C01-508 à C01-513).
+**28/12/2026 (v0.3298)** : aide, 165 questions nouvelles, imprévus de l'équipe et du gérant, une cigarette n'est plus prise pour un incendie (tours 190 et 191).
+**28/12/2026 (v0.21750)** : aide, 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (tours 188 et 189).
 **28/12/2026 (v0.3280)** : aide, les questions pleines de fautes sont relues par le son, réponses de cuisine et de salle pour le gérant (tours 185 à 187).
 **28/12/2026 (v0.3282.0)** : HACCP, tours 129 à 131 : IA.LTAIR répond juste à dix-sept questions de cuisine de plus, et la température la plus haute d'une période est le vrai plus haut relevé (C01-505 à C01-507).
 
@@ -403,6 +407,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
 - v0.3274.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 168 à 170. Un geste annulé dans le document unique ne demande plus de publier (C06-373), échéance ou organisme effacé d'un rapport retiré aussi du registre (C06-374).
 - v0.3288.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 175 à 177. Actions au nom long dans la cloche (C06-376), réparation gratuite dans les coûts (C06-377), motif d'un devis retiré gardé en entier (C06-378).
+- v0.3293.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 178 à 180. L'équipement de protection suit le salarié qui change de restaurant (C06-379).
 - v0.3277.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 171 à 174. La cloche garde le nom des actions de prévention tel qu'il est écrit (C06-375).
 - v0.3263.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 165 à 167. Règles de sécurité d'IA.LTAIR resserrées pour laisser le stock, les horaires et les machines à leur sujet (C06-371), collègue blessé et dépanneur qui ne vient pas (C06-372).
 - v0.3255.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 163 et 164. Questions de l'équipe à IA.LTAIR, dont une blessure qui donne d'abord les premiers gestes (C06-369), sécurité d'un seul restaurant ou comparaison (C06-370).

@@ -5,6 +5,7 @@
  * plusieurs établissements partagent son jeton. Droit « finance.view », établissements contrôlés, organisation filtrée ;
  * aucune écriture (ni dans ALTAIR ni dans Pennylane), donc aucun audit.
  */
+import { hash } from "node:crypto";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -136,7 +137,8 @@ async function pennylaneCompanies(
 }
 
 async function readBalance(ctx: AccessContext, g: PennylaneCompany, p: Period, now: number, fetcher?: Fetcher) {
-  const k = `${ctx.organizationId}:${g.connId}:${p.from}:${p.to}`;
+  // Le jeton fait partie de la clé : autre société reliée, la balance de l'ancienne n'est plus servie (C07-212).
+  const k = `${ctx.organizationId}:${hash("sha256", g.secret).slice(0, 16)}:${p.from}:${p.to}`;
   const hit = fetcher ? undefined : cache.get(k, now);
   if (hit) return hit;
   const r = await readTrialBalance(openPennylaneToken(g.secret), p, fetcher);

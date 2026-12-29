@@ -73,7 +73,7 @@ describe("HX-20 : vue de groupe HACCP", () => {
       await saveEquipment(H.ctx, null, { establishmentId: site, name: "Friteuse", kind: "friteuse", tempMax: "180" })
     ).id;
     const base = { organizationId: H.ctx.organizationId, establishmentId: site, recordedBy: H.ctx.userId };
-    const midi = (jours: number) => new Date(Date.parse(`${todayParis()}T11:00:00Z`) - jours * 86_400_000);
+    const midi = (jours: number) => new Date(Date.parse(`${serviceDay(new Date())}T11:00:00Z`) - jours * 86_400_000);
     // Le 7e jour compte, le 8e non : la page ouverte par le lien montre exactement ces lignes.
     await db.insert(schema.oilChecks).values([
       {
@@ -115,7 +115,7 @@ describe("HX-20 : vue de groupe HACCP", () => {
     expect(g.nonConform).toEqual(accueil);
     expect(g).toMatchObject({ nonConform7d: 2, level: "orange" });
     // Les alertes : un seul total, le même (C01-439).
-    const alertes = (await listAlerts(H.ctx, [site], todayParis())).filter(
+    const alertes = (await listAlerts(H.ctx, [site], serviceDay(new Date()))).filter(
       (a) => a.title.includes("non conform") || a.title.includes("non-conform"),
     );
     expect(alertes.map((a) => [a.title, a.detail])).toEqual([

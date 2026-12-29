@@ -529,6 +529,27 @@ async function findPaid(
 }
 
 /**
+ * Restaurants dont Pennylane vient d'être relié et dont les factures fournisseurs n'ont pas encore été lues en entier
+ * (C07-211) : rangées à moitié, les suivantes passeraient pour des paiements du jour.
+ */
+async function premiereLectureEnCours(organizationId: string, dbx: DB): Promise<Set<string | null>> {
+  const IC = schema.integrationConnections;
+  const rows = await dbx
+    .select({ e: IC.establishmentId })
+    .from(IC)
+    .where(
+      and(
+        eq(IC.organizationId, organizationId),
+        eq(IC.provider, "pennylane"),
+        isNotNull(IC.secretEnc),
+        sql`(${IC.publicConfig}->'lastSync'->'supplier_invoice' is null
+          or ${IC.publicConfig}->'lastSync'->'supplier_invoice'->>'error' is not null and ${IC.publicConfig}->>'fullSyncAt' is null)`,
+      ),
+    );
+  return new Set(rows.map((r) => r.e));
+}
+
+/**
  * Une passe pour une organisation : chaque établissement dans sa transaction. Renvoie le nombre d'e-mails mis en file.
  * `cfgOverride` sert aux tests (boîte d'envoi fictive).
  */
@@ -569,7 +590,9 @@ export async function runPaymentNoticesFor(
   const baseline = new Set(settings.baselineEstablishments);
   // Un restaurant en échec n'empêche pas les suivants de prévenir leurs fournisseurs (C12-102).
   const suite = chacun("avis de paiement");
+  const enLecture = await premiereLectureEnCours(organizationId, dbx);
   for (const est of ests) {
+    if (enLecture.has(est.id)) continue;
     const r = await dbx
       .transaction(async (tx) => {
         const found = await findPaid(organizationId, est.id, today, tx);
