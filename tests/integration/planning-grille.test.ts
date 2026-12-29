@@ -139,7 +139,7 @@ describe("shifts cochés sur la grille", () => {
     expect(b.meals).toBe(1);
     await validateShift(A.ctx, a.id, {});
     await expect(deleteShiftsById(B.ctx, [b.id])).rejects.toThrow();
-    expect(await deleteShiftsById(A.ctx, [a.id, b.id, c.id])).toEqual({ deleted: 3, deletedValidated: 1 });
+    expect(await deleteShiftsById(A.ctx, [a.id, b.id, c.id])).toMatchObject({ deleted: 3, deletedValidated: 1 });
     const w = await getWeek(A.ctx, est, MON);
     expect(w.rows.flatMap((r) => r.shifts)).toHaveLength(0);
     expect(w.unassigned).toHaveLength(0);

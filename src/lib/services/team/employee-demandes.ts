@@ -408,7 +408,22 @@ export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: 
         ),
       )
       .returning();
-    if (!r) throw new SpaceError("Seule une demande en attente peut être annulée.");
+    if (!r) {
+      const A = schema.absenceRequests;
+      const [now] = await tx
+        .select({ status: A.status })
+        .from(A)
+        .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId), eq(A.employeeId, me.id)));
+      // Réseau coupé après l'envoi (tour 172) : l'annulation était passée, la deuxième demande le confirme au lieu de refuser.
+      if (now?.status === "annulee") return;
+      if (!now) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
+      throw new SpaceError(
+        now.status === "acceptee"
+          ? "Votre responsable a déjà accepté cette demande. Pour ne plus prendre ces jours, parlez-en avec votre responsable."
+          : "Votre responsable a déjà refusé cette demande : il n'y a rien à annuler.",
+        { code: "conflit" },
+      );
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -623,6 +638,28 @@ export async function pendingRequestCount(ctx: AccessContext, dbx: DB = defaultD
 export const canStillAccept = (r: { status: string; endDate: string }) =>
   r.status === "refusee" && r.endDate >= todayParis();
 
+/** Même réponse renvoyée par la même personne après une coupure : au-delà, c'est un nouveau geste. */
+const RESEND_MS = 10 * 60_000;
+type Answered = Pick<typeof schema.absenceRequests.$inferSelect, "status" | "decidedBy" | "decidedAt">;
+
+/**
+ * Demande déjà traitée. Vrai si c'est cette même réponse qui repart après une coupure de réseau (tour 172) ; sinon une
+ * erreur dit ce qui s'est passé : annulée par le salarié, ou réponse d'un collègue.
+ */
+function sameAnswerAgain(ctx: AccessContext, r: Answered, accept: boolean): true {
+  if (
+    r.status === (accept ? "acceptee" : "refusee") &&
+    r.decidedBy === ctx.userId &&
+    r.decidedAt &&
+    Date.now() - r.decidedAt.getTime() < RESEND_MS
+  )
+    return true;
+  const what = { annulee: "annulée par le salarié", acceptee: "acceptée", refusee: "refusée" }[r.status as string];
+  throw new SpaceError(what ? `Cette demande a déjà été ${what}.` : "Cette demande a déjà été traitée.", {
+    code: "conflit",
+  });
+}
+
 /**
  * Accepter pose l'absence au planning (même règle que la saisie directe) ; refuser garde une trace avec le motif.
  * Une absence déjà posée (arrêt maladie, férié…) reste : la demande ne prend que les jours libres, et `kept` dit ce qui a
@@ -652,8 +689,8 @@ export async function decideAbsenceRequest(
   await requireEstablishment(ctx, r.est, dbx);
   // Refusée puis accordée (tour 163) : le responsable change d'avis tant que l'absence n'est pas finie.
   const from = r.r.status;
-  if (from !== "en_attente" && !(accept && canStillAccept(r.r)))
-    throw new SpaceError("Cette demande a déjà été traitée.");
+  if (from !== "en_attente" && !(accept && canStillAccept(r.r)) && sameAnswerAgain(ctx, r.r, accept))
+    return { kept: [], notTold: null };
   const decisionNote = note?.trim().slice(0, 500) || null;
   let kept: PostedAbsence[] = [];
   const notTold = await dbx.transaction(async (tx) => {
@@ -669,7 +706,11 @@ export async function decideAbsenceRequest(
         ),
       )
       .returning({ id: schema.absenceRequests.id });
-    if (!done) throw new SpaceError("Cette demande a déjà été traitée.");
+    if (!done) {
+      const [now] = await tx.select().from(schema.absenceRequests).where(eq(schema.absenceRequests.id, id));
+      if (now && sameAnswerAgain(ctx, now, accept)) return null;
+      throw new SpaceError("Demande introuvable.", { code: "introuvable" });
+    }
     if (from === "refusee") {
       const R = schema.absenceRequests;
       const [newer] = await tx

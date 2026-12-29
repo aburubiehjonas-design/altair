@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { changeSince } from "@/lib/team/grid-memory";
+import { changeSince, formPart, ownPart } from "@/lib/team/grid-memory";
 import { createGridStore } from "@/lib/team/grid-store";
 import type { ShiftState } from "@/lib/services/team/planning-retablir";
 
@@ -98,5 +98,22 @@ describe("mémoire de « Annuler » sur la grille", () => {
     expect(changeSince(armed, "A|2026-12-21", photo("A", "a1", "a2"), 100)).toBeNull();
     expect(changeSince(armed, "A|2026-12-28", photo("A", "a9"), 100)).toBe("perime");
     expect(changeSince(armed, "A|2026-12-21", photo("A", "a1"), 5001)).toBe("perime");
+  });
+
+  it("« Annuler » ne reprend que ce geste, pas ce qu'un collègue a changé entre-temps (tour 171)", () => {
+    const now = photo("A", "a1", "a2", "du-collegue");
+    now.get("a1")!.startTime = "10:00";
+    now.get("a2")!.startTime = "19:00";
+    const e = changeSince(armed, "A|2026-12-21", now, 100);
+    if (!e || e === "perime") throw new Error("changement attendu");
+    const mien = ownPart(e, (x) => x.id === "a1")!;
+    expect([mien.before, mien.after].map((l) => l.map((x) => x.id))).toEqual([["a1"], ["a1"]]);
+    expect(ownPart(e, () => false)).toBeNull();
+    const { date, employeeId, team } = now.get("du-collegue")!;
+    const cas = { id: "", employeeId: employeeId ?? "", team, date };
+    // Formulaire d'ajout : seul un shift nouveau sur la case demandée, jamais un shift modifié ailleurs.
+    expect(formPart(e, cas)!.after.map((x) => x.id)).toEqual(["du-collegue"]);
+    expect(formPart(e, { ...cas, date: "2026-12-27" })).toBeNull();
+    expect(formPart(e, { ...cas, id: "a2" })!.after.map((x) => x.id)).toEqual(["a2"]);
   });
 });

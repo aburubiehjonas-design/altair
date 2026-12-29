@@ -80,6 +80,7 @@ export function ShiftEditor({
     tag: string | null;
     note: string | null;
     color: string | null;
+    validatedAt?: unknown;
   };
   defaults?: { employeeId?: string; team?: string; date: string };
   templates?: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
@@ -90,9 +91,10 @@ export function ShiftEditor({
     init,
   );
   const aSubmit = useKeptSubmit(s, a);
-  const vu = useVu(s, () => (shift ? shiftVu({ ...shift, meals: undefined }) : ""));
+  const vu = useVu(s, () => (shift ? shiftVu({ ...shift, meals: undefined, validated: !!shift.validatedAt }) : ""));
   const [ds, da, dp] = useActionState(sansCoupure(annulable(deleteShiftAction, "Shift supprimé")), init);
   const daSubmit = useKeptSubmit(ds, da);
+  const dvu = useVu(ds, () => (shift ? shiftVu({ ...shift, meals: undefined, validated: !!shift.validatedAt }) : ""));
   const fe = s.fieldErrors;
   const v = shift ?? {
     employeeId: defaults?.employeeId ?? null,
@@ -196,6 +198,7 @@ export function ShiftEditor({
           <Hidden c={c} />
           <input type="hidden" name="id" value={shift.id} />
           <input type="hidden" name="date" value={shift.date} />
+          <input type="hidden" name="vu" value={dvu} />
           <Button type="submit" size="sm" variant="danger" disabled={dp}>
             Supprimer ce shift
           </Button>
@@ -497,6 +500,10 @@ export function ValidationForm({
   });
   const [us, ua, up] = useActionState(sansCoupure(unvalidateShiftAction), init);
   const uaSubmit = useKeptSubmit(us, ua);
+  const uvu = useVu(us, () => {
+    const { employeeId, date, startTime, endTime, breakMinutes, meals } = shift;
+    return shiftVu({ employeeId, date, startTime, endTime, breakMinutes, meals });
+  });
   return (
     <div className="space-y-3 border-t border-border pt-4">
       <h3 className="text-body font-semibold text-fg">
@@ -556,6 +563,7 @@ export function ValidationForm({
         <form action={ua} onSubmit={uaSubmit} className="space-y-2">
           <Hidden c={c} />
           <input type="hidden" name="id" value={shift.id} />
+          <input type="hidden" name="vu" value={uvu} />
           <div>
             <Label htmlFor="un-reason">Motif de l&apos;annulation (obligatoire, gardé au journal)</Label>
             <Input id="un-reason" name="reason" required minLength={5} maxLength={500} />

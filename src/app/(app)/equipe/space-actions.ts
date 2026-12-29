@@ -197,6 +197,8 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
         }[r.notTold]
       } : prévenez-le vous-même.`;
   } catch (e) {
+    // Annulée ou traitée entre-temps : la liste le montre, au lieu de garder les deux boutons.
+    if (e instanceof SpaceError && e.code === "conflit") revalidatePath("/equipe/demandes");
     return fail(e);
   }
   deliverAfterResponse(s.ctx.organizationId);

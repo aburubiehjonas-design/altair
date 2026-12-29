@@ -122,7 +122,17 @@ export function GridCell({
         // Moitié gauche : déplacer ; moitié droite : dupliquer (Alt ou Ctrl enfoncé : dupliquer partout). Plus de pop-up.
         const copy = dropHalf(e) === "copy";
         if (shiftId)
-          run(moveShiftDnd({ id: shiftId, employeeId: cell.employeeId, team: cell.team, date: cell.date, copy }));
+          run(
+            moveShiftDnd({
+              id: shiftId,
+              employeeId: cell.employeeId,
+              team: cell.team,
+              date: cell.date,
+              copy,
+              // Une copie laisse l'original en place : rien à protéger.
+              vu: copy ? "" : g.history.seen(shiftId),
+            }),
+          );
         else {
           const a = JSON.parse(abs) as { ids: string[]; date: string };
           const dayOffset = Math.round((Date.parse(cell.date) - Date.parse(a.date)) / 86_400_000);
