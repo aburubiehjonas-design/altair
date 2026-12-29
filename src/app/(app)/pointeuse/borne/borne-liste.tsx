@@ -1,7 +1,7 @@
 "use client";
 /** Colonne de droite de la borne : les shifts du jour, par ordre alphabétique. */
 
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { KIOSK_STATUS_LABEL } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/team/emargement";
 import { STATUS_CLASS, plannedText, plannedBreak, fold } from "./borne-commun";
@@ -59,7 +59,8 @@ function avecInitiales(list: KioskCard[], ouvrir: Ouvrir) {
   });
 }
 
-export function ShiftsDuJour({
+/** Mémorisée : l'horloge de la borne avance chaque seconde, pas cette liste. */
+export const ShiftsDuJour = memo(function ShiftsDuJour({
   planned,
   others,
   notArrived,
@@ -154,4 +155,4 @@ export function ShiftsDuJour({
       </nav>
     </section>
   );
-}
+});

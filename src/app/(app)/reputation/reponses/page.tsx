@@ -9,9 +9,11 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { getReputationPolicy } from "@/lib/services/marketing/reputation-policy";
 import { LEVEL_KEYS, NEVER_AUTO_LEVELS } from "@/lib/services/marketing/avis-auto-commun";
 import { brokenPublishedReplies, correctionProgress } from "@/lib/services/marketing/avis-auto-anciens";
+import { bulkQueued } from "@/lib/services/marketing/avis-auto-arret";
 import { replyHold } from "@/lib/services/marketing/avis-auto-actions";
 import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import { correctPublishedRepliesAction, saveReplyRulesAction } from "@/app/(app)/reputation/google-actions";
+import { ArretEnvoi } from "@/app/(app)/reputation/arret-envoi";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "@/app/(app)/scope-data";
@@ -65,6 +67,7 @@ export default async function ReplyRulesPage({
   const auto = await getAutopublish(s.ctx, est.id);
   const broken = await brokenPublishedReplies(s.ctx, est.id);
   const prog = correctionProgress(broken);
+  const stoppable = manage && prog.queued > 0 ? await bulkQueued(s.ctx, est.id, "corrections") : 0;
   const hold = await replyHold(s.ctx);
   const isDemo = !!s.org?.isDemo || auto.isDemo;
   const ready = auto.googleConnected && !!auto.location && !isDemo;
@@ -174,6 +177,7 @@ export default async function ReplyRulesPage({
               buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
             />
           )}
+          {stoppable > 0 && <ArretEnvoi estId={est.id} quoi="corrections" n={stoppable} />}
         </Card>
       )}
       {manage ? (

@@ -1,6 +1,9 @@
 # Feuille de route
 
+**29/12/2026 (v0.3458.0)** : Marketing, tours 172 à 174 : un envoi groupé de réponses aux avis Google s'arrête d'un geste sans toucher aux réponses écrites à la main, file d'attente dite sur la page des anciens avis, corrections comptées à part (C04-429 à C04-431).
+
 **29/12/2026 (v0.3450.0)** : Marketing, tours 169 à 171 : une newsletter encore en file s'arrête d'un geste et redevient un brouillon si personne ne l'a reçue, réponses annulées comptées à la période de leur alerte (C04-427 et C04-428).
+v0.3456.0 (29/12/2026) : aide, tours 241 à 244 : coups et gestes déplacés des deux côtés, mots de tous les jours, nouveautés 0.3418 à 0.3438.
 
 **29/12/2026 (v0.3441.0)** : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).
 **29/12/2026 (v0.3448.0)** : HACCP, tours 142 et 143 : réceptions par famille, fournisseur et mois, produit laissé dehors, refroidissement raté, étiquette non imprimée et suites de questions dans IA.LTAIR (C01-534 à C01-540).
@@ -445,7 +448,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2185.0)** : audit 360°, chantier 13 (cybersécurité), tour 58 : un fichier reçu est toujours remis avec l'extension de son vrai type.
 
-- v0.28600.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 261 à 263. PDF déposés lus comme on les voit : montants dans le bon ordre (C06-472), échéance au-dessus de sa date (C06-473), restaurant jamais son propre réparateur (C06-474), prochaine visite (C06-475), « non conforme » dans un tableau (C06-476), totaux en ligne sous leurs titres (C06-477).
+- v0.29300.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 264 à 266. Rapports de contrôle : négation loin du mot (C06-478), constats courants et cases cochées (C06-479), date de visite et « dans 6 mois » (C06-481). Factures d'artisan : montant avant HT ou TTC, jour du paiement écarté (C06-480).
+- v0.3460.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 261 à 263. PDF déposés lus comme on les voit : montants dans le bon ordre (C06-472), échéance au-dessus de sa date (C06-473), restaurant jamais son propre réparateur (C06-474), prochaine visite (C06-475), « non conforme » dans un tableau (C06-476), totaux en ligne sous leurs titres (C06-477).
 - v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.
 - v0.3300.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 181 à 183. Accident d'un salarié muté ensuite (C06-380), numéro de dépanneur changé dans l'annuaire (C06-381), panne suivie par une personne sans accès (C06-382).
 - v0.3326.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 193 à 195. Restaurant déménagé : document unique à relire (C06-392), contrôles à refaire (C06-393), adresse dans les registres (C06-394). Équipement remis en service : ancien rendez-vous oublié (C06-395).

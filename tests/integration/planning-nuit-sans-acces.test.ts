@@ -62,10 +62,10 @@ async function prevu(now: string, send: () => Promise<unknown>) {
   expect(m!.toEmail).toBe("ana@test.local");
   return m!.nextAttemptAt?.toISOString() ?? null;
 }
-const semaine = (monday: string, changedDays: string[] = []) =>
+const semaine = (monday: string, changedDays: string[] = [], lines: { date: string; text: string }[] = []) =>
   sendWeekNotice(db, R.org.id, ana, {
     monday,
-    lines: [],
+    lines,
     minutes: 600,
     changed: changedDays.length > 0,
     changedDays,
@@ -87,6 +87,15 @@ it("la journée, ou pour les horaires du lendemain : tout de suite", async () =>
   expect(await prevu("2027-02-23T22:30:00Z", () => semaine("2027-02-22", ["2027-02-27"]))).toBe(
     "2027-02-24T06:00:00.000Z",
   );
+});
+
+it("semaine en cours publiée la nuit : tout de suite pour qui travaille le lendemain, au matin pour les autres (tour 216)", async () => {
+  const jour = (date: string, text = "10:00 – 15:00") => ({ date, text });
+  const publie = (...lines: { date: string; text: string }[]) =>
+    prevu("2027-02-23T22:30:00Z", () => semaine("2027-02-22", [], lines));
+  expect(await publie(jour("2027-02-24"), jour("2027-02-26"))).toBeNull();
+  expect(await publie(jour("2027-02-24", "Repos"), jour("2027-02-26"))).toBe("2027-02-24T06:00:00.000Z");
+  expect(await publie(jour("2027-02-22"), jour("2027-02-26"))).toBe("2027-02-24T06:00:00.000Z");
 });
 
 it("planning retiré : même règle", async () => {

@@ -18,14 +18,31 @@ export type Queued = {
 /** Pointage refusé par ALTAIR : le responsable doit savoir qui, quoi et quand pour le saisir. */
 export type Refused = Queued & { name: string; reason: string };
 
-export const sameQueued = (a: Queued, b: Queued) =>
-  a.establishmentId === b.establishmentId && a.employeeId === b.employeeId && a.kind === b.kind && a.at === b.at;
+const cle = (q: Queued) => `${q.establishmentId}|${q.employeeId}|${q.kind}|${q.at}`;
+export const sameQueued = (a: Queued, b: Queued) => cle(a) === cle(b);
+/** La file sans les pointages déjà traités. Des milliers après une longue coupure : comparés par leur clé, pas un à un. */
+export function withoutSettled(queue: readonly Queued[], settled: readonly Queued[]): Queued[] {
+  const gone = new Set(settled.map(cle));
+  return queue.filter((q) => !gone.has(cle(q)));
+}
+/** Pointages de chaque salarié, dans l'ordre des heures : la file est lue une fois, et non une fois par carte. */
+function byEmployee(queue: readonly Queued[]): Map<string, Queued[]> {
+  const out = new Map<string, Queued[]>();
+  for (const q of queue) {
+    const mine = out.get(q.employeeId);
+    if (mine) mine.push(q);
+    else out.set(q.employeeId, [q]);
+  }
+  for (const mine of out.values()) mine.sort((a, b) => a.at.localeCompare(b.at));
+  return out;
+}
 
 /** Une longue coupure peut faire refuser des dizaines de pointages d'un coup : la borne n'en oublie aucun (50 au plus avant le tour 25). */
 export const REFUSED_KEPT = 1000;
 /** Refus déjà notés et nouveaux, sans doublon, dans l'ordre des heures : le responsable les saisit jour par jour. */
 export function addRefused(before: readonly Refused[], added: readonly Refused[]): Refused[] {
-  const fresh = added.filter((a) => !before.some((b) => sameQueued(a, b)));
+  const known = new Set(before.map(cle));
+  const fresh = added.filter((a) => !known.has(cle(a)));
   return [...before, ...fresh].sort((a, b) => a.at.localeCompare(b.at)).slice(-REFUSED_KEPT);
 }
 
@@ -59,8 +76,10 @@ type Card = {
 /** Cartes telles qu'elles seront une fois les pointages de la tablette envoyés : la suite proposée est toujours la bonne. */
 export function withQueued<C extends Card>(cards: C[], queue: readonly Queued[]): C[] {
   if (!queue.length) return cards;
+  const files = byEmployee(queue);
   return cards.map((c) => {
-    const mine = queue.filter((q) => q.employeeId === c.employeeId).sort((a, b) => a.at.localeCompare(b.at));
+    const mine = files.get(c.employeeId);
+    if (!mine) return c;
     return mine.reduce<C>((card, q) => {
       const t = parisHHMM(new Date(q.at));
       return {
@@ -81,12 +100,19 @@ export function withQueued<C extends Card>(cards: C[], queue: readonly Queued[])
   });
 }
 
+/** `now` : l'instant, ou directement le jour de service (la borne ne recalcule ses cartes que lorsqu'il change). */
+const dayOf = (now: Date | string) => (typeof now === "string" ? now : serviceDay(now));
+
 /**
  * Tableau d'un autre jour (tablette rallumée sans réseau) : les horaires affichés ne sont plus ceux d'aujourd'hui, ils
  * sont retirés. Chacun peut toujours pointer ; un service de nuit resté ouvert garde son départ, avec l'arrivée du jour en plus.
  */
-export function forToday<C extends Card>(cards: C[], boardDay: string, now: Date): { cards: C[]; stale: boolean } {
-  if (boardDay === serviceDay(now)) return { cards, stale: false };
+export function forToday<C extends Card>(
+  cards: C[],
+  boardDay: string,
+  now: Date | string,
+): { cards: C[]; stale: boolean } {
+  if (boardDay === dayOf(now)) return { cards, stale: false };
   return {
     stale: true,
     cards: cards.map((c) => {
@@ -117,12 +143,14 @@ export function kioskCards<C extends Card>(
   cards: C[],
   boardDay: string,
   queue: readonly Queued[],
-  now: Date,
+  now: Date | string,
 ): { cards: C[]; stale: boolean } {
   const byDay = new Map<string, Queued[]>();
   for (const q of queue) {
     const d = serviceDay(new Date(q.at));
-    byDay.set(d, [...(byDay.get(d) ?? []), q]);
+    const mine = byDay.get(d);
+    if (mine) mine.push(q);
+    else byDay.set(d, [q]);
   }
   let shown = cards,
     day = boardDay;
@@ -135,15 +163,16 @@ export function kioskCards<C extends Card>(
       day = d;
     }
   }
-  return { cards: forToday(shown, day, now).cards, stale: boardDay !== serviceDay(now) };
+  return { cards: forToday(shown, day, now).cards, stale: boardDay !== dayOf(now) };
 }
 
 /** Pointages plus vieux que le tableau, pas encore partis : seul un service resté ouvert change la carte. */
 function withEve<C extends Card>(cards: C[], past: readonly Queued[]): C[] {
-  const ids = new Set(past.map((q) => q.employeeId));
+  const files = byEmployee(past);
   return cards.map((c) => {
-    if (!ids.has(c.employeeId) || (c.clocked.in && !c.eve)) return c;
-    const after = withQueued([c], past)[0]!;
+    const mine = files.get(c.employeeId);
+    if (!mine || (c.clocked.in && !c.eve)) return c;
+    const after = withQueued([c], mine)[0]!;
     if (after.status !== "termine")
       return { ...after, missed: c.missed, next: [...after.next, "in" as const], eve: true };
     if (!c.eve) return c;

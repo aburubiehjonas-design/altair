@@ -294,7 +294,11 @@ export async function sendWeekNotice(
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const told = o.changed ? o.changedDays : o.lines.map((l) => l.date);
   const past = weekOver(o.monday) || (told.length > 0 && told.every((d) => d < today));
-  const nightOk = touchesTonight(o.changedDays.length ? o.changedDays : weekDays(o.monday));
+  // Publiée à 23 h 30 : le téléphone de toute l'équipe sonnait dès que la semaine contenait le lendemain, même pour qui n'y
+  // travaille pas (tour 216). Un jour changé, lui, se dit toujours : il a pu devenir un repos.
+  const nightOk = touchesTonight(
+    o.changedDays.length ? o.changedDays : o.lines.filter((l) => hasHours(o.lines, l.date)).map((l) => l.date),
+  );
   if (e.userId && (o.ouvrent ? o.ouvrent.has(e.id) : await opensMySpace(dbx, organizationId, e.id))) {
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",

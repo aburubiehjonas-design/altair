@@ -54,11 +54,13 @@ export const CATEGORIES: readonly Category[] = [
     code: "planning",
     label: "Planning",
     description:
-      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, départ oublié, départ ou reprise indiqués par un salarié, pointage ou bande d'heures corrigés par votre responsable, heures validées sous vos pointages ou absence constatée, planning jamais reçu par un salarié, salarié qui change de restaurant.",
+      "Semaine publiée ou modifiée, vos horaires, rappel avant votre service si vous l'avez demandé, oubli de pointage, départ oublié, salarié de moins de 18 ans encore pointé le soir, départ ou reprise indiqués par un salarié, pointage ou bande d'heures corrigés par votre responsable, heures validées sous vos pointages ou absence constatée, planning jamais reçu par un salarié, salarié qui change de restaurant.",
     kinds: [
       "planning",
+      "rappel_service",
       "oubli_pointage",
       "depart_oublie",
+      "mineur_tard",
       "depart_indique",
       "reprise_indiquee",
       "planning_non_remis",
