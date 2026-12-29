@@ -79,6 +79,21 @@ export const BEFORE_ACTING: readonly Before[] = [
     text: "Oui, une fois la semaine publiée. Dans Mon espace, « L'équipe » montre à chacun les horaires de toute l'équipe. Il ne voit ni les salaires, ni les papiers des autres.",
     guide: "publier-le-planning",
   },
+  {
+    asks: [
+      / (?:chang|modifi|corrig|decal)\w* /,
+      / (?:horaire|planning|shift|service|semaine) /,
+      / (?:passe\w*|finie|fini|terminee|derniere) /,
+      TOLD,
+    ],
+    text: "Oui, mais sans sonnerie : il le lit dans la cloche de son espace. S'il avait signé ces horaires, ALTAIR lui demande de les relire et de signer à nouveau.",
+    guide: "faire-signer-le-planning",
+  },
+  {
+    asks: [/ (?:chang|modifi|corrig|decal)\w* /, / (?:horaire|planning|shift|service) /, TOLD],
+    text: "Oui, si la semaine est publiée et s'il a un accès à ALTAIR. Pour aujourd'hui, l'alerte part 3 minutes après votre dernier changement. Pour un autre jour, il faut 10 minutes ou plus. C'est urgent ? Appelez-le aussi.",
+    guide: "publier-le-planning",
+  },
   { asks: [/ planning /, STAFF, either(SEE, TOLD)], text: PLANNING_SEEN, guide: "publier-le-planning" },
   {
     asks: [/ publi\w* /, either(STAFF, / planning /), either(TOLD, NEXT)],

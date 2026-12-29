@@ -162,9 +162,11 @@ export async function saveXhsSettingsAction(_p: FormState, f: FormData): Promise
     const input: Record<string, boolean> = {};
     for (const k of str(f, "keys").split(",")) if (k && !same.has(k)) input[k] = f.get(k) === "on";
     // Le réglage des jours n'est pas sur tous les écrans : absent, il ne bouge pas.
+    const joursChanges = casesChangees(f, "weekdays");
     const rhythm = f.has("autoTime")
       ? {
-          weekdays: casesChangees(f, "weekdays")?.length === 0 ? undefined : f.getAll("weekdays").map(Number),
+          weekdays: joursChanges?.length === 0 ? undefined : f.getAll("weekdays").map(Number),
+          changedWeekdays: joursChanges?.map(Number),
           time: same.has("autoTime") ? undefined : str(f, "autoTime"),
         }
       : undefined;

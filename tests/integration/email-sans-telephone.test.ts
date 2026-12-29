@@ -122,7 +122,8 @@ it("réponse à une demande d'acompte : l'e-mail ne dit ni le montant ni le moti
   const [m, ...rest] = await mails();
   expect(rest).toEqual([]);
   expect(m).toContain("acompte");
-  expect(m).not.toMatch(/317|Trop tôt|refus/);
+  // L'identifiant tiré au hasard dans le lien peut contenir « 317 » : il n'est pas le montant.
+  expect(m!.replace(/avis=[0-9a-f-]{36}/, "avis=")).not.toMatch(/317|Trop tôt|refus/);
 });
 
 const DAY = 86_400_000;

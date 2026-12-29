@@ -23,21 +23,39 @@ function tagIn(cell: string, name: string): { start: number; end: number; open: 
   return close < 0 ? null : { start, end: close + name.length + 3, open, text: cell.slice(shut + 1, close) };
 }
 
-/** Formule d'une cellule, et si son résultat enregistré la remplace. `stale` : l'auteur du fichier demande un nouveau calcul. */
+/**
+ * Fonctions que LibreOffice 7.4 ne sait pas calculer (TEXTE : « 0,00 » se lit autrement selon la langue), valeurs d'un autre classeur, et ce qui dépend de la machine : seul le
+ * résultat enregistré a un sens.
+ */
+const ONLY_SAVED =
+  /_xlws\.|\b(?:XLOOKUP|XMATCH|LET|LAMBDA|UNIQUE|SORTBY|SEQUENCE|RANDARRAY|VSTACK|HSTACK|TOCOL|TOROW|WRAPROWS|WRAPCOLS|TAKE|DROP|EXPAND|CHOOSECOLS|CHOOSEROWS|TEXTBEFORE|TEXTAFTER|TEXTSPLIT|MAP|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY|ISOMITTED|VALUETOTEXT|ARRAYTOTEXT|GROUPBY|PIVOTBY|IMAGE|CELL|INFO|TEXT)\(|\[\d+\]/i;
+/** Rôle d'une cellule calculée : `saved`, son résultat remplace la formule ; `again`, elle est calculée de nouveau ; sinon rien. */
+type Use = "saved" | "again" | null;
+
+/** Formule d'une cellule et son rôle. `stale` : l'auteur du fichier demande un nouveau calcul à l'ouverture. */
 function formulaIn(cell: string, open: string, stale: boolean) {
   const f = tagIn(cell, "f");
   if (!f) return null;
-  const value = tagIn(cell, "v")?.text ?? "";
-  const words = attr(open, "t") === "str";
-  // Un logiciel qui n'a rien calculé laisse la valeur vide, ou écrit 0 et demande le calcul. Un lien reste cliquable.
-  const known = (words || value !== "") && !(stale && (value === "0" || value === ""));
-  return { ...f, saved: known && !/\bHYPERLINK\(/i.test(f.text) };
+  const v = tagIn(cell, "v");
+  // Une valeur vide est un vrai résultat pour du texte ; pour le reste, rien n'a été calculé.
+  const known = v !== null && (v.text !== "" || attr(open, "t") === "str");
+  let use: Use = null;
+  // Un lien reste cliquable.
+  if (known && !/\bHYPERLINK\(/i.test(f.text)) {
+    if (!stale) use = "saved";
+    else if (!ONLY_SAVED.test(f.text)) use = "again";
+    else if (v.text !== "0" && v.text !== "") use = "saved";
+  }
+  return { ...f, v, use };
 }
+
+/** `today` : date du jour gardée à celle de l'enregistrement ; `old` : résultats qui peuvent dater, faute de savoir les recalculer. */
+type Saved = { bytes: Uint8Array; today: boolean; old: boolean };
 
 /** Le classeur avec ses valeurs enregistrées à la place des formules ; null s'il n'y a rien à changer. */
 export const withSavedValues = (book: Uint8Array) => parMorceaux(savedValues(book));
 
-function* savedValues(book: Uint8Array): Morceaux<{ bytes: Uint8Array; today: boolean } | null> {
+function* savedValues(book: Uint8Array): Morceaux<Saved | null> {
   let size = 0;
   let files: Record<string, Uint8Array>;
   try {
@@ -51,6 +69,7 @@ function* savedValues(book: Uint8Array): Morceaux<{ bytes: Uint8Array; today: bo
   const fatigue = compteur();
   let changed = false;
   let today = false;
+  let old = false;
   for (const path of Object.keys(files).filter((p) => SHEET.test(p))) {
     yield;
     const xml = strFromU8(files[path]!);
@@ -60,18 +79,20 @@ function* savedValues(book: Uint8Array): Morceaux<{ bytes: Uint8Array; today: bo
     for (const c of balises(xml, "c")) {
       if (fatigue(c.contenu?.length ?? 0)) yield;
       const f = c.contenu?.includes("<f") ? formulaIn(c.contenu, c.attributs, stale) : null;
-      if (f && !f.saved && attr(f.open, "t") === "shared") shared = true;
+      if (f && f.use !== "saved" && attr(f.open, "t") === "shared") shared = true;
     }
     const next = yield* remplacerParMorceaux(xml, "c", fatigue, function* (cell, open) {
       if (fatigue(cell.length)) yield;
       const f = cell.includes("<f") ? formulaIn(cell, open, stale) : null;
-      if (!f?.saved || (shared && attr(f.open, "t") === "shared")) return cell;
+      if (f?.use === "again" && f.v) return cell.slice(0, f.v.start) + cell.slice(f.v.end);
+      if (f?.use !== "saved" || (shared && attr(f.open, "t") === "shared")) return cell;
       today ||= /\b(TODAY|NOW)\(/i.test(f.text);
+      old ||= stale;
       return cell.slice(0, f.start) + cell.slice(f.end);
     });
     if (next === xml) continue;
     files[path] = strToU8(next);
     changed = true;
   }
-  return changed ? { bytes: yield* zipParMorceaux(files), today } : null;
+  return changed ? { bytes: yield* zipParMorceaux(files), today, old } : null;
 }

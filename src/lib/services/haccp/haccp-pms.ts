@@ -14,7 +14,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
-import { fmtDateTime } from "@/lib/format/date-heure";
+import { jourParis, fmtDateTime } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
   buildPms,
@@ -45,7 +45,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const P = schema.haccpPmsProfiles;
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDay = (d: Date) => jourParis(d);
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const minusDays = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -654,7 +654,7 @@ export async function savePmsFamilies(
   assertPermission(ctx, "haccp.manage");
   const { establishmentId, families } = familiesSchema.parse(raw);
   await requireEstablishment(ctx, establishmentId, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     await tx
       .insert(P)
       .values({ establishmentId, organizationId: ctx.organizationId, updatedBy: ctx.userId })
@@ -685,6 +685,7 @@ export async function savePmsFamilies(
       before: { families: before?.f ?? null },
       after: { families: value },
     });
+    return { deduites: value === null };
   });
 }
 

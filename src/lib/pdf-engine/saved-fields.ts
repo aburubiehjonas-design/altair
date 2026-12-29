@@ -12,6 +12,7 @@ import { SLIDE_PARTS, WORD_PARTS, partsOf, tagsOf, without } from "./office-hidd
 const KEPT =
   /^\s*(?:=|(?:DATE|TIME|CREATEDATE|SAVEDATE|PRINTDATE|EDITTIME|FILENAME|FILESIZE|TEMPLATE|AUTHOR|TITLE|SUBJECT|KEYWORDS|COMMENTS|USERNAME|USERINITIALS|USERADDRESS|LASTSAVEDBY|REVNUM|NUMWORDS|NUMCHARS|DOCPROPERTY|INFO|IF|COMPARE|SEQ)(?![A-Z]))/i;
 const TODAY = /^\s*(?:DATE|TIME)(?![A-Z])/i;
+const PAGED = /^\s*(?:PAGE|NUMPAGES|SECTION|SECTIONPAGES)(?![A-Z])/i;
 /** Champs les uns dans les autres, et morceaux à retirer, au plus : au-delà, le document reste tel quel. */
 const DEEPEST = 50;
 const MOST = 500_000;
@@ -22,14 +23,16 @@ interface Field {
   code: string;
   /** Avant le résultat : le texte y décrit le champ et ne se voit pas. */
   asking: boolean;
+  /** Sa description contient un numéro de page : sa valeur change d'une page à l'autre. */
+  paged: boolean;
   /** Un résultat est enregistré. */
   shown: boolean;
   cuts: [number, number][];
 }
 
 /** Texte où les champs voulus sont remplacés par leur valeur. */
-export function* fieldsAsShown(xml: string): Morceaux<{ xml: string; today: boolean }> {
-  const same = { xml, today: false };
+export function* fieldsAsShown(xml: string): Morceaux<{ xml: string; today: boolean; paged: boolean }> {
+  const same = { xml, today: false, paged: false };
   if (!/<w:(fldChar|fldSimple)[\s>]/.test(xml)) return same;
   const fatigue = compteur();
   const open: Field[] = [];
@@ -37,6 +40,7 @@ export function* fieldsAsShown(xml: string): Morceaux<{ xml: string; today: bool
   let text: { start: number; from: number } | null = null;
   let mark = -1;
   let today = false;
+  let paged = false;
   let found = 0;
   const cut = (f: Field | undefined, a: number, b: number) => {
     found++;
@@ -46,6 +50,7 @@ export function* fieldsAsShown(xml: string): Morceaux<{ xml: string; today: bool
   const end = (f: Field | undefined) => {
     if (!f?.shown || !KEPT.test(f.code)) return;
     today ||= TODAY.test(f.code);
+    paged ||= f.paged;
     for (const [a, b] of f.cuts) cuts.set(a, b);
   };
   for (const t of tagsOf(xml, "w:fldChar|w:fldSimple|w:instrText|w:t")) {
@@ -68,7 +73,13 @@ export function* fieldsAsShown(xml: string): Morceaux<{ xml: string; today: bool
     } else if (t.name === "w:fldSimple") {
       if (t.empty) continue;
       if (!t.closes)
-        open.push({ code: attr(t.attrs, "w:instr") ?? "", asking: false, shown: false, cuts: [[t.start, t.end]] });
+        open.push({
+          code: attr(t.attrs, "w:instr") ?? "",
+          asking: false,
+          paged: false,
+          shown: false,
+          cuts: [[t.start, t.end]],
+        });
       else {
         const f = open.pop();
         cut(f, t.start, t.end);
@@ -81,7 +92,7 @@ export function* fieldsAsShown(xml: string): Morceaux<{ xml: string; today: bool
     } else {
       mark = t.start;
       const kind = attr(t.attrs, "w:fldCharType");
-      if (kind === "begin") open.push({ code: "", asking: true, shown: false, cuts: [] });
+      if (kind === "begin") open.push({ code: "", asking: true, paged: false, shown: false, cuts: [] });
       const f = open.at(-1);
       cut(f, t.start, t.end);
       if (kind === "separate" && f) f.asking = false;
@@ -89,6 +100,7 @@ export function* fieldsAsShown(xml: string): Morceaux<{ xml: string; today: bool
         open.pop();
         // Un champ dans la description d'un autre part avec elle.
         const asked = outer();
+        if (asked && f && PAGED.test(f.code)) asked.paged = true;
         if (asked && f) for (const c of f.cuts) cut(asked, c[0], c[1]);
         end(f);
       }
@@ -96,17 +108,17 @@ export function* fieldsAsShown(xml: string): Morceaux<{ xml: string; today: bool
   }
   if (!cuts.size) return same;
   const sorted = [...cuts].sort((a, b) => a[0] - b[0]);
-  return { xml: without(xml, sorted), today };
+  return { xml: without(xml, sorted), today, paged };
 }
 
 /** Diapositive où la date et l'heure automatiques sont écrites comme du texte. */
-function* datesAsShown(xml: string): Morceaux<{ xml: string; today: boolean }> {
-  if (!xml.includes('type="datetime')) return { xml, today: false };
+function* datesAsShown(xml: string): Morceaux<{ xml: string; today: boolean; paged: boolean }> {
+  if (!xml.includes('type="datetime')) return { xml, today: false, paged: false };
   const next = yield* remplacerParMorceaux(xml, "a:fld", compteur(), function* (raw, open, close) {
     if (!/\stype="datetime/.test(open) || !/<a:t>[^<]/.test(raw)) return raw;
     return `<a:r>${raw.slice(open.length, -close.length)}</a:r>`;
   });
-  return { xml: next, today: next !== xml };
+  return { xml: next, today: next !== xml, paged: false };
 }
 
 /** Le document a-t-il une date du jour ? Pour les anciens formats, où elle ne peut pas être figée. */
@@ -117,11 +129,12 @@ export async function hasToday(word: Uint8Array): Promise<boolean> {
 /** Document Word ou PowerPoint dont les champs montrent leur valeur enregistrée ; null s'il n'y a rien à changer. */
 export const withSavedFields = (bytes: Uint8Array) => parMorceaux(savedFields(bytes));
 
-function* savedFields(bytes: Uint8Array): Morceaux<{ bytes: Uint8Array; today: boolean } | null> {
+function* savedFields(bytes: Uint8Array): Morceaux<{ bytes: Uint8Array; today: boolean; paged: boolean } | null> {
   const files = partsOf(bytes, () => true);
   if (!files) return null;
   let changed = false;
   let today = false;
+  let paged = false;
   for (const name of Object.keys(files).filter((n) => WORD_PARTS.test(n) || SLIDE_PARTS.test(n))) {
     yield;
     const xml = strFromU8(files[name]!);
@@ -130,6 +143,7 @@ function* savedFields(bytes: Uint8Array): Morceaux<{ bytes: Uint8Array; today: b
     files[name] = strToU8(next.xml);
     changed = true;
     today ||= next.today;
+    paged ||= next.paged;
   }
-  return changed ? { bytes: yield* zipParMorceaux(files), today } : null;
+  return changed ? { bytes: yield* zipParMorceaux(files), today, paged } : null;
 }

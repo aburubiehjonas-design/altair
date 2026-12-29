@@ -26,7 +26,7 @@ import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-docu
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { signatureFileCategory } from "@/lib/services/team/signatures";
-import { cancelPendingSignatures, suivreEquipe } from "@/lib/services/team/team-contrats";
+import { cancelPendingSignatures, suivreEquipe, tenirSalarie } from "@/lib/services/team/team-contrats";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -547,6 +547,10 @@ export async function rectifyContract(
   const { reason, ...fields } = d;
   return dbx
     .transaction(async (tx) => {
+      // Même ordre que la correction et la suppression d'un contrat : salarié, demandes de signature, contrat (C12-365).
+      await tenirSalarie(tx, ctx.organizationId, e.id);
+      // Le document parti à la signature porte encore l'ancien poste ou l'ancien motif : il ne se signe plus (C02-101).
+      const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       const [row] = await tx
         .update(C)
         .set({
@@ -557,8 +561,6 @@ export async function rectifyContract(
         })
         .where(eq(C.id, c.id))
         .returning();
-      // Le document parti à la signature porte encore l'ancien poste ou l'ancien motif : il ne se signe plus (C02-101).
-      const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,

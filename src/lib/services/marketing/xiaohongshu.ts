@@ -123,8 +123,11 @@ export async function saveXhsSettings(
   input: XhsSettings,
   now = new Date(),
   dbx: DB = defaultDb,
-  /** Jours (1 = lundi) et heure des publications avec photo ; absents : inchangés. */
-  rhythm?: { weekdays?: number[]; time?: string },
+  /**
+   * Jours (1 = lundi) et heure des publications avec photo ; absents : inchangés. `changedWeekdays` : les seuls jours que la
+   * personne a cochés ou décochés, pour garder ceux qu'un collègue vient de changer (C07-249).
+   */
+  rhythm?: { weekdays?: number[]; time?: string; changedWeekdays?: number[] },
 ) {
   assertPermission(ctx, "marketing.manage");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
@@ -142,6 +145,15 @@ export async function saveXhsSettings(
   if (!Object.keys(set).length) return;
   await dbx.transaction(async (tx) => {
     const before = await loadProfile(ctx.organizationId, e.id, tx);
+    if (set.autoWeekdays && rhythm?.changedWeekdays) {
+      const voulus = set.autoWeekdays;
+      const touches = rhythm.changedWeekdays;
+      const jours = [1, 2, 3, 4, 5, 6, 7].filter((d) =>
+        (touches.includes(d) ? voulus : before.autoWeekdays).includes(d),
+      );
+      if (!jours.length) throw new XiaohongshuError("Choisissez au moins un jour.");
+      set.autoWeekdays = jours;
+    }
     // Sans validation, la sonnerie est le seul signal : elle ne peut pas être coupée.
     if (set.autoReady ?? before.autoReady) set.remindPublish = true;
     // Rien d'antérieur au moment où l'on coche n'est repris (vieux menus, vieilles publications Instagram).

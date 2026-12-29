@@ -25,7 +25,9 @@ function Etat({ r, day, today }: { r: Ligne; day: string; today: string }) {
   const stateLabel = (st: keyof typeof CLOCK_STATE_LABEL) =>
     st === "absent" && day < today ? "Pas pointé" : CLOCK_STATE_LABEL[st];
   // Heure de début dépassée sans pointage : « En retard », comme sur l'émargement (« Pas encore arrivé » le contredisait).
-  const late = r.state === "absent" && day === today ? lateLabel(r.planGaps) : null;
+  // La veille aussi, tant qu'un service de nuit court encore après 5 h.
+  const live = day === today || (day < today && Number.isFinite(r.planGaps.nowMinutes));
+  const late = r.state === "absent" && live ? lateLabel(r.planGaps) : null;
   return late ? <Badge tone="danger">{late}</Badge> : <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>;
 }
 

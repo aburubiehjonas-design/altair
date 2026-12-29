@@ -98,6 +98,46 @@ export function neverSent(e: unknown): boolean {
   );
 }
 
+/** Objet JSON rendu par Meta, ou null (réponse vide, coupée, page d'un relais). */
+function objetJson(raw: string): Record<string, unknown> | null {
+  try {
+    const lu: unknown = JSON.parse(raw);
+    return lu && typeof lu === "object" && !Array.isArray(lu) ? (lu as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+const ILLISIBLE = "Réponse illisible de Meta : nouvel essai plus tard.";
+
+/** Liste rendue par Meta : toujours présente, même vide. Absente, la réponse est incomplète et ne vaut pas « aucun élément ». */
+function liste(b: Record<string, unknown>): Record<string, unknown>[] {
+  if (!Array.isArray(b.data)) throw new MetaError(ILLISIBLE, true);
+  return (b.data as unknown[]).filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
+}
+
+/** Comptes ou pages proposés au plus dans un choix. */
+export const CHOIX_MAX = 200;
+/** Toutes les pages d'une liste de Meta (50 à la fois), dans la limite de CHOIX_MAX. */
+async function listeEntiere(
+  fetcher: MetaFetcher,
+  token: string,
+  path: string,
+  fields: string,
+): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  let after: string | null = null;
+  while (out.length < CHOIX_MAX) {
+    const b = await call(fetcher, token, "GET", path, { fields, limit: "50", ...(after ? { after } : {}) });
+    out.push(...liste(b));
+    const paging = b.paging as { next?: unknown; cursors?: { after?: unknown } } | undefined;
+    const next = paging?.next ? paging.cursors?.after : null;
+    if (typeof next !== "string" || !next || next === after) break;
+    after = next;
+  }
+  return out.slice(0, CHOIX_MAX);
+}
+
 /** `goesLive` : cette demande met la publication en ligne ; sans réponse claire, elle n'est jamais rejouée automatiquement. */
 /**
  * Refus de publication d'Instagram dits en français, avec ce qu'il faut faire (appli MARKETING, tour 20) : la phrase anglaise
@@ -153,13 +193,13 @@ async function call(
     if (goesLive && !neverSent(e)) throw new MetaError(unsure);
     throw new MetaError("Meta ne répond pas pour le moment.", true);
   }
-  let body: Record<string, unknown> = {};
-  try {
-    body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-  } catch {
-    /* réponse non JSON */
+  const lu = objetJson(raw),
+    body = lu ?? {};
+  if (res.status >= 200 && res.status < 300) {
+    // Lecture acceptée mais illisible (réponse coupée, page d'un relais) : ce n'est pas « rien » (C04-413).
+    if (method === "GET" && !lu) throw new MetaError(ILLISIBLE, true);
+    return body;
   }
-  if (res.status >= 200 && res.status < 300) return body;
   // Panne d'un relais (502, 504…) sans message de Meta : impossible de savoir si la publication est passée.
   if (goesLive && res.status >= 500 && !body.error) throw new MetaError(unsure);
   const err = (body.error ?? {}) as {
@@ -196,7 +236,7 @@ async function call(
     throw new MetaError(
       "Instagram a bloqué cette publication, prise pour du spam : attendez quelques heures, changez le texte, puis relancez.",
     );
-  const refusal = typeof err.code === "number" ? IG_REFUSALS[err.code] : undefined;
+  const refusal = IG_REFUSALS[Number(err.code)];
   if (refusal) throw new MetaError(...refusal);
   // Codes 1 et 2 : panne passagère de Meta, quel que soit le statut HTTP. Rien n'a été mis en ligne par une simple lecture.
   if (!goesLive && (err.code === 1 || err.code === 2)) throw known("Meta ne répond pas pour le moment.", true);
@@ -284,11 +324,7 @@ export async function listMetaAdAccounts(
   token: string,
   fetcher: MetaFetcher = defaultFetcher(),
 ): Promise<MetaAdAccount[]> {
-  const r = await call(fetcher, token, "GET", "/me/adaccounts", {
-    fields: "id,name,currency,account_status",
-    limit: "50",
-  });
-  const data = Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : [];
+  const data = await listeEntiere(fetcher, token, "/me/adaccounts", "id,name,currency,account_status");
   return data
     .filter((a) => typeof a.id === "string" && /^act_\d{3,30}$/.test(a.id))
     .map((a) => ({
@@ -300,7 +336,12 @@ export async function listMetaAdAccounts(
 }
 
 export type MetaAdDay = { day: string; spend: string; impressions: number; clicks: number; reach: number | null };
-const DECIMAL = /^\d{1,10}(\.\d{1,2})?$/;
+const DECIMAL = /^\d{1,10}(\.\d{1,10})?$/;
+/** Un montant illisible n'est jamais un zéro : le budget du mois semblerait tenu. */
+function depense(v: unknown): string {
+  if (typeof v === "string" && DECIMAL.test(v)) return v;
+  throw new MetaError("Meta a rendu une dépense illisible : nouvel essai plus tard.", true);
+}
 const intOf = (v: unknown) => (typeof v === "string" && /^\d{1,12}$/.test(v) ? Number(v) : 0);
 
 /** Dépense et résultats jour par jour (montants rendus en texte par Meta, gardés en décimal exact). */
@@ -319,12 +360,11 @@ export async function readMetaAdDays(
     time_range: JSON.stringify({ since, until }),
     limit: "100",
   });
-  const data = Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : [];
-  return data
+  return liste(r)
     .filter((d) => typeof d.date_start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.date_start))
     .map((d) => ({
       day: d.date_start as string,
-      spend: typeof d.spend === "string" && DECIMAL.test(d.spend) ? d.spend : "0",
+      spend: depense(d.spend),
       impressions: intOf(d.impressions),
       clicks: intOf(d.clicks),
       reach: typeof d.reach === "string" && /^\d{1,12}$/.test(d.reach) ? Number(d.reach) : null,
@@ -361,12 +401,14 @@ export function declinedUses(scopes: unknown): string | null {
 
 /** Pages Facebook que la personne administre, avec leur jeton et le compte Instagram professionnel relié. */
 export async function listMetaPages(userToken: string, fetcher: MetaFetcher = defaultFetcher()): Promise<MetaPage[]> {
-  const b = await call(fetcher, userToken, "GET", "/me/accounts", {
-    fields: "id,name,access_token,instagram_business_account{id,username}",
-    limit: "50",
-  });
+  const pages = await listeEntiere(
+    fetcher,
+    userToken,
+    "/me/accounts",
+    "id,name,access_token,instagram_business_account{id,username}",
+  );
   const out: MetaPage[] = [];
-  for (const p of Array.isArray(b.data) ? (b.data as Record<string, unknown>[]) : []) {
+  for (const p of pages) {
     const token = str(p.access_token, 1000);
     if (!isId(p.id) || !token) continue;
     const ig = p.instagram_business_account as { id?: unknown; username?: unknown } | undefined;
@@ -649,7 +691,7 @@ export async function facebookVideoStatus(
 /** Valeur d'un indicateur dans une réponse « insights » (values[0].value ou total_value.value). */
 function insightValues(b: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const d of Array.isArray(b.data) ? (b.data as Record<string, unknown>[]) : []) {
+  for (const d of liste(b)) {
     if (typeof d.name !== "string") continue;
     const tv = (d.total_value as { value?: unknown } | undefined)?.value;
     const v = Array.isArray(d.values) ? (d.values[0] as { value?: unknown } | undefined)?.value : undefined;
@@ -802,7 +844,7 @@ export async function readComments(
       ...(ig ? {} : { order: "reverse_chronological" }),
       ...(after ? { after } : {}),
     });
-    if (Array.isArray(b.data)) data.push(...(b.data as Record<string, unknown>[]));
+    data.push(...liste(b));
     const paging = b.paging as { next?: unknown; cursors?: { after?: unknown } } | undefined;
     const next: unknown = paging?.next ? paging.cursors?.after : null;
     more = !!paging?.next;
@@ -1024,8 +1066,7 @@ export async function readPageRatings(
     fields: "created_time,recommendation_type,review_text,has_rating,rating",
     limit: "50",
   });
-  const data = Array.isArray(b.data) ? (b.data as Record<string, unknown>[]) : [];
-  return data
+  return liste(b)
     .map((r) => {
       const t = r.recommendation_type;
       const rating =

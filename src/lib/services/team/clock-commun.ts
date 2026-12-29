@@ -14,7 +14,6 @@ import {
   allowedNext,
   parisDate,
   parisHHMM,
-  opensEarly,
   startsSoon,
   forgottenDate,
   parisCandidates,
@@ -142,7 +141,7 @@ export async function punchMoment(
   dbx: DB,
 ): Promise<{ day: string; opener: boolean }> {
   const hhmm = parisHHMM(at);
-  const opener = opensEarly(hhmm) && (await isOpener(ctx, establishmentId, employeeId, parisDate(at), dbx, hhmm));
+  const opener = hhmm < "05:00" && (await isOpener(ctx, establishmentId, employeeId, parisDate(at), dbx, hhmm));
   const ev = await dayEvents(ctx, establishmentId, punchDayCandidates(at), dbx, employeeId);
   const lastOf = (d: string) => {
     const mine = ev.filter((x) => x.day === d && x.at.getTime() <= at.getTime());

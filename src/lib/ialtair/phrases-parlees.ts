@@ -2,7 +2,7 @@
 
 import { lirePeriode, seulementPeriode } from "./periode";
 import { normaliser } from "./texte";
-import { dangerDit } from "./urgences";
+import { dangerDit, feuEnImage } from "./urgences";
 
 /** Une comparaison ou une condition relie les morceaux : la phrase se lit alors en entier. */
 const LIEES =
@@ -52,7 +52,7 @@ const SUR_LE_DANGER =
 
 /** « Je me suis coupé, et le CA d'hier ? » : le danger dit à côté d'une autre demande, et cette demande (CA15-265). */
 export function dangerEtDemande(brut: string): { danger: string; demande: string } | null {
-  if (brut.length > 240 || dangerDit(normaliser(brut))) return null;
+  if (brut.length > 240 || feuEnImage(normaliser(brut)) || dangerDit(normaliser(brut))) return null;
   for (const coupe of COUPES) {
     const parties = brut
       .split(coupe)

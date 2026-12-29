@@ -91,6 +91,12 @@ const APPAREIL_QUI_RESISTE: Definition = {
 const PAS_UN_INCENDIE =
   "pot au feu|combien|extincteurs?|registre|alarmes?|bougies?|bougeoirs?|feux? (?:de cuisson|rouges?|verts?|tricolores?|doux|vif|moyen|d artifice)|cheminee|brasero|barbecue|exercices?|assurances?|formation|recettes?|vend\\w*";
 
+/** « Quel plat cartonne, on est en feu » : une image. Sans mot de vente à côté, « on est en feu » reste un incendie (CA15-266). */
+export const feuEnImage = (texte: string): boolean =>
+  /(?<= |^)(?:on est|l equipe est) en feu(?= |$)/.test(texte) &&
+  /(?<= |^)(?:cartonne\w*|record|quels? plats?|meilleure?s? (?:plats?|ventes?|soirees?))(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:fumee|flammes?|brule\w*|pompiers?|evacu\w*|extincteurs?|incendie)(?= |$)/.test(texte);
+
 const PERSONNES = `${UNE_PERSONNE}|il|elle|ils|elles`;
 /** Une allergie grave se voit aussi au ventre et au souffle, sans rien sur la peau (CA15-83). */
 const SIGNES =
@@ -1125,6 +1131,7 @@ function blesseQuiCrie(texte: string): Definition | null {
 
 /** Un danger pour quelqu'un, et rien d'autre ; la personne peut être dite par son seul prénom (CA15-214). */
 export function dangerDit(texte: string): Definition | null {
+  if (feuEnImage(texte)) return null;
   const dit = danger(texte) ?? (PLUSIEURS_AU_PLUS_MAL.test(texte) ? danger(auSingulier(texte)) : null);
   if (dit) return dit;
   const fin = personneALaFin(texte);
