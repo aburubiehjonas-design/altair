@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guidesFor, SALARIE_ANSWERS, SALARIE_GUIDES, searchHelp } from "@/lib/help";
+import { callNumbers } from "@/lib/search/numeros";
 import { GRAVES, MES_GRAVES } from "@/lib/help/questions-graves";
 
 const ALL = guidesFor({ can: () => true, open: () => true } as never);
@@ -96,4 +97,47 @@ describe("tour 240 : nouveautés 0.3400 à 0.3417", () => {
       "reagir-apres-une-coupure-de-froid",
     );
   });
+});
+
+describe("tour 240 : restes de la relecture indépendante", () => {
+  const graves = GRAVES.map((a) => a.text);
+  const mesGraves = MES_GRAVES.map((a) => a.text);
+  it.each([
+    "des contrats sans papier pour mes salariés",
+    "fiche de paie sans papier pour les employés",
+    "émargement sans papier",
+    "planning des salariés sans papier",
+    "virer l'argent à mon salarié malade",
+  ])("responsable, sujet courant : « %s »", (q) => expect(graves).not.toContain(gerant(q)));
+  it.each(["mon cuisinier est sans papiers", "salarié sans papiers", "mon plongeur n'a pas de papiers"])(
+    "responsable : « %s » parle du titre",
+    (q) => expect(gerant(q)).toMatch(/titre/),
+  );
+  it("« virer l'argent » ne parle pas de renvoi, une chute est un accident", () => {
+    expect(gerant("virer l'argent à mon salarié malade")).not.toMatch(/convocation/);
+    expect(salarie("j'ai mal au bras depuis une chute aujourd'hui")).toBe(salarie("accident"));
+    expect(callNumbers("Le 116 006 vous écoute")).toEqual(["116 006"]);
+  });
+  it("virer un salarié malade reste interdit", () =>
+    expect(gerant("je veux virer un salarié malade")).toMatch(/^Jamais/));
+  it.each([
+    "il me reste combien de congés avant de partir en vacances ?",
+    "il me reste combien de congés avant de partir",
+    "je commence à 12h chaque jour",
+    "service de 12h par jour férié",
+    "mon responsable veut voir mes horaires de travail quand je suis malade",
+    "j'ai mal au bras depuis une chute aujourd'hui",
+    "ma démission, le patron demande une lettre",
+    "mon chef m'a touché un mot du planning",
+    "je touche combien ce mois",
+  ])("salarié, sujet courant : « %s »", (q) => expect(mesGraves).not.toContain(salarie(q)));
+  it.each([
+    ["mon patron m'a touchée", /116 006/],
+    ["mon patron m'embrasse", /116 006/],
+    ["il me frappe", /116 006/],
+    ["mon chef m'a frappé", /116 006/],
+    ["mon patron me force à écrire une lettre de démission", /Personne ne peut/],
+    ["je fais des journées de 14h par jour", /C'est trop/],
+    ["je démissionne, il me reste des congés", /dernier salaire/],
+  ])("salarié : « %s »", (q, text) => expect(salarie(q)).toMatch(text));
 });

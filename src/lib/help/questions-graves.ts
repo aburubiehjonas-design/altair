@@ -10,6 +10,10 @@ const STAFF =
   / (?:salarie|salariee|employe|employee|serveur|serveuse|cuisinier|cuisiniere|commi|plongeur|apprenti|extra) /;
 const BOSS = / (?:patron|patronne|chef|cheffe|responsable|employeur|gerant|gerante|directeur|directrice|on) /;
 
+/** « Virer l'argent à mon salarié » : un paiement, pas un renvoi. */
+export const PAYS_BY_TRANSFER =
+  / virer (?:de l |l |le |la |un |une |son |sa |leur )?(?:argent|salaire|paie|acompte|avance|prime|somme|indemnite) /;
+
 /** Nouveautés 0.3400 à 0.3417 : questions simples, rangées ici pour ne pas alourdir `index.ts` (tour 240). */
 const NOUVEAUTES: readonly Answer[] = [
   {
@@ -163,7 +167,9 @@ export const GRAVES: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:licencier|virer|renvoyer) /.test(asked) && / (?:malade|maladie|en arret|arret de travail) /.test(asked),
+      / (?:licencier|virer|renvoyer) /.test(asked) &&
+      !PAYS_BY_TRANSFER.test(asked) &&
+      / (?:malade|maladie|en arret|arret de travail) /.test(asked),
     gerant: true,
     text: "Jamais parce que la personne est malade : le renvoi serait annulé. Après un accident du travail, la protection est encore plus forte. Son absence désorganise tout le restaurant ? Voyez un avocat avant toute lettre.",
     guide: "trouver-un-remplacant",
@@ -178,7 +184,15 @@ export const GRAVES: readonly Answer[] = [
   },
   {
     words: [],
-    when: (asked) => / (?:san|pas de) papier /.test(asked) && STAFF.test(asked),
+    // « Contrats sans papier pour mes salariés », c'est le zéro papier : la règle ne vaut que si la personne EST sans papiers.
+    when: (asked) =>
+      (/ (?:salarie|salariee|employe|employee|serveur|serveuse|cuisinier|cuisiniere|commi|plongeur|apprenti|extra|etranger|personne|quelqu un) (?:etranger |etrangere )?(?:qui )?(?:est |sont |a |n a )?(?:san|pas de) papier /.test(
+        asked,
+      ) ||
+        (STAFF.test(asked) && / (?:est|sont) (?:un |une )?san papier /.test(asked))) &&
+      !/ (?:contrat|fiche|paie|bulletin|planning|emargement|facture|pointage|pointeuse|signature|signer|releve|registre|document|conge|commande|badge|zero|gestion|gerer) /.test(
+        asked,
+      ),
     gerant: true,
     text: "Il est interdit d'employer une personne étrangère sans titre qui permet de travailler. Avant l'embauche, demandez à la préfecture de vérifier le titre, au moins 2 jours ouvrables avant. Déjà dans l'équipe ? Voyez vite un avocat.",
     guide: "suivre-un-titre-de-sejour",
@@ -189,6 +203,14 @@ export const GRAVES: readonly Answer[] = [
 export const MES_GRAVES: readonly Answer[] = [
   {
     words: [],
+    when: (asked) =>
+      / (?:il|elle|patron|patronne|chef|cheffe|responsable|gerant|gerante|directeur|directrice|collegue|cuisinier|serveur|serveuse|client|cliente|quelqu un|on) (?:.* )?(?:me|m|m a|m ont) (?:deja |encore |toujour |souvent )?(?:touche|touchee|embrasse|embrassee|caresse|caressee|pelote|pelotee|frappe|frappee|gifle|giflee|tape|tapee|cogne|cognee)(?: (?!un mot|deux mot|dan l oeil|un message|mon|le salaire)| $)/.test(
+        asked,
+      ),
+    text: "Ce n'est pas votre faute, et c'est interdit. En danger, appelez le 17, ou écrivez au 114 sans parler. Notez le jour, l'heure et les témoins. Le 116 006 vous écoute gratuitement. La médecine et l'inspection du travail vous aident aussi.",
+  },
+  {
+    words: [],
     when: (asked) => / dernier jour /.test(asked) && / (?:minuit|pointer|pointe|nuit) /.test(asked),
     text: "Oui : votre accès reste ouvert jusqu'au lendemain midi. Pointez votre départ comme d'habitude, même après minuit. Avant de partir, téléchargez vos fiches de paie et vos documents.",
     guide: "telecharger-mes-donnees",
@@ -197,8 +219,11 @@ export const MES_GRAVES: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / (?:conge|vacance) /.test(asked) &&
-      / (?:pas pri\w*|reste|restant|non pri) /.test(asked) &&
-      / (?:par|part|partir|quitte|depart|fin de contrat|demission) /.test(asked),
+      // « Avant de partir en vacances » n'est pas quitter le restaurant.
+      !/ (?:par|part|partir|depart) (?:en|pour) /.test(asked) &&
+      ((/ (?:pas pri\w*|reste|restant|non pri) /.test(asked) &&
+        / (?:quitte\w*|fin de contrat|fin de mon contrat|demission\w*|dernier jour) /.test(asked)) ||
+        (/ (?:pas pri\w*|non pri) /.test(asked) && / (?:par|part|partir|depart) /.test(asked))),
     text: "Les congés acquis et non pris sont payés avec votre dernier salaire. Regardez la ligne sur votre dernière fiche de paie. Elle manque ? Demandez-la à votre responsable par écrit.",
     guide: "trouver-ma-fiche-de-paie",
   },
@@ -233,8 +258,12 @@ export const MES_GRAVES: readonly Answer[] = [
     when: (asked) =>
       / (?:1[2-9]|douze|treize|quatorze|quinze|seize) ?h(?:eure)? (?:par|dan la|chaque|de travail|d affilee|a la) ?/.test(
         asked,
+      ) &&
+      // « Je commence à 12h chaque jour » : une heure de la journée, pas une durée.
+      !/ (?:a|ver|avant|apre|jusqu a|commence|debute|embauche|fini|termine|arrive|service de|service du|pause de) (?:1[2-9]|douze|treize|quatorze|quinze|seize) ?h/.test(
+        asked,
       ),
-    unless: ["semaine", "mois", "repos"],
+    unless: ["semaine", "mois", "repos", "férié"],
     text: "C'est trop. Dans un restaurant, une journée ne dépasse pas 10 à 12 heures selon le poste, et il faut 11 heures de repos avant le lendemain. Notez vos heures. Rien ne change ? L'inspection du travail répond gratuitement.",
     guide: "voir-mes-heures",
   },
@@ -261,7 +290,12 @@ export const MES_GRAVES: readonly Answer[] = [
     when: (asked) =>
       BOSS.test(asked) &&
       / (?:veu\w*|force|forcent|oblige|obligent|pousse|poussent|demande|demandent) /.test(asked) &&
-      / demission\w* /.test(asked),
+      / demission\w* /.test(asked) &&
+      !(
+        / ma demission /.test(asked) &&
+        / (?:lettre|ecrit|preavi|date|papier) /.test(asked) &&
+        !/ (?:force|forcent|oblige|obligent|pousse|poussent) /.test(asked)
+      ),
     text: "Personne ne peut vous obliger à démissionner. Ne signez rien : en général, une démission fait perdre le droit au chômage. Notez ce qu'on vous dit et gardez les messages. L'inspection du travail vous renseigne gratuitement.",
   },
   {
@@ -285,7 +319,9 @@ export const MES_GRAVES: readonly Answer[] = [
     when: (asked) =>
       / (?:malade|arret maladie|en arret|fievre) /.test(asked) &&
       BOSS.test(asked) &&
-      / (?:veu\w*|oblige|force|demande) .*(?:vien\w*|venir|travail\w*) /.test(asked),
+      / (?:veu\w*|oblige|force|demande) .*(?:vien\w*|venir|revien\w*|revenir|travaille|travailler|reprenne|reprendre) /.test(
+        asked,
+      ),
     text: "Voyez un médecin : lui seul décide. Avec un arrêt de travail, vous ne devez pas travailler et personne ne peut vous y obliger. Envoyez l'arrêt sous 48 heures. En cuisine, être malade peut aussi rendre les clients malades.",
     guide: "envoyer-mon-arret-maladie",
   },
@@ -301,6 +337,7 @@ export const MES_GRAVES: readonly Answer[] = [
       / (?:j ai|ai|toujour) mal (?:au|a la|a l|aux) (?:bra|dos|epaule|poignet|main|genou|jambe|pied|coude|cou)\w* /.test(
         asked,
       ) && / (?:depui|toujour|tout le temp|chaque jour|tou le jour) /.test(asked),
+    unless: ["chute", "tombé", "tombée", "accident", "coup", "choc", "glissé", "glissade"],
     text: "Voyez votre médecin et dites-lui votre métier : un mal qui dure peut être reconnu comme maladie du travail. Demandez aussi une visite à la médecine du travail (numéro dans « Affichage du restaurant »), qui peut adapter le poste.",
     guide: "lire-laffichage-du-restaurant",
   },

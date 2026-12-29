@@ -2,7 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
-import { GRAVES, MES_GRAVES } from "./questions-graves";
+import { GRAVES, MES_GRAVES, PAYS_BY_TRANSFER } from "./questions-graves";
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
@@ -1367,7 +1367,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     // F2839 : 5 jours ouvrables avant l'entretien ; F2234 : deux mois pour agir.
     words: ["faute grave", "faute lourde", "mettre à pied", "mise à pied"],
-    when: (asked) => / (?:licencier|licenciement|virer) /.test(asked) || dismisses(asked),
+    // « Virer l'argent », c'est payer.
+    when: (asked) =>
+      !PAYS_BY_TRANSFER.test(asked) && (/ (?:licencier|licenciement|virer) /.test(asked) || dismisses(asked)),
     unless: ["économique", "indemnité", "combien", "calculer"],
     gerant: true,
     text: "ALTAIR ne fait pas cette procédure. Il faut une lettre de convocation, 5 jours ouvrables, un entretien, puis 2 jours ouvrables avant d'écrire. Vous avez 2 mois après les faits pour agir. Voyez un avocat avant la première lettre.",
@@ -4132,7 +4134,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: ["accident", "blessé", "me suis coupé", "me suis brûlé", "ai glissé", "ai trébuché", "ai dérapé"],
     // « J'ai une entorse » : il s'agit de l'arrêt, pas d'un accident en cuisine.
-    when: (asked) => someoneHurt(asked) !== null && !asked.includes(" ai une "),
+    when: (asked) =>
+      (someoneHurt(asked) !== null && !asked.includes(" ai une ")) ||
+      / mal (?:au|a la|a l|aux) .*(?:chute|tombe|tombee|choc) /.test(asked),
     unless: ["à prévenir", "contact"],
     text: "Prévenez votre responsable tout de suite, même pour une petite blessure. En cas d'urgence, appelez le 15 ou le 112.",
   },
