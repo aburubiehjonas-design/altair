@@ -7,13 +7,9 @@ import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isTheme, themeLabel } from "@/lib/reputation/rules";
-import {
-  REVIEW_FILTERS,
-  listReviews,
-  assigneesGone,
-  reputationComparison,
-  reputationMonthly,
-} from "@/lib/services/marketing/reputation";
+import { REVIEW_FILTERS, listReviews } from "@/lib/services/marketing/reputation-lecture";
+import { assigneesGone } from "@/lib/services/marketing/reputation-attribution";
+import { reputationComparison, reputationMonthly } from "@/lib/services/marketing/reputation-comparaison";
 import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
 import { publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { todayParis } from "@/lib/web/scope";

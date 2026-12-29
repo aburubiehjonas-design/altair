@@ -25,7 +25,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { incomingQuantities } from "@/lib/services/purchasing/supplier-usage";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers-lecture";
-import { type PriceSource } from "@/lib/services/purchasing/stock";
+import { type PriceSource } from "@/lib/services/purchasing/stock-prix";
 import {
   today,
   isUuid,

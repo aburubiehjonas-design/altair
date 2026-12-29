@@ -16,6 +16,9 @@ import { saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { DAYS, emptyWeek } from "@/lib/google/fiche-edit";
 import { GOOGLE_PROVIDER } from "@/lib/services/marketing/google-connection";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { aLaDate } from "../aides/horloge";
+
+aLaDate("2027-01-10T09:00:00Z");
 
 vi.mock("server-only", () => ({}));
 const TODAY = "2027-01-10",

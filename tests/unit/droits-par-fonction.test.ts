@@ -29,7 +29,7 @@ const SANS_DROIT: Record<string, string> = {
   "scope.ts#coversAllEstablishments": "compare des périmètres, ne lit aucune donnée métier",
   "scope.ts#coversCompany": "compare des périmètres, ne lit aucune donnée métier",
   "price-import.ts#priceListThreshold": "seuil d'alerte des tarifs, page gardée",
-  "stock.ts#lastPricesUnchecked": "prix d'un inventaire, lus seulement après `stock.manage` dans la page",
+  "stock-prix.ts#lastPricesUnchecked": "prix d'un inventaire, lus seulement après `stock.manage` dans la page",
   "valuation.ts#getValuationMethod": "méthode de calcul du stock, un réglage",
   "hour-bank.ts#hourBankEnabled": "option activée ou non",
   "my-money.ts#revenueSplit": "part cuisine et bar du chiffre d'affaires, page gardée par `finance.view`",

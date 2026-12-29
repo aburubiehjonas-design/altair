@@ -18,7 +18,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { type PostedAbsence, setAbsence } from "@/lib/services/team/planning";
+import { type PostedAbsence, setAbsence } from "@/lib/services/team/planning-absences";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { removedLeaveDays } from "@/lib/services/team/alertes-salarie";
 import { opensMySpace } from "@/lib/services/team/planning-notices";

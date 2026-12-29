@@ -7,7 +7,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { endContract } from "@/lib/services/team/team-contrats";
 import { transferEmployee } from "@/lib/services/team/employee-transfer";
-import { createShift, deleteShift, ShiftChangedError, updateShift } from "@/lib/services/team/planning";
+import { createShift, deleteShift, updateShift } from "@/lib/services/team/planning";
+import { ShiftChangedError } from "@/lib/services/team/planning-shifts-commun";
 import { restoreShifts, shiftStates } from "@/lib/services/team/planning-retablir";
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning-validation";
 import { shiftVu } from "@/lib/team/planning";
@@ -20,7 +21,8 @@ import { CHAMPS_LUS, champsInchanges, champsLus } from "@/lib/web/saisie-fusion"
 import { deleteImport, importStatement } from "@/lib/services/finance/bank-releves";
 import { listTransactions, matchInvoice, setInvoicePaid } from "@/lib/services/finance/bank-mouvements";
 import { saveAccount } from "@/lib/services/finance/bank";
-import { addReview, saveNote } from "@/lib/services/marketing/reputation";
+import { addReview } from "@/lib/services/marketing/reputation";
+import { saveNote } from "@/lib/services/marketing/reputation-reponses";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Contre-audit indépendant du 24/12/2026 (audit 360°, chantier 12, tour 21) : deux personnes sur la même donnée, un écran

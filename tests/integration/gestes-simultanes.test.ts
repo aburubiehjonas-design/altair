@@ -15,7 +15,7 @@ import { syncPennylane } from "@/lib/services/finance/pennylane";
 import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
 import { setChosenKeyword } from "@/lib/services/marketing/keywords";
 import { createCampaign, deleteCampaign } from "@/lib/services/marketing/marketing";
-import { applyPendingPriceLines } from "@/lib/services/purchasing/price-list-inbox";
+import { applyPendingPriceLines } from "@/lib/services/purchasing/price-list-inbox-recues";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createReservation, setReservationStatus, updateReservation } from "@/lib/services/reservations/reservations";

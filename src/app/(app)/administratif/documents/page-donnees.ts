@@ -3,7 +3,7 @@ import { motsDe } from "@/lib/administratif/mots-cherches";
 import { FAMILIES, pieceByCode } from "@/lib/administratif/catalogue";
 import { type AdminDoc, type PieceView } from "@/lib/services/administratif/administratif-board";
 import { type DocumentExtra } from "@/lib/services/administratif/administratif-documents";
-import { listDocuments } from "@/lib/services/finance/business-docs";
+import { listDocuments } from "@/lib/services/finance/business-docs-lecture";
 import { plain } from "@/lib/administratif/read-document";
 
 type Archived = Awaited<ReturnType<typeof listDocuments>>["rows"][number];

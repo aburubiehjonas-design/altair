@@ -12,7 +12,7 @@ const PERMIS: Record<string, string> = {
   "src/lib/monitoring/sentry.ts": "réponse abandonnée sans être lue",
   "src/lib/services/platform/supervision.ts": "réponse jamais lue",
   "src/lib/services/marketing/review-photos.ts": "photo lue par morceaux, avec sa propre limite",
-  "src/lib/services/purchasing/price-list-inbox.ts": "lecture de la boîte aux lettres, pas une adresse web",
+  "src/lib/services/purchasing/price-list-inbox-traitement.ts": "lecture de la boîte aux lettres, pas une adresse web",
   "src/lib/services/core/mail-retours.ts": "lecture de la boîte aux lettres, pas une adresse web",
   "src/lib/storage/file-store.ts": "fichiers d'ALTAIR, déjà limités à l'envoi",
 };

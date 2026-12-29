@@ -2,13 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  completeTrace,
-  purgeOldTracePhotos,
-  recordTrace,
-  tracePhotoCutoff,
-  UNIDENTIFIED_TRACE_LABEL,
-} from "@/lib/services/haccp/haccp-trace";
+import { completeTrace, recordTrace, UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
+import { purgeOldTracePhotos, tracePhotoCutoff } from "@/lib/services/haccp/haccp-trace-lecture";
 import { searchLot, unidentifiedPhotos } from "@/lib/services/haccp/haccp-lot-search";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

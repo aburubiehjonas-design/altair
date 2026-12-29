@@ -10,13 +10,16 @@ import {
   guestStaff,
 } from "@/lib/services/administratif/administratif-registre-accidents";
 import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
-import { accidentSince, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { accidentSince } from "@/lib/services/compliance/compliance-duerp";
+import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-devis";
 import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import { moveEmployee } from "@/lib/services/team/employee-move";
-import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { createEmployee } from "@/lib/services/team/team";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";

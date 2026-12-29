@@ -13,7 +13,8 @@ import {
   requestAdvance,
 } from "@/lib/services/team/payroll-deductions";
 import { monthLabel } from "@/lib/services/finance/period-guard";
-import { PlanningSignatureError, saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
+import { PlanningSignatureError } from "@/lib/services/team/planning-signatures-commun";
+import { saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures-salarie";
 import { SignatureError } from "@/lib/services/team/signatures-commun";
 import { signWithMySignature } from "@/lib/services/team/signatures-signataire";
 import { TransportError } from "@/lib/services/team/transport-commun";

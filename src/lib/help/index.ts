@@ -440,6 +440,39 @@ function toldToForge(asked: string): boolean {
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
   {
+    words: ["même caisse pour deux", "une caisse pour deux restaurants", "deux restaurants sur la même caisse"],
+    text: "Une caisse Cashpad se relie à un seul restaurant, sinon les ventes compteraient deux fois. Deux restaurants : demandez à Cashpad un accès pour chacun. En attendant, importez les ventes du second avec un fichier.",
+    guide: "relier-la-caisse",
+    gerant: true,
+  },
+  {
+    words: ["relier ma balance", "balance connectée", "connecter ma balance", "brancher ma balance"],
+    unless: ["pennylane", "comptable"],
+    text: "ALTAIR ne se relie pas à une balance. Pesez, puis écrivez le poids dans l'inventaire, la perte ou la recette. Les étiquettes de date s'impriment à part.",
+    guide: "faire-un-inventaire",
+    gerant: true,
+  },
+  {
+    words: ["pas d'adresse mail", "pas d'adresse e-mail", "n'a pas de mail", "n'a pas d'e-mail"],
+    unless: ["client", "clients", "fournisseur"],
+    text: "Il en faut une pour ouvrir « Mon planning ». Une adresse gratuite se crée en deux minutes sur son téléphone. Sinon, imprimez son planning, et il pointe sur la borne du restaurant.",
+    guide: "donner-un-acces-a-un-salarie",
+    gerant: true,
+  },
+  {
+    words: [
+      "trop de demandes",
+      "serveur occupé",
+      "serveur est occupé",
+      "serveur est chargé",
+      "dit trop de monde",
+      "page se recharge toute seule",
+    ],
+    unless: ["livraison", "commande"],
+    text: "Beaucoup de personnes utilisent ALTAIR au même moment. Attendez : la page se recharge toute seule au bout de 10 secondes. Vos saisies passent avant l'affichage des pages. Cela dure plus de cinq minutes ? Écrivez-nous.",
+    guide: "demander-de-laide",
+  },
+  {
     words: [
       "tout supprimer et recommencer",
       "tout effacer et recommencer",
@@ -1535,7 +1568,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["caméra", "caméra de surveillance", "vidéosurveillance", "vidéoprotection"],
-    unless: ["photo", "scanner", "qr", "code", "scan", "pas de caméra"],
+    unless: ["photo", "scanner", "qr", "code", "scan", "pas de caméra", "tablette", "téléphone", "borne"],
     text: "ALTAIR ne gère pas les caméras. Clients et salariés doivent être prévenus, et filmer la salle demande une autorisation de la préfecture : gardez-la dans vos papiers.",
     guide: "ranger-les-papiers-du-restaurant",
   },
@@ -1953,6 +1986,96 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: ["passe mon permis", "passer mon permis", "examen du permis", "examen de conduite"],
+    text: "La loi ne prévoit pas de jour payé pour le permis. Demandez une absence dès que vous avez la date : votre responsable peut accepter, changer votre horaire ou vous donner un repos ce jour-là. En apprentissage, demandez aussi à votre école.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: [
+      "convoqué au tribunal",
+      "convoquée au tribunal",
+      "convoqué par la police",
+      "convoquée par la police",
+      "juré",
+      "témoin au tribunal",
+      "convocation au tribunal",
+    ],
+    text: "Montrez la convocation à votre responsable dès que vous la recevez, et gardez une copie. Vous devez y aller, et il doit en tenir compte. Demandez une absence pour ce jour. Le tribunal peut vous remettre un papier de présence.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: ["prénom sur la tablette", "nom sur la tablette", "pas dans la liste de la tablette"],
+    text: "Sur la tablette d'hygiène, touchez votre prénom avant de noter quoi que ce soit. Il n'y est pas ? Demandez à votre responsable de vous ajouter. Ne prenez pas le prénom d'un collègue : le relevé porterait son nom.",
+  },
+  {
+    words: ["trop d'impôts", "impôt sur ma paie", "impôts sur ma paie", "prélèvement à la source", "taux d'imposition"],
+    text: "Le taux vient des impôts, pas de votre restaurant. Pour le changer, allez sur impots.gouv.fr, « Gérer mon prélèvement à la source ». Votre responsable ne connaît que le taux, et ne peut pas le modifier.",
+    guide: "trouver-ma-fiche-de-paie",
+  },
+  {
+    words: [
+      "caméra au travail",
+      "caméras au travail",
+      "caméra en cuisine",
+      "caméra dans la cuisine",
+      "filme en cuisine",
+      "filmé au travail",
+      "caméra dans les vestiaires",
+      "patron me filme",
+      "chef me filme",
+    ],
+    text: "Votre employeur doit vous prévenir avant d'installer une caméra, et ne peut pas filmer un poste en continu. Jamais dans les toilettes, les vestiaires ou la salle de pause. Un doute ? Demandez-lui, ou écrivez à la CNIL.",
+  },
+  {
+    words: ["voit ma photo", "vu ma photo", "photo de profil visible"],
+    text: "Vous seul voyez votre photo de profil. Celle que la borne peut prendre quand vous pointez est vue par votre responsable, pour vérifier que c'est bien vous. Elle est effacée au bout de 31 jours.",
+    guide: "changer-ma-photo-de-profil",
+  },
+  {
+    words: ["aller aux toilettes", "pause toilettes", "pause pipi"],
+    unless: ["client", "clients", "bouchée", "bouchées", "nettoyer"],
+    text: "Vous pouvez y aller : personne ne peut vous l'interdire. Prévenez un collègue pour qu'il surveille votre poste, coupez le feu ou posez le couteau, et lavez-vous les mains au retour. On vous le refuse ? Parlez-en à votre responsable, ou au médecin du travail.",
+  },
+  {
+    words: [
+      "fait froid en salle",
+      "fait froid en cuisine",
+      "fait trop froid",
+      "j'ai froid au travail",
+      "chauffage ne marche pas",
+      "chauffage est en panne",
+    ],
+    unless: ["client", "clients", "fume", "brûle", "gaz", "congélateur", "frigo"],
+    text: "Dites-le à votre responsable : l'employeur doit chauffer les lieux où l'on travaille. Mettez une couche sous votre tenue et fermez les portes. En chambre froide, prenez une veste et restez-y le moins longtemps possible.",
+  },
+  {
+    words: ["pas de vestiaire", "pas de casier", "où je me change", "où me changer"],
+    text: "Si votre travail demande une tenue, votre employeur doit prévoir un endroit pour vous changer et ranger vos affaires. Demandez-le à votre responsable. En attendant, ne laissez rien de valeur, et ne vous changez pas en cuisine.",
+  },
+  {
+    words: ["dors pas", "dors mal", "peux plus dormir", "problème de sommeil", "insomnie"],
+    text: "Parlez-en vite : à votre responsable pour l'horaire, et à votre médecin ou au médecin du travail pour le sommeil. Entre deux journées, vous avez droit à 11 heures de repos. Notez vos heures pendant deux semaines, cela aide à en parler.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["payé au smic", "payée au smic", "je suis au smic", "moins que le smic", "en dessous du smic"],
+    unless: ["apprenti", "apprentissage", "combien"],
+    text: "Personne ne peut être payé moins que le SMIC. La convention des restaurants fixe aussi un minimum selon votre niveau, écrit sur votre contrat. Vous avez plus d'expérience ou de tâches qu'au début ? Demandez un rendez-vous pour en parler.",
+    guide: "voir-mon-contrat",
+  },
+  {
+    words: ["veux pas signer", "refuse de signer", "obligé de signer", "obligée de signer"],
+    unless: ["avertissement"],
+    text: "Vous n'êtes pas obligé de signer sur le moment. Lisez tout, demandez une copie et dites ce qui ne va pas. Des heures fausses ? Faites-les corriger avant. Un contrat ? Prenez le temps de le faire lire par quelqu'un de confiance.",
+    guide: "signer-un-document",
+  },
+  {
+    words: ["acompte est accepté", "acompte accepté", "acompte pas reçu", "acompte pas arrivé", "pas reçu mon acompte"],
+    unless: ["annulé"],
+    text: "Accepté ne veut pas dire versé. Regardez sous votre demande : la date du versement s'affiche quand votre responsable l'a fait. Un virement met un à deux jours. Rien après trois jours ? Demandez-lui.",
+    guide: "demander-un-acompte",
+  },
   {
     words: [
       "renouveler mon cdd",
@@ -2971,7 +3094,15 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     // Tour 162 : ce que la page Confidentialité garantit (distance gardée, jamais la position).
-    words: ["demande ma position", "demande la position", "suivi à la trace", "savoir où je suis", "me suivre"],
+    words: [
+      "surveille avec le gps",
+      "gps",
+      "demande ma position",
+      "demande la position",
+      "suivi à la trace",
+      "savoir où je suis",
+      "me suivre",
+    ],
     unless: ["refuse", "refusée"],
     text: "Votre position sert seulement à vérifier que vous êtes au restaurant. Elle est lue au moment où vous pointez, jamais le reste du temps. ALTAIR garde la distance, pas l'endroit. Vous préférez dire non ? Pointez sur la borne.",
     guide: "pointer-avec-mon-telephone",

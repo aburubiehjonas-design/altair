@@ -7,7 +7,7 @@ import {
   cancelProductTemperature,
   finishProductTemperature,
   startProductTemperature,
-} from "@/lib/services/haccp/haccp-trace";
+} from "@/lib/services/haccp/haccp-trace-temperatures";
 import { RUNNING_LATE_KINDS, runRunningLateAlerts } from "@/lib/services/haccp/haccp-suivis-retard";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -20,7 +20,7 @@ import {
 } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { parisDate } from "@/lib/team/clock";
-import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { listEstablishments } from "@/lib/services/account/structure";

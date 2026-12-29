@@ -12,7 +12,7 @@ import { sansFichiers } from "@/lib/db/sans-fichiers";
  */
 const AVEC_FICHIER: Record<string, string> = {
   "finance/business-docs.ts businessDocuments": "remplacement : l'ancien fichier devient une version",
-  "finance/business-docs.ts businessDocumentVersions": "téléchargement",
+  "finance/business-docs-lecture.ts businessDocumentVersions": "téléchargement",
   "haccp/haccp-archive.ts haccpEstablishmentArchives": "téléchargement",
   "haccp/haccp-archive.ts haccpImportBatches": "PDF importé recopié dans l'archive",
   "haccp/haccp-import-relecture.ts haccpImportBatches": "fichier importé relu une fois par le planificateur",

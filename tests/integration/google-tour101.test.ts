@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { reserverAvis } from "@/lib/services/marketing/avis-auto-commun";
-import { assignReview, deleteReview, saveNote, saveReply } from "@/lib/services/marketing/reputation";
+import { assignReview } from "@/lib/services/marketing/reputation-attribution";
+import { deleteReview, saveNote, saveReply } from "@/lib/services/marketing/reputation-reponses";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Tour 101 : deux personnes agissent sur le même avis au même moment (C21-263, C21-264). */

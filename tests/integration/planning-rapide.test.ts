@@ -17,7 +17,8 @@ import {
   suggestShiftTemplates,
 } from "@/lib/services/team/planning-rapide";
 import { restoreShifts, shiftStates } from "@/lib/services/team/planning-retablir";
-import { createShift, setWeekPublished } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { validateShift } from "@/lib/services/team/planning-validation";

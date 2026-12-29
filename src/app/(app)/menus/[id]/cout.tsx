@@ -1,5 +1,5 @@
 /** Fiche technique : coût de revient, marge et prix conseillé. */
-import { DEFAULT_TARGET_MARGIN_PCT, FOOD_COST_ALERT_PCT } from "@/lib/services/purchasing/recipes";
+import { DEFAULT_TARGET_MARGIN_PCT, FOOD_COST_ALERT_PCT } from "@/lib/services/purchasing/recipes-lecture";
 import { D, Money, formatEUR, formatVatRate, suggestedPrice } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";

@@ -9,13 +9,10 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { depositPiece } from "@/lib/services/administratif/administratif-documents";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { runSafetyReminders, safetyPoints, safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import {
-  duerpReminders,
-  getDuerp,
-  loadDuerpTemplate,
-  publishDuerp,
-  saveDuerpRisk,
-} from "@/lib/services/compliance/compliance-duerp";
+import { duerpReminders, getDuerp } from "@/lib/services/compliance/compliance-duerp";
+import { loadDuerpTemplate } from "@/lib/services/compliance/compliance-duerp-modele";
+import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
+import { saveDuerpRisk } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { createUser } from "@/lib/services/core/auth";
 import { todayParis } from "@/lib/web/scope";

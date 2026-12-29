@@ -3569,6 +3569,22 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     words: ["réponse automatique", "mauvaise réponse à un avis", "annuler une réponse"],
   },
   {
+    slug: "changer-le-nom-de-la-societe",
+    area: "reglages",
+    title: "Changer le nom ou le SIREN de la société",
+    steps: [
+      "Dans la liste des sociétés, touchez le nom de la vôtre.",
+      "Tapez le SIRET : la fiche se remplit toute seule. Ou corrigez la « Raison sociale », le SIREN ou l'adresse du siège.",
+      "Touchez « Enregistrer la société ».",
+      "Le restaurant a aussi changé de nom ? À côté de lui, touchez « Identité ».",
+    ],
+    tip: "Prévenez aussi votre comptable et votre banque. Les contrats déjà signés gardent l'ancien nom.",
+    href: "/administration",
+    open: "Mes restaurants",
+    needs: ["structure.view", "structure.manage"],
+    words: ["nom de la société", "nom de ma société", "renommer la société", "raison sociale a changé", "SIREN faux"],
+  },
+  {
     slug: "ajouter-une-societe",
     area: "reglages",
     title: "Ajouter une deuxième société",

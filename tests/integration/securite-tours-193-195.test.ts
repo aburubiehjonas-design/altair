@@ -7,13 +7,9 @@ import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { accidentsPdf, safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre-pdf";
 import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
-import {
-  duerpReview,
-  getDuerp,
-  publishDuerp,
-  saveDuerpRisk,
-  saveDuerpUnit,
-} from "@/lib/services/compliance/compliance-duerp";
+import { duerpReview, getDuerp } from "@/lib/services/compliance/compliance-duerp";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
+import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
 import { movedSince } from "@/lib/services/compliance/demenagement";
 import { planEquipmentVisit, plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";

@@ -8,14 +8,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isUuid, isoDate, PlanningError, time } from "@/lib/services/team/planning-commun";
-import {
-  openPeriod,
-  markChanged,
-  loadShift,
-  type ShiftInput,
-  createShift,
-  updateShift,
-} from "@/lib/services/team/planning";
+import { openPeriod, markChanged, loadShift, type ShiftInput } from "@/lib/services/team/planning-shifts-commun";
+import { createShift, updateShift } from "@/lib/services/team/planning";
 
 /* ───────────── Planning rapide : suppression en masse, glisser-déposer, shifts prédéfinis ───────────── */
 

@@ -61,6 +61,10 @@ describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", 
     expect((await login(adminEmail, PW, meta)).ok).toBe(true);
     const { secret } = await beginTotpEnrollment(ADMIN.userId, PW);
     // C18-080 : deux envois du même code, une seule activation ; les codes affichés sont ceux qui marchent.
+    // Le code de la période d'avant n'est plus accepté si la période de 30 s change entre le calcul et l'envoi (vu en CI, à la
+    // seconde pile) : on attend le début de la période suivante quand il reste moins de 3 s.
+    const reste = 30_000 - (Date.now() % 30_000);
+    if (reste < 3_000) await new Promise((r) => setTimeout(r, reste + 50));
     const essais = await Promise.allSettled(
       [0, 1].map(() => confirmTotpEnrollment(ADMIN.userId, totpAt(secret, Date.now() - 30_000), meta)),
     );

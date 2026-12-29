@@ -8,14 +8,10 @@ import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createUser } from "@/lib/services/core/auth";
-import {
-  addReview,
-  assignReview,
-  assigneesGone,
-  getReview,
-  lateNegativeReviews,
-  listReviews,
-} from "@/lib/services/marketing/reputation";
+import { addReview } from "@/lib/services/marketing/reputation";
+import { assignReview, assigneesGone } from "@/lib/services/marketing/reputation-attribution";
+import { getReview, listReviews } from "@/lib/services/marketing/reputation-lecture";
+import { lateNegativeReviews } from "@/lib/services/marketing/reputation-alertes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const TODAY = "2026-12-25";

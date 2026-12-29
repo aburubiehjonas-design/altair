@@ -33,7 +33,7 @@ import { addMonths } from "@/lib/ops/rules";
 import { addDaysIso } from "@/lib/reports/period";
 import { todayParis } from "@/lib/web/scope";
 import { relireRaccourci } from "@/lib/ialtair/raccourcis";
-import * as presence from "@/lib/services/steering/ialtair-presence";
+import * as presenceCommun from "@/lib/services/steering/ialtair-presence-commun";
 import { MEME_QUESTION, SUR_UNE_PERSONNE, precise, CHEZ_UN_FOURNISSEUR } from "@/lib/services/steering/ialtair-sujets";
 import { motsDePeriode } from "@/lib/services/steering/ialtair-periodes";
 import { sansSites, trouverSite } from "@/lib/services/steering/ialtair-sites";
@@ -133,6 +133,20 @@ function jourDeCetteSemaine(t: string, avant: Contexte, today: string): string |
   return jour ? `et le ${jour.split("-").reverse().join("/")}${m[3]}` : null;
 }
 
+/** « Le chiffre du café par rapport à la brasserie » : deux adresses comparées, et non les cafés vendus. */
+function deuxAdresses(t: string, sites: readonly { name: string }[]): boolean {
+  const m =
+    /^(?:compare )?(?:quel est )?(?:le |les )?(?:chiffre(?: d affaires)?|ca|ventes?) (?:du |de la |de l |de )(\w+) (?:par rapport (?:au |a la |a l |a )|compare (?:au |a la |a l |a )|contre (?:le |la |l |celui (?:du |de la |de l ))|et (?:du |de la |de l ))(\w+)$/.exec(
+      t,
+    );
+  if (!m || sites.length !== 2) return false;
+  const noms = sites.map((s) => normaliser(s.name).split(" "));
+  const ou = (mot: string) =>
+    noms.findIndex((n) => n.includes(mot) && noms.filter((x) => x.includes(mot)).length === 1);
+  const [a, b] = [ou(m[1]!), ou(m[2]!)];
+  return a >= 0 && b >= 0 && a !== b;
+}
+
 const COUTE =
   /^(?:et )?(?:combien (?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute|(?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute combien|ca coute)$/;
 
@@ -172,15 +186,16 @@ async function deLaMemePersonne({ ctx, today, tousSites }: Demandeur, brut: stri
     (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)) || sien || sesConges)
   ) {
     const d = { ctx, ids: tousSites.map((s) => s.id), today };
-    const cites = (await presence.personnesDites(d, normaliser(surQui), true))?.cites ?? [];
+    const cites = (await presenceCommun.personnesDites(d, normaliser(surQui), true))?.cites ?? [];
     // « Combien ça me coûte ? » après ses heures : sa rémunération, qui reste dans sa fiche.
     if (cites.length === 1 && COUTE.test(normaliser(brut)))
-      brut = `combien coute ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}`;
+      brut = `combien coute ${normaliser(presenceCommun.nomDe(cites[0]!)).split(" ")[0]}`;
     else if (cites.length === 1 && sesConges)
-      brut = `solde de conges de ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}`;
+      brut = `solde de conges de ${normaliser(presenceCommun.nomDe(cites[0]!)).split(" ")[0]}`;
     else if (cites.length === 1 && sien)
-      brut = `${sien[1]} de ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}${sien[2] ?? ""}`;
-    else if (cites.length === 1) brut = normaliser(brut).replace(pronom, `${normaliser(presence.nomDe(cites[0]!))} `);
+      brut = `${sien[1]} de ${normaliser(presenceCommun.nomDe(cites[0]!)).split(" ")[0]}${sien[2] ?? ""}`;
+    else if (cites.length === 1)
+      brut = normaliser(brut).replace(pronom, `${normaliser(presenceCommun.nomDe(cites[0]!))} `);
   }
   return brut;
 }
@@ -256,7 +271,7 @@ export async function completerQuestion(
   brut = deCesFactures(brut, avant, now);
   brut = lautre(brut, avant, tousSites);
   if (avant?.calcul) brut = memeCalcul(avant.calcul, normaliser(brut)) ?? brut;
-  const personnes = await presence.personnesDites(
+  const personnes = await presenceCommun.personnesDites(
     { ctx, ids: tousSites.map((s) => s.id), today },
     sansSites(normaliser(brut), tousSites),
     !!avant?.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) && !!avant.precision,
@@ -264,6 +279,7 @@ export async function completerQuestion(
   // « Yaniss » : le nom de la fiche remplace celui qui a été écrit, et la réponse le dit.
   if (personnes?.lus.length) brut = remplacer(normaliser(brut), personnes.lus);
   brut = entreLesAdresses(brut, avant, d);
+  if (deuxAdresses(normaliser(brut), tousSites)) brut = "ca par restaurant";
   if (avant) brut = jourDeCetteSemaine(normaliser(brut), avant, today) ?? brut;
   return { brut: reposer(normaliser(brut)) ?? brut, motsEcrits, personnes };
 }
@@ -384,10 +400,10 @@ async function pourCettePersonne(
     )
   ).map((x) => x.employee);
   const dit = normaliser(brut);
-  if (presence.nommees(equipe, dit).length) {
+  if (presenceCommun.nommees(equipe, dit).length) {
     // Le nom d'avant est retiré : la réponse ne porte que sur la personne qui vient d'être nommée.
     const nom = dit.replace(/^(?:et|puis) (?:pour |de |d )?/, "");
-    const ancien = (avant.precision ?? "").split(" ").map((w) => (presence.nommees(equipe, w).length ? null : w));
+    const ancien = (avant.precision ?? "").split(" ").map((w) => (presenceCommun.nommees(equipe, w).length ? null : w));
     const place = ancien.indexOf(null);
     const texte = place < 0 ? nom : ancien.flatMap((w, i) => (i === place ? [nom] : w === null ? [] : [w])).join(" ");
     return { ...l, intentions: [...avant.sujets], autres: [], texte, devine: false };

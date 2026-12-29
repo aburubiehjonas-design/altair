@@ -4,7 +4,7 @@ import { savePushSubscription, saveNativePushSubscription } from "@/lib/services
 import { signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
 import { punchPhone, punchPhoneOffline } from "@/lib/services/team/clock-telephone";
 import { punchQr } from "@/lib/services/team/clock-qr";
-import { saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
+import { saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures-salarie";
 import { refuseSignature, signDocument, signWithMySignature } from "@/lib/services/team/signatures-signataire";
 import { cancelAbsenceRequest, requestAbsence, requestProfileCorrection } from "@/lib/services/team/employee-demandes";
 import { tellMissingBreakEnd, tellMissingOut } from "@/lib/services/team/tell-missing-out";

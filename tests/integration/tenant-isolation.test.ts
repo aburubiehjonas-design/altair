@@ -28,13 +28,9 @@ import { archiveOffer, saveOffer } from "@/lib/services/purchasing/supplier-offe
 import { listOffers } from "@/lib/services/purchasing/supplier-offers-lecture";
 import { offerComparison } from "@/lib/services/purchasing/supplier-offers-comparaison";
 import { cancelTransfer, createTransfer, getTransfer, listTransfers } from "@/lib/services/purchasing/stock-transfers";
-import {
-  addDocument,
-  getDocument,
-  planVaultExport,
-  readDocumentFile,
-  updateDocumentDetailed,
-} from "@/lib/services/finance/business-docs";
+import { addDocument, updateDocumentDetailed } from "@/lib/services/finance/business-docs";
+import { getDocument, readDocumentFile } from "@/lib/services/finance/business-docs-lecture";
+import { planVaultExport } from "@/lib/services/finance/business-docs-export";
 import { PrivacyError } from "@/lib/services/compliance/privacy-commun";
 import { createPrivacyRequest, listPrivacyRequests, updatePrivacyRequest } from "@/lib/services/compliance/privacy";
 import { exportCustomerData } from "@/lib/services/compliance/privacy-export-client";

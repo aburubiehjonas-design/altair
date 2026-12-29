@@ -7,7 +7,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { valuationLabel } from "@/lib/finance";
 import { foodCostReport } from "@/lib/services/purchasing/food-cost";
 import { validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
-import { StockError } from "@/lib/services/purchasing/stock";
+import { StockError } from "@/lib/services/purchasing/stock-commun";
 import { Alert, Card, EmptyState, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { ModuleHeader } from "@/components/purchasing/module-header";

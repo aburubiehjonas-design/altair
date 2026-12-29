@@ -16,13 +16,13 @@ import { reportIssue } from "@/lib/services/compliance/maintenance-signalements"
 import {
   archiveDuerpRisk,
   archiveDuerpUnit,
-  getDuerp,
   removedFromDuerp,
   restoreDuerpRisk,
   restoreDuerpUnit,
   saveDuerpRisk,
   saveDuerpUnit,
-} from "@/lib/services/compliance/compliance-duerp";
+} from "@/lib/services/compliance/compliance-duerp-saisie";
+import { getDuerp } from "@/lib/services/compliance/compliance-duerp";
 import { createUser } from "@/lib/services/core/auth";
 import { addMonths } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";

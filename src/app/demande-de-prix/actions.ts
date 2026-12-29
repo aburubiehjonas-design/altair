@@ -1,6 +1,7 @@
 "use server";
 import { ZodError } from "zod";
-import { PriceRequestError, answerPriceRequest, publicPriceRequest } from "@/lib/services/purchasing/price-requests";
+import { PriceRequestError } from "@/lib/services/purchasing/price-requests-commun";
+import { answerPriceRequest, publicPriceRequest } from "@/lib/services/purchasing/price-requests-reponses";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { estRefus } from "@/lib/errors";
 import { asForm, asText } from "@/lib/web/action-args";

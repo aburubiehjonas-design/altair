@@ -13,13 +13,9 @@ import { listTrackedItems, priceHistory } from "@/lib/services/purchasing/purcha
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
-import {
-  consumptionBetween,
-  createInventory,
-  lastPricesUnchecked,
-  saveInventoryCounts,
-  validateInventory,
-} from "@/lib/services/purchasing/stock";
+import { consumptionBetween } from "@/lib/services/purchasing/stock-consommation";
+import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { aLaDate } from "../aides/horloge";
 

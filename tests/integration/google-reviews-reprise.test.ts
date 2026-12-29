@@ -11,7 +11,7 @@ import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation, syncGoogleReviews } from "@/lib/services/marketing/google-business";
-import { getSettings, saveSettings } from "@/lib/services/marketing/reputation";
+import { getSettings, saveSettings } from "@/lib/services/marketing/reputation-reglages";
 import { getReviewCard } from "@/lib/services/marketing/review-card";
 import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import type { GoogleEstConfig } from "@/lib/services/marketing/google-connection";

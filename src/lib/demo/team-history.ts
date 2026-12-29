@@ -7,7 +7,9 @@
  *  - un congé payé, un arrêt maladie et un retard, pour que les absences et l'émargement ne soient pas vides.
  */
 import type { AccessContext } from "@/lib/auth/permissions";
-import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { addManualEvent } from "@/lib/services/team/clock-corrections";
 

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { getSettings, saveSettings } from "@/lib/services/marketing/reputation";
+import { getSettings, saveSettings } from "@/lib/services/marketing/reputation-reglages";
 import { saveSeoProfile } from "@/lib/services/marketing/seo";
 import {
   exportReviewCardPdf,

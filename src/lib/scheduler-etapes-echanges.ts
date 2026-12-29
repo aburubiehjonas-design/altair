@@ -11,7 +11,7 @@ import { syncAdSpend } from "@/lib/services/marketing/ads";
 import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
 import { runPresenceAlerts } from "@/lib/services/marketing/presence";
 import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
-import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
+import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox-traitement";
 import { todayParis } from "@/lib/web/scope";
 import { prepareXhsPosts } from "@/lib/services/marketing/xiaohongshu-auto";
 import { generateAutoPosts } from "@/lib/services/marketing/social-auto";

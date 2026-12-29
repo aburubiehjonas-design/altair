@@ -3,12 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  addControlVisit,
-  addRegisterEntry,
-  alreadyThatDay,
-  cancelRegisterEntry,
-} from "@/lib/services/compliance/registers";
+import { addControlVisit, addRegisterEntry, alreadyThatDay } from "@/lib/services/compliance/registers";
+import { cancelRegisterEntry } from "@/lib/services/compliance/registers-corrections";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const T = "2026-12-23";

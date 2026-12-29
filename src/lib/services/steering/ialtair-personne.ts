@@ -21,7 +21,8 @@ import { listEmployees } from "@/lib/services/team/team-lecture";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { SITES_MAX, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
-import { joursTravailles, nomDe, nommees } from "@/lib/services/steering/ialtair-presence";
+import { joursTravailles } from "@/lib/services/steering/ialtair-presence-repos";
+import { nomDe, nommees } from "@/lib/services/steering/ialtair-presence-commun";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
 const jourDit = (j: string) => `${nomJour(j)} ${frDate(j)}`;

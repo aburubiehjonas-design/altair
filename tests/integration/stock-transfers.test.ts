@@ -4,13 +4,9 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import {
-  createInventory,
-  lastPricesUnchecked,
-  saveInventoryCounts,
-  validateInventory,
-} from "@/lib/services/purchasing/stock";
-import { recipeItemOptions } from "@/lib/services/purchasing/recipes";
+import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
+import { recipeItemOptions } from "@/lib/services/purchasing/recipes-lecture";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";

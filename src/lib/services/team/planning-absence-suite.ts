@@ -7,7 +7,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { tellLeaveRemoved } from "@/lib/services/team/alertes-salarie";
 import { isUuid, isoDate, PlanningError } from "@/lib/services/team/planning-commun";
-import { markAbsenceChanged, openAbsencePeriod } from "@/lib/services/team/planning";
+import { markAbsenceChanged, openAbsencePeriod } from "@/lib/services/team/planning-shifts-commun";
 
 /* ── Longue absence : retour plus tôt que prévu (audit 360°, C02-279) ── */
 

@@ -21,7 +21,7 @@ import {
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addDays } from "@/lib/team/planning";
 import { seesAbsenceReason } from "@/lib/team/absence-privacy";
-import { listRegister } from "@/lib/services/compliance/registers";
+import { listRegister } from "@/lib/services/compliance/registers-lecture";
 import { movedSince } from "@/lib/services/compliance/demenagement";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { stopsToDeclare, stopsAfterAccidents } from "./administratif-declaration";

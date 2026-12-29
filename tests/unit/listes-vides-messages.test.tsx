@@ -20,7 +20,7 @@ vi.mock("@/app/(app)/scope-data", () => ({
 vi.mock("@/components/ui/lien-ici", () => ({
   LienIci: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
-vi.mock("@/lib/services/finance/credit-requests", async (original) => ({
+vi.mock("@/lib/services/finance/credit-requests-lecture", async (original) => ({
   ...(await original<object>()),
   listCreditRequests: async () => [],
 }));
@@ -28,7 +28,7 @@ vi.mock("@/lib/services/purchasing/purchases-fournisseurs", async (original) => 
   ...(await original<object>()),
   listSuppliers: async () => [{ id: "f1", name: "Maraîcher" }],
 }));
-vi.mock("@/lib/services/haccp/haccp-trace", async (original) => ({
+vi.mock("@/lib/services/haccp/haccp-trace-lecture", async (original) => ({
   ...(await original<object>()),
   tracePage: async () => ({ rows: [], total: 0, pending: 0, page: 1, pages: 1, toComplete: null }),
 }));

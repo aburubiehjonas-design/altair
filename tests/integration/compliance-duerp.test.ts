@@ -7,23 +7,20 @@ import { ComplianceError } from "@/lib/services/compliance/compliance";
 import {
   archiveDuerpRisk,
   archiveDuerpUnit,
-  duerpPdf,
   completeDuerpAction,
-  duerpReminders,
-  duerpReview,
-  getDuerp,
-  getDuerpVersion,
-  loadDuerpTemplate,
-  myDuerpVersion,
-  markDuerpSent,
-  publishDuerp,
   saveDuerpRisk,
   saveDuerpUnit,
   withDoneAction,
-  duerpSources,
-  copyDuerp,
-  type DuerpSnapshot,
-} from "@/lib/services/compliance/compliance-duerp";
+} from "@/lib/services/compliance/compliance-duerp-saisie";
+import {
+  duerpPdf,
+  getDuerpVersion,
+  myDuerpVersion,
+  publishDuerp,
+} from "@/lib/services/compliance/compliance-duerp-versions";
+import { duerpReminders, duerpReview, getDuerp, markDuerpSent } from "@/lib/services/compliance/compliance-duerp";
+import { loadDuerpTemplate, duerpSources, copyDuerp } from "@/lib/services/compliance/compliance-duerp-modele";
+import { type DuerpSnapshot } from "@/lib/services/compliance/compliance-duerp-commun";
 import { addAccident } from "@/lib/services/administratif/administratif-registre-accidents";
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
@@ -549,7 +546,7 @@ describe("DUERP : tours 74 et 75", () => {
       T,
     );
     expect((await getDuerp(A.ctx, est)).state).toBe("a_jour");
-    expect(await review()).toEqual({ accident: T, changes: null });
+    expect(await review()).toEqual({ accident: T, moved: null, changes: null });
     // Sans la gestion de la conformité, le registre est fermé : l'accident ne se devine pas ici non plus.
     const reader = { ...A.ctx, role: "accountant" as const };
     expect((await review(reader)).accident).toBeNull();
@@ -558,12 +555,13 @@ describe("DUERP : tours 74 et 75", () => {
     await saveDuerpRisk(A.ctx, { ...saisie, id: r.id, gravity: "2", probability: "3" });
     expect(await review()).toEqual({
       accident: T,
+      moved: null,
       changes: [{ kind: "modification", what: "Cuisine : Sol mouillé", points: ["évaluation"] }],
     });
     // Remis comme avant : le contenu est celui de la version, seul l'accident reste à relire (C06-373).
     await saveDuerpRisk(A.ctx, { ...saisie, id: r.id });
     expect((await getDuerp(A.ctx, est)).state).toBe("a_jour");
-    expect(await review()).toEqual({ accident: T, changes: null });
+    expect(await review()).toEqual({ accident: T, moved: null, changes: null });
     await publishDuerp(A.ctx, est, { note: "Accident", authorName: "Test" });
     expect(await review()).toEqual({ accident: null, moved: null, changes: null });
   });
