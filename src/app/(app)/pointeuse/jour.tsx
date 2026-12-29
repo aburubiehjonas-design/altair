@@ -73,7 +73,7 @@ export function Chiffres({
     <div className="grid grid-cols-3 gap-2 sm:gap-4">
       {[
         ...(over
-          ? [["Ont pointé", b.clocked, false] as const, ["Départs oubliés", b.forgotOut, b.forgotOut > 0] as const]
+          ? [["Ont pointé", b.clocked, false] as const, ["Sans départ", b.forgotOut, b.forgotOut > 0] as const]
           : [["Présents", b.present, false] as const, ["En pause", b.onBreak, false] as const]),
         ["À regarder", b.withIssues, b.withIssues > 0] as const,
       ].map(([l, v, warn]) => (
