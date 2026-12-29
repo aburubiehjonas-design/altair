@@ -1,0 +1,78 @@
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { strFromU8, unzipSync } from "fflate";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
+import { createDeduction } from "@/lib/services/team/payroll-deductions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Appli Planning, tours 174 à 176 : les fichiers remis au comptable, relus comme il les reçoit. Données fictives. */
+const session = vi.hoisted(() => ({ ctx: null as unknown }));
+vi.mock("@/lib/auth/session", () => ({ routeSession: async () => session }));
+const { GET: csv } = await import("@/app/(app)/pointeuse/paie/export/route");
+const { GET: xlsx } = await import("@/app/(app)/rh/fin-de-mois/variables/route");
+
+let A: Awaited<ReturnType<typeof makeTenant>>, est: string, zoe: string;
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Comptable");
+  session.ctx = A.ctx;
+  const co = await createCompany(A.ctx, { legalName: "Comptable SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Comptable" })).id;
+  zoe = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Zoé",
+      birthName: "Exemple",
+      contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    })
+  ).id;
+  // Le 11 novembre 2026, jusqu'à 1 h ; deux jours de congé ensuite.
+  await createShift(A.ctx, {
+    establishmentId: est,
+    employeeId: zoe,
+    date: "2026-11-11",
+    startTime: "18:00",
+    endTime: "01:00",
+    breakMinutes: 0,
+  });
+  await setAbsence(A.ctx, { employeeId: zoe, date: "2026-11-12", until: "2026-11-13", kind: "conge_paye" });
+  await createDeduction(A.ctx, {
+    establishmentId: est,
+    employeeId: zoe,
+    kind: "acompte",
+    monthFrom: "2026-11",
+    amount: "1250",
+  });
+});
+afterAll(() => pool.end());
+
+it("CSV du cabinet : nuits, fériés travaillés et dates d'absence, en dernières colonnes (tour 174)", async () => {
+  const r = await csv(new Request(`http://localhost/x?e=${est}&m=2026-11`));
+  expect(r.status).toBe(200);
+  const [head, line] = (await r.text()).split("\r\n").map((l) => l.split(";"));
+  expect(line!.length).toBe(head!.length);
+  expect(head!.slice(-3)).toEqual(["Heures de nuit (22 h - 7 h)", "Jours fériés travaillés", "Absences (dates)"]);
+  const [night, holiday, away] = line!.slice(-3);
+  expect(night).toBe("3,00");
+  expect(holiday).toContain("11/11");
+  expect(holiday).toContain("7,00 (dont 1,00 après minuit)");
+  expect(away).toContain("du 12/11 au 13/11");
+});
+
+it("Excel de Fin de mois : l'acompte est un montant qui s'additionne, pas un texte (tour 175)", async () => {
+  const r = await xlsx(new Request(`http://localhost/x?e=${est}&mois=2026-11`));
+  expect(r.status).toBe(200);
+  const files = unzipSync(new Uint8Array(await r.arrayBuffer()));
+  const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+  expect(sheet).toMatch(/s="2"><v>1250\.00<\/v>/);
+  expect(sheet).toContain("<v>7.00</v>");
+  const names = await db.select().from(schema.fileDownloads);
+  expect(names.map((x) => x.fileName).sort()).toEqual([
+    "altair-paie-2026-11.csv",
+    "altair-variables-paie-2026-11.xlsx",
+  ]);
+});

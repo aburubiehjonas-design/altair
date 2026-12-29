@@ -111,6 +111,13 @@ const feriesSansMinuit = (v: string) =>
     .map((x) => x.replace(/ \(dont [^)]*après minuit\)$/, ""))
     .join(" · ");
 
+/** « 160,00 (dont 8,00 à venir) » : la part à venir, une fois faite comme prévu, ne change rien au bulletin (tour 174). */
+const sansAVenir = (v: string) => v.replace(/ \((?:dont [^)]*)?à venir\)$/, "");
+/** Total et part à venir séparés, pour deux vraies colonnes de nombres dans l'Excel (tour 176). */
+export const hoursAndUpcoming = (v: string): [string, string] => {
+  const total = sansAVenir(v);
+  return [total, total === v ? "" : (/dont ([\d,]+) à venir/.exec(v)?.[1] ?? total)];
+};
 /** Mêmes motifs d'absence dans un autre ordre : la même information (C12-169). */
 const sansOrdre = (v: string) => v.split(" · ").sort().join(" · ");
 /** « 300,00 € (Noël, Prime) » : mêmes primes, mêmes montants, noms dans un autre ordre (C12-185). */
@@ -148,6 +155,7 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
       if (f.key === "joursForfait" && b && !(f.key in b.values)) continue;
       // Mois envoyé quand la mutuelle était encore réclamée pour un stagiaire (C02-257).
       if (f.key === "mutuelle" && x === "Non renseignée" && y === EMPTY) continue;
+      if ((f.key === "heures" || f.key === "joursForfait") && sansAVenir(x) === sansAVenir(y)) continue;
       if (f.key === "primes" && primesSansOrdre(x) === primesSansOrdre(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }
@@ -193,7 +201,7 @@ export const RECURRING_FIELDS = ["transport", "mutuelle", "saisie"] as const sat
 /** « 151,67 » → 151.67 ; vide ou illisible → null. Sert seulement à repérer un écart, jamais à un calcul de paie. */
 const hoursOf = (s: string | undefined) => {
   if (!s) return null;
-  const n = Number(s.replace(",", "."));
+  const n = Number(sansAVenir(s).replace(",", "."));
   return Number.isFinite(n) ? n : null;
 };
 

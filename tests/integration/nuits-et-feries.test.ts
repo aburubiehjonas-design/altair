@@ -42,7 +42,13 @@ const paid = async (month: string) => {
   return {
     minutes: r.workedMin,
     night: r.nightMin,
-    holidays: r.holidays.map((h) => ({ date: h.date, label: h.label, minutes: h.minutes, eve: !!h.eve })),
+    holidays: r.holidays.map((h) => ({
+      date: h.date,
+      label: h.label,
+      minutes: h.minutes,
+      eve: !!h.eve,
+      day: h.eve ?? h.date,
+    })),
   };
 };
 const mine = async (month: string) => {
@@ -96,8 +102,8 @@ it("novembre 2027 : nuits prévues, pointées et validées, 1er et 11 novembre, 
   expect(got.minutes).toBe(420 + 420 + 390 + 450);
   expect(got.night).toBe(180 + 210 + 210 + 150);
   expect(got.holidays).toEqual([
-    { date: "2027-11-01", label: expect.any(String), minutes: 420, eve: false },
-    { date: "2027-11-11", label: expect.any(String), minutes: 90, eve: true },
+    { date: "2027-11-01", label: expect.any(String), minutes: 420, eve: false, day: "2027-11-01" },
+    { date: "2027-11-11", label: expect.any(String), minutes: 90, eve: true, day: "2027-11-10" },
   ]);
   const weeks = (await myMonthHours(me, "2027-11"))!.weeks;
   expect(weeks.find((w) => w.monday === "2027-11-08")!.minutes).toBe(420 + 390 + 450);
@@ -108,11 +114,18 @@ it("dernière nuit du mois et semaine à cheval : le total suit le calendrier, l
   await shift("2027-11-30", "18:00", "02:00");
   await shift("2027-12-01", "18:00", "23:00");
   const m = (await myMonthHours(me, "2027-11"))!;
-  expect(m.pay).toEqual({ from: "2027-11-01", to: "2027-12-05", minutes: m.total + 300 });
+  expect(m.pay).toEqual({
+    from: "2027-11-01",
+    to: "2027-12-05",
+    minutes: m.total + 300,
+    night: m.night + 60,
+    meals: 0,
+    holidays: [],
+  });
   expect(m.pay.minutes).toBe((await paid("2027-11")).minutes);
   const next = (await myMonthHours(me, "2027-12"))!;
   expect(next.total).toBe(300);
-  expect(next.pay).toEqual({ from: "2027-12-06", to: "2028-01-02", minutes: 0 });
+  expect(next.pay).toEqual({ from: "2027-12-06", to: "2028-01-02", minutes: 0, night: 0, meals: 0, holidays: [] });
 });
 
 it("nuit du Nouvel An pointée : décembre en entier, quatre heures dites le jour férié, comme en paie (tour 168)", async () => {
@@ -126,7 +139,9 @@ it("nuit du Nouvel An pointée : décembre en entier, quatre heures dites le jou
   // Heures de nuit du calendrier : celle du 1er décembre en plus, payée avec la semaine du 29 novembre.
   expect({ ...got, night: got.night - 60 }).toEqual(await paid("2027-12"));
   expect(got.minutes).toBe(600);
-  expect(got.holidays).toEqual([{ date: "2028-01-01", label: "Jour de l'an", minutes: 240, eve: true }]);
+  expect(got.holidays).toEqual([
+    { date: "2028-01-01", label: "Jour de l'an", minutes: 240, eve: true, day: "2027-12-31" },
+  ]);
   expect((await myMonthHours(me, "2028-01"))!.total).toBe(0);
 });
 
@@ -156,4 +171,19 @@ it("fériés travaillés et repos de nuit : le salarié lit les mêmes comptes q
   const night = (await myHolidayRights(me, { today: "2028-03-01" }))!;
   expect(night.night).toMatchObject({ flat: true, takenHalves: 0 });
   expect(requestableFor(night).map((k) => k.code)).toContain("repos_comp_nuit");
+});
+
+it("premiers jours de janvier payés avec décembre : férié et oubli de départ dits dans la bonne paie (tour 174)", async () => {
+  await shift("2028-01-01", "11:00", "15:00");
+  await punch("2028-01-02", [["in", "11:00"]]);
+  const line = async (month: string) =>
+    (await payrollMonth(A.ctx, est, month)).rows.find((r) => r.employee.id === nina);
+  expect((await line("2027-12"))!.incompleteDays).toEqual(["2028-01-02"]);
+  expect((await line("2028-01"))?.incompleteDays ?? []).toEqual([]);
+  const newYear = { date: "2028-01-01", label: "Jour de l'an", minutes: 240, eve: false, day: "2028-01-01" };
+  // Décembre le montre dans sa paie, janvier dans son calendrier.
+  expect((await myMonthHours(me, "2027-12"))!.pay.holidays).toEqual([newYear]);
+  const january = (await myMonthHours(me, "2028-01"))!;
+  expect(january.holidays).toEqual([newYear]);
+  expect(january.holidays[0]!.day < january.pay.from).toBe(true);
 });

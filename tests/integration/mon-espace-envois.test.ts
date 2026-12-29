@@ -117,9 +117,9 @@ describe("Mon espace : renvoi après une coupure", () => {
     const rows = await requests();
     expect(rows).toHaveLength(1);
     expect(await cancelMyRequestAction(null as never, form({ id: rows[0]!.id }))).toMatchObject({ status: "success" });
-    // Deuxième appui sur une page restée ouverte : refus expliqué, et la page se remet à jour.
+    // Deuxième appui après une coupure : confirmé (tour 172), et la page se remet à jour.
     vi.mocked(revalidatePath).mockClear();
-    expect(await cancelMyRequestAction(null as never, form({ id: rows[0]!.id }))).toMatchObject({ status: "error" });
+    expect(await cancelMyRequestAction(null as never, form({ id: rows[0]!.id }))).toMatchObject({ status: "success" });
     expect(revalidatePath).toHaveBeenCalledWith("/mon-planning/absences");
   });
 
@@ -155,7 +155,9 @@ describe("Mon espace : corriger une demande déjà envoyée", () => {
     expect(await ask("300")).toMatchObject({ status: "error", message: /attend déjà une réponse/ });
     const [wrong] = await advances();
     expect(await cancel(wrong!.id)).toEqual({ status: "success", message: "Demande retirée." });
-    expect(await cancel(wrong!.id)).toMatchObject({ status: "error", message: /en attente/ });
+    // Renvoyé après une coupure de réseau : déjà retirée, confirmé sans deuxième trace (tour 172).
+    expect(await cancel(wrong!.id)).toEqual({ status: "success", message: "Demande retirée." });
+    await expect(decideAdvance(A.ctx, wrong!.id, true)).rejects.toThrow(/introuvable/);
     expect(await cancel("abc")).toMatchObject({ status: "error", message: /introuvable/ });
     expect(await audits("payroll.acompte.cancel")).toBe(1);
     // L'alerte du responsable n'attend plus.
@@ -168,6 +170,9 @@ describe("Mon espace : corriger une demande déjà envoyée", () => {
     const [right] = await advances();
     // Accepté par la direction : le salarié ne peut plus le retirer lui-même.
     await decideAdvance(A.ctx, right!.id, true);
+    await decideAdvance(A.ctx, right!.id, true); // même réponse renvoyée après une coupure
+    expect(await audits("payroll.acompte.accept")).toBe(1);
+    await expect(decideAdvance(A.ctx, right!.id, false)).rejects.toThrow(/déjà été acceptée/);
     expect(await cancel(right!.id)).toMatchObject({ status: "error", message: /en attente/ });
     expect((await advances()).map((a) => [a.amount, a.status])).toEqual([[expect.stringMatching(/^300/), "accepte"]]);
   });

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DAY_LABELS, absenceLabel, fmtHours, shiftColor, shortDate, span } from "@/lib/team/planning";
+import { DAY_LABELS, absenceLabel, fmtHours, shiftColor, shiftVu, shortDate, span } from "@/lib/team/planning";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { TimelineBar } from "./dnd";
@@ -50,6 +50,7 @@ export function DayView({ v }: { v: PlanningView }) {
         className={shiftColor(x).cls}
         canEdit={canManage}
         validated={!!x.validatedAt && !x.noShow}
+        vu={shiftVu({ ...x, validated: !!x.validatedAt })}
       />
     );
   };

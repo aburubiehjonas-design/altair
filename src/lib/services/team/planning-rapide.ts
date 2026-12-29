@@ -8,7 +8,14 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isUuid, isoDate, PlanningError, time } from "@/lib/services/team/planning-commun";
-import { openPeriod, markChanged, loadShift, type ShiftInput } from "@/lib/services/team/planning-shifts-commun";
+import {
+  assertEncoreVu,
+  sameVersion,
+  openPeriod,
+  markChanged,
+  loadShift,
+  type ShiftInput,
+} from "@/lib/services/team/planning-shifts-commun";
 import { createShift, updateShift } from "@/lib/services/team/planning";
 
 /* ───────────── Planning rapide : suppression en masse, glisser-déposer, shifts prédéfinis ───────────── */
@@ -75,7 +82,13 @@ export async function deleteShifts(
 }
 
 /** Supprime en une fois les shifts cochés sur la grille (200 au plus), validés compris (journalisés). */
-export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: DB = defaultDb) {
+export async function deleteShiftsById(
+  ctx: AccessContext,
+  ids: string[],
+  dbx: DB = defaultDb,
+  /** Chaque shift tel que l'écran le montrait : si l'un d'eux a changé, aucun n'est supprimé (tour 171). */
+  vus: Readonly<Record<string, string>> = {},
+) {
   assertPermission(ctx, "team.manage");
   const list = [...new Set(ids)].filter(isUuid);
   if (!list.length) throw new PlanningError("Cochez au moins un shift.");
@@ -84,8 +97,10 @@ export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: D
     .select()
     .from(schema.shifts)
     .where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.id, list)));
-  if (rows.length !== list.length) throw new PlanningError("Shift introuvable.", { code: "introuvable" });
+  // Déjà supprimés par un collègue, ou par ce même geste avant une coupure de réseau : les autres partent quand même.
+  if (!rows.length) throw new PlanningError("Shift introuvable.", { code: "introuvable" });
   for (const est of new Set(rows.map((r) => r.establishmentId))) await requireEstablishment(ctx, est, dbx);
+  for (const r of rows) assertEncoreVu(vus[r.id], r);
   const del = rows;
   const validated = del.filter((x) => x.validatedAt).length;
   for (const est of new Set(del.map((r) => r.establishmentId))) {
@@ -96,12 +111,17 @@ export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: D
     await openPeriod(dbx, ctx, est, { from: ds[0]!, to: ds[ds.length - 1]! });
   }
   return dbx.transaction(async (tx) => {
-    if (del.length)
-      await tx.delete(schema.shifts).where(
-        inArray(
-          schema.shifts.id,
-          del.map((x) => x.id),
-        ),
+    const gone = await tx
+      .delete(schema.shifts)
+      .where(or(...del.map((x) => and(eq(schema.shifts.id, x.id), sameVersion(x)))))
+      .returning({ id: schema.shifts.id });
+    // Changé pendant la suppression : tout revient, rien n'est supprimé à moitié.
+    if (gone.length !== del.length)
+      throw new PlanningError(
+        "Un de ces shifts vient d'être modifié : rien n'est supprimé. Vérifiez, puis recommencez.",
+        {
+          code: "conflit",
+        },
       );
     for (const k of new Set(del.map((x) => `${x.establishmentId}|${mondayOf(x.date)}`))) {
       const [e, m] = k.split("|") as [string, string];
@@ -116,7 +136,7 @@ export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: D
       before: del,
       after: { deleted: del.length, deletedValidated: validated },
     });
-    return { deleted: del.length, deletedValidated: validated };
+    return { deleted: del.length, deletedValidated: validated, ids: del.map((x) => x.id) };
   });
 }
 
@@ -136,6 +156,8 @@ export async function moveShift(
     copy?: boolean;
   },
   dbx: DB = defaultDb,
+  /** Le shift tel que l'écran le montrait : le geste d'un collègue n'est pas effacé (tour 171). */
+  vu?: string | null,
 ) {
   assertPermission(ctx, "team.manage");
   // Une copie lit le shift d'origine sans le modifier : elle peut partir d'un mois clos (la cible est contrôlée à la création).
@@ -154,7 +176,7 @@ export async function moveShift(
     color: s.color,
   };
   // Copie : les repas prévus suivent, comme dans la copie d'une semaine (C02-082).
-  return to.copy ? createShift(ctx, { ...input, meals: s.meals }, dbx) : updateShift(ctx, id, input, dbx);
+  return to.copy ? createShift(ctx, { ...input, meals: s.meals }, dbx) : updateShift(ctx, id, input, dbx, vu);
 }
 
 export const templateSchema = z
@@ -353,8 +375,12 @@ export async function addShiftFromTemplate(
     color: t.color,
   };
   const first = { ...base, startTime: t.startTime, endTime: t.endTime, breakMinutes: t.breakMinutes, meals: t.meals };
-  if (!t.resumeStart || !t.resumeEnd) return createShift(ctx, first, dbx);
-  return (await createSplitShift(ctx, first, { startTime: t.resumeStart, endTime: t.resumeEnd }, dbx))[0];
+  if (!t.resumeStart || !t.resumeEnd) {
+    const s = await createShift(ctx, first, dbx);
+    return { ...s, ids: [s.id] };
+  }
+  const [a, b] = await createSplitShift(ctx, first, { startTime: t.resumeStart, endTime: t.resumeEnd }, dbx);
+  return { ...a, ids: [a.id, b.id] };
 }
 
 /**
