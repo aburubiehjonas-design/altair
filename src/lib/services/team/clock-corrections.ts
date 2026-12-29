@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, max, min, ne } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -13,6 +13,7 @@ import {
   isoDate,
   ClockError,
   loadEmployee,
+  instantAfter,
   parisInstant,
   loadEvent,
 } from "@/lib/services/team/clock-commun";
@@ -103,7 +104,26 @@ export async function addManualEvent(
   assertPermission(ctx, "clock.manage");
   const v = manualSchema.parse(input);
   const { e, establishmentId } = await manualTarget(ctx, v, dbx);
-  const at = parisInstant(v.day, v.time, v.dst);
+  const CE = schema.clockEvents;
+  const [come] =
+    v.kind === "in"
+      ? []
+      : await dbx
+          .select({ first: min(CE.at), last: max(CE.at) })
+          .from(CE)
+          .where(
+            and(
+              eq(CE.organizationId, ctx.organizationId),
+              eq(CE.establishmentId, establishmentId),
+              eq(CE.employeeId, e.id),
+              eq(CE.day, v.day),
+              eq(CE.kind, "in"),
+              ne(CE.status, "annule"),
+            ),
+          );
+  const same = parisInstant(v.day, v.time, v.dst);
+  // Service de nuit fini à 6 h : l'heure est avant toutes les arrivées du jour, elle est donc du lendemain (tour 178).
+  const at = come?.first && same <= come.first ? instantAfter(v.day, v.time, come.last, v.dst) : same;
   if (at > now) throw new ClockError("Un pointage ne se saisit pas à l'avance.");
   // Mois clos (FIN-004) : les pointages d'un mois clôturé ne bougent plus (ils comptent dans sa masse salariale).
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, v.day, (m) => new ClockError(m));

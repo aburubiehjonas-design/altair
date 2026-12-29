@@ -2,7 +2,7 @@ import { chacun } from "@/lib/ops/chacun";
 import { sql, and, eq, asc, gt, gte, isNotNull, inArray, lt, notInArray, or, isNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { repeatedPending, sessionRange, parisHHMM, serviceDay } from "@/lib/team/clock";
+import { farFromPlan, repeatedPending, sessionRange, parisHHMM, serviceDay } from "@/lib/team/clock";
 import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { validateShift } from "@/lib/services/team/planning-validation";
@@ -149,6 +149,11 @@ export async function applyToPlanning(
     });
     if (astride) {
       skipped.push(`${r.employee.name} : une période pointée couvre deux services`);
+      continue;
+    }
+    const far = farFromPlan(r.shifts, r.sessions);
+    if (far.length) {
+      skipped.push(`${r.employee.name} : ${far[0]!.replace(/^./, (c) => c.toLowerCase())}, à vérifier`);
       continue;
     }
     for (const s of open) {

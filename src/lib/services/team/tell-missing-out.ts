@@ -11,7 +11,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { requireEstablishment, requireOwnEstablishment } from "@/lib/services/core/scope";
-import { ClockError, isoDate, parisInstant } from "@/lib/services/team/clock-commun";
+import { ClockError, instantAfter, isoDate } from "@/lib/services/team/clock-commun";
 import { frDay } from "@/lib/services/team/employee-commun";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { buildSessions, missesBreakEnd, NIGHT_SERVICE_MAX_MS, parisHHMM, type ClockKind } from "@/lib/team/clock";
@@ -129,7 +129,13 @@ async function tell(
     .orderBy(asc(CE.at));
   const { sessions } = buildSessions(events.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
   const out = kind === "out";
-  const missing = sessions.filter((s) => (out ? !s.end : missesBreakEnd(s)));
+  const open = sessions.filter((s) => (out ? !s.end : missesBreakEnd(s)));
+  // Coupure (tour 177) : le service du soir est en cours, c'est le départ du midi qui manque.
+  const last = sessions.at(-1);
+  const missing =
+    out && open.length === 2 && last && !last.end && now.getTime() - last.start.getTime() < NIGHT_SERVICE_MAX_MS
+      ? open.slice(0, 1)
+      : open;
   if (!missing.length)
     throw new ClockError(
       `Aucun${out ? " départ" : "e reprise"} ne manque ce jour-là : la page vient d'être mise à jour.`,
@@ -140,10 +146,18 @@ async function tell(
     );
   const start = missing[0]!.start;
   // Heure d'hiver, 2 h a lieu deux fois : la première suffit, le responsable précise en la saisissant.
-  const at = parisInstant(v.day, v.time, "ete");
+  const at = instantAfter(v.day, v.time, out ? start : missing[0]!.breaks.at(-1)!.start, "ete");
   if (out) {
     if (at <= start || at.getTime() - start.getTime() > NIGHT_SERVICE_MAX_MS)
       throw new ClockError(`Votre départ doit être après votre arrivée, à ${hm(parisHHMM(start))}.`);
+    const after = events.filter((e) => e.at > start);
+    // Une pause pointée après cette heure, ou l'arrivée du service suivant : l'ordre des pointages ne tiendrait plus.
+    const comeback = after.find((e) => e.kind === "in");
+    if (comeback && at >= comeback.at)
+      throw new ClockError(`Votre départ doit être avant votre arrivée suivante, à ${hm(parisHHMM(comeback.at))}.`);
+    const pause = after.findLast((e) => e.kind !== "in" && (!comeback || e.at < comeback.at));
+    if (pause && at <= pause.at)
+      throw new ClockError(`Votre départ doit être après votre dernier pointage, à ${hm(parisHHMM(pause.at))}.`);
   } else {
     const pause = missing[0]!.breaks.at(-1)!;
     if (at <= pause.start || at >= pause.end)

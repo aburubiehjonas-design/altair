@@ -172,6 +172,11 @@ function HeuresReelles({ r, e }: Ligne & { e: Emargement }) {
             Fin de pause oubliée ? Vérifiez la durée
           </span>
         )}
+        {r.real?.farFromPlan && (
+          <span className="font-semibold text-warning" data-loin-du-prevu>
+            {r.real.farFromPlan} : vérifiez
+          </span>
+        )}
         {r.real && !r.real.breakClocked && (
           <span title="Pause non pointée : la pause prévue est reprise">pause prévue</span>
         )}

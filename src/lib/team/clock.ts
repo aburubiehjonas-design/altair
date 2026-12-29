@@ -466,6 +466,33 @@ export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: 
 export const lateLabel = (g: Pick<PlanGaps, "noClock" | "nowMinutes" | "plannedEndMinutes">) =>
   !g.noClock ? null : g.plannedEndMinutes !== null && g.nowMinutes >= g.plannedEndMinutes ? "Pas pointé" : "En retard";
 
+/** Au-delà de deux heures hors du service prévu, une heure pointée est plus souvent un oubli qu'un service prolongé (tour 177). */
+export const FAR_FROM_PLAN_MINUTES = 120;
+/**
+ * Arrivée bien avant le début prévu ou départ bien après la fin : « Départ » touché le lendemain, ou en revenant le soir,
+ * ajoutait des heures jamais faites, reportées sans un mot. Une période qui couvre deux services est déjà mise de côté.
+ */
+export function farFromPlan(shifts: PlannedShift[], sessions: ClockSession[]): string[] {
+  const ranges = shifts.map(plannedRange);
+  if (!ranges.length) return [];
+  return sessions.flatMap((s) => {
+    const r = sessionRange(s, 0);
+    if (ranges.filter((g) => r.start < g.end && r.end > g.start).length > 1) return [];
+    const i = bestShift(r, ranges);
+    const early = ranges[i]!.start - r.start,
+      late = s.end ? r.end - ranges[i]!.end : 0;
+    const of = shifts.length > 1 ? ` (service de ${shifts[i]!.startTime.slice(0, 5)})` : "";
+    return [
+      ...(early > FAR_FROM_PLAN_MINUTES
+        ? [`Arrivée à ${parisHHMM(s.start)}, ${fmtMinutes(early)} avant le début prévu${of}`]
+        : []),
+      ...(late > FAR_FROM_PLAN_MINUTES
+        ? [`Départ à ${parisHHMM(s.end!)}, ${fmtMinutes(late)} après la fin prévue${of}`]
+        : []),
+    ];
+  });
+}
+
 /** Écarts entre le prévu et le pointé (retard, départ anticipé, absence, présence hors planning). */
 export function compareWithPlan(shifts: PlannedShift[], sessions: ClockSession[], now: Date, day: string): string[] {
   const g = planGaps(shifts, sessions, now, day);
@@ -491,7 +518,7 @@ export function compareWithPlan(shifts: PlannedShift[], sessions: ClockSession[]
     if (x.earlyMinutes !== null && x.earlyMinutes > LATE_TOLERANCE_MINUTES)
       out.push(`Départ ${x.earlyMinutes} min avant la fin prévue${of}`);
   }
-  return out;
+  return [...out, ...farFromPlan(shifts, sessions)];
 }
 
 /** Durée lisible : 7 h 05. */
