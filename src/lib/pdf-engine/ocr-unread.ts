@@ -74,12 +74,18 @@ export function unreadLines(gray: Uint8Array, w: number, h: number, words: Box[]
 export function bareWords(gray: Uint8Array, w: number, h: number): Uint8Array {
   const size = 24;
   const [cols, rows] = [Math.ceil(w / size), Math.ceil(h / size)];
+  const levels = new Uint32Array(256);
   const paper = Array.from({ length: cols * rows }, (_, i) => {
     const [cx, cy] = [(i % cols) * size, Math.floor(i / cols) * size];
-    const seen: number[] = [];
+    // Points comptés par gris plutôt que triés : le tri arrêtait le serveur plus d'une demi-seconde par page (C10-156).
+    levels.fill(0);
+    let seen = 0;
     for (let y = Math.max(0, cy - size / 2); y < Math.min(h, cy + 1.5 * size); y++)
-      for (let x = Math.max(0, cx - size / 2); x < Math.min(w, cx + 1.5 * size); x++) seen.push(gray[y * w + x]!);
-    return seen.sort((a, b) => a - b)[Math.floor(seen.length * 0.8)]!;
+      for (let x = Math.max(0, cx - size / 2); x < Math.min(w, cx + 1.5 * size); x++, seen++)
+        levels[gray[y * w + x]!]!++;
+    let v = 0;
+    for (let below = levels[0]!; below <= Math.floor(seen * 0.8); below += levels[v]!) v++;
+    return v;
   });
   // Fond bien plus foncé que la page (bandeau, table, carte noire) : ses lettres claires passeraient pour du papier.
   const page = Math.max(70, 0.4 * [...paper].sort((a, b) => a - b)[Math.floor(paper.length * 0.8)]!);
@@ -128,7 +134,8 @@ export async function reducedGray(img: Img, width: number): Promise<{ gray: Uint
   const g = c.getContext("2d");
   g.drawImage(from, 0, 0);
   const { data } = g.getImageData(0, 0, w, h);
-  const gray = Uint8Array.from({ length: w * h }, (_, i) => Math.min(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!));
+  const gray = new Uint8Array(w * h);
+  for (let i = 0; i < gray.length; i++) gray[i] = Math.min(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!);
   return { gray, w, h };
 }
 
