@@ -1,12 +1,13 @@
 "use client";
 /** Colonne de gauche de la borne : heure, consignes, retards et connexion. */
 
+import { memo } from "react";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { Info, Maximize, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { CLOCK_KIND_LABEL, KIOSK_OFFLINE_MAX_AGE_DAYS, SERVICE_DAY_CUTOFF_HOUR } from "@/lib/team/clock";
 import { kioskEveLabel, kioskNobodyMissing } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/team/emargement";
-import { agoText } from "@/lib/team/borne";
+import { agoText, type Refused } from "@/lib/team/borne";
 import { pluriel } from "@/lib/format/pluriel";
 import { fmtTime, fmtDayTime } from "./borne-commun";
 import { type SynchroBorne } from "./borne-synchro";
@@ -44,6 +45,20 @@ function Heure({ b, establishmentName }: { b: SynchroBorne; establishmentName: s
     </div>
   );
 }
+
+/** Une longue coupure peut en laisser des centaines, jusqu'à ce que le responsable les ait notés. */
+const ListeRefus = memo(function ListeRefus({ refused }: { refused: Refused[] }) {
+  return (
+    <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto text-fg">
+      {refused.map((r) => (
+        <li key={`${r.employeeId}-${r.kind}-${r.at}`} className="[overflow-wrap:anywhere]">
+          <span className="font-medium">{r.name}</span> : {CLOCK_KIND_LABEL[r.kind].toLowerCase()} du {fmtDayTime(r.at)}
+          . <span className="text-muted">{r.reason}</span>
+        </li>
+      ))}
+    </ul>
+  );
+});
 
 /** Réglage des photos, appareil retiré, horaires d'un autre jour et pointages refusés. */
 function Consignes({ b, stale }: { b: SynchroBorne; stale: boolean }) {
@@ -88,14 +103,7 @@ function Consignes({ b, stale }: { b: SynchroBorne; stale: boolean }) {
             {pluriel(refused.length, "pointage refusé", "pointages refusés")} : le responsable{" "}
             {refused.length > 1 ? "les" : "le"} saisit à la main
           </p>
-          <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto text-fg">
-            {refused.map((r) => (
-              <li key={`${r.employeeId}-${r.kind}-${r.at}`} className="[overflow-wrap:anywhere]">
-                <span className="font-medium">{r.name}</span> : {CLOCK_KIND_LABEL[r.kind].toLowerCase()} du{" "}
-                {fmtDayTime(r.at)}. <span className="text-muted">{r.reason}</span>
-              </li>
-            ))}
-          </ul>
+          <ListeRefus refused={refused} />
           <button
             type="button"
             onClick={noterRefus}
@@ -109,8 +117,14 @@ function Consignes({ b, stale }: { b: SynchroBorne; stale: boolean }) {
   );
 }
 
-/** Les personnes attendues qui n'ont pas pointé. */
-function PasArrives({ notArrived, planned }: { notArrived: KioskCard[]; planned: KioskCard[] }) {
+/** Les personnes attendues qui n'ont pas pointé. Mémorisée : l'heure avance chaque seconde, pas cette liste. */
+const PasArrives = memo(function PasArrives({
+  notArrived,
+  planned,
+}: {
+  notArrived: KioskCard[];
+  planned: KioskCard[];
+}) {
   return (
     <section
       aria-label="Pas encore arrivés"
@@ -143,7 +157,7 @@ function PasArrives({ notArrived, planned }: { notArrived: KioskCard[]; planned:
       )}
     </section>
   );
-}
+});
 
 /** En ligne, hors ligne, pointages en attente, actualiser et plein écran. */
 function Connexion({ b }: { b: SynchroBorne }) {

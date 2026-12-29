@@ -2,8 +2,18 @@
 import Link from "next/link";
 import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
 import { Card } from "@/components/ui/primitives";
+import { ArretEnvoi } from "./arret-envoi";
 
-export function AnciensAvis({ old, estId }: { old: Awaited<ReturnType<typeof oldReviewsState>>; estId: string }) {
+export function AnciensAvis({
+  old,
+  estId,
+  queued,
+}: {
+  old: Awaited<ReturnType<typeof oldReviewsState>>;
+  estId: string;
+  /** Réponses de l'envoi groupé encore en file. */
+  queued: number;
+}) {
   return (
     <Card className="mb-4" data-old-reviews>
       <div className="flex flex-wrap items-center gap-3">
@@ -39,6 +49,7 @@ export function AnciensAvis({ old, estId }: { old: Awaited<ReturnType<typeof old
           </Link>
         )}
       </div>
+      {queued > 0 && <ArretEnvoi estId={estId} quoi="anciens" n={queued} />}
     </Card>
   );
 }
