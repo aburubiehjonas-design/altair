@@ -7,6 +7,7 @@ import "@/lib/documents/pdf-rapide";
 import { readFile } from "node:fs/promises";
 import fontkit from "@pdf-lib/fontkit";
 import type { Color, PDFDocument, PDFFont, PDFPage } from "pdf-lib";
+import { dUnTrait, parEtapes, type Etapes } from "@/lib/imports/par-etapes";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 
 const DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans";
@@ -118,21 +119,25 @@ export const fitText = (font: PDFFont, text: string, size: number, width: number
 export const canDraw = (font: PDFFont, c: string) => penOf(font).knows(c);
 
 /** Tous les textes d'un contenu, quel que soit son rangement (blocs, tableaux, légendes). */
-function texts(v: unknown, out: string[] = []): string[] {
-  if (typeof v === "string") out.push(v);
-  else if (Array.isArray(v)) for (const x of v) texts(x, out);
-  else if (v && typeof v === "object" && !ArrayBuffer.isView(v)) for (const x of Object.values(v)) texts(x, out);
-  return out;
+function* textes(v: unknown): Generator<string, void, void> {
+  if (typeof v === "string") yield v;
+  else if (Array.isArray(v)) for (const x of v) yield* textes(x);
+  else if (v && typeof v === "object" && !ArrayBuffer.isView(v)) for (const x of Object.values(v)) yield* textes(x);
 }
 
 /** Voyelle ou ton qui s'accroche à une lettre thaïe : sans lui, le mot change. Les accents latins n'en sont pas. */
 const OWN_MARK = /(?=\p{M})\P{Script=Inherited}/u;
 
 /** Lettres que ni Helvetica ni une lettre de base équivalente ne savent rendre. */
-export function foreignLetters(content: unknown, charset: ReadonlySet<number>): Set<string> {
+export const foreignLetters = (content: unknown, charset: ReadonlySet<number>): Set<string> =>
+  dUnTrait(lettresEtrangeres(content, charset));
+
+function* lettresEtrangeres(content: unknown, charset: ReadonlySet<number>): Etapes<Set<string>> {
   const out = new Set<string>();
   const seen = new Set<string>();
-  for (const t of texts(content)) {
+  let lus = 0;
+  for (const t of textes(content)) {
+    if (++lus % 500 === 0) yield;
     for (const c of pdfCompose(t)) {
       const code = c.codePointAt(0)!;
       if (code < 0x100 || seen.has(c)) continue;
@@ -155,7 +160,7 @@ export async function pdfPen(
   ...others: PDFFont[]
 ): Promise<PdfPen> {
   const charset = new Set(plain.getCharacterSet());
-  const missing = foreignLetters(content, charset);
+  const missing = await parEtapes(lettresEtrangeres(content, charset));
   if (!missing.size) return PLAIN;
   const by = new Map<string, { regular: PDFFont; bold: PDFFont }>();
   doc.registerFontkit(exactFontkit);

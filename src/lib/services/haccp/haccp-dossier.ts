@@ -8,14 +8,16 @@ import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { fmtDateTime, isCalendarDay } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import type { Period } from "@/lib/finance";
+import { souffleur } from "@/lib/web/souffleur";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { DOSSIER_MAX_ROWS, fr } from "@/lib/services/haccp/haccp-dossier-commun";
+import { DOSSIER_MAX_ROWS, fr, parMorceaux } from "@/lib/services/haccp/haccp-dossier-commun";
 import { readDossier } from "@/lib/services/haccp/haccp-dossier-lecture";
 import { dossierCounts, countBlocks, completenessBlocks } from "@/lib/services/haccp/haccp-dossier-synthese";
 import {
   correctiveBlocks,
   equipmentBlocks,
   temperatureBlocks,
+  sensorBlocks,
   receptionBlocks,
   coolingBlocks,
   productTempBlocks,
@@ -61,6 +63,7 @@ export async function haccpDossier(
   const d = await readDossier(ctx, establishmentId, period, now, dbx, maxRows);
   const { est, files } = d;
   const counts = dossierCounts(d);
+  const souffler = souffleur();
   const blocks: Block[] = [
     { kind: "title", text: "Dossier HACCP" },
     { kind: "subtitle", text: `${est.name} · du ${fr(period.from)} au ${fr(period.to)}` },
@@ -74,14 +77,15 @@ export async function haccpDossier(
     ...completenessBlocks(d),
     ...correctiveBlocks(d, period),
     ...equipmentBlocks(d),
-    ...temperatureBlocks(d),
-    ...receptionBlocks(d),
-    ...coolingBlocks(d),
-    ...productTempBlocks(d),
-    ...oilBlocks(d),
-    ...cleaningBlocks(d),
-    ...checklistBlocks(d),
-    ...traceBlocks(d),
+    ...(await parMorceaux(d, "readings", temperatureBlocks, souffler)),
+    ...sensorBlocks(d),
+    ...(await parMorceaux(d, "receptionDetails", receptionBlocks, souffler)),
+    ...(await parMorceaux(d, "coolings", coolingBlocks, souffler)),
+    ...(await parMorceaux(d, "productTemps", productTempBlocks, souffler)),
+    ...(await parMorceaux(d, "oils", oilBlocks, souffler)),
+    ...(await parMorceaux(d, "cleaning", cleaningBlocks, souffler)),
+    ...(await parMorceaux(d, "checklists", checklistBlocks, souffler)),
+    ...(await parMorceaux(d, "traces", traceBlocks, souffler)),
     ...thawBlocks(d),
     ...witnessBlocks(d),
     ...thermometerBlocks(d),
