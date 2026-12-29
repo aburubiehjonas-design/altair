@@ -46,7 +46,7 @@ describe("refroidissement jamais terminé", () => {
   it("C01-244 : un écart n'est raccourci que replié, jamais à l'impression", () => {
     const css = readFileSync("src/app/(app)/haccp/haccp.css", "utf8");
     expect(css).toMatch(
-      /@media screen and \(max-width: 639\.98px\) \{\s*:has\(> details\[data-corrective-fold\]:not\(\[open\]\)\) > \[data-ecart-detail\] > p/,
+      /@media screen and \(max-width: 639\.98px\) \{\s*:has\(> details\[data-corrective-fold\]:not\(\[open\]\)\) > \[data-ecart-detail\] > \.ecart-intro/,
     );
     expect(lirePage("src/app/(app)/haccp/actions-correctives/page.tsx")).toContain("data-ecart-detail");
   });

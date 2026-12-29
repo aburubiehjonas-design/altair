@@ -16,6 +16,7 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
+  const editable = (r: EmargementRow) => canValidate && !!r.shiftId && r.status === "a_traiter";
   const selectable = useMemo(
     () => rows.filter((r) => canValidate && r.shiftId && r.status === "a_traiter"),
     [rows, canValidate],
@@ -80,15 +81,19 @@ export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
     });
   };
 
-  const editable = (r: EmargementRow) => canValidate && !!r.shiftId && r.status === "a_traiter";
   const minutesOf = (r: EmargementRow) => (r.status === "valide" ? r.duration : draftMinutes(draftOf(r)));
   // Heures validées ou en cours de saisie : la marque suit ce qui est à l'écran.
-  const doubled = overlappingKeys(
-    rows.flatMap((r) => {
-      const d = draftOf(r);
-      const h = r.status === "valide" ? r.real : editable(r) && draftMinutes(d) !== null ? d : null;
-      return h ? [{ key: r.key, employeeId: r.employee.id, start: h.start, end: h.end }] : [];
-    }),
+  const doubled = useMemo(
+    () =>
+      overlappingKeys(
+        rows.flatMap((r) => {
+          const d = drafts[r.key] ?? initialDraft(r);
+          const saisie = canValidate && r.shiftId && r.status === "a_traiter" && draftMinutes(d) !== null;
+          const h = r.status === "valide" ? r.real : saisie ? d : null;
+          return h ? [{ key: r.key, employeeId: r.employee.id, start: h.start, end: h.end }] : [];
+        }),
+      ),
+    [rows, drafts, canValidate],
   );
   const toggleAll = (on: boolean) => setChecked(on ? new Set([...bulk, ...chosen].map((r) => r.key)) : new Set());
 
@@ -123,9 +128,12 @@ export type Emargement = ReturnType<typeof useEmargement>;
  */
 type LigneVue = { r: EmargementRow; e: Emargement; onOpen: (key: string) => void };
 export const memeLigne = (a: LigneVue, b: LigneVue) =>
+  memesHeures(a, b) && a.onOpen === b.onOpen && a.e.checked.has(a.r.key) === b.e.checked.has(b.r.key);
+
+/** Les heures réelles ne dépendent pas de la case : « Tout sélectionner » ne redessine que les cases (C10-183). */
+type HeuresVues = Omit<LigneVue, "onOpen">;
+export const memesHeures = (a: HeuresVues, b: HeuresVues) =>
   a.r === b.r &&
-  a.onOpen === b.onOpen &&
   a.e.canValidate === b.e.canValidate &&
   a.e.drafts[a.r.key] === b.e.drafts[b.r.key] &&
-  a.e.checked.has(a.r.key) === b.e.checked.has(b.r.key) &&
   a.e.doubled.has(a.r.key) === b.e.doubled.has(b.r.key);

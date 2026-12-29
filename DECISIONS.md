@@ -1198,3 +1198,11 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - **Décision** : `envoisGroupes` (`scripts/cluster-server.cjs`) laisse partir le premier bout tout de suite, puis au plus un envoi toutes les 50 ms ; la fin de la page n'attend jamais. Contenu identique.
 - **Écarté** : modifier Next par un correctif pnpm (à refaire à chaque version) ; attendre la page entière (le navigateur ne pourrait plus commencer à charger les styles).
 - **Retour arrière** : retirer l'appel `envoisGroupes(require("node:http"))`.
+
+## ADR-610 : une transaction ne prend jamais une deuxième connexion du même pool (C10-184, 29/12/2026)
+
+- **Constat** : un enregistrement qui prévient quelqu'un par la boîte d'ALTAIR lisait les réglages de la plateforme par une deuxième connexion (le restaurant n'a pas le droit de les lire dans la sienne). Dix enregistrements à la même seconde tenaient les dix connexions du serveur et s'attendaient 15 s, puis échouaient ; aucune page ne répondait pendant ce temps.
+- **Décision** : cette lecture passe par `dbACote` (`src/lib/db/pool.ts`), une réserve à part de deux connexions, pour des lectures courtes et sans verrou, qui ne peuvent donc attendre personne.
+- **Règle** : dans une transaction, tout passe par `tx` ; ce que `tx` n'a pas le droit de lire passe par `dbACote`.
+- **Écarté** : agrandir le pool (le blocage arrive seulement un peu plus tard) ; garder ces réglages en mémoire (une boîte déconnectée continuerait de servir).
+- **Retour arrière** : `horsTransaction` qui renvoie `defaultDb` dans `src/lib/services/core/mail.ts`.
