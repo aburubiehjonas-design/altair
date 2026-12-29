@@ -1,7 +1,8 @@
 /** Écarts HACCP ouverts tout seuls : sondes muettes, relevés et nettoyages manquants, lots périmés. */
+import { dernierPassageSql } from "@/lib/db/dernier-passage";
 import { reglagesPasses, relevesAttendus, rythmeQuotidien } from "@/lib/services/haccp/reglages-passes";
 import { aLieu } from "@/lib/format/lieu";
-import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
+import { serviceDayIs, serviceDayOf, serviceTimeOf, serviceDayStart } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { eq, and, isNull, gte, sql, inArray, lt } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
@@ -200,7 +201,7 @@ async function nettoyagesManquants({ now, yesterday, dbx, suite, rep, open }: Pa
       zone: Z.name,
       lastBefore: sql<
         string | null
-      >`(select max(${serviceDayOf(sql`c.done_at`)})::text from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and ${serviceDayOf(sql`c.done_at`)} < ${yesterday}::date)`,
+      >`${dernierPassageSql(T.id, (at) => sql`${serviceDayOf(at)}::text`, serviceDayStart(yesterday))}`,
       onDay: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and ${serviceDayIs(sql`c.done_at`, yesterday)})`,
       // HACCP-03 : passage du soir (à partir de 17 h) attendu si quelqu'un était au planning après 18 h ce jour-là.
       evening: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and ${serviceDayIs(sql`c.done_at`, yesterday)} and ${serviceTimeOf(sql`c.done_at`)} >= ${SERVICE_SPLIT})`,

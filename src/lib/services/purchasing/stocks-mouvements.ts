@@ -462,7 +462,8 @@ export async function productMovements(
         eq(schema.purchaseOrders.status, "received"),
         inArray(schema.purchaseOrders.establishmentId, establishmentIds),
       ),
-    );
+    )
+    .orderBy(desc(schema.purchaseOrders.receivedDate), desc(schema.purchaseOrderLines.createdAt));
   const lossRows = await dbx
     .select({
       date: schema.stockLosses.lossDate,

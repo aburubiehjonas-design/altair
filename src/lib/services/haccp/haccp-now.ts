@@ -3,6 +3,7 @@
  * des tournées de relevés de l'établissement, et le rappel le jour même au responsable quand une tâche a dépassé son heure.
  * Avant ce lot, un oubli n'était signalé que le lendemain (action corrective de la passe HACCP).
  */
+import { dernierPassageSql } from "@/lib/db/dernier-passage";
 import { reglagesJour } from "@/lib/services/haccp/reglages-jour";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { aLieu } from "@/lib/format/lieu";
@@ -330,8 +331,7 @@ async function computeNow(
   const E = schema.equipment,
     R = schema.temperatureReadings,
     T = schema.cleaningTasks,
-    Z = schema.cleaningZones,
-    C = schema.cleaningRecords;
+    Z = schema.cleaningZones;
   const CT = schema.checklistTemplates,
     CR = schema.checklistRuns,
     RC = schema.receptionControls,
@@ -389,7 +389,7 @@ async function computeNow(
         >`case when ${serviceDayOf(T.createdAt)} = ${today}::date then ${serviceTimeOf(T.createdAt)} end`,
         lastAt: sql<
           string | null
-        >`(select ${serviceDayOf(sql`max(c.done_at)`)}::text || ' ' || ${serviceTimeOf(sql`max(c.done_at)`)} from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null)`,
+        >`${dernierPassageSql(T.id, (at) => sql`${serviceDayOf(at)}::text || ' ' || ${serviceTimeOf(at)}`)}`,
       })
       .from(T)
       .innerJoin(Z, eq(Z.id, T.zoneId))

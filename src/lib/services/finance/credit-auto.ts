@@ -120,6 +120,7 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
         .select({ itemId: schema.purchaseOrderLines.itemId, note: schema.purchaseOrderLines.receptionNote })
         .from(schema.purchaseOrderLines)
         .where(eq(schema.purchaseOrderLines.orderId, orderId))
+        .orderBy(schema.purchaseOrderLines.position)
     )
       .filter((r) => r.note)
       .map((r) => [r.itemId, r.note!]),

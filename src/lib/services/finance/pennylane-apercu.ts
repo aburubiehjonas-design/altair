@@ -1,4 +1,4 @@
-import { eq, and, desc, isNull, gte } from "drizzle-orm";
+import { eq, and, desc, isNull, gte, sql } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
@@ -32,16 +32,36 @@ export async function pennylaneOverview(
       .where(eq(schema.organizations.id, ctx.organizationId))
   )[0]?.d;
   const since = addDays(today, -365);
-  const records = await dbx
-    .select()
-    .from(schema.pennylaneRecords)
-    .where(
-      and(
-        eq(schema.pennylaneRecords.organizationId, ctx.organizationId),
-        eq(schema.pennylaneRecords.establishmentId, establishmentId),
-      ),
-    )
-    .orderBy(desc(schema.pennylaneRecords.date));
+  const R = schema.pennylaneRecords;
+  const read = () =>
+    dbx
+      .select({
+        id: R.id,
+        kind: R.kind,
+        externalId: R.externalId,
+        number: R.number,
+        label: R.label,
+        thirdParty: R.thirdParty,
+        date: R.date,
+        dueDate: R.dueDate,
+        amount: R.amount,
+        remaining: R.remaining,
+        paymentStatus: R.paymentStatus,
+        raw: R.raw,
+      })
+      .from(R)
+      .orderBy(desc(R.date), desc(R.externalId))
+      .$dynamic();
+  const mine = (kind: PennylaneKind) =>
+    and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, establishmentId), eq(R.kind, kind));
+  const suppliers = await read().where(mine("supplier_invoice"));
+  const customers = await read().where(mine("customer_invoice"));
+  // 50 opérations affichées et leur nombre : toutes étaient lues, avec leur contenu complet (C12-344).
+  const transactions = await read().where(mine("transaction")).limit(50);
+  const [tx] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(R)
+    .where(mine("transaction"));
   const altair = await dbx
     .select({
       id: schema.purchaseInvoices.id,
@@ -73,7 +93,6 @@ export async function pennylaneOverview(
     const [x, y] = [norm(a), norm(b)];
     return !x || !y || x.includes(y) || y.includes(x);
   };
-  const suppliers = records.filter((r) => r.kind === "supplier_invoice");
   const supplierRows = suppliers.map((r) => {
     const sameNumber = (norm(r.number) ? (byNumber.get(norm(r.number)) ?? []) : []).filter((x) => !used.has(x.id));
     let a =
@@ -104,10 +123,8 @@ export async function pennylaneOverview(
     settings.lastSync.supplier_invoice && !settings.lastSync.supplier_invoice.error && syncedFrom
       ? altair.filter((a) => !used.has(a.id) && a.date >= syncedFrom).sort((x, y) => y.date.localeCompare(x.date))
       : [];
-  const customers = records.filter((r) => r.kind === "customer_invoice");
-  const transactions = records.filter((r) => r.kind === "transaction");
   const lastSync = settings.lastSyncAt?.toISOString() ?? null;
-  const fig = (key: string, label: string, kind: PennylaneKind, rows: typeof records, formula: string): Figure => {
+  const fig = (key: string, label: string, kind: PennylaneKind, rows: typeof suppliers, formula: string): Figure => {
     const ks = settings.lastSync[kind];
     const has = !!ks && !ks.error;
     // Reste inconnu : dit, jamais compté 0 € ni en entier en silence, comme sur Factures client (C19-371).
@@ -166,8 +183,8 @@ export async function pennylaneOverview(
     supplierRows,
     notInPennylane,
     customers: customers.slice(0, 50),
-    transactions: transactions.slice(0, 50),
-    counts: { suppliers: suppliers.length, customers: customers.length, transactions: transactions.length },
+    transactions,
+    counts: { suppliers: suppliers.length, customers: customers.length, transactions: tx?.n ?? 0 },
     gaps: {
       missing: supplierRows.filter((r) => r.cmp === "missing_in_altair").length,
       paid: supplierRows.filter((r) => r.cmp === "paid_in_pennylane").length,

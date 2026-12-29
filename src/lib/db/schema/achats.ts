@@ -1157,6 +1157,8 @@ export const purchaseOrders = pgTable(
     index("purchase_orders_backorder_idx").on(t.backorderOfId),
     index("purchase_orders_template_idx").on(t.templateId),
     index("purchase_orders_est_idx").on(t.organizationId, t.establishmentId, t.status),
+    // Livraisons reçues sur une période : sans lui, un mois relisait toutes les commandes depuis l'ouverture (C12-343).
+    index("purchase_orders_received_idx").on(t.organizationId, t.establishmentId, t.receivedDate),
     uniqueIndex("purchase_orders_number_uq").on(t.organizationId, t.number),
     check("purchase_orders_status_ck", sql`${t.status} IN ('draft', 'sent', 'confirmed', 'received', 'cancelled')`),
     check(
@@ -1279,6 +1281,8 @@ export const purchaseOrderLines = pgTable(
   },
   (t) => [
     uniqueIndex("purchase_order_lines_item_uq").on(t.orderId, t.itemId),
+    // L'isolation ajoute la société à chaque lecture : les lignes d'une commande se trouvent par les deux ensemble (C12-343).
+    index("purchase_order_lines_org_order_idx").on(t.organizationId, t.orderId),
     check(
       "purchase_order_lines_qty_ck",
       sql`${t.quantity} > 0 AND ${t.unitPriceHt} >= 0 AND (${t.receivedQuantity} IS NULL OR ${t.receivedQuantity} >= 0)`,
