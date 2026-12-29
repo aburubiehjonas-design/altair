@@ -672,7 +672,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 157 à 160 (v0.3401) : deux personnes à la fois (C07-249, C07-250), exemples de montants au téléphone (C07-251), messages d'erreur (C07-252 à C07-255).
 - [x] Audit 360° chantier 07, tours 161-162 (v0.3418) : textes et noms des réglages, langue des actualités sans effet, enregistrements au même instant (C07-256 à C07-261).
 - [x] Audit 360° chantier 07, tours 163-164 (v0.3437) : pages des réglages au téléphone, étapes de suppression, anciennes notifications reconnues (C07-262 à C07-267).
-- [x] Audit 360° chantier 07, tours 165-168 (v0.28200.0) : réglages changés sans toucher au passé, 2e restaurant réglé en un geste, notifications par rôle (C07-268 à C07-275).
+- [x] Audit 360° chantier 07, tours 165-168 (v0.3452.0) : réglages changés sans toucher au passé, 2e restaurant réglé en un geste, notifications par rôle (C07-268 à C07-275).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
