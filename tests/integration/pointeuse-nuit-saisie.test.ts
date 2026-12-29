@@ -73,6 +73,25 @@ describe("bar qui ferme après 5 h", () => {
     // Seul dans la société : l'heure est acceptée, il manque seulement un autre responsable pour la recevoir.
     await expect(dire("06:00", at(APRES, "11:00"))).rejects.toThrow(/Aucun responsable/);
   });
+
+  it("coupure dont le matin est oublié : le départ de 11 h reste au matin même, le soir comme le lendemain", async () => {
+    for (const now of [at(D, "22:00"), at(APRES, "13:00")]) {
+      await db.update(CE).set({ status: "annule", cancelReason: "essai suivant" }).where(ne(CE.status, "annule"));
+      await pointer(D, "in", at(D, "20:00"));
+      expect((await ajouter("out", "11:00", now)).at.toISOString()).toBe(at(D, "11:00").toISOString());
+    }
+  });
+
+  it("midi, puis soir fini à 6 h : le départ est au lendemain, pour le responsable et pour le salarié", async () => {
+    await pointer(D, "in", at(D, "11:00"));
+    await pointer(D, "out", at(D, "15:00"));
+    await pointer(D, "in", at(D, "20:00"));
+    const now = at(APRES, "13:00");
+    await expect(tellMissingOut(A.ctx, { establishmentId: est, day: D, time: "06:00" }, now)).rejects.toThrow(
+      /Aucun responsable/,
+    );
+    expect((await ajouter("out", "06:00", now)).at.toISOString()).toBe(at(APRES, "06:00").toISOString());
+  });
 });
 
 describe("ouverture avant 5 h", () => {

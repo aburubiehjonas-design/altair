@@ -15,6 +15,15 @@ describe("jour d'une heure dite après coup (appli Pointeuse, tour 17)", () => {
     const nuit = [soir, e("break_start", `${APRES}T02:00`), e("out", `${APRES}T07:00`)];
     expect(forgottenDate(D, "05:10", "break_end", nuit)).toBe(APRES);
   });
+  it("coupure puis nuit : la durée part de la dernière arrivée, pas du midi", () => {
+    const midi = [e("in", `${D}T11:00`), e("out", `${D}T15:00`)];
+    expect(forgottenDate(D, "06:00", "out", [...midi, soir])).toBe(APRES);
+    expect(forgottenDate(D, "06:00", "out", midi)).toBe(D);
+  });
+  it("matin oublié d'une coupure : jamais rangé après le service du soir", () => {
+    expect(forgottenDate(D, "11:00", "out", [soir])).toBe(D);
+    expect(forgottenDate(D, "08:00", "out", [soir], { now: new Date(`${D}T22:00:00+01:00`) })).toBe(D);
+  });
   it("le reste ne bouge pas", () => {
     // Avant 5 h, `parisCandidates` passe déjà au lendemain.
     expect(forgottenDate(D, "02:00", "out", [soir])).toBe(D);
@@ -28,7 +37,7 @@ describe("jour d'une heure dite après coup (appli Pointeuse, tour 17)", () => {
   });
   it("arrivée avant 5 h : le jour même pour une ouverture, sinon la nuit d'après", () => {
     expect(forgottenDate(D, "04:30", "in", [e("out", `${D}T12:00`)])).toBe(VEILLE);
-    expect(forgottenDate(D, "04:30", "in", [], true)).toBe(VEILLE);
+    expect(forgottenDate(D, "04:30", "in", [], { opener: true })).toBe(VEILLE);
     expect(forgottenDate(D, "04:30", "in", [])).toBe(D);
     expect(forgottenDate(D, "01:00", "in", [e("out", `${D}T12:00`)])).toBe(D);
     expect(forgottenDate(D, "04:30", "in", [soir, e("out", `${D}T23:00`)])).toBe(D);
