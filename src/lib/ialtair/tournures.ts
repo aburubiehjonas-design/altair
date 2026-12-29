@@ -2474,6 +2474,27 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
     "il manque un produit a la livraison",
   ],
+  // Tour 183 : les imprévus du patron.
+  [
+    /^(?:j ai recu |on a recu |j ai )?(?:une |des |la )factures? (?:que |d une commande que |pour (?:un produit|une commande|quelque chose) que )(?:je |on )(?:n ai|n a|ai|a) (?:jamais |pas |rien )(?:commandee?s?|demandee?s?|passee?s?)$/,
+    "une facture d un fournisseur inconnu",
+  ],
+  [
+    /^(?:j ai |on a )?(?:oublie|zappe|omis) (?:de |d )(?:declarer|faire la declaration d)(?: a l urssaf)? (?:une |l |un |mon |le )?(?:embauche|salarie|extra|employe|nouveau(?: salarie)?)(?: a l urssaf)?$|^(?:une )?embauche (?:non declaree|declaree en retard|pas declaree)$|^(?:un |mon )(?:salarie|extra|employe) (?:travaille |bosse )?(?:sans etre |n est pas |pas )declare$/,
+    "j ai oublie de declarer un salarie",
+  ],
+  [
+    /^(?:la |ma |une )banque (?:me |nous |m a |nous a |a )?(?:refuse|refusee?) (?:mon |notre |le |un |de me faire un )?(?:pret|credit|emprunt|financement)$|^(?:mon |notre |le )(?:pret|credit|emprunt) (?:est |a ete )?refuse(?: par (?:la |ma )banque)?$|^(?:le |la |c est quoi (?:le |la )?)?media(?:teur|tion) du credit$/,
+    "ma banque refuse mon pret",
+  ],
+  [
+    /^(?:deux|2|trois|3|plusieurs|mes) (?:salaries|serveurs|serveuses|cuisiniers|employes|personnes) (?:veulent|demandent|ont demande|ont pose|posent|prennent) (?:les memes |leurs )?(?:vacances|conges|dates|jours|semaines)(?: (?:en meme temps|aux memes dates|de (?:conges?|vacances)))?$|^qui (?:est prioritaire|a la priorite|passe en premier|choisit en premier) (?:pour |sur )(?:les |ses )?(?:conges|vacances)$|^(?:comment )?(?:choisir|fixer|decider) (?:de )?(?:l ordre des departs?(?: en (?:conges|vacances))?|qui part en (?:conges|vacances))$/,
+    "ordre des departs en conges",
+  ],
+  [
+    /^comment (?:faire )?(?:remonter|relancer|redresser) (?:mes |les |le )?(?:ventes?|ca|chiffre(?: d affaires?)?)$/,
+    "comment vendre plus",
+  ],
   // Tour 182 : les décisions de fin d'année.
   [
     /^combien (?:il |ca )?(?:me |nous )?reste(?: t il)? (?:quand|une fois que|apres que) (?:tout est (?:paye|regle)|j ai tout (?:paye|regle)|on a tout (?:paye|regle))(?: (.+))?$/,
