@@ -32,3 +32,26 @@ describe("tour 241 : coups et gestes déplacés", () => {
     expect(salarie("je me suis coupé, j'ai mal à la main depuis")).not.toMatch(/maladie du travail/);
   });
 });
+
+describe("tours 242 et 243 : nouveautés 0.3418 à 0.3429 et quotidien", () => {
+  it.each([
+    ["envoyer les heures à signer à un salarié parti", "faire-signer-le-planning"],
+    ["envoyer le dernier bulletin à un ancien salarié", "enregistrer-un-depart"],
+    ["renouveler l'accès meta", "reparer-une-connexion"],
+    ["une absence en double", "retirer-une-absence-notee-par-erreur"],
+    ["déplacer un salarié dans mon autre restaurant", "changer-un-salarie-de-restaurant"],
+    ["le smic change en janvier je fais quoi", "payer-au-minimum-legal"],
+    ["comment je paye les heures de nuit", "compter-le-repos-du-travail-de-nuit"],
+  ])("responsable : « %s »", (q, slug) => expect(searchHelp(q, ALL, 3).guides[0]?.slug).toBe(slug));
+  it.each([
+    ["la date de naissance est refusée", /l'année/],
+    ["un client veut récupérer son écharpe", /objets trouvés/],
+    ["la météo est fausse", /prévision/],
+  ])("responsable : « %s »", (q, text) => expect(gerant(q)).toMatch(text));
+  it.each([
+    ["la date de naissance est refusée", /l'année/],
+    ["ma pause a été enlevée alors que je l'ai pas prise", /comme du travail/],
+    ["mon repos de nuit a disparu", /30 juin/],
+    ["mon chef a changé mon horaire sans me dire", /Horaires modifiés/],
+  ])("salarié : « %s »", (q, text) => expect(salarie(q)).toMatch(text));
+});

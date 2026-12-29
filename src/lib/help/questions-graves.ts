@@ -19,6 +19,28 @@ const NOUVEAUTES: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
+      / (?:date de naissance|annee de naissance) /.test(asked) &&
+      / (?:refuse\w*|marche|passe|accepte|erreur|faux|fau|fausse|impossible|rouge) /.test(asked),
+    text: "La date tapée n'est pas possible : regardez l'année, un chiffre est souvent de travers, comme 2091 au lieu de 1991. Corrigez-la sous la case, puis enregistrez.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:recupere\w*|cherche\w*|perdu) (?:son|sa|ses) (?:echarpe|veste|manteau|sac|parapluie|lunette|cle|telephone|bonnet|gant|chapeau|portefeuille|doudou) /.test(
+        asked,
+      ) && / client\w* /.test(asked),
+    gerant: true,
+    text: "ALTAIR n'a pas de liste d'objets trouvés. Demandez une description avant de rendre l'objet, et le jour du repas. Rien trouvé ? Prenez son numéro et regardez avec l'équipe.",
+  },
+  {
+    words: [],
+    when: (asked) => / meteo /.test(asked) && / (?:fausse|fau|faux|trompe\w*|erreur|mauvaise|juste) /.test(asked),
+    gerant: true,
+    text: "ALTAIR affiche une prévision publique, relue une fois par jour : elle peut se tromper. Vérifiez aussi l'adresse du restaurant, car la météo est celle de votre ville. Elle ne change aucun chiffre déjà enregistré.",
+  },
+  {
+    words: [],
+    when: (asked) =>
       / code postal /.test(asked) &&
       / (?:refuse\w*|marche|accepte|faux|fau|erreur|incomplet|etranger|belgique|suisse|passe) /.test(asked),
     text: "En France, un code postal a 5 chiffres : il manque souvent le 0 du début, comme 01000. Une adresse à l'étranger ? Écrivez la lettre du pays devant, par exemple B-1050 pour la Belgique ou CH-1200 pour la Suisse.",
@@ -221,6 +243,23 @@ export const GRAVES: readonly Answer[] = [
 
 /** Du côté du salarié : jamais seulement « parlez à votre responsable » quand c'est lui le problème. */
 export const MES_GRAVES: readonly Answer[] = [
+  {
+    words: [],
+    when: (asked) =>
+      / pause /.test(asked) &&
+      / (?:enleve\w*|retire\w*|deduit\w*|compte\w*|deduite) /.test(asked) &&
+      / (?:pas|jamai) (?:prise|pri|eu|fait) /.test(asked),
+    text: "Dites-le à votre responsable le jour même, avec la date et l'heure : une pause où vous avez travaillé se compte comme du travail. Il corrige le pointage. Notez aussi ces jours-là de votre côté.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / repo de nuit /.test(asked) &&
+      / (?:disparu|perdu|efface|plu|reste|combien|an dernier|annee derniere) /.test(asked),
+    text: "Votre repos de nuit est écrit dans Absences. Celui de l'année finie y reste jusqu'au 30 juin. Il n'y est pas ? Demandez à votre responsable de vérifier vos heures de nuit.",
+    guide: "demander-une-absence",
+  },
   {
     words: [],
     when: hitOrGroped,

@@ -4056,6 +4056,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "horaire a changé",
       "a changé mon planning",
       "a changé mes horaires",
+      "a changé mon horaire",
     ],
     text: "Seul votre responsable change le planning. En haut de la page, « Horaires modifiés » dit quels jours ont bougé. Vous ne pouvez pas ce jour-là ? Dites-le-lui tout de suite.",
     guide: "voir-mon-planning",
