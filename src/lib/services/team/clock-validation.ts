@@ -109,7 +109,12 @@ export async function approveDay(
         inArray(E.id, [...new Set(rows.map((r) => r.employeeId))]),
       ),
     );
-  return { approved: rows.length, leftAside, alreadyValidated: already.map(fullName) };
+  return {
+    approved: rows.length,
+    leftAside,
+    alreadyValidated: already.map(fullName),
+    employeeIds: [...new Set(rows.map((r) => r.employeeId))],
+  };
 }
 
 /**
@@ -123,6 +128,8 @@ export async function applyToPlanning(
   day: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Ces salariés seulement (report en retard) ; toute la journée par défaut. */
+  only?: readonly string[],
 ) {
   assertPermission(ctx, "clock.manage");
   if (!hasPermission(ctx, "team.manage"))
@@ -131,6 +138,7 @@ export async function applyToPlanning(
   let applied = 0;
   const skipped: string[] = [];
   for (const r of board.rows) {
+    if (only && !only.includes(r.employee.id)) continue;
     const open = r.shifts.filter((s) => !s.validated);
     if (!open.length) continue;
     if (!r.sessions.length) {
@@ -193,6 +201,7 @@ export async function applyToPlanning(
       }
     }
   }
+  if (only && !applied) return { applied, skipped };
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -272,6 +281,49 @@ async function missedDays(r: typeof schema.clockQrSettings.$inferSelect, day: st
   return rows.map((x) => x.day);
 }
 
+/** La personne qui a activé le report, si elle a encore les droits de le faire. */
+async function autoActor(r: typeof schema.clockQrSettings.$inferSelect, dbx: DB): Promise<AccessContext | null> {
+  const actor = r.autoApplyBy ? await loadAccessContext(r.autoApplyBy, r.organizationId, dbx) : null;
+  return actor &&
+    hasPermission(actor, "clock.manage") &&
+    hasPermission(actor, "team.manage") &&
+    (actor.establishmentIds === null || actor.establishmentIds.includes(r.establishmentId))
+    ? actor
+    : null;
+}
+
+/**
+ * Journée complétée après le passage du matin (tour 26) : pointages de la borne arrivés après une coupure puis acceptés, ou départ
+ * oublié ajouté à la main. Le report automatique ne revient jamais sur un jour déjà fait : ces heures manquaient au planning, donc à
+ * la paie, sans que rien ne le dise. Mêmes règles, pour ces salariés seulement ; null quand le matin s'en chargera, ou sans report.
+ */
+export async function applyLate(
+  ctx: AccessContext,
+  v: { establishmentId: string; day: string; employeeIds: readonly string[] },
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ applied: number; skipped: string[] } | null> {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, v.establishmentId, dbx);
+  const Q = schema.clockQrSettings;
+  const [r] = await dbx
+    .select()
+    .from(Q)
+    .where(
+      and(eq(Q.organizationId, ctx.organizationId), eq(Q.establishmentId, v.establishmentId), eq(Q.autoApply, true)),
+    );
+  if (!r?.autoAppliedDay || v.day > r.autoAppliedDay || v.day < addDays(r.autoAppliedDay, -CATCH_UP_DAYS)) return null;
+  const actor = hasPermission(ctx, "team.manage") ? ctx : await autoActor(r, dbx);
+  if (!actor) return null;
+  try {
+    return await applyToPlanning(actor, v.establishmentId, v.day, now, dbx, v.employeeIds);
+  } catch (e) {
+    // Planning verrouillé : le pointage est bien enregistré, seul le report reste à la main.
+    if (e instanceof DomainError) return { applied: 0, skipped: [e.message] };
+    throw e;
+  }
+}
+
 /**
  * Chaque matin, reporte dans le planning les heures pointées de la veille (journées complètes seulement, mêmes règles
  * que le bouton « Reporter »), pour les établissements qui l'ont activé. Agit avec les droits de la personne qui a activé
@@ -318,13 +370,8 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
           ),
         );
     try {
-      const actor = r.autoApplyBy ? await loadAccessContext(r.autoApplyBy, r.organizationId, dbx) : null;
-      if (
-        !actor ||
-        !hasPermission(actor, "clock.manage") ||
-        !hasPermission(actor, "team.manage") ||
-        (actor.establishmentIds !== null && !actor.establishmentIds.includes(r.establishmentId))
-      ) {
+      const actor = await autoActor(r, dbx);
+      if (!actor) {
         await writeAudit(dbx, {
           organizationId: r.organizationId,
           userId: null,
