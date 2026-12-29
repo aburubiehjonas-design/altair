@@ -11,7 +11,7 @@ import { describeRequest } from "@/lib/services/team/employee-commun";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { myHolidayRights } from "@/lib/services/team/holiday-rights";
-import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
+import { addDays, ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
 import {
   LEAVE_UNITS,
   SICK_CARRY_MONTHS,
@@ -106,8 +106,11 @@ export default async function MyAbsences() {
               )}
               {ends && leave.cp.eligible && (
                 <p className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-sm text-fg" data-conges-fin-contrat>
-                  Votre contrat {ends < todayParis() ? "s'est terminé" : "se termine"} le {day(ends)}. Les congés acquis
-                  et non pris sont payés avec votre dernier salaire.
+                  Votre contrat {ends < todayParis() ? "s'est terminé" : "se termine"} le {day(ends)}.{" "}
+                  {/* Des mois restent à acquérir quand la fin est loin : le solde négatif d'aujourd'hui ne dit rien du dernier jour. */}
+                  {isNegative(leave.cp.projected) && ends <= addDays(todayParis(), 31)
+                    ? `Vos congés dépassent vos droits de ${fmtDays(leave.cp.projected.replace("-", ""))} : parlez-en avec votre responsable avant votre dernier salaire.`
+                    : "Les congés acquis et non pris sont payés avec votre dernier salaire."}
                 </p>
               )}
               {leave.cp.toConfirm && (
@@ -249,7 +252,7 @@ export default async function MyAbsences() {
               envoyez votre arrêt
             </Link>
           </p>
-          <MesArrets notes={sickNotes} />
+          <MesArrets notes={sickNotes} unit={leave?.cp.eligible ? leave.settings.cpUnit : null} />
           <h3 className="mb-1 mt-5 text-sm font-bold text-fg">Mes demandes</h3>
           {requests.length ? (
             <FoldedList>
@@ -279,6 +282,13 @@ export default async function MyAbsences() {
                         {r.removedDays.length === 1
                           ? `Le ${day(r.removedDays[0]!)} n'est plus au planning : voyez avec votre responsable.`
                           : `${r.removedDays.length} jours ne sont plus au planning : voyez avec votre responsable.`}
+                      </span>
+                    )}
+                    {/* Malade pendant ses congés : « 3 j » pour une semaine demandée, sans un mot d'explication (tour 214). */}
+                    {leave?.cp.eligible && cpCounted(r.sickDays, leave.settings.cpUnit).gt(0) && (
+                      <span className="block text-xs text-muted" data-conge-malade>
+                        {fmtDays(cpCounted(r.sickDays, leave.settings.cpUnit).toString())} en arrêt, sans toucher à
+                        votre solde de congés.
                       </span>
                     )}
                     {r.status === "en_attente" && <WaitingLine sentAt={r.createdAt} lastDay={r.endDate} />}

@@ -5,6 +5,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { mySickNotes, postSickNote, sickNotesToPost } from "@/lib/services/team/arrets-envoyes";
+import { decideAbsenceRequest, myAbsenceRequests, requestAbsence } from "@/lib/services/team/employee-demandes";
+import { myLeaveBalance } from "@/lib/services/team/leave";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { readEmployeeFile, uploadMyFile, withdrawMyFile } from "@/lib/services/team/employee-fichiers";
 import { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
@@ -158,6 +160,30 @@ it("premier jour seul posé à la main : l'arrêt reste à poser tant qu'un serv
   // Confié à quelqu'un d'autre : les dates corrigées par le responsable font foi.
   await db.update(schema.shifts).set({ employeeId: null }).where(eq(schema.shifts.id, shift));
   expect(await sickNotesToPost(A.ctx, id)).toEqual([]);
+});
+
+it("malade pendant ses congés : le responsable et le salarié savent que ces jours reviennent au solde (tour 214)", async () => {
+  // Du lundi au samedi, malade du mercredi au dimanche : 4 jours ouvrables rendus, le dimanche ne compte pas.
+  const at = (n: number) => day(n + 63);
+  await requestAbsence(await asMe(), { kind: "conge_paye", startDate: at(0), endDate: at(5) });
+  const mine = async () => (await myAbsenceRequests(await asMe())).find((r) => r.startDate === at(0))!;
+  await decideAbsenceRequest(A.ctx, (await mine()).id, true);
+  const upcoming = async () => (await myLeaveBalance(await asMe()))!.cp.upcoming;
+  expect(await mine()).toMatchObject({ sickDays: [] });
+  const before = Number(await upcoming());
+
+  const note = await send(at(2), at(6));
+  const [todo] = await sickNotesToPost(A.ctx, id);
+  expect(todo).toMatchObject({ fileId: note, leaveBack: "4" });
+  const sent = async () => (await mySickNotes(await asMe(), { id })).find((x) => x.fileId === note)!;
+  expect((await sent()).paidDays.map((d) => d.date).sort()).toEqual([2, 3, 4, 5].map(at));
+  await post(note);
+  expect(await sent()).toMatchObject({ posted: true, paidDays: [] });
+  const after = await mine();
+  expect(after.postedDays!.map((d) => d.date).sort()).toEqual([0, 1].map(at));
+  expect(after.sickDays.map((d) => d.date).sort()).toEqual([2, 3, 4, 5].map(at));
+  expect(after.removedDays).toEqual([]);
+  expect(before - Number(await upcoming())).toBe(4);
 });
 
 it("sans dates, retiré ou autre document : rien à poser ; dates impossibles refusées", async () => {

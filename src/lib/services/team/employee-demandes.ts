@@ -36,6 +36,7 @@ import { departmentOf } from "@/lib/forecast/calendar";
 import { contractEndedBefore } from "@/lib/team/hr";
 import { holidaysInLeave } from "@/lib/team/leave-holidays";
 import { type LeaveUnit } from "@/lib/team/leave";
+import { SICK_NOTE_KINDS } from "@/lib/team/arrets";
 import {
   isoDate,
   SpaceError,
@@ -325,27 +326,29 @@ export async function requestProfileCorrection(
   return label;
 }
 
+type LeaveDay = { date: string; part: string };
 /**
  * Congés payés réellement posés par une demande acceptée : un férié chômé ou un arrêt déjà au planning n'est pas décompté.
- * La liste du salarié annonçait toujours la période entière, « 6 j » pour 5 retirés de son solde (tour 152).
+ * La liste du salarié annonçait toujours la période entière, « 6 j » pour 5 retirés de son solde (tour 152). `sick` : jours de
+ * la demande passés en arrêt, gardés ou rendus au solde (tour 214).
  */
 async function paidLeavePosted(
   dbx: DB,
   organizationId: string,
   employeeId: string,
   requests: readonly (typeof schema.absenceRequests.$inferSelect)[],
-): Promise<Map<string, { date: string; part: string }[]>> {
+): Promise<Map<string, { paid: LeaveDay[]; sick: LeaveDay[] }>> {
   const granted = requests.filter((r) => r.status === "acceptee" && r.kind === "conge_paye");
   if (!granted.length) return new Map();
   const P = schema.planningAbsences;
   const days = await dbx
-    .select({ date: P.date, part: P.part })
+    .select({ date: P.date, part: P.part, kind: P.kind })
     .from(P)
     .where(
       and(
         eq(P.organizationId, organizationId),
         eq(P.employeeId, employeeId),
-        eq(P.kind, "conge_paye"),
+        inArray(P.kind, ["conge_paye", ...SICK_NOTE_KINDS]),
         gte(P.date, granted.map((r) => r.startDate).sort()[0]!),
         lte(
           P.date,
@@ -356,10 +359,15 @@ async function paidLeavePosted(
         ),
       ),
     );
+  const during = (r: (typeof granted)[number]) =>
+    days.filter((d) => d.date >= r.startDate && d.date <= r.endDate && (r.part === "journee" || d.part === r.part));
   return new Map(
     granted.map((r) => [
       r.id,
-      days.filter((d) => d.date >= r.startDate && d.date <= r.endDate && (r.part === "journee" || d.part === r.part)),
+      {
+        paid: during(r).filter((d) => d.kind === "conge_paye"),
+        sick: during(r).filter((d) => d.kind !== "conge_paye"),
+      },
     ]),
   );
 }
@@ -422,7 +430,12 @@ export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb)
   // menait à une page où rien ne se voyait.
   const first = (r: (typeof rows)[number]) => (r.status === "en_attente" ? 0 : removed.has(r.id) ? 1 : 2);
   return rows
-    .map((r) => ({ ...r, removedDays: removed.get(r.id) ?? [], postedDays: posted.get(r.id) ?? null }))
+    .map((r) => ({
+      ...r,
+      removedDays: removed.get(r.id) ?? [],
+      postedDays: posted.get(r.id)?.paid ?? null,
+      sickDays: posted.get(r.id)?.sick ?? [],
+    }))
     .sort((a, b) => first(a) - first(b) || b.createdAt.getTime() - a.createdAt.getTime());
 }
 

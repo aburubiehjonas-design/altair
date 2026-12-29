@@ -73,6 +73,8 @@ export interface MyMonthHours {
   contractPartial: boolean;
   /** Durées hebdomadaires du mois, dans l'ordre : deux quand un avenant change la durée en cours de mois (tour 156). */
   weeklyHours: string[];
+  /** Jour où la dernière de ces durées commence, null si la durée ne change pas dans le mois (tour 215). */
+  weeklyHoursSince: string | null;
   workedDays: number;
   /** `counted` : jours retirés du solde de congés, seulement s'ils diffèrent des jours posés (un dimanche ne compte pas). */
   absences: { kind: string; label: string; days: number; counted: string | null }[];
@@ -319,13 +321,16 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     monthDays = 0,
     contractDays = 0;
   const weeklyHours: string[] = [];
+  let weeklyHoursSince: string | null = null;
   for (let d = from; d <= to; d = addDays(d, 1)) {
     monthDays++;
     const hours = dueWeeklyHours(contractOn(d));
     if (!hours) continue;
     contractDays++;
     weeklySum += Math.round(Number(hours) * 60);
-    if (weeklyHours.at(-1) !== hours) weeklyHours.push(hours);
+    if (weeklyHours.at(-1) === hours) continue;
+    if (weeklyHours.length) weeklyHoursSince = d;
+    weeklyHours.push(hours);
   }
 
   const weekRows: MyWeekHours[] = [];
@@ -373,6 +378,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     contractMonth: contractDays ? Math.round((weeklySum * 52) / (12 * monthDays)) : null,
     contractPartial: contractDays > 0 && contractDays < monthDays,
     weeklyHours,
+    weeklyHoursSince,
     workedDays,
     absences: [...absByKind]
       .map(([kind, days]) => ({
@@ -495,6 +501,7 @@ export async function myCounters(
       )
     : 0;
   return {
+    employeeId: me.id,
     month,
     bank: bank
       ? {
