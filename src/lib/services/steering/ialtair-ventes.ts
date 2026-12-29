@@ -345,8 +345,8 @@ function ecartEtRecord(v: Ventes, avant: Ventes, avantDit: string, comparable: b
 /** « Et les deux ensemble ? » : la somme de deux périodes, sauf si elles ont des jours en commun. */
 async function caEnsemble(d: Demande, p: PeriodeLue, autre: PeriodeLue) {
   const [une, deux] = await Promise.all([ventes(d, p.period), ventes(d, autre.period)]);
-  const manque = absent(une.ca) ? p : absent(deux.ca) ? autre : null;
   const commun = p.period.from <= autre.period.to && autre.period.from <= p.period.to;
+  const manque = commun ? null : absent(une.ca) ? p : absent(deux.ca) ? autre : null;
   const total = manque || commun ? null : Money.of(une.ca.value!).add(Money.of(deux.ca.value!));
   const [a, b] = [avecDates(minuscule(p.dit), p.period), avecDates(minuscule(autre.dit), autre.period)];
   return blocChiffres("ca", d, p, {

@@ -216,7 +216,10 @@ const SUITES: readonly Suite[] = [
       "(?:et )?(?:(?:ca |cela )?(?:fait|donne) combien )?(?:pour )?(?:les (?:deux|2)(?: mois| semaines| jours)? (?:ensemble|reunis|cumules|additionnes)|(?:au |le |en )?(?:total|cumul) des (?:deux|2)|ensemble)",
     ),
     apres: ["ca"],
-    question: (a) => (a.quand && a.avantCelle ? `ca ${a.quand} par rapport a ${a.avantCelle} ensemble` : null),
+    question: (a) =>
+      a.quand && a.avantCelle
+        ? `ca de ${a.quand.replace(/^(?:et |de |d |en )+/, "")} par rapport a ${a.avantCelle.replace(/^(?:et |de |d |en )+/, "")} ensemble`
+        : null,
   },
   // « CA du troisième trimestre », puis « par rapport au deuxième ? » : un trimestre face à un trimestre.
   {
@@ -3813,6 +3816,22 @@ const APRES_UNE_REGLE: readonly {
     mots: seule("(?:est ce que )?(?:je |on )(?:vais|va|peux|peut) (?:l |y )(?:atteindre|arriver|tenir)"),
     dite: /(?<= |^)objectif(?= |$)/,
     question: "est ce que je vais atteindre mon objectif",
+  },
+  // Tour 180.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:a )?quelle heure (?:arrive|est|vient) (?:la premiere|le premier)(?: table| client)?|(?:la premiere|le premier)(?: table| client)? (?:arrive |est |vient )?(?:a quelle heure|quand))",
+    ),
+    dite: /^(?:combien de |liste des |les |mes )?(?:reservations?|tables? reservees?) /,
+    question: (_m, derniere) =>
+      `premiere reservation ${/(?:ce soir|ce midi|demain(?: soir| midi)?|aujourd hui|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: soir| midi| prochain)?)$/.exec(derniere)?.[0] ?? "aujourd hui"}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux|peut) (?:(?:leur|lui|les|le|la) )?(?:faire payer|facturer|debiter|prelever)(?: quelque chose| l acompte| quand meme)?",
+    ),
+    dite: /(?<= |^)(?:no shows?|(?:pas|jamais) (?:venue?s?|presentee?s?|arrivee?s?)|pose un lapin)(?= |$)/,
+    question: "faire payer une table qui ne vient pas",
   },
   // Tour 179.
   {
