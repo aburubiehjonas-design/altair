@@ -4,13 +4,10 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/account/structure";
-import {
-  PENDING_MAX,
-  TOO_HEAVY,
-  TOO_LONG,
-  establishmentPriceListInboxes,
-  receivedPriceLists,
-} from "@/lib/services/purchasing/price-list-inbox";
+import { PENDING_MAX } from "@/lib/services/purchasing/price-list-inbox-commun";
+import { TOO_HEAVY, TOO_LONG } from "@/lib/services/purchasing/price-list-inbox-traitement";
+import { establishmentPriceListInboxes } from "@/lib/services/purchasing/price-list-inbox";
+import { receivedPriceLists } from "@/lib/services/purchasing/price-list-inbox-recues";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
 import { PENDING_REASON_LABEL, awaitsReview } from "@/lib/purchasing/price-list-inbox";

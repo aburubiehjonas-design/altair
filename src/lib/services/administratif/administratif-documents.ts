@@ -9,16 +9,11 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PIECES, pieceByCode, type PieceDef } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX, baseCode, checklistSlot } from "@/lib/business-docs/checklist";
-import {
-  DocError,
-  addDocumentDetailed,
-  fileSha256,
-  getDocument,
-  updateDocumentDetailed,
-  type DocFile,
-} from "@/lib/services/finance/business-docs";
+import { DocError, fileSha256, type DocFile } from "@/lib/services/finance/business-docs-commun";
+import { addDocumentDetailed, updateDocumentDetailed } from "@/lib/services/finance/business-docs";
+import { getDocument } from "@/lib/services/finance/business-docs-lecture";
 import { logged } from "@/lib/fallback";
-import { type DocumentBefore, noteDepositedControls } from "@/lib/services/compliance/registers";
+import { type DocumentBefore, noteDepositedControls } from "@/lib/services/compliance/registers-controles";
 import { readableLevels } from "@/lib/business-docs/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { yearTooFar } from "@/lib/format/echeance-loin";

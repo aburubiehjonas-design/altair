@@ -9,7 +9,8 @@ import { pdfText } from "@/lib/business-docs/date-detect";
 import { logged } from "@/lib/fallback";
 import { loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
 import { firstPagePhoto, ocrDocument, photoTurn, turnedPhoto, type OcrMime } from "@/lib/ocr/tesseract";
-import { fileSha256, findDuplicate, type DocFile, type DuplicateInfo } from "@/lib/services/finance/business-docs";
+import { fileSha256, type DocFile } from "@/lib/services/finance/business-docs-commun";
+import { findDuplicate, type DuplicateInfo } from "@/lib/services/finance/business-docs";
 import { pdfProblem } from "@/lib/pdf-engine/print-copy";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 

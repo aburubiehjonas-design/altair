@@ -13,7 +13,8 @@ import {
   saveCoolingMethod,
   startCooling,
 } from "@/lib/services/haccp/haccp-cooling";
-import { finishProductTemperature, startProductTemperature, traceStats } from "@/lib/services/haccp/haccp-trace";
+import { finishProductTemperature, startProductTemperature } from "@/lib/services/haccp/haccp-trace-temperatures";
+import { traceStats } from "@/lib/services/haccp/haccp-trace-lecture";
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -231,7 +232,7 @@ describe("refroidissement tracé : départ, points, fin", () => {
   });
 
   it("un refroidissement démarré à l'ancienne (2 mesures) se termine avec la même analyse", async () => {
-    const { startProductTemperature } = await import("@/lib/services/haccp/haccp-trace");
+    const { startProductTemperature } = await import("@/lib/services/haccp/haccp-trace-temperatures");
     const s = await startProductTemperature(cook, {
       establishmentId: est,
       kind: "refroidissement",

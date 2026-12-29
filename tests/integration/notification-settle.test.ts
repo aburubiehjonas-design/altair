@@ -7,7 +7,8 @@ import { archiveChecklistTemplate, saveChecklistTemplate } from "@/lib/services/
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
-import { deleteShift, setAbsence, updateShift } from "@/lib/services/team/planning";
+import { deleteShift, updateShift } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Audit 360°, chantier 16, tour 9 : une alerte dont le problème est réglé n'est plus « non lue ». Données fictives. */

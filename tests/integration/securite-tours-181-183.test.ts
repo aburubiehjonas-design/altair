@@ -16,7 +16,7 @@ import { reportIssue } from "@/lib/services/compliance/maintenance-signalements"
 import { setIssueStatus } from "@/lib/services/compliance/maintenance-etat";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { moveEmployee } from "@/lib/services/team/employee-move";
-import { setAbsence } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { createEmployee } from "@/lib/services/team/team";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -1,6 +1,6 @@
 /** Document unique : actions à mener et éléments retirés du brouillon. */
 import { actionStatusLabel, hazardLabel } from "@/lib/compliance/duerp";
-import { removedFromDuerp } from "@/lib/services/compliance/compliance-duerp";
+import { removedFromDuerp } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { completeAction, restoreRiskAction, restoreUnitAction } from "./actions";

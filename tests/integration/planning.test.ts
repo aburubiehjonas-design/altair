@@ -3,16 +3,9 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  deleteShift,
-  duplicateWeek,
-  removeAbsence,
-  setAbsence,
-  setWeekPublished,
-  updateShift,
-  whoWorks,
-} from "@/lib/services/team/planning";
+import { createShift, deleteShift, updateShift } from "@/lib/services/team/planning";
+import { duplicateWeek, setWeekPublished, whoWorks } from "@/lib/services/team/planning-publication";
+import { removeAbsence, setAbsence } from "@/lib/services/team/planning-absences";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

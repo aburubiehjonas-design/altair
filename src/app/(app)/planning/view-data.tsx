@@ -5,7 +5,7 @@ import { weekSignatures } from "@/lib/services/team/planning-signatures";
 import { hourBankEnabled } from "@/lib/services/team/hour-bank";
 import { clockedTimesForWeek, listShiftTemplates } from "@/lib/services/team/planning-rapide";
 import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
-import { planningFavoriteAbsences, prefillWeeklyRest } from "@/lib/services/team/planning";
+import { planningFavoriteAbsences, prefillWeeklyRest } from "@/lib/services/team/planning-absences";
 import { weekPerformance } from "@/lib/services/team/planning-validation";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { planningCostStrip, planningMonthTotals, planningRealStrip } from "@/lib/services/team/planning-strip";

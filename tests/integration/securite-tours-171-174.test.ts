@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre-equipements";
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
 import { todayParis } from "@/lib/web/scope";

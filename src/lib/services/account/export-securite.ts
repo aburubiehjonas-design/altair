@@ -14,7 +14,7 @@ import { todayParis } from "@/lib/web/scope";
 import { accidentsPdf, safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre-pdf";
 import { registerDigest } from "@/lib/services/administratif/administratif-registre";
 import { workGearPdf } from "@/lib/services/administratif/administratif-remises";
-import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp-versions";
 
 export interface SafetyArchiveFile {
   path: string[];

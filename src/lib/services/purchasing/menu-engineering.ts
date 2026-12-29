@@ -21,12 +21,9 @@ import {
 } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { computeTheoreticalUnchecked, coverageFigure } from "@/lib/services/purchasing/sales-recipes";
-import {
-  COURSES,
-  listRecipes,
-  recipeCostItemsAtUnchecked,
-  recipeCostItemsUnchecked,
-} from "@/lib/services/purchasing/recipes";
+import { COURSES } from "@/lib/services/purchasing/recipes-commun";
+import { listRecipes } from "@/lib/services/purchasing/recipes-lecture";
+import { recipeCostItemsAtUnchecked, recipeCostItemsUnchecked } from "@/lib/services/purchasing/recipes-couts";
 import { DomainError } from "@/lib/errors";
 
 export class MenuEngineeringError extends DomainError {}

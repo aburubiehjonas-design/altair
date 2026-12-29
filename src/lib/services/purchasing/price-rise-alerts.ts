@@ -28,7 +28,8 @@ import {
 import { negotiationEmail } from "@/lib/intelligence/actions";
 import { organizationPriceRises, type PriceRiseRow } from "@/lib/services/purchasing/price-rises";
 import { offerComparisons } from "@/lib/services/purchasing/supplier-offers-comparaison";
-import { loadRecipeGraphUnchecked, recipeCostItemsUnchecked } from "@/lib/services/purchasing/recipes";
+import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes-graphe";
+import { recipeCostItemsUnchecked } from "@/lib/services/purchasing/recipes-couts";
 
 export interface RiseRecipe {
   id: string;

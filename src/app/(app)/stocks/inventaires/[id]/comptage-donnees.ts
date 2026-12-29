@@ -1,5 +1,6 @@
 /** Lectures de la page Inventaire (découpée au tour 125 de l'audit 360°, chantier 12). */
-import { type getInventory, lastPricesUnchecked, listItems } from "@/lib/services/purchasing/stock";
+import { type getInventory, listItems } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { lateOrders } from "@/lib/services/purchasing/orders-lecture";
 import { formatUnitPrice } from "@/lib/finance";

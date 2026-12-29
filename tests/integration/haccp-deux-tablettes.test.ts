@@ -21,7 +21,7 @@ import {
   cancelProductTemperature,
   finishProductTemperature,
   startProductTemperature,
-} from "@/lib/services/haccp/haccp-trace";
+} from "@/lib/services/haccp/haccp-trace-temperatures";
 import { addThermometer, recordThermometerCheck } from "@/lib/services/haccp/haccp-thermometers";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

@@ -13,14 +13,8 @@ import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { orderPdf } from "@/lib/services/purchasing/orders-envoi";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
-import {
-  closeCreditRequest,
-  createCreditRequest,
-  getCreditRequest,
-  listCreditRequests,
-  markCreditRequestSent,
-  pendingTotal,
-} from "@/lib/services/finance/credit-requests";
+import { closeCreditRequest, createCreditRequest, markCreditRequestSent } from "@/lib/services/finance/credit-requests";
+import { getCreditRequest, listCreditRequests, pendingTotal } from "@/lib/services/finance/credit-requests-lecture";
 import { cancelCreditReceipt, recordCreditReceipt, waiveCreditRemainder } from "@/lib/services/finance/credit-receipts";
 import { recoveredCredits } from "@/lib/services/purchasing/order-control";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { D } from "@/lib/finance";
 import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
-import { productionPlan } from "@/lib/services/purchasing/recipes";
+import { productionPlan } from "@/lib/services/purchasing/recipes-lecture";
 import { pluriel } from "@/lib/format/pluriel";
 import { planFrom, planQuery } from "@/lib/recipes/last-plan";
 import { KeepAwake } from "@/components/pwa/keep-awake";

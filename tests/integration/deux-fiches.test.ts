@@ -11,7 +11,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { myTransport } from "@/lib/services/team/transport-salarie";
-import { mySignatureOnFile } from "@/lib/services/team/planning-signatures";
+import { mySignatureOnFile } from "@/lib/services/team/planning-signatures-salarie";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, nord: string, sud: string, zoe: AccessContext;

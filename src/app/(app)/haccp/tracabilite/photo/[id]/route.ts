@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readTracePhoto, readTracePhotoThumb } from "@/lib/services/haccp/haccp-trace";
+import { readTracePhoto, readTracePhotoThumb } from "@/lib/services/haccp/haccp-trace-lecture";
 import { fileFailure } from "@/lib/http/file-failure";
 
 /**

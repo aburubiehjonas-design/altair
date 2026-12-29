@@ -5,12 +5,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { addAccident } from "@/lib/services/administratif/administratif-registre-accidents";
-import {
-  completeDuerpAction,
-  publishDuerp,
-  saveDuerpRisk,
-  saveDuerpUnit,
-} from "@/lib/services/compliance/compliance-duerp";
+import { completeDuerpAction, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
+import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { createEmployee } from "@/lib/services/team/team";
 import { todayParis } from "@/lib/web/scope";

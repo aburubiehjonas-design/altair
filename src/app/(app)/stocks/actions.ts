@@ -8,8 +8,8 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
+import { StockError } from "@/lib/services/purchasing/stock-commun";
 import {
-  StockError,
   countsAlreadyValidated,
   createInventory,
   deleteDraftInventory,
@@ -17,7 +17,8 @@ import {
   saveInventoryCounts,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
-import { duplicateRecipe, saveRecipe, setRecipeArchived, type RecipeInput } from "@/lib/services/purchasing/recipes";
+import { duplicateRecipe, saveRecipe, setRecipeArchived } from "@/lib/services/purchasing/recipes";
+import { type RecipeInput } from "@/lib/services/purchasing/recipes-commun";
 import { ValuationError, setValuationMethod } from "@/lib/services/purchasing/valuation";
 import { MediaError, setRecipePhoto } from "@/lib/services/marketing/media";
 import { RecipeCategoryError } from "@/lib/services/purchasing/recipe-categories";

@@ -27,7 +27,7 @@ import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/
 import { listExpiryLots } from "@/lib/services/haccp/stock-expiry";
 import { allergenMatrix } from "@/lib/services/haccp/allergen-matrix";
 import { ALLERGENS } from "@/lib/recipes/allergens";
-import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "@/lib/services/purchasing/recipes";
+import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "@/lib/services/purchasing/recipes-lecture";
 import { listInvoices } from "@/lib/services/purchasing/purchases";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { purchaseLinesOf } from "@/lib/services/purchasing/purchases-analyse";

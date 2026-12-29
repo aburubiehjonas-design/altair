@@ -38,7 +38,7 @@ import { currentFirstAiders } from "@/lib/services/administratif/administratif-f
 import { headcountByCompany } from "@/lib/services/finance/admin-calendar";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Money, formatEUR } from "@/lib/finance";
-import { soldMenuUnchecked } from "@/lib/services/purchasing/recipes";
+import { soldMenuUnchecked } from "@/lib/services/purchasing/recipes-lecture";
 import { renderPosters, type PosterInput } from "@/lib/compliance/posting-pdf";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { ComplianceError } from "@/lib/services/compliance/compliance";

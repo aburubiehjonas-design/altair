@@ -8,9 +8,10 @@ import { brandedHtml, textToHtml } from "@/lib/mail/layout";
 import { dateFr, premierDuMois } from "@/lib/format/premier-du-mois";
 import { pluriel } from "@/lib/format/pluriel";
 import { depuisAppareil } from "@/lib/services/account/login-devices";
-import { AUTO_CREDIT_COMMENT, creditRequestEmailText } from "@/lib/services/finance/credit-requests";
+import { AUTO_CREDIT_COMMENT } from "@/lib/services/finance/credit-requests-commun";
+import { creditRequestEmailText } from "@/lib/services/finance/credit-requests-lecture";
 import { advanceNotice } from "@/lib/services/team/payroll-deductions";
-import { periodLabel } from "@/lib/services/team/planning-signatures";
+import { periodLabel } from "@/lib/services/team/planning-signatures-commun";
 
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

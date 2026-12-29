@@ -12,7 +12,7 @@ import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { runExitNotices } from "@/lib/services/team/depart-annonce";
 import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
-import { setWeekPublished } from "@/lib/services/team/planning";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { createUser } from "@/lib/services/core/auth";

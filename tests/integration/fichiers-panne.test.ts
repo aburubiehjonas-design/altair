@@ -5,7 +5,7 @@ import { hasPermission, type AccessContext, type Permission } from "@/lib/auth/p
 import { db, pool, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveCorporateTaxSettings } from "@/lib/services/finance/profit";
-import { prefillWeeklyRest } from "@/lib/services/team/planning";
+import { prefillWeeklyRest } from "@/lib/services/team/planning-absences";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**

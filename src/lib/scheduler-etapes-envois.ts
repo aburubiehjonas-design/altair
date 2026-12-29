@@ -1,5 +1,5 @@
 import { purgeOldMarks } from "@/lib/cache/empreinte";
-import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
+import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace-lecture";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail-envoi";
 import {

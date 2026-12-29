@@ -33,7 +33,7 @@ import { renewalText } from "@/lib/social/renouvellement";
 import { parisDay } from "@/lib/social/rules";
 import { accessState, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
 import { googlePostQueue, isStoppedGooglePost, waitingGooglePosts } from "@/lib/services/marketing/google-posts";
-import { needsPerson } from "@/lib/services/marketing/reputation";
+import { needsPerson } from "@/lib/services/marketing/reputation-lecture";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { dateFr } from "@/lib/format/premier-du-mois";
 import { closedDays, closingSoon } from "@/lib/services/marketing/post-facts";

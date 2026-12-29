@@ -12,7 +12,7 @@ import { eq } from "drizzle-orm";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createEmployee } from "@/lib/services/team/team";
-import { setWeekPublished } from "@/lib/services/team/planning";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { addDaysIso } from "@/lib/reports/period";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

@@ -26,11 +26,11 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { renderPresenceSheetPdf } from "@/lib/team/presence-sheet-pdf";
 import {
   monthSignatures,
-  periodBounds,
   weekSignatures,
   type MonthSignatureStatus,
   type SignatureStatus,
 } from "@/lib/services/team/planning-signatures";
+import { periodBounds } from "@/lib/services/team/planning-signatures-commun";
 
 export type PresenceView = "mois" | "semaine" | "jour";
 export const PRESENCE_VIEWS: { key: PresenceView; label: string }[] = [

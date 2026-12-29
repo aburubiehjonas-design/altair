@@ -12,7 +12,7 @@ import { regleSecurite } from "@/lib/ialtair/securite-regles";
 import { normaliser } from "@/lib/ialtair/texte";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
 import { createEmployee } from "@/lib/services/team/team";
-import { setAbsence } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";

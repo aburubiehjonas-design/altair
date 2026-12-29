@@ -14,12 +14,8 @@ import {
 } from "@/lib/services/administratif/administratif-remises";
 import { markGearReturned } from "@/lib/services/administratif/administratif-rendus";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import {
-  addHandover,
-  addRegisterEntry,
-  cancelRegisterEntry,
-  correctRegisterEntry,
-} from "@/lib/services/compliance/registers";
+import { addHandover, addRegisterEntry } from "@/lib/services/compliance/registers";
+import { cancelRegisterEntry, correctRegisterEntry } from "@/lib/services/compliance/registers-corrections";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

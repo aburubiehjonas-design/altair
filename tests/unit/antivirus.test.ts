@@ -159,7 +159,7 @@ describe("fichiers de formulaire", () => {
     for (const f of [
       "src/lib/fichiers/upload-staging.ts",
       "src/lib/services/marketing/social-video.ts",
-      "src/lib/services/purchasing/price-list-inbox.ts",
+      "src/lib/services/purchasing/price-list-inbox-traitement.ts",
     ])
       expect(readFileSync(f, "utf8"), f).toContain("await estInfecte(");
   });

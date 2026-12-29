@@ -8,7 +8,7 @@
  */
 import { optLot } from "@/lib/services/haccp/haccp-commun";
 import { compareNoms } from "@/lib/format/ordre";
-import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
+import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes-graphe";
 import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";

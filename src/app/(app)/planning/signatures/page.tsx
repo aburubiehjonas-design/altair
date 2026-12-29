@@ -2,13 +2,9 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import {
-  periodBounds,
-  periodLabel,
-  signatureAutoSetting,
-  signatureCandidates,
-  type SignatureState,
-} from "@/lib/services/team/planning-signatures";
+import { periodBounds, periodLabel } from "@/lib/services/team/planning-signatures-commun";
+import { signatureAutoSetting } from "@/lib/services/team/planning-signatures-auto";
+import { signatureCandidates, type SignatureState } from "@/lib/services/team/planning-signatures";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";

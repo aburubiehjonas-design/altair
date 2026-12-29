@@ -5,7 +5,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createExpense, deleteExpense, setDoubleCountDecision } from "@/lib/services/finance/expenses";
 import { addManualEvent, approveEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
 import { ClockError } from "@/lib/services/team/clock-commun";
-import { createInventory, StockError } from "@/lib/services/purchasing/stock";
+import { createInventory } from "@/lib/services/purchasing/stock";
+import { StockError } from "@/lib/services/purchasing/stock-commun";
 import {
   PennylaneMatchError,
   decidePennylaneMatch,
@@ -18,7 +19,9 @@ import { createEmployee } from "@/lib/services/team/team";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { TeamError } from "@/lib/services/team/team-commun";
 import { lockRhMonth, unlockRhMonth } from "@/lib/services/team/rh-lock";
-import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
+import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { PlanningError } from "@/lib/services/team/planning-commun";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { addDays } from "@/lib/finance";

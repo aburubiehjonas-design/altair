@@ -1,4 +1,4 @@
-import type { CreditStatus } from "@/lib/services/finance/credit-requests";
+import type { CreditStatus } from "@/lib/services/finance/credit-requests-commun";
 
 export const creditTone: Record<CreditStatus, "neutral" | "warning" | "info" | "success" | "danger"> = {
   open: "warning",

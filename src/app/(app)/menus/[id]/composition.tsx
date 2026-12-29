@@ -1,5 +1,5 @@
 /** Fiche technique : versions de la composition et étapes de fabrication. */
-import { recipeVersionHistory } from "@/lib/services/purchasing/recipes";
+import { recipeVersionHistory } from "@/lib/services/purchasing/recipes-graphe";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { frDecimal } from "../recipe-data";
 import { pluriel } from "@/lib/format/pluriel";

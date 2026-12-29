@@ -8,14 +8,10 @@ import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import {
-  CREDIT_STATUS_LABELS,
-  claimsNotBilled,
-  creditRequestEmailText,
-  getCreditRequest,
-  listCreditPhotos,
-  type CreditStatus,
-} from "@/lib/services/finance/credit-requests";
+import { CREDIT_STATUS_LABELS, type CreditStatus } from "@/lib/services/finance/credit-requests-commun";
+import { claimsNotBilled } from "@/lib/services/finance/credit-requests-propositions";
+import { creditRequestEmailText, getCreditRequest } from "@/lib/services/finance/credit-requests-lecture";
+import { listCreditPhotos } from "@/lib/services/finance/credit-requests-photos";
 import { Badge, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { creditTone } from "../ui";
 import { AnswerOnTop } from "@/components/ui/answer-on-top";

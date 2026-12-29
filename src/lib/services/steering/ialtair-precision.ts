@@ -29,7 +29,7 @@ import { remplacer } from "@/lib/ialtair/noms";
 import { normaliser } from "@/lib/ialtair/texte";
 import { hasPermission } from "@/lib/auth/permissions";
 import { documentsContaining } from "@/lib/services/administratif/administratif-contenu";
-import { listDocuments } from "@/lib/services/finance/business-docs";
+import { listDocuments } from "@/lib/services/finance/business-docs-lecture";
 import { salesGrouped, salesGroupedByDay } from "@/lib/services/finance/sales";
 import { getSalesMetrics } from "@/lib/services/steering/reporting-ventes";
 

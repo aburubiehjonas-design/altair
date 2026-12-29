@@ -34,12 +34,8 @@ import * as maintenanceSignalements from "@/lib/services/compliance/maintenance-
 import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { planEquipmentVisit } from "@/lib/services/compliance/maintenance-passages";
 import { addIssueNote } from "@/lib/services/compliance/maintenance-suivi";
-import {
-  addControlVisit,
-  addHandover,
-  addRegisterEntry,
-  correctRegisterEntry,
-} from "@/lib/services/compliance/registers";
+import { addControlVisit, addHandover, addRegisterEntry } from "@/lib/services/compliance/registers";
+import { correctRegisterEntry } from "@/lib/services/compliance/registers-corrections";
 import { addStarterEquipment, saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import { createEmployee } from "@/lib/services/team/team";
 import { addDays } from "@/lib/team/planning";

@@ -10,7 +10,7 @@ import { type HelpGuide } from "@/lib/help";
 import { relance } from "@/lib/ialtair/relance";
 import { type Lien, type Contexte, type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { type ModuleView } from "@/lib/modules/packs";
-import * as presence from "@/lib/services/steering/ialtair-presence";
+import * as presenceCommun from "@/lib/services/steering/ialtair-presence-commun";
 import { SANS_SUITE } from "@/lib/services/steering/ialtair-sujets";
 import { trouverSite } from "@/lib/services/steering/ialtair-sites";
 import { suiteChiffree, suiteDe, rangDemande } from "@/lib/services/steering/ialtair-suites";
@@ -28,7 +28,7 @@ export interface Vue {
 
 export type Etablissement = { id: string; name: string };
 export type QuestionLue = ReturnType<typeof lireQuestion>;
-export type Personnes = Awaited<ReturnType<typeof presence.personnesDites>>;
+export type Personnes = Awaited<ReturnType<typeof presenceCommun.personnesDites>>;
 
 /** Qui demande, quand, et sur quels établissements. */
 export interface Demandeur {

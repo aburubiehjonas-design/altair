@@ -19,7 +19,7 @@ import {
 } from "@/lib/services/haccp/haccp-pms";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { matchesSearch } from "@/lib/services/haccp/haccp-history";
-import { listTraces } from "@/lib/services/haccp/haccp-trace";
+import { listTraces } from "@/lib/services/haccp/haccp-trace-lecture";
 import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
 import {
   openSanitaryAlerts,

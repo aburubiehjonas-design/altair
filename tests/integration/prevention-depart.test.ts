@@ -8,11 +8,13 @@ import { addSafetyTraining } from "@/lib/services/administratif/administratif-fo
 import { gearToReturn, markGearReturned } from "@/lib/services/administratif/administratif-rendus";
 import { workGear } from "@/lib/services/administratif/administratif-remises";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { addQuote } from "@/lib/services/compliance/maintenance-devis";
 import { registresExportes } from "@/lib/services/compliance/privacy-export-salarie-travail";
-import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
+import { cancelRegisterEntry } from "@/lib/services/compliance/registers-corrections";
 import { reparationDemandee } from "@/lib/services/steering/ialtair-reparations";
 import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { repondre } from "@/lib/services/steering/ialtair";

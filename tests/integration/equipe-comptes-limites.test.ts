@@ -6,7 +6,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createExpense, listExpenses, setDoubleCountDecision } from "@/lib/services/finance/expenses";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { payrollOverlapFlags } from "@/lib/services/team/payroll-cost";
-import { setAbsence } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { listSignatures } from "@/lib/services/team/signatures";
 import { createEmployee } from "@/lib/services/team/team";
 import { createUser } from "@/lib/services/core/auth";

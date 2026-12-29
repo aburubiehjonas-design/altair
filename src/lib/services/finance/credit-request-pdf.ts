@@ -1,12 +1,8 @@
 import { type DB, db as defaultDb } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
-import {
-  creditReasonLabel,
-  getCreditRequest,
-  listCreditPhotos,
-  readCreditPhoto,
-  supplierComment,
-} from "@/lib/services/finance/credit-requests";
+import { creditReasonLabel, supplierComment } from "@/lib/services/finance/credit-requests-commun";
+import { getCreditRequest } from "@/lib/services/finance/credit-requests-lecture";
+import { listCreditPhotos, readCreditPhoto } from "@/lib/services/finance/credit-requests-photos";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { type Block, renderPdf } from "@/lib/documents/pdf";
 import { pluriel } from "@/lib/format/pluriel";

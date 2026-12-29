@@ -8,7 +8,7 @@ import { haccpVisiteBlanche } from "@/lib/services/haccp/haccp-visite-blanche";
 import { closedDaysSince } from "@/lib/services/haccp/haccp-daily";
 import { saveClosure } from "@/lib/services/haccp/haccp-now";
 import { closuresOf } from "@/lib/services/haccp/haccp-routines-commun";
-import { startProductTemperature } from "@/lib/services/haccp/haccp-trace";
+import { startProductTemperature } from "@/lib/services/haccp/haccp-trace-temperatures";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

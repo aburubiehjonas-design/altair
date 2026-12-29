@@ -1,5 +1,5 @@
 /** Page Avis : filtres et adresses communs (voir `page.tsx`). */
-import { REVIEW_FILTERS, listReviews } from "@/lib/services/marketing/reputation";
+import { REVIEW_FILTERS, listReviews } from "@/lib/services/marketing/reputation-lecture";
 
 /**
  * Avis affichés par page : les 5 derniers par défaut, réglable 5 / 10 / 20 / 50 / 100 (v0.569, demande du porteur :
