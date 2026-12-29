@@ -177,8 +177,9 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       </button>
     </form>
   );
+  // Gris, orange, vert et rouge plus foncés que dans ALTAIR : lu debout, en plein soleil ou en cuisine, chaque texte atteint 7 pour 1 (tour 207).
   return (
-    <div className="min-h-dvh bg-canvas md:flex">
+    <div className="min-h-dvh bg-canvas [--danger:#932b07] [--success:#134d2d] [--text-muted:#434b5c] [--warning:#6e4100] md:flex">
       <ManifestSync prefix="/mon-planning" />
       {/* Tablette et ordinateur : menu à gauche. Il défile sur un téléphone tourné : Déconnexion sortait de l'écran. */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-border md:bg-bg md:px-3 md:pb-5 md:pt-[max(var(--encoche-haut,env(safe-area-inset-top)),1.25rem)] lg:w-60">

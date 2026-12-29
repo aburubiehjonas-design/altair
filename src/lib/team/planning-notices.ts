@@ -42,6 +42,20 @@ export function changedDays(before: readonly NoticeLine[], after: readonly Notic
   return [...new Set([...a.keys(), ...b.keys()])].filter((d) => a.get(d) !== b.get(d)).sort();
 }
 
+/**
+ * Absences à garder dans le planning reçu d'un restaurant qui n'est pas (ou plus) celui du salarié : celles des jours où il y
+ * était rattaché, et celles que ce restaurant lui avait déjà annoncées. Sans elles, une mutation faisait passer ses congés
+ * et ses repos pour des jours modifiés (tour 193).
+ */
+export const keptAbsences = <A extends { date: string; kind: string; part: string }>(
+  absences: readonly A[],
+  told: readonly NoticeLine[],
+  homeHere: (date: string) => boolean,
+): A[] =>
+  absences.filter(
+    (a) => homeHere(a.date) || told.some((l) => l.date === a.date && l.text.includes(absenceLabel(a.kind))),
+  );
+
 const DAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 /** « mar. 15/12, jeu. 17/12 » pour le texte de l'alerte. */
 export function daysLabel(days: readonly string[]) {

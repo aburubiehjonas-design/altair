@@ -222,7 +222,7 @@ export async function setWeekPublished(
         ? [
             ...week.emps.filter((e) => e.team === team || orphaned(week, e, teams)),
             // Salarié prêté : sa version part avec l'équipe retirée s'il ne lui reste aucun shift publié ici.
-            ...week.guests.filter((e) => guestWeek(monday, e, week.shifts, teams).empty),
+            ...week.guests.filter((e) => guestWeek(monday, e, week, teams).empty),
           ].map((e) => e.id)
         : undefined;
       await clearNotices(tx, ctx.organizationId, establishmentId, monday, out);
@@ -403,7 +403,7 @@ async function notifyWithdrawn(
     // Salariés prêtés : seulement ceux qui avaient un shift dans ce qui est retiré.
     ...guests
       .filter((e) => {
-        const here = guestWeek(monday, e, shifts, team ? [team] : null);
+        const here = guestWeek(monday, e, week, team ? [team] : null);
         return received(e.id, here) && (!team || !here.empty);
       })
       .map((e) => ({ e, place })),
@@ -447,7 +447,7 @@ async function notifyWeek(
       e,
       place: week.place,
       changed: !!versionOf(e.id),
-      cur: guestWeek(monday, e, shifts, publishedTeams),
+      cur: guestWeek(monday, e, week, publishedTeams),
     })),
   ];
   return countMails(people, async ({ e, place, changed, cur }) => {

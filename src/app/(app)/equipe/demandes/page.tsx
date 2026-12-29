@@ -10,7 +10,7 @@ import {
 } from "@/lib/services/team/employee-demandes";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { absenceLabel, postedAbsencesText } from "@/lib/team/planning";
-import { awayText, type AwayColleague } from "@/lib/team/absence-overlap";
+import { awayText, plannedText, type AwayColleague } from "@/lib/team/absence-overlap";
 import { ActionForm } from "@/components/ui/action-form";
 import { StagedRows } from "@/components/ui/staged-rows";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
@@ -66,7 +66,7 @@ export default async function AbsenceRequests() {
           <StagedRows
             first={8}
             step={20}
-            rows={pending.map(({ r, firstName, lastName, team, postalCode, kept, away }) => {
+            rows={pending.map(({ r, firstName, lastName, team, postalCode, kept, away, planned }) => {
               const unit = balances.get(r.employeeId)?.cp.unit ?? "ouvrables";
               const holidays = holidaysInRequest(r, unit, postalCode);
               return (
@@ -89,6 +89,13 @@ export default async function AbsenceRequests() {
                     <p className="mt-2 text-xs font-semibold text-danger" data-request-kept>
                       Déjà posé sur ces jours : {postedAbsencesText(kept)}. Si vous acceptez, cette absence reste et la
                       demande ne prend que les autres jours.
+                    </p>
+                  )}
+                  {planned.length > 0 && (
+                    <p className="mt-2 text-xs font-semibold text-warning" data-request-shifts>
+                      {planned.length > 1 ? "Services déjà prévus" : "Service déjà prévu"} : {plannedText(planned)}. Si
+                      vous acceptez, pensez à {planned.length > 1 ? "les" : "le"} confier à quelqu&apos;un d&apos;autre
+                      au planning.
                     </p>
                   )}
                   <AwayHint away={away} team={team} />

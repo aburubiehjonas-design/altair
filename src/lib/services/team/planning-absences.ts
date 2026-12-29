@@ -1,3 +1,4 @@
+import { expectedElsewhere, tellHosts } from "@/lib/services/team/absence-ailleurs";
 import { answerByPlanning } from "@/lib/services/team/absence-reponse";
 import { tellLeaveRestored, tellLeaveRemoved, tellPastAbsence } from "@/lib/services/team/alertes-salarie";
 import { allFor } from "@/lib/db/concurrency";
@@ -102,6 +103,7 @@ export async function setAbsence(
     );
   const { kept, replaced, posted } = await dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `absences:${e.id}`);
+    const elsewhere = await expectedElsewhere(tx, ctx.organizationId, e, days);
     const A = schema.planningAbsences;
     const existing = await tx
       .select({ date: A.date, kind: A.kind, part: A.part, note: A.note, createdBy: A.createdBy })
@@ -162,6 +164,7 @@ export async function setAbsence(
       after: { from, until, kind: input.kind, part, ...(kept.length ? { kept } : {}) },
     });
     await tellLeaveRestored(tx, ctx, e.id, days);
+    await tellHosts(tx, ctx, e, days, elsewhere);
     if (!opts.keepExisting) {
       // Reposée à l'identique : rien n'a changé pour le salarié.
       const same = (d: string) => {
@@ -209,7 +212,7 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
   assertPermission(ctx, "team.manage");
   if (!isUuid(id)) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   const [a] = await dbx
-    .select({ a: schema.planningAbsences, est: schema.employees.establishmentId })
+    .select({ a: schema.planningAbsences, est: schema.employees.establishmentId, e: schema.employees })
     .from(schema.planningAbsences)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.planningAbsences.employeeId))
     .where(and(eq(schema.planningAbsences.id, id), eq(schema.planningAbsences.organizationId, ctx.organizationId)));
@@ -217,6 +220,7 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
   await requireEstablishment(ctx, a.est, dbx);
   await openAbsencePeriod(dbx, ctx, a.a.employeeId, a.est, { from: a.a.date, to: a.a.date });
   await dbx.transaction(async (tx) => {
+    const elsewhere = await expectedElsewhere(tx, ctx.organizationId, a.e, [a.a.date]);
     // Deux appuis en même temps : le second ne retire rien et ne prévient pas une seconde fois.
     const gone = await tx
       .delete(schema.planningAbsences)
@@ -234,6 +238,7 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
     });
     await tellLeaveRemoved(tx, ctx, a.a.employeeId, [a.a.date]);
     await tellPastAbsence(tx, ctx, a.a.employeeId, [a.a.date]);
+    await tellHosts(tx, ctx, a.e, [a.a.date], elsewhere);
   });
 }
 

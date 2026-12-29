@@ -322,9 +322,20 @@ const planningNotice = (title, text, back) =>
     // 200 et non 503 : l'appli Android remplace une page en erreur par son propre écran « Pas de connexion ».
     { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
   );
+const planningKept = (c, url) =>
+  PLANNING_START.has(url.pathname) ? planningCopy(c, url) : isPointer(url) ? c.match(POINTER) : Promise.resolve(undefined);
+/** Lien touché dans l'appli vers un écran gardé (tour 198) : sans réponse, l'échec fait ouvrir la page entière, donc la copie. */
+async function planningLink(req, url) {
+  const ecran = new URL(url);
+  ecran.searchParams.delete("_rsc");
+  // Même écran relu en arrière-plan (retour dans l'appli) : le recharger effacerait une signature en cours de tracé.
+  if (req.referrer && new URL(req.referrer).pathname + new URL(req.referrer).search === ecran.pathname + ecran.search) return fetch(req);
+  if (!(await planningKept(await ouvrirCopies(), ecran))) return fetch(req);
+  return fetchWithin(req, patience()).catch(() => Response.error());
+}
 async function planningPage(event, url) {
   const c = await ouvrirCopies();
-  const copy = PLANNING_START.has(url.pathname) ? await planningCopy(c, url) : isPointer(url) ? await c.match(POINTER) : undefined;
+  const copy = await planningKept(c, url);
   const network = fetch(event.request).then(async (res) => {
     if (url.pathname === "/mon-planning") {
       const landed = new URL(res.url || url.href);
@@ -339,7 +350,7 @@ async function planningPage(event, url) {
     if (!copy && url.pathname !== "/mon-planning/aide") return await network;
     return await Promise.race([
       network,
-      new Promise((_, ko) => setTimeout(() => ko(new Error("trop long")), copy ? PLANNING_WAIT_MS : AIDE_WAIT_MS)),
+      new Promise((_, ko) => setTimeout(() => ko(new Error("trop long")), !copy ? AIDE_WAIT_MS : Date.now() < slowUntil ? 2000 : PLANNING_WAIT_MS)),
     ]);
   } catch {
     if (copy) {
@@ -417,6 +428,10 @@ self.addEventListener("fetch", (event) => {
   // Mon planning (appli PLANNING) : réseau d'abord ; sans réseau ou sans réponse, la dernière copie gardée.
   if (req.mode === "navigate" && (PLANNING_START.has(url.pathname) || url.pathname.startsWith("/mon-planning/"))) {
     event.respondWith(planningPage(event, url));
+    return;
+  }
+  if (req.headers.get("RSC") === "1" && !req.headers.has("Next-Router-Prefetch") && (url.pathname === "/mon-planning" || url.pathname === POINTER)) {
+    event.respondWith(planningLink(req, url));
     return;
   }
   // L'aide du gérant : jamais gardée, mais sans réseau les urgences s'affichent (tour 209).

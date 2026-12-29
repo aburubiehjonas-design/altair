@@ -1,4 +1,5 @@
 /** Fériés travaillés et repos de nuit du salarié (tour 169) : seulement ce qui le concerne, rien pour les autres. */
+import { Fragment } from "react";
 import type { MyHolidayRights } from "@/lib/services/team/holiday-rights";
 import { NIGHT_FLAT_DAYS, halvesText } from "@/lib/team/holiday-rights";
 import { fmtRestHours } from "@/lib/team/leave";
@@ -17,7 +18,7 @@ export function FeriesEtNuits({ r, className }: { r: MyHolidayRights; className:
       </h2>
       <dl className="mt-2 divide-y divide-border text-sm">
         {r.holidays.map((h) => (
-          <div key={h.year}>
+          <Fragment key={h.year}>
             <div className={row}>
               <dt>Fériés travaillés en {h.year}</dt>
               <dd className={value}>{h.worked}</dd>
@@ -26,10 +27,10 @@ export function FeriesEtNuits({ r, className }: { r: MyHolidayRights; className:
               <dt>Récupération posée (à prendre avant le {day(h.until)})</dt>
               <dd className={value}>{halvesText(h.takenHalves)}</dd>
             </div>
-          </div>
+          </Fragment>
         ))}
         {nights.map((n) => (
-          <div key={n.year}>
+          <Fragment key={n.year}>
             <div className={row}>
               <dt>
                 Repos de nuit {n.flat ? "pour" : "gagné en"} {n.year}
@@ -40,7 +41,7 @@ export function FeriesEtNuits({ r, className }: { r: MyHolidayRights; className:
               <dt>Repos de nuit posé en {n.year}</dt>
               <dd className={value}>{halvesText(n.takenHalves)}</dd>
             </div>
-          </div>
+          </Fragment>
         ))}
       </dl>
       <p className="mt-2 text-xs text-muted">
