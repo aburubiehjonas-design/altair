@@ -9,6 +9,7 @@ import {
   type ClockKind,
   compareWithPlan,
   stillWorking,
+  forgotOut,
   dueMinutes,
   plannedMinutes,
   workedMinutes,
@@ -95,6 +96,13 @@ export async function clockDayRowsUnchecked(
         due: dueMinutes(mineShifts, d, now),
         // Pointé sans réseau : la personne est là, même si le responsable n'a pas encore accepté son pointage.
         state: stateAfter((valid[valid.length - 1]?.kind ?? null) as ClockKind | null),
+        /** Jour passé, départ jamais pointé : plus personne n'est « présent » (tour 28). */
+        forgotOut: forgotOut(
+          valid.map((e) => ({ kind: e.kind as ClockKind, at: e.at })),
+          mineShifts,
+          d,
+          now,
+        ),
         /** Service en cours : le départ n'est pas encore attendu, il n'est donc pas « à regarder ». */
         running,
         issues: [
@@ -164,8 +172,10 @@ export async function dayBoard(
     day: d,
     rows,
     photos,
-    present: rows.filter((r) => r.state === "present").length,
-    onBreak: rows.filter((r) => r.state === "pause").length,
+    present: rows.filter((r) => r.state === "present" && !r.forgotOut).length,
+    onBreak: rows.filter((r) => r.state === "pause" && !r.forgotOut).length,
+    clocked: rows.filter((r) => r.state !== "absent").length,
+    forgotOut: rows.filter((r) => r.forgotOut).length,
     withIssues: rows.filter((r) => r.issues.length).length,
     // Salariés prêtés compris : un oubli de pointage se corrige là où ils ont travaillé.
     employees: [

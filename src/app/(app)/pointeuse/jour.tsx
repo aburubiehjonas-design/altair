@@ -59,18 +59,23 @@ export function ChoixDuJour({
   );
 }
 
-/** Présents, en pause, à regarder. */
+/** Présents, en pause, à regarder. Un jour passé et terminé : qui a pointé, et les départs oubliés (tour 28). */
 export function Chiffres({
   b,
+  past,
 }: {
-  b: Pick<Awaited<ReturnType<typeof dayBoard>>, "present" | "onBreak" | "withIssues">;
+  b: Pick<Awaited<ReturnType<typeof dayBoard>>, "present" | "onBreak" | "withIssues" | "clocked" | "forgotOut">;
+  past: boolean;
 }) {
+  // La veille, un service de nuit peut encore être en cours : ses présents comptent.
+  const over = past && !b.present && !b.onBreak;
   return (
     <div className="grid grid-cols-3 gap-2 sm:gap-4">
       {[
-        ["Présents", b.present, false],
-        ["En pause", b.onBreak, false],
-        ["À regarder", b.withIssues, b.withIssues > 0],
+        ...(over
+          ? [["Ont pointé", b.clocked, false] as const, ["Départs oubliés", b.forgotOut, b.forgotOut > 0] as const]
+          : [["Présents", b.present, false] as const, ["En pause", b.onBreak, false] as const]),
+        ["À regarder", b.withIssues, b.withIssues > 0] as const,
       ].map(([l, v, warn]) => (
         <Card key={String(l)} className="p-3 sm:p-6">
           <p className="truncate text-xs font-medium text-muted sm:text-meta">{l}</p>
