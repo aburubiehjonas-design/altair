@@ -109,6 +109,7 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
               <span className="whitespace-nowrap text-xs text-muted">
                 {shortDate(h.date)}
                 {h.eve && ", après minuit"}
+                {h.date.slice(5) === "05-01" && ", payé double"}
               </span>
             </dt>
             <dd className="num whitespace-nowrap font-semibold">{fmtHours(h.minutes)}</dd>
