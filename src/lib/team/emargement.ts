@@ -10,6 +10,7 @@ import {
   bestShift,
   farFromPlan,
   instantMinutes,
+  morningOf,
   parisDate,
   parisHHMM,
   plannedRange,
@@ -263,8 +264,9 @@ export function emargementStatus(input: {
   const openFrom = sessions.filter((s) => !s.end).map((s) => s.start.getTime());
   if (openFrom.length && (day >= today || now.getTime() - Math.min(...openFrom) < NIGHT_SERVICE_MAX_MS))
     return "en_cours";
-  if (day > today) return "a_venir";
-  if (day === today && !sessions.length && instantMinutes(now, day) < plannedRange(shift).end) {
+  const morning = morningOf(now, day);
+  if (day > today && !morning) return "a_venir";
+  if ((day === today || morning) && !sessions.length && instantMinutes(now, day) < plannedRange(shift).end) {
     return instantMinutes(now, day) > plannedRange(shift).start + LATE_TOLERANCE_MINUTES ? "en_retard" : "a_venir";
   }
   return "a_traiter";

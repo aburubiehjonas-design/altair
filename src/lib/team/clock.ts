@@ -304,13 +304,17 @@ export type PlannedShift = { startTime: string; endTime: string; breakMinutes: n
 export const opensEarly = (hhmm: string) => hhmm >= "03:00" && hhmm < "05:00";
 const clockMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
+/** Avant 5 h, le matin même du jour `day` : quelqu'un qui ouvre, et non la nuit qui suit ce jour. */
+export const morningOf = (at: Date, day: string): boolean =>
+  parisDate(at) === day && parisHHMM(at) < `0${SERVICE_DAY_CUTOFF_HOUR}:00`;
+
 /**
- * Minutes d'un instant dans la journée `day`. Entre 3 h et 5 h le matin même du jour, c'est le début de la journée (ouverture à
+ * Minutes d'un instant dans la journée `day`. Avant 5 h le matin même du jour, c'est le début de la journée (ouverture à
  * 4 h 30), pas la nuit d'après : comptée à +24 h, une arrivée de 4 h 55 pour 5 h donnait 1 435 min de retard (tour 18).
  */
 export function instantMinutes(at: Date, day?: string): number {
   const h = parisHHMM(at);
-  return opensEarly(h) && parisDate(at) === day ? clockMinutes(h) : serviceMinutes(h);
+  return day && morningOf(at, day) ? clockMinutes(h) : serviceMinutes(h);
 }
 
 /**
@@ -400,8 +404,8 @@ export interface PlanGaps {
 }
 
 export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: Date, day: string): PlanGaps {
-  // Entre 3 h et 5 h, la journée du matin même a déjà commencé pour qui ouvre à 4 h 30.
-  const started = serviceDay(now) === day || (parisDate(now) === day && opensEarly(parisHHMM(now)));
+  // Avant 5 h, la journée du matin même a déjà commencé pour qui ouvre à 4 h 30.
+  const started = serviceDay(now) === day || morningOf(now, day);
   const nowMinutes = started ? instantMinutes(now, day) : day < serviceDay(now) ? Infinity : -Infinity;
   const worked = workedMinutes(sessions);
   const openSession = sessions.some((x) => x.end === null);
@@ -619,8 +623,7 @@ export function resolvePunchDay(
     return Boolean(l && OPEN_KINDS.includes(l.kind) && at.getTime() - l.at.getTime() < NIGHT_SERVICE_MAX_MS);
   };
   // Ouverture prévue ce matin (tours 17 et 18) : sa journée est celle du calendrier, sauf service d'hier encore ouvert.
-  if (opener && base !== cal && opensEarly(parisHHMM(at)) && (kind === "in" || (kind === null && !open(base))))
-    return cal;
+  if (opener && base !== cal && (kind === "in" || (kind === null && !open(base)))) return cal;
   if (kind !== "in") {
     // Avant 5 h, une journée ouverte le jour même (arrivée à 4 h 30) garde ses pointages.
     if (base !== cal && open(cal)) return cal;
@@ -632,9 +635,15 @@ export function resolvePunchDay(
   return base;
 }
 
-/** Service prévu tôt ce matin : entre 3 h et 5 h, ou dans les deux heures (4 h 55 pour un service de 5 h). */
-export const startsSoon = (startTime: string, hhmm: string): boolean =>
-  startTime >= "03:00" && (opensEarly(startTime.slice(0, 5)) || clockMinutes(startTime) - clockMinutes(hhmm) <= 120);
+/**
+ * Service prévu tôt ce matin, à l'heure `hhmm` d'avant 5 h : dans les deux heures (4 h 55 pour un service de 5 h), ou entre 3 h
+ * et 5 h. Avant 3 h, dans l'heure seulement (2 h 50 pour 3 h) : plus tôt, c'est encore la nuit de la veille (tour 20).
+ */
+export const startsSoon = (startTime: string, hhmm: string): boolean => {
+  if (startTime < "03:00" || hhmm >= "05:00") return false;
+  const wait = clockMinutes(startTime) - clockMinutes(hhmm);
+  return hhmm < "03:00" ? wait <= 60 : wait <= 120 || opensEarly(startTime.slice(0, 5));
+};
 
 /** Jours à lire pour `resolvePunchDay` : la veille du calendrier et le jour du calendrier. */
 export const punchDayCandidates = (at: Date): string[] => {
@@ -679,7 +688,7 @@ export function forgottenDate(
   const ev = [...events].sort((a, b) => a.at.getTime() - b.at.getTime());
   const first = ev[0];
   if (kind === "in") {
-    if (!opensEarly(hhmm)) return day;
+    if (!opener && !opensEarly(hhmm)) return day;
     if (!first) return opener ? shiftDate(day, -1) : day;
     const early = parisCandidates(shiftDate(day, -1), hhmm)[0];
     const orphan = first.kind !== "in" && !!early && first.at.getTime() - early.getTime() < NIGHT_SERVICE_MAX_MS;
