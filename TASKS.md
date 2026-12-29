@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.22700.0 : aide, tours 195 à 197 (droits de l'équipe, nom de la société, réponses relues).
 - [x] v0.22600.0 : aide, tours 192 à 194 (fêtes, froid, gestes à défaire, fumée dans un lieu).
 - [x] Audit 360°, chantier 17 (Aide), tours 188 et 189 : 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (v0.3291.0).
 - [x] Aide, 165 questions nouvelles, imprévus de l'équipe et du gérant, une cigarette n'est plus prise pour un incendie (tours 190 et 191).
