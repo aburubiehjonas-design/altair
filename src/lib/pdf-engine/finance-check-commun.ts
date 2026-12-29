@@ -231,4 +231,6 @@ export interface Lu {
   /** « TVA 4,00 » ou « Montant TVA 4,00 », sans taux écrit. */
   vatAlone: D[];
   vatTable: boolean;
+  /** Le document parle de remises, ou n'a pas de TVA : un « 10 % » d'article peut en être une. */
+  discounts: boolean;
 }
