@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { guidesFor, SALARIE_ANSWERS, SALARIE_GUIDES, searchHelp } from "@/lib/help";
-import { MY_STATES, STATES } from "@/lib/help/etats";
+import { MY_STATES, STATES, statesAsked } from "@/lib/help/etats";
 import { phrasesOf } from "@/lib/help/guide-phrases";
+import { enToutesLettres } from "@/lib/help/sms";
 
 const GERANT = guidesFor({ can: () => true, open: () => true });
 const gerant = (q: string) => searchHelp(q, GERANT);
@@ -69,6 +70,8 @@ describe("tour 213 : l'aide dit ce que veut dire une étiquette d'état", () => 
   it("une question connue garde toujours son guide", () => {
     const lost = GERANT.flatMap((g) =>
       phrasesOf(g.slug)
+        // La recherche complète est lente : seules les phrases qui nomment une étiquette y passent.
+        .filter((p) => statesAsked(enToutesLettres(p)))
         .filter((p) => {
           const hits = gerant(p);
           return hits.states && !hits.guides.includes(g);
@@ -76,7 +79,7 @@ describe("tour 213 : l'aide dit ce que veut dire une étiquette d'état", () => 
         .map((p) => `${p} (${g.slug})`),
     );
     expect(lost).toEqual([]);
-  }, 60_000);
+  });
 
   it("la réponse d'ALTAIR à une demande en attente reste la même pour un salarié", () => {
     expect(salarie("ma demande est en attente").missing).toMatch(/responsable/);
