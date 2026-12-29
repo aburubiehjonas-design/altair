@@ -846,6 +846,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [
       "parti en plein service",
+      "part en plein service",
       "partie en plein service",
       "quitté son poste",
       "parti sans prévenir",

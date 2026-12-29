@@ -19,6 +19,25 @@ const NOUVEAUTES: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
+      / (?:site|altair|application|appli) (?:est |a l air )?(?:en panne|plante|plantee?|bloquee?|hors service|mort|morte|casse|cassee) /.test(
+        asked,
+      ),
+    text: "Vérifiez d'abord le Wi-Fi ou la 4G : un autre site s'ouvre ? Fermez ALTAIR puis rouvrez-le. Toujours rien ? Écrivez depuis altair.paris/assistance. En attendant, notez les températures et les heures sur papier.",
+    guide: "demander-de-laide",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:gere|gerer|remplace|remplacer|s occupe|s occuper) (?:.* )?(?:a ma place|quand je sui|pendant que je sui|si je sui|me|mon absence) /.test(
+        asked,
+      ) || / qui (?:me remplace|gere) .*(?:malade|vacance|absent|absente|hopital) /.test(asked),
+    gerant: true,
+    text: "Donnez un accès à une personne de confiance : invitez-la, puis choisissez son rôle, qui dit ce qu'elle peut faire. Ne prêtez pas votre mot de passe. À votre retour, retirez l'accès ou changez le rôle.",
+    guide: "inviter-un-collegue",
+  },
+  {
+    words: [],
+    when: (asked) =>
       / (?:date de naissance|annee de naissance) /.test(asked) &&
       / (?:refuse\w*|marche|passe|accepte|erreur|faux|fau|fausse|impossible|rouge) /.test(asked),
     text: "La date tapée n'est pas possible : regardez l'année, un chiffre est souvent de travers, comme 2091 au lieu de 1991. Corrigez-la sous la case, puis enregistrez.",
@@ -243,6 +262,32 @@ export const GRAVES: readonly Answer[] = [
 
 /** Du côté du salarié : jamais seulement « parlez à votre responsable » quand c'est lui le problème. */
 export const MES_GRAVES: readonly Answer[] = [
+  {
+    words: [],
+    when: (asked) =>
+      / (?:gps|position|localisation) /.test(asked) &&
+      / (?:marche|trouve\w*|fonctionne|refuse\w*|bloque\w*|erreur|loin|active\w*|capte) /.test(asked),
+    unless: ["surveille", "suivre"],
+    text: "Ouvrez les réglages du téléphone, puis Localisation : elle doit être allumée et permise pour ALTAIR. Mettez-vous près de l'entrée, puis réessayez. Toujours rien ? Pointez sur la borne, ou dites l'heure à votre responsable.",
+    guide: "pointer-avec-mon-telephone",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:annule\w*|arrete\w*|raccourci\w*|reprendre avant|revenir avant) .*(?:arret maladie|arret de travail|mon arret) /.test(
+        asked,
+      ),
+    text: "Un arrêt ne s'annule pas tout seul : pour reprendre plus tôt, voyez votre médecin et prévenez votre responsable. Ne travaillez pas avant son accord. Un mauvais papier envoyé ? Il se retire dans « Documents ».",
+    guide: "retirer-un-document-envoye",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:signe|signature) .*(?:par erreur|trop vite|san lire|sans lire|regrette) /.test(asked) ||
+      / regrette .*sign/.test(asked),
+    text: "Une signature ne s'efface pas dans Mon espace. Écrivez tout de suite à votre responsable ce qui ne va pas : il peut refaire le papier. Gardez une copie. Un contrat ou une démission ? L'inspection du travail vous renseigne gratuitement.",
+    guide: "signer-un-document",
+  },
   {
     words: [],
     when: (asked) =>

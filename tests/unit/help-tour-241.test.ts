@@ -55,3 +55,23 @@ describe("tours 242 et 243 : nouveautés 0.3418 à 0.3429 et quotidien", () => {
     ["mon chef a changé mon horaire sans me dire", /Horaires modifiés/],
   ])("salarié : « %s »", (q, text) => expect(salarie(q)).toMatch(text));
 });
+
+describe("tour 244 : une personne peu à l'aise avec l'informatique", () => {
+  it("« allô y a quelqu'un » ouvre la demande d'aide", () =>
+    expect(searchHelp("allô y a quelqu'un", ALL, 3).guides[0]?.slug).toBe("demander-de-laide"));
+  it.each([
+    ["le site est en panne", /4G/],
+    ["je suis malade qui gère à ma place", /personne de confiance/],
+    ["mon cuisinier part en plein service", /se prépare au calme/],
+  ])("responsable : « %s »", (q, text) => expect(gerant(q)).toMatch(text));
+  it.each([
+    ["mon gps marche pas pour pointer", /Localisation/],
+    ["mon chef me surveille avec le gps", /jamais le reste du temps/],
+    ["je veux annuler mon arrêt maladie", /médecin/],
+    ["j'ai signé par erreur", /ne s'efface pas/],
+  ])("salarié : « %s »", (q, text) => expect(salarie(q)).toMatch(text));
+  it.each(["mon frigo est en panne", "je suis malade", "un salarié part en vacances pendant le service"])(
+    "voisine inchangée : « %s »",
+    (q) => expect(gerant(q)).not.toMatch(/4G|personne de confiance|au calme/),
+  );
+});
