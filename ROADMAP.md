@@ -5,6 +5,9 @@
 **29/12/2026 (v0.3412.0)** : HACCP, tours 134 à 138 : questions de cuisine qui s'enchaînent dans IA.LTAIR, œufs, lait cru, glaçons, coiffe et poubelle, frigos comptés par type, équipement en double et date à la mauvaise année refusés (C01-514 à C01-526).
 v0.3397.0 (29/12/2026) : aide, tours 226 à 228 : presque toutes les notifications d'ALTAIR sont expliquées, guides pour une tablette arrêtée et pour les anciens relevés, notes 0.3334 à 0.3383 comparées aux guides.
 **29/12/2026 (v0.3398.0)** : Marketing, tours 154 à 156 : une réponse illisible de Meta n'efface plus rien, toutes les pages et tous les comptes proposés, lecture de la publicité en panne dite à l'accueil (C04-413 à C04-415).
+v0.3413.0 (29/12/2026) : aide, tours 229 à 231 : une question de tous les jours n'est plus prise pour une notification (CA17-21).
+
+v0.3397.0 (29/12/2026) : aide, tours 226 à 228 : presque toutes les notifications d'ALTAIR sont expliquées, guides pour une tablette arrêtée et pour les anciens relevés, notes 0.3334 à 0.3383 comparées aux guides.
 
 **29/12/2026 (v0.3389.0)** : Marketing, tours 151 à 153 : un compte qui s'arrête prévient, une limite passagère de Meta n'arrête plus rien, pannes des boucles rapides supervisées (C04-409 à C04-412).
 

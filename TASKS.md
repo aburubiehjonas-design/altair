@@ -5,6 +5,8 @@
 - [x] **v0.3411.0** (29/12/2026) : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
 - [x] v0.3397.0 (29/12/2026) : aide, tours 226 à 228 : presque toutes les notifications d'ALTAIR sont expliquées, guides pour une tablette arrêtée et pour les anciens relevés, notes 0.3334 à 0.3383 comparées aux guides.
 - [x] **v0.3398.0** (29/12/2026) : Marketing, tours 154 à 156 : une réponse illisible de Meta n'efface plus rien, toutes les pages et tous les comptes proposés, lecture de la publicité en panne dite à l'accueil (C04-413 à C04-415).
+- [x] v0.3413.0 (29/12/2026) : aide, tours 229 à 231 : une question de tous les jours n'est plus prise pour une notification (CA17-21).
+- [x] v0.3397.0 (29/12/2026) : aide, tours 226 à 228 : presque toutes les notifications d'ALTAIR sont expliquées, guides pour une tablette arrêtée et pour les anciens relevés, notes 0.3334 à 0.3383 comparées aux guides.
 - [x] **v0.3389.0** (29/12/2026) : Marketing, tours 151 à 153 : un compte qui s'arrête prévient, une limite passagère de Meta n'arrête plus rien, pannes des boucles rapides supervisées (C04-409 à C04-412).
 - [x] Marketing, tours 148 à 150 (v0.3380.0) : C04-406 à C04-408, planificateur des réseaux sociaux.
 - [x] v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.

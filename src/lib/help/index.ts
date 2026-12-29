@@ -2172,6 +2172,15 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: [],
+    when: (asked) =>
+      / (?:iban|rib) .*(?:change|modifie|retire|ajoute)/.test(asked) &&
+      / (?:ete|alerte|notification|message|mail|qui) /.test(asked) &&
+      !/ fiche salarie /.test(asked),
+    text: "C'est le compte où votre salaire est versé. Vous l'aviez demandé ? Il n'y a rien à faire. Sinon, prévenez tout de suite votre responsable, avant la prochaine paie, et changez votre mot de passe.",
+    guide: "changer-mon-mot-de-passe",
+  },
   // Tour 227 : le salarié suit ses heures, d'après les notes 0.3346, 0.3365 et 0.3378.
   {
     words: [],
@@ -2196,7 +2205,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / (?:borne|pointeuse|telephone|page|bouton) .*(?:depart|partir|pause)/.test(asked) &&
-      / (?:arrive|commence|reprend\w*|debut\w*) /.test(asked),
+      / (?:arrive|commence|reprend\w*|debut\w*) /.test(asked) &&
+      !/ (?:marche|panne|fonctionne|eteinte?) /.test(asked),
     text: "Votre dernier départ n'a pas été pointé, alors ALTAIR croit que vous êtes encore là. Touchez « Arrivée » si le bouton est proposé, puis dites l'heure oubliée dans Mes heures. Il manque ? Prévenez votre responsable.",
     guide: "voir-mes-heures",
   },
@@ -2204,7 +2214,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / horaire .*(?:change|modifie|pas pareil)/.test(asked) &&
-      !/ (?:veu\w*|peu\w*|comment|demander|contrat) /.test(asked),
+      !/ (?:veu\w*|peu\w*|comment|demander|contrat|droit|refuser|tout le temp) /.test(asked),
     text: "Mon planning montre toujours les derniers horaires publiés : fiez-vous à lui, pas à une ancienne photo. Un changement pour aujourd'hui vous est annoncé en quelques minutes, si vos notifications sont activées.",
     guide: "voir-mon-planning",
   },
