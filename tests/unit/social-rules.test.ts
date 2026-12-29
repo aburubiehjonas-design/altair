@@ -137,6 +137,17 @@ describe("statistiques", () => {
     ])
       expect(f.find((x) => x.key === key)).toMatchObject({ value, reliability: "high", warnings: [] });
   });
+  it("la date d'un chiffre est celle de sa lecture réussie, pas celle du dernier essai (C04-407)", () => {
+    const lu = "2026-11-30T08:00:00.000Z";
+    const row = { id: "a", networks: ["instagram"], publishedAt: at, statsAt: at };
+    const date = (stats: Record<string, Record<string, string>>) =>
+      statFigures([{ ...row, stats }], { from: "2026-11-01", to: "2026-12-31" }, "all", at).find(
+        (x) => x.key === "social.reach",
+      )!.lastSyncAt;
+    expect(date({ instagram: { reach: "4", lu } })).toBe(lu);
+    // Chiffres d'avant cette version, sans heure propre.
+    expect(date({ instagram: { reach: "4" } })).toBe(at.toISOString());
+  });
   it("seuls les entiers positifs de Meta sont gardés", () => {
     expect(cleanStats({ views: 30, reach: 12, likes: "4", comments: 1.5, shares: -1, saved: "abc", other: 3 })).toEqual(
       { views: "30", reach: "12", likes: "4" },
