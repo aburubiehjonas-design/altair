@@ -38,6 +38,7 @@ import { STALE_DAYS } from "@/lib/services/core/mail";
 import { TEXTES_CLIENT, TEXTES_SALARIE } from "@/lib/privacy/textes-libres";
 import { effacerTextesTx, viderTextesTx } from "@/lib/services/compliance/textes-effaces";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -116,9 +117,47 @@ function dueQuery(key: RetentionRuleKey, org: string, cutoff: Date): SQL {
   }
 }
 
-async function dueIds(dbx: DB | Tx, key: RetentionRuleKey, org: string, cutoff: Date): Promise<string[]> {
+/** Fiches qu'une personne peut encore changer. Les autres règles portent sur des traces qui ne bougent plus. */
+const TABLE_VIVANTE: Partial<Record<RetentionRuleKey, string>> = {
+  salarie_identite: "employees",
+  salarie_banque: "employees",
+  candidats: "candidates",
+  clients: "customers",
+  prospects: "leads",
+  devis_acceptes: "quotes",
+  devis_autres: "quotes",
+  reservations: "reservations",
+  liste_attente: "reservation_waitlist",
+};
+
+/** « Garder cette fiche » et l'effacement de la nuit passent l'un après l'autre. */
+const tenirRegle = (tx: Tx, org: string, key: RetentionRuleKey) => unSeulGeste(tx, `conservation:${org}:${key}`);
+
+/**
+ * Fiches à effacer maintenant, tenues jusqu'à la fin (C12-375). Relues une fois tenues : un salarié repris, un client qui réserve ou
+ * une fiche « gardée » à cet instant étaient effacés quand même, sans retour possible.
+ */
+async function dueIdsTenus(tx: Tx, key: RetentionRuleKey, org: string, cutoff: Date): Promise<string[]> {
+  await tenirRegle(tx, org, key);
+  const ids = await dueIds(tx, key, org, cutoff);
+  const table = TABLE_VIVANTE[key];
+  if (!table || !ids.length) return ids;
+  await tx.execute(
+    sql`SELECT id FROM ${sql.identifier(table)} WHERE organization_id = ${org} AND id = ANY(${sql.param(ids)}::uuid[]) ORDER BY id FOR UPDATE`,
+  );
+  return dueIds(tx, key, org, cutoff, ids);
+}
+
+async function dueIds(
+  dbx: DB | Tx,
+  key: RetentionRuleKey,
+  org: string,
+  cutoff: Date,
+  parmi?: string[],
+): Promise<string[]> {
   const rows = await dbx.execute<{ id: string }>(sql`SELECT d.id FROM (${dueQuery(key, org, cutoff)}) d
-    WHERE NOT EXISTS (SELECT 1 FROM retention_holds h WHERE h.organization_id = ${org} AND h.rule_key = ${key} AND h.entity_id = d.id) LIMIT 5000`);
+    WHERE NOT EXISTS (SELECT 1 FROM retention_holds h WHERE h.organization_id = ${org} AND h.rule_key = ${key} AND h.entity_id = d.id)
+      ${parmi ? sql`AND d.id = ANY(${sql.param(parmi)}::uuid[])` : sql``} LIMIT 5000`);
   return rows.rows.map((r) => r.id);
 }
 
@@ -385,7 +424,7 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
   if (noticeOld) {
     let google: string[] = [];
     applied = await dbx.transaction(async (tx) => {
-      const ids = await dueIds(tx, key, org, cutoff);
+      const ids = await dueIdsTenus(tx, key, org, cutoff);
       if (!ids.length) return 0;
       google = (await apply(tx, key, org, ids, now)) ?? [];
       await writeAudit(tx, {
@@ -583,15 +622,17 @@ export async function holdRecord(
   if (!rule || !HOLDABLE.includes(rule.key)) throw new RetentionError("Règle inconnue.");
   if (!/^[0-9a-f-]{36}$/i.test(input.entityId)) throw new RetentionError("Fiche inconnue.");
   if (reason.length < 3 || reason.length > 500) throw new RetentionError("Écrivez le motif (3 à 500 caractères).");
-  const soon = await dueIds(
-    dbx,
-    rule.key,
-    ctx.organizationId,
-    new Date(monthsAgo(now, rule.months).getTime() + NOTICE_WINDOW_DAYS * DAY),
-  );
-  if (!soon.includes(input.entityId))
-    throw new RetentionError("Cette fiche n'arrive pas au bout de sa durée de conservation.");
   return dbx.transaction(async (tx) => {
+    // Après l'effacement en cours s'il y en a un : « gardée » s'affichait pour une fiche effacée au même moment (C12-375).
+    await tenirRegle(tx, ctx.organizationId, rule.key);
+    const soon = await dueIds(
+      tx,
+      rule.key,
+      ctx.organizationId,
+      new Date(monthsAgo(now, rule.months).getTime() + NOTICE_WINDOW_DAYS * DAY),
+    );
+    if (!soon.includes(input.entityId))
+      throw new RetentionError("Cette fiche n'arrive pas au bout de sa durée de conservation.");
     const [h] = await tx
       .insert(schema.retentionHolds)
       .values({
