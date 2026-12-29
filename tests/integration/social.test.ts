@@ -351,7 +351,11 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     expect((await marques()).length).toBeGreaterThan(0);
     expect((await marques()).every((e) => e.id)).toBe(true);
     const apres = await socialStats(A.ctx, [est], TODAY, TODAY, "all", later);
-    expect(apres.figures.find((f) => f.key === "social.likes")?.value).toBe("23");
+    // Rien n'a été relu ce coup-ci : le chiffre garde l'heure de sa vraie lecture (C04-407).
+    expect(apres.figures.find((f) => f.key === "social.likes")).toMatchObject({
+      value: "23",
+      lastSyncAt: later.toISOString(),
+    });
     await refreshSocialStats(new Date(later.getTime() + 14 * 3_600_000));
     expect(await marques()).toHaveLength(0);
     const fb = await socialStats(A.ctx, [est], TODAY, TODAY, "facebook", later);

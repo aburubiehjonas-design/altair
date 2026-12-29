@@ -19,6 +19,7 @@ import {
   MESSAGE_COUPURE,
   avecDelai,
   estCoupureReseau,
+  serveurEnPanne,
   sansCoupure,
   selonPanne,
   MESSAGE_MUET,
@@ -115,6 +116,7 @@ function FillForm({
       } catch (e) {
         if (isRedirect(e)) forget(); // liste enregistrée
         if (estCoupureReseau(e)) return keep(selonPanne(e, MESSAGE_COUPURE));
+        if (serveurEnPanne(e)) return keep(MESSAGE_MUET);
         throw e;
       }
     }),

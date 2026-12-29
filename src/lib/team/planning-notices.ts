@@ -2,7 +2,7 @@
  * Alerte « mon planning a changé » (v0.395) : lignes d'une semaine pour UN salarié (jour : horaires ou absence), et jours
  * qui diffèrent entre deux versions. Fonctions pures, partagées par l'envoi (publication, planificateur) et l'appli salarié.
  */
-import { absenceLabel, weekDates } from "./planning";
+import { absenceLabel, addDays, weekDates } from "./planning";
 
 export interface NoticeLine {
   date: string;
@@ -89,3 +89,22 @@ export function changesLabel(days: readonly string[], lines: readonly NoticeLine
 
 /** Délai sans nouvelle modification avant d'alerter : une série de changements = une seule alerte. */
 export const NOTICE_QUIET_MINUTES = 10;
+
+/** Aujourd'hui (ou demain, dès 18 h) : le salarié est peut-être déjà en route, on n'attend que trois minutes (tour 181). */
+export const URGENT_QUIET_MINUTES = 3;
+const EVENING = "18:00";
+/** Jours dont un changement presse, à l'heure de Paris : aujourd'hui, et demain dès le début de soirée. */
+export const urgentDays = (today: string, time: string): string[] =>
+  time >= EVENING ? [today, addDays(today, 1)] : [today];
+
+/**
+ * Semaine déjà finie (tour 182) : jours dont les horaires ont été corrigés après coup. Une absence ajoutée ou retirée a sa propre
+ * alerte (`tellPastAbsence`) : ces jours-là sont laissés de côté.
+ */
+export function correctedHours(days: readonly string[], before: readonly NoticeLine[], after: readonly NoticeLine[]) {
+  const onlyShifts = (lines: readonly NoticeLine[], d: string) => {
+    const l = lines.find((x) => x.date === d);
+    return !l || hoursOnly(l.text) !== null;
+  };
+  return days.filter((d) => onlyShifts(before, d) && onlyShifts(after, d));
+}

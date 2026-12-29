@@ -1,12 +1,15 @@
 /**
- * Arrivées et longues absences vues par la sécurité (audit 360°, chantier 06, tours 208 à 210) : formation à la sécurité de
+ * Arrivées, changements d'équipe et longues absences vus par la sécurité (audit 360°, chantier 06, tours 208 à 210, 219) : formation à la sécurité de
  * l'embauche, équipement déjà remis au reste de l'équipe, secouristes tous absents. L'appelant a vérifié les droits ; les
  * motifs d'absence ne sont jamais lus ici, ils touchent parfois à la santé.
  */
-import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { employeeTransfers } from "@/lib/services/team/employee-homes";
+import { cleNom } from "@/lib/format/sans-accent";
+import { HCR_POLES } from "@/lib/team/hr";
 import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
 import { currentFirstAiderIds, departedEmployees, lastTrainings } from "./administratif-formations";
 import { returnedGear } from "./administratif-rendus";
 
@@ -14,10 +17,13 @@ const E = schema.employees,
   C = schema.employeeContracts,
   R = schema.registerEntries,
   P = schema.planningAbsences,
-  S = schema.shifts;
+  S = schema.shifts,
+  G = schema.auditLog;
 
 /** Une arrivée se suit pendant deux mois ; au-delà, le restaurant a choisi. */
 const ARRIVAL_DAYS = 60;
+/** Équipe corrigée dans la semaine de l'arrivée : une erreur de saisie, pas un changement de poste. */
+const SETTLED_DAYS = 7;
 /** Fenêtre regardée au planning, et jours d'absence à partir desquels la personne n'est pas là de toute la période. */
 const AWAY_WINDOW = 14;
 const AWAY_DAYS = 10;
@@ -29,6 +35,8 @@ export interface Arrival {
   on: string;
   /** Vient d'un autre restaurant du compte. */
   moved: boolean;
+  /** Équipe quittée, si la personne a changé d'équipe dans ce restaurant. */
+  from: string | null;
 }
 export interface Arrivals {
   /** Aucune formation à la sécurité notée (Code du travail, L4141-2). */
@@ -37,6 +45,54 @@ export interface Arrivals {
   trainingsKept: boolean;
   /** Rien reçu alors que la moitié au moins de son équipe, et deux personnes au minimum, est équipée. */
   unequipped: Arrival[];
+}
+
+/**
+ * Dernier changement d'équipe de chaque salarié depuis `since` (C06-419). De la salle à la cuisine, les risques changent et le
+ * Code du travail demande la même formation que pour une embauche (L4141-2) ; seul un changement de restaurant était vu.
+ */
+async function teamChanges(
+  organizationId: string,
+  people: readonly { id: string; team: string; start: string | null }[],
+  since: string,
+  dbx: DB,
+) {
+  const out = new Map<string, { on: string; from: string }>();
+  if (!people.length) return out;
+  const was = sql<string>`${G.before}->>'team'`,
+    now = sql<string>`${G.after}->>'team'`;
+  const rows = await dbx
+    .select({ id: G.entityId, was, now, at: G.createdAt, action: G.action })
+    .from(G)
+    .where(
+      and(
+        eq(G.organizationId, organizationId),
+        eq(G.entityType, "employee"),
+        inArray(
+          G.entityId,
+          people.map((p) => p.id),
+        ),
+        inArray(G.action, ["employee.update", "employee.team_from_contract"]),
+        gte(G.createdAt, new Date(`${since}T00:00:00Z`)),
+        sql`${was} <> ${now}`,
+      ),
+    )
+    .orderBy(asc(G.createdAt), asc(G.id));
+  for (const p of people) {
+    const mine = rows.filter((r) => r.id === p.id);
+    // Parti en cuisine puis revenu en salle : l'équipe d'avant est celle du premier changement.
+    const first = mine[0],
+      last = mine.at(-1);
+    if (!first || !last || cleNom(first.was) === cleNom(p.team)) continue;
+    // Classement déduit du poste du contrat, depuis une équipe écrite librement : la personne n'a pas bougé.
+    if (last.action === "employee.team_from_contract" && !(HCR_POLES as readonly string[]).includes(last.was)) continue;
+    const on = todayParis(last.at);
+    if (p.start && on < addDays(p.start, SETTLED_DAYS)) continue;
+    // Plus personne dans l'ancienne équipe : elle a sans doute été renommée.
+    if (!people.some((o) => o.id !== p.id && cleNom(o.team) === cleNom(first.was))) continue;
+    out.set(p.id, { on, from: first.was });
+  }
+  return out;
 }
 
 export async function safetyArrivals(
@@ -68,12 +124,17 @@ export async function safetyArrivals(
       .filter((t) => !transfers.some((o) => o.employeeId === t.employeeId && o.from === establishmentId))
       .map((t) => [t.employeeId, t.date] as const),
   );
-  const team = rows
-    .filter((r) => !left.has(r.id) && !seen.has(r.id) && seen.add(r.id))
-    .map((r) => {
-      const on = moved.get(r.id);
-      return on && (!r.start || on > r.start) ? { ...r, start: on, moved: true } : { ...r, moved: false };
-    });
+  const present = rows.filter((r) => !left.has(r.id) && !seen.has(r.id) && seen.add(r.id));
+  const changed = await teamChanges(organizationId, present, addDays(today, -ARRIVAL_DAYS), dbx);
+  const team = present.map((r) => {
+    const on = moved.get(r.id),
+      change = changed.get(r.id);
+    // Le plus récent des deux : sa formation d'avant ne parlait pas de ce poste.
+    if (change && (!on || change.on > on)) return { ...r, start: change.on, moved: false, from: change.from };
+    return on && (!r.start || on > r.start)
+      ? { ...r, start: on, moved: true, from: null }
+      : { ...r, moved: false, from: null };
+  });
   const recent = team.filter((r) => r.start && r.start <= today && r.start >= addDays(today, -ARRIVAL_DAYS));
   if (!recent.length) return none;
   const [trained, gear] = await Promise.all([
@@ -104,9 +165,10 @@ export async function safetyArrivals(
     name: `${r.first} ${r.last}`,
     on: r.start!,
     moved: r.moved,
+    from: r.from,
   });
   return {
-    untrained: recent.filter((r) => (trained.get(r.id) ?? "") < (r.moved ? r.start! : "0")).map(card),
+    untrained: recent.filter((r) => (trained.get(r.id) ?? "") < (r.moved || r.from ? r.start! : "0")).map(card),
     trainingsKept: trained.size > 0,
     unequipped: recent
       .filter((r) => {

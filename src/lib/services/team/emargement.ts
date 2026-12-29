@@ -158,7 +158,7 @@ export async function kioskBoard(
   const cards: KioskCard[] = [];
   for (const p of staff) {
     const own = shifts.filter((s) => s.employeeId === p.id);
-    const opener = parisDate(now) !== day && own.some((s) => s.date !== day && startsSoon(s.startTime, now));
+    const opener = parisDate(now) !== day && own.some((s) => s.date !== day && startsSoon(s.startTime, parisHHMM(now)));
     const planDay = opener ? parisDate(now) : day;
     const mine = own.filter((s) => s.date === planDay).sort((a, b) => a.startTime.localeCompare(b.startTime));
     const all = events.filter((e) => e.employeeId === p.id);
