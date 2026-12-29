@@ -8,6 +8,7 @@ import { trouveMots } from "@/lib/format/sans-accent";
 import { and, asc, eq, gte, inArray, lte, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { LectureParPortee } from "@/lib/cache/empreinte";
+import { CalculsGardes, MemesEntrees } from "@/lib/cache/memes-entrees";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
@@ -23,6 +24,9 @@ import {
   sickReturnOf,
   type SickReturn,
   type CpCounters,
+  type LeaveAbsence,
+  type LeaveAdjustment,
+  type LeaveContract,
   type LeaveUnit,
   type RcCounters,
   type RcWeek,
@@ -176,6 +180,28 @@ function workedDays(org: string, ids: string[], today: string, dbx: DB) {
   });
 }
 
+/**
+ * Compteurs refaits seulement quand le salarié a changé (C10-148) : contrats, absences, reprises et heures sont relus à chaque
+ * ouverture, et le calcul depuis l'embauche ne repart que si l'un d'eux diffère, ou si le jour a changé.
+ */
+const SAME_PERSON = new MemesEntrees<LeaveInputs>(8_000_000);
+const KEPT_COUNTERS = new CalculsGardes<ReturnType<typeof countersOf>>(1);
+
+interface LeaveInputs {
+  today: string;
+  settings: LeaveSettings;
+  contracts: LeaveContract[];
+  absences: LeaveAbsence[];
+  adjustments: LeaveAdjustment[];
+  weeks: RcWeek[];
+}
+const countersOf = ({ today, settings, weeks, ...own }: LeaveInputs) => ({
+  cp: computeCp({ ...own, unit: settings.cpUnit, today }),
+  rc: computeRc({ ...own, weeks, overtimeAsRest: settings.overtimeAsRest, today }),
+  sickReturn: sickReturnOf(own.absences, today),
+  splitLeave: splitLeave({ ...own, unit: settings.cpUnit, today }),
+});
+
 /** Calcule les compteurs d'une liste de salariés (déjà autorisés). */
 async function computeFor(
   ctx: AccessContext,
@@ -268,6 +294,14 @@ async function computeFor(
     }
     const current = !p.archivedAt && own.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today));
     const last = own.filter((c) => c.startDate <= today).at(-1) ?? own.at(-1) ?? null;
+    const inputs = SAME_PERSON.rendre(`${org}|${p.id}|${today}|${leaving ?? ""}`, {
+      today,
+      settings: st,
+      contracts: own,
+      absences: abs,
+      adjustments: adj,
+      weeks,
+    });
     return {
       employee: {
         id: p.id,
@@ -280,17 +314,7 @@ async function computeFor(
       contractKind: last?.kind ?? null,
       current,
       settings: st,
-      cp: computeCp({ contracts: own, absences: abs, adjustments: adj, unit: st.cpUnit, today }),
-      rc: computeRc({
-        contracts: own,
-        weeks,
-        absences: abs,
-        adjustments: adj,
-        overtimeAsRest: st.overtimeAsRest,
-        today,
-      }),
-      sickReturn: sickReturnOf(abs, today),
-      splitLeave: splitLeave({ absences: abs, adjustments: adj, unit: st.cpUnit, today }),
+      ...KEPT_COUNTERS.lire(inputs, "", () => countersOf(inputs)),
     };
   });
 }

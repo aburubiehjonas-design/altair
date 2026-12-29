@@ -635,7 +635,11 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
       const large = /(?<= |^)(?:taux|non conformes?|pas conformes?)(?= |$)/.test(d.texte);
       return [await haccpBilan(d, d.periode ?? quand(large ? "ce mois ci" : "cette semaine"))];
     },
-    oublis: async () => [await haccpOublis(d, d.periode ?? lirePeriode("7 derniers jours", jourHaccp)!)],
+    oublis: async () =>
+      // Un lundi, « on a oublié des nettoyages cette semaine ? » : ceux d'aujourd'hui, encore à faire (C01-508).
+      d.periode && d.periode.period.from >= jourHaccp && /(?<= )nettoyages?(?= |$)/.test(d.texte)
+        ? [await nettoyage(d)]
+        : [await haccpOublis(d, d.periode ?? lirePeriode("7 derniers jours", jourHaccp)!)],
     temoins: async () => [await suivis.temoins(d)],
     // Les pertes du stock en plus, pour qui peut les voir : les deux saisies ne se recouvrent pas toujours.
     sortis: async () => {

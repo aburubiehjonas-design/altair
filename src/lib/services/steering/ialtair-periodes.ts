@@ -22,7 +22,11 @@ export const sansRedite = (b: Bloc): Bloc => (b.aSavoir ? { ...b, aSavoir: uniqu
 /** « Premier semestre », « T2 » : aussi des mots de période, que l'on déplace en entier et jamais à moitié (C19-425). */
 const RANG_DE_PERIODE =
   /(?<= |^)(?:(?:premiere?|deuxieme|seconde?|troisieme|quatrieme|\d(?:er|e|eme)) )?(?:semestre|trimestre)(?= |$)|(?<= |^)t[1-4](?= |$)/g;
-export const queDesMotsDePeriode = (texte: string) => seulementPeriode(texte.replace(RANG_DE_PERIODE, "trimestre"));
+/** « Il y a deux semaines » : un nombre en lettres devant une unité de temps fait partie de la période. */
+const NOMBRE_DE_PERIODE =
+  /(?<= |^)(?:une?|deux|trois|quatre|cinq|six) (?=(?:jours?|semaines?|mois|trimestres?|ans?|annees?)(?: |$))/g;
+export const queDesMotsDePeriode = (texte: string) =>
+  seulementPeriode(texte.replace(RANG_DE_PERIODE, "trimestre").replace(NOMBRE_DE_PERIODE, "2 "));
 export function motsDePeriode(texte: string, today: string): string {
   const mots = normaliser(texte).split(" ");
   for (let n = mots.length; n > 0; n--)

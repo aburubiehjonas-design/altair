@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
+import { writeAudit } from "@/lib/services/core/audit";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 
 /** Ce qu'une déconnexion laisse au journal pour reconnaître la même société, ou une autre, à la liaison suivante. */
@@ -65,6 +66,7 @@ export async function rattacherBiens(
   organizationId: string,
   establishmentId: string,
   companyId: string | null,
+  userId: string | null,
   dbx: DB,
 ): Promise<number> {
   if (!companyId) return 0;
@@ -97,28 +99,39 @@ export async function rattacherBiens(
         isNull(F.purchaseInvoiceId),
       ),
     );
-  let n = 0;
-  for (const b of libres) {
-    const [r] = await dbx
-      .select({ id: R.id })
-      .from(R)
-      .where(
-        and(
-          eq(R.organizationId, organizationId),
-          eq(R.establishmentId, establishmentId),
-          eq(R.kind, "supplier_invoice"),
-          eq(R.externalId, facture.get(b.id)!),
-          // Facture donnée entre-temps à un autre bien : une pièce ne sort des charges qu'une fois.
-          sql`not exists (select 1 from ${F} f where f.pennylane_record_id = ${R.id})`,
-        ),
-      );
-    if (!r) continue;
-    const done = await dbx
-      .update(F)
-      .set({ pennylaneRecordId: r.id, updatedAt: new Date() })
-      .where(and(eq(F.id, b.id), isNull(F.pennylaneRecordId), isNull(F.purchaseInvoiceId)))
-      .returning({ id: F.id });
-    n += done.length;
-  }
-  return n;
+  return dbx.transaction(async (tx) => {
+    const rendus: string[] = [];
+    for (const b of libres) {
+      const [r] = await tx
+        .select({ id: R.id })
+        .from(R)
+        .where(
+          and(
+            eq(R.organizationId, organizationId),
+            eq(R.establishmentId, establishmentId),
+            eq(R.kind, "supplier_invoice"),
+            eq(R.externalId, facture.get(b.id)!),
+            // Facture donnée entre-temps à un autre bien : une pièce ne sort des charges qu'une fois.
+            sql`not exists (select 1 from ${F} f where f.pennylane_record_id = ${R.id})`,
+          ),
+        );
+      if (!r) continue;
+      const done = await tx
+        .update(F)
+        .set({ pennylaneRecordId: r.id, updatedAt: new Date() })
+        .where(and(eq(F.id, b.id), isNull(F.pennylaneRecordId), isNull(F.purchaseInvoiceId)))
+        .returning({ id: F.id });
+      rendus.push(...done.map((d) => d.id));
+    }
+    if (rendus.length)
+      await writeAudit(tx, {
+        organizationId,
+        userId,
+        action: "pennylane.assets_relinked",
+        entityType: "establishment",
+        entityId: establishmentId,
+        after: { establishmentId, companyId, assets: rendus },
+      });
+    return rendus.length;
+  });
 }

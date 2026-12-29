@@ -27,10 +27,16 @@ export async function previsionsPageData(
   const refPeriod = monthOf(`${month}-01`);
   const raw: SimulationLevers = Object.fromEntries(LEVERS.map((l) => [l.key, str(sp[l.param]) || null]));
 
-  const forecast = await calendarForecast(s.ctx, scope.establishmentIds, {
-    from: start,
-    to: addDays(start, horizon - 1),
-  });
+  const forecast = await calendarForecast(
+    s.ctx,
+    scope.establishmentIds,
+    {
+      from: start,
+      to: addDays(start, horizon - 1),
+    },
+    undefined,
+    today,
+  );
   const canEvents = hasPermission(s.ctx, "budget.manage");
   const estName = (id: string | null) =>
     id ? (scope.establishments.find((e) => e.id === id)?.name ?? "Établissement") : "Tous les établissements";

@@ -41,7 +41,7 @@ const tested = (r: {
           r.sample ? ` ${r.sample} : vérifiez que ce chiffre est le même dans votre Cashpad.` : ""
         }${
           r.anciennes
-            ? ` ${pluriel(r.anciennes, "clôture lue", "clôtures lues")} avec les accès précédents ${r.anciennes > 1 ? "restent" : "reste"} dans vos ventes : si ce n'était pas la bonne caisse, annulez-${r.anciennes > 1 ? "les" : "la"} dans Ventes › Import.`
+            ? ` ${pluriel(r.anciennes, "clôture lue", "clôtures lues")} avec les accès précédents ${r.anciennes > 1 ? "restent" : "reste"} dans vos ventes : si ce n'était pas la bonne caisse, annulez-${r.anciennes > 1 ? "les" : "la"} sur la page « Import des ventes ».`
             : ""
         }`,
       };

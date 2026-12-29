@@ -176,7 +176,8 @@ describe("la question suivante garde le sujet", () => {
     ["un client est ivre", "je peux refuser de le servir", "un client est ivre"],
     ["qui etait la samedi soir", "et dimanche", "qui a travaille dimanche dernier"],
     ["j ai un groupe de 30 demain", "j ai assez de monde", "j ai assez de monde demain"],
-    ["la chambre froide affiche 9 degres", "depuis ce matin", "la chambre froide affiche 9 degres depuis ce matin"],
+    // Depuis plusieurs heures : quoi jeter, et non plus la seule consigne de l'appareil.
+    ["la chambre froide affiche 9 degres", "depuis ce matin", "je jette tout ce qu il y a dans le frigo"],
   ])("%s, puis %s", (derniere, texte, lue) => {
     expect(relireApresUneRegle(texte, derniere)).toBe(lue);
   });

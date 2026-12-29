@@ -2,6 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 17 (Aide), tours 188 et 189 : 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (v0.3291.0).
+- [x] Aide, 165 questions nouvelles, imprévus de l'équipe et du gérant, une cigarette n'est plus prise pour un incendie (tours 190 et 191).
+- [x] Audit 360°, chantier 17 (Aide), tours 188 et 189 : 150 questions nouvelles, une trentaine de réponses ajoutées ou corrigées, cinq guides pour des gestes sans explication (v0.21750.0).
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3257 : aide, questions courtes et imprévus de la salle (tours 179 à 181, CA17-11 à CA17-13).
@@ -53,6 +56,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 120 à 122 (v0.3125.0) : actualités Google retenues à leur heure (C04-375 à C04-377).
 - [x] v0.3136.0 : audit 360° chantier 11, tours 125 à 127 : équipement remis en service sans doublon (C11-168), noms longs et « estimé » toujours visible (C11-169, C11-170), bouton d'appel d'urgence jamais tiré d'une date (C11-171).
 - [x] Audit 360°, chantier 04 Marketing, tours 117 à 119 (v0.3105.0) : raison de l'attente avant de valider, jour fermé sur Xiaohongshu (C04-373, C04-374).
+- [x] v0.3292.0 (audit 360°, chantier 20, tours 109 et 110) : AltairPDF, texte d'une page penchée lisible, filigrane d'un très long document sombre (CA20-253, CA20-254)
 - [x] v0.3278.0 (audit 360°, chantier 20, tours 107 et 108) : AltairPDF, numéro de page et filigrane lisibles sur un fond sombre et sur une page très basse (CA20-251, CA20-252)
 - [x] v0.3268.0 (audit 360°, chantier 20, tours 105 et 106) : AltairPDF, texte ajouté au bord d'une page gardé en entier, taille d'un champ rendue à une réponse plus courte (CA20-249, CA20-250)
 - [x] v0.3252.0 (audit 360°, chantier 20, tours 102 à 104) : AltairPDF, réponse longue ou case trop basse lisible en entier dans un formulaire rempli (CA20-247, CA20-248)
@@ -95,6 +99,7 @@
 - [x] v0.3194.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 147 à 149. Contrôles déjà notés avec une année mal tapée de nouveau rappelés (C06-353), urgences et règles de sécurité dans IA.LTAIR (C06-354 à C06-356).
 - [x] v0.3274.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 168 à 170. Un geste annulé dans le document unique ne demande plus de publier (C06-373), échéance ou organisme effacé d'un rapport retiré aussi du registre (C06-374).
 - [x] v0.3288.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 175 à 177. Actions au nom long dans la cloche (C06-376), réparation gratuite dans les coûts (C06-377), motif d'un devis retiré gardé en entier (C06-378).
+- [x] v0.3293.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 178 à 180. L'équipement de protection suit le salarié qui change de restaurant (C06-379).
 - [x] v0.3277.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 171 à 174. La cloche garde le nom des actions de prévention tel qu'il est écrit (C06-375).
 - [x] v0.3263.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 165 à 167. Règles de sécurité d'IA.LTAIR resserrées pour laisser le stock, les horaires et les machines à leur sujet (C06-371), collègue blessé et dépanneur qui ne vient pas (C06-372).
 - [x] v0.3255.0 (28/12/2026) : audit 360°, chantier 06 Sécurité, tours 163 et 164. Questions de l'équipe à IA.LTAIR, dont une blessure qui donne d'abord les premiers gestes (C06-369), sécurité d'un seul restaurant ou comparaison (C06-370).
@@ -588,8 +593,8 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 129 et 130 (v0.3265.0) : réglages d'un restaurant bien séparés, vérifiés en base ; ce qui vaut pour la société ou pour tous est dit (C07-199, C07-200)
 - [x] Audit 360°, chantier 07, Réglages, tours 131 et 132 (v0.3275.0) : un lien vers un restaurant hors de ses accès le dit (C07-201) ; rôles limités, création et suppression d'un restaurant vérifiés en base
 - [x] Audit 360°, chantier 07, Réglages, tours 133 et 134 (v0.3283) : rappel HACCP perdu après 4 h (C07-202), planning envoyé la nuit aux salariés sans accès (C07-203), chaque case de « Mes notifications » essayée.
-- [x] Audit 360°, chantier 07, Réglages, tours 135 et 136 (v0.21800) : premiers réglages d'un nouveau restaurant puis changement, heures de relevé expliquées (C07-204, C07-205), nom du compte qui suit la société (C07-206), motif de plage (C07-207), Paramètres HACCP complets (C07-208).
-- [x] Audit 360°, chantier 07, Réglages, tours 137 et 138 (v0.22200) : comptes débranchés, expirés ou rebranchés sur un autre : publications, avis de paiement, biens, coefficient de charges, caisse, états affichés (C07-209 à C07-217).
+- [x] Audit 360°, chantier 07, Réglages, tours 135 et 136 (v0.3297) : premiers réglages d'un nouveau restaurant puis changement, heures de relevé expliquées (C07-204, C07-205), nom du compte qui suit la société (C07-206), motif de plage (C07-207), Paramètres HACCP complets (C07-208).
+- [x] Audit 360°, chantier 07, Réglages, tours 137 et 138 (v0.3299) : comptes débranchés, expirés ou rebranchés sur un autre : publications, avis de paiement, biens, coefficient de charges, caisse, états affichés (C07-209 à C07-217).
 - [x] Audit 360°, chantier 07, Réglages, tours 139 et 140 (v0.22400) : aucun envoi ancien ou en masse après un réglage rallumé, un import ou une reconnexion : avis Google, avis de paiement, newsletter (C07-218 à C07-222).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).

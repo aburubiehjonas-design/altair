@@ -1338,6 +1338,10 @@ export async function haccpOublis(d: Demande, p: PeriodeLue): Promise<Bloc> {
     : /(?<= |^)nettoyages?(?= |$)/.test(d.texte)
       ? "nettoyage"
       : null;
+  // Un lundi, « cette semaine » ne contient qu'aujourd'hui : la grille remontait sept jours et donnait les oublis de la
+  // semaine d'avant (C01-508). La journée en cours n'est pas un oubli : on dit ce qu'il reste à faire.
+  if (p.period.from >= d.today)
+    return haccp({ ...d, periode: null, texte: seul === "temperatures" ? "temperatures" : d.texte });
   const grilles = await Promise.all(
     lus(d).map(async (s) => ({
       s,
@@ -1383,7 +1387,11 @@ export async function haccpOublis(d: Demande, p: PeriodeLue): Promise<Bloc> {
           },
         }
       : {}),
-    aSavoir: [...(nbJours(p.period) > 31 ? ["Je lis les 31 derniers jours de la période."] : []), ...nonLus(d)],
+    aSavoir: [
+      ...(p.enCours ? ["Je m'arrête à hier : la journée d'aujourd'hui n'est pas finie."] : []),
+      ...(nbJours(p.period) > 31 ? ["Je lis les 31 derniers jours de la période."] : []),
+      ...nonLus(d),
+    ],
     liens: [lienSite(d, "/haccp/historique", "Voir l'historique")],
   });
 }

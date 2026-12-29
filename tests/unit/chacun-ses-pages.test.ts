@@ -27,9 +27,9 @@ afterEach(() => {
   serveur?.close();
 });
 
-async function ouvrir() {
+async function ouvrir(ensemble?: { places: number; attente: number; immobile: number }) {
   class Serveur extends http.Server {}
-  chacunSesPages({ Server: Serveur }, REGLES);
+  chacunSesPages({ Server: Serveur }, { ...REGLES, ensemble });
   const enCalcul = new Map<string, http.ServerResponse>();
   const travaux = new Map<string, Travail>();
   const contextes = new Map<string, string | undefined>();
@@ -48,12 +48,21 @@ async function ouvrir() {
   ) => {
     const headers = { ...entetes, ...(qui ? { cookie: `autre=1; __Host-altair_session=${qui}` } : {}) };
     const req = http.request({ port, host: "127.0.0.1", path, method, headers, agent: false });
+    let recu = "";
+    const texte = new Promise<string>((r) => {
+      req.on("response", (res) =>
+        res
+          .setEncoding("utf8")
+          .on("data", (d) => (recu += d))
+          .on("end", () => r(recu)),
+      );
+    });
     const code = new Promise<number | string>((r) => {
-      req.on("response", (res) => (res.resume(), r(res.statusCode!)));
+      req.on("response", (res) => r(res.statusCode!));
       req.on("error", () => r("fermée"));
     });
     req.end();
-    return { code, fermer: () => req.destroy() };
+    return { code, texte, fermer: () => req.destroy() };
   };
   const calculees = (...urls: string[]) => vi.waitFor(() => expect([...enCalcul.keys()]).toEqual(urls));
   /** Une demande sans connexion passe toujours : quand elle arrive, celles envoyées avant ont été vues par le serveur. */
@@ -172,6 +181,83 @@ describe("Chacun ses pages", () => {
     restaurant.run("restaurant de a1", () => enCalcul.get("/a1")!.end());
     await calculees("/a1", "/a2", "/a3");
     expect(contextes.get("/a3")).toBeUndefined();
+  });
+});
+
+describe("Les saisies d'abord quand le serveur est saturé (C12-333)", () => {
+  const PLEIN = { places: 2, attente: 2, immobile: 60_000 };
+
+  it("fait attendre les pages au-delà des places communes, mais jamais un envoi de formulaire", async () => {
+    const { demander, enCalcul, calculees, toutVu } = await ouvrir(PLEIN);
+    demander("/a", { qui: "a" });
+    demander("/b", { qui: "b" });
+    await calculees("/a", "/b");
+    const c = demander("/c", { qui: "c" });
+    await toutVu();
+    demander("/geste", { qui: "d", method: "POST", entetes: { "next-action": "00" } });
+    await calculees("/a", "/b", "/geste");
+    enCalcul.get("/geste")!.end();
+    await toutVu();
+    expect(enCalcul.has("/c")).toBe(false);
+    enCalcul.get("/a")!.end();
+    await calculees("/a", "/b", "/geste", "/c");
+    enCalcul.get("/c")!.end();
+    expect(await c.code).toBe(200);
+  });
+
+  it("sert les pages voulues avant celles préparées par le navigateur, chacune dans son contexte", async () => {
+    const { demander, enCalcul, calculees, toutVu, contextes } = await ouvrir(PLEIN);
+    demander("/a", { qui: "a" });
+    demander("/b", { qui: "b" });
+    await calculees("/a", "/b");
+    demander("/preparee", { qui: "c", entetes: { "next-router-prefetch": "1" } });
+    await toutVu();
+    demander("/voulue", { qui: "d" });
+    await toutVu();
+    restaurant.run("restaurant de a", () => enCalcul.get("/a")!.end());
+    await calculees("/a", "/b", "/voulue");
+    expect(contextes.get("/voulue")).toBeUndefined();
+    enCalcul.get("/b")!.end();
+    await calculees("/a", "/b", "/voulue", "/preparee");
+  });
+
+  it("oublie une page fermée pendant l'attente et refuse clairement quand la file est pleine", async () => {
+    const { demander, enCalcul, calculees, toutVu } = await ouvrir(PLEIN);
+    demander("/a", { qui: "a" });
+    demander("/b", { qui: "b" });
+    await calculees("/a", "/b");
+    const fermee = demander("/c", { qui: "c" });
+    demander("/d", { qui: "d" });
+    await toutVu();
+    const refusee = demander("/e", { qui: "e" });
+    expect(await refusee.code).toBe(503);
+    expect(await refusee.texte).toBe("ALTAIR reçoit trop de demandes en ce moment. Réessayez dans quelques secondes.");
+    const ecran = demander("/e", { qui: "e", entetes: { accept: "text/html,*/*" } });
+    expect(await ecran.code).toBe(503);
+    expect(await ecran.texte).toMatch(/lang="fr".*refresh" content="10".*trop de demandes en ce moment/);
+    fermee.fermer();
+    await fermee.code;
+    await toutVu();
+    demander("/f", { qui: "f" });
+    await toutVu();
+    for (const url of ["/a", "/b"]) enCalcul.get(url)!.end();
+    await calculees("/a", "/b", "/d", "/f");
+    for (const url of ["/d", "/f"]) enCalcul.get(url)!.end();
+    // Toutes les places sont rendues, et la personne dont la page a été fermée ou refusée peut revenir.
+    demander("/c2", { qui: "c" });
+    demander("/e2", { qui: "e" });
+    await calculees("/a", "/b", "/d", "/f", "/c2", "/e2");
+  });
+
+  it("ne se bloque pas quand plus rien n'avance : une page de plus est servie", async () => {
+    const { demander, calculees } = await ouvrir({ ...PLEIN, attente: 10, immobile: 40 });
+    demander("/a", { qui: "a" });
+    demander("/b", { qui: "b" });
+    await calculees("/a", "/b");
+    demander("/c", { qui: "c" });
+    await calculees("/a", "/b", "/c");
+    demander("/d", { qui: "d" });
+    await calculees("/a", "/b", "/c", "/d");
   });
 });
 
