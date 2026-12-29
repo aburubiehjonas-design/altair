@@ -229,6 +229,25 @@ export const THING_SMOKES = new RegExp(
 );
 
 /**
+ * Le lieu est lui-même le sujet : « la réserve fume », « ça a fumé dans la réserve », « quelque chose fume derrière le bar ».
+ * Toute la phrase doit le dire : « dans la réserve, Karim fume » est une cigarette.
+ */
+const PLACE =
+  "(?:reserve|cave|vestiaire|cuisine|salle|toilette|bureau|local|local poubelle|local technique|couloir|escalier|plafond|mur|toit|toiture|faux plafond|sous sol|grenier|bar|comptoir|terrasse|restaurant|resto|tableau electrique|compteur|prise|hotte|gaine|cour|garage|placard|reserve seche|porte|parquet|store|rideau)s?";
+const SMOKING =
+  "(?:(?:fume|fument|fumait|brule|brulent|crame|flambe)|(?:a|ont) (?:fume|brule|crame)|(?:est|sont) en train de (?:fumer|bruler|cramer)|se met(?:tent)? a (?:fumer|bruler))";
+const WHERE = `(?:dan|dans|derriere|sou|sous|sur|pre de|a cote de|au dessus de|vers|devant|au|en|a|du) (?:(?:la|le|les|l|de|du|notre|mon|ma|bas|haut|fond) )*${PLACE}`;
+const LATELY =
+  "(?:beaucoup|encore|fort|un peu|partout|maintenant|vite|aide moi|aidez moi|au secour|au secours|a l aide|que faire|je fais quoi|je fai quoi|on fait quoi)";
+export const PLACE_SMOKES = new RegExp(
+  `^ (?:(?:vite|au secour|au secours|alerte|urgent|attention|chef|bonjour|il y a|y a|j ai|on a) )*` +
+    `(?:(?:(?:la|le|les|l|ma|mon|notre|une?) )?${PLACE} (?:(?:de|du|des|d) (?:la |l )?(?:cuisine|restaurant|resto|bar|salle|cave|fond|haut|bas) )?(?:qui )?${SMOKING}` +
+    `|(?:(?:il y a |y a )?(?:quelque chose|un truc|un machin|un appareil) (?:qui )?|ca |cela )${SMOKING}(?: beaucoup| encore| fort)? ${WHERE}` +
+    `|${WHERE} (?:(?:il y a |y a )?(?:quelque chose|un truc) (?:qui )?|ca )${SMOKING})` +
+    `(?: ${LATELY})* $`,
+);
+
+/**
  * « Saumon fumé », « lardons fumés », « truite fumée » : le mot perd son accent dans la clé de recherche et devenait une fumée.
  * Écrit sans accent, le doute garde l'alerte. « Le four a fumé » reste une fumée.
  */
