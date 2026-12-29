@@ -5,6 +5,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { degrees, StandardFonts, type PDFDocument, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { isArchive } from "./archive";
 import { exactFontkit, visualOrder } from "@/lib/documents/pdf-scripts";
 
 const FONTS = "/usr/share/fonts/truetype";
@@ -85,7 +86,8 @@ export function plainFonts(doc: PDFDocument, bold = false): (line: string) => Pr
     if (JOINED.test(line)) return null;
     const fonts: PDFFont[] = [];
     const runs = visualOrder(line);
-    for (const file of [null, ...filesFor(line, bold)]) {
+    // Fichier d'archivage (PDF/A, Factur-X) : Helvetica n'y est pas rangée, il ne serait plus conforme.
+    for (const file of [...(isArchive(doc) ? [] : [null]), ...filesFor(line, bold)]) {
       const font = await open(file);
       if (!font) continue;
       if (canWrite(font, line)) return writtenWith(runs.map((text) => ({ text, font })));

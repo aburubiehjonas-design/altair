@@ -2,6 +2,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { StandardFonts, rgb, degrees } from "pdf-lib";
 import { logged } from "@/lib/fallback";
+import { isArchive } from "./archive";
 import { runEngine, PdfEngineError } from "./exec";
 import { pageView } from "./geometry";
 import { plainFonts } from "./plain-font";
@@ -48,7 +49,8 @@ export async function numeroter(dir: string, inputs: InputFile[], o: Opts): Prom
   const covered: number[] = [];
   const dark = new Set<number>();
   const out = await withPdfLib(dir, p, async (doc) => {
-    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const own = isArchive(doc) ? (await plainFonts(doc)("Page 0123456789 sur /"))?.font : null;
+    const font = own ?? (await doc.embedFont(StandardFonts.Helvetica));
     const spots = chosen.map((n, i) => {
       const label =
         fmt === "n" ? `${first + i}` : fmt === "page" ? `Page ${first + i} sur ${last}` : `${first + i} / ${last}`;

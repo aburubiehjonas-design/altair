@@ -3,14 +3,15 @@
  * chantier 16, tours 106 à 108) : un pointage ajouté ou annulé à la main, un compteur corrigé, un congé accepté retiré d'une
  * semaine pas encore publiée.
  */
-import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { jourParis } from "@/lib/format/date-heure";
 import { MOIS } from "@/lib/format/mois-saisi";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { employeesWithAccess, frDay } from "@/lib/services/team/employee-commun";
-import { addDays, mondayOf } from "@/lib/team/planning";
+import { buildSessions, workedMinutes, type ClockKind } from "@/lib/team/clock";
+import { addDays, mondayOf, realWorkedMinutes } from "@/lib/team/planning";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -107,6 +108,92 @@ export async function tellPastAbsence(tx: Tx, ctx: AccessContext, employeeId: st
       bellOnly: [userId],
     });
   }
+}
+
+/** En dessous, c'est un arrondi du responsable. */
+const HOURS_LOST_MINUTES = 15;
+const HOURS_DAYS = "Jours concernés : ";
+/**
+ * Heures validées sous les heures pointées, ou « pas venu » (tour 179) : la paie suit la validation, et le salarié ne le voyait
+ * qu'en rouvrant la journée. La pause prévue retirée d'un service sans pause pointée est normale. Cloche seulement, une
+ * alerte non lue par mois, sans le motif.
+ */
+export async function tellHoursCut(tx: Tx, ctx: AccessContext, shift: typeof schema.shifts.$inferSelect) {
+  if (!shift.employeeId) return;
+  const userId = await accountToTell(tx, ctx, shift.employeeId);
+  if (!userId) return;
+  const S = schema.shifts,
+    CE = schema.clockEvents,
+    N = schema.notifications;
+  const mine = await tx
+    .select()
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, shift.establishmentId),
+        eq(S.employeeId, shift.employeeId),
+        eq(S.date, shift.date),
+      ),
+    );
+  // Coupure validée à moitié : la journée n'est pas encore fixée.
+  if (!mine.every((s) => s.validatedAt)) return;
+  if (!shift.noShow) {
+    const events = await tx
+      .select({ kind: CE.kind, at: CE.at })
+      .from(CE)
+      .where(
+        and(
+          eq(CE.organizationId, ctx.organizationId),
+          eq(CE.establishmentId, shift.establishmentId),
+          eq(CE.employeeId, shift.employeeId),
+          eq(CE.day, shift.date),
+          eq(CE.status, "ok"),
+        ),
+      )
+      .orderBy(asc(CE.at));
+    const { sessions } = buildSessions(events.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
+    const clocked = workedMinutes(sessions);
+    if (clocked === null) return;
+    const kept = mine.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
+    const unclockedBreak = sessions.some((x) => x.breakMinutes) ? 0 : mine.reduce((n, s) => n + s.breakMinutes, 0);
+    if (clocked - kept - unclockedBreak < HOURS_LOST_MINUTES) return;
+  }
+  const kind = "heures_reduites",
+    href = `/mon-planning/heures?mois=${shift.date.slice(0, 7)}`;
+  const unread = await tx
+    .select({ body: N.body })
+    .from(N)
+    .where(
+      and(
+        eq(N.organizationId, ctx.organizationId),
+        eq(N.userId, userId),
+        eq(N.kind, kind),
+        eq(N.href, href),
+        isNull(N.readAt),
+      ),
+    );
+  const said = unread.flatMap((n) =>
+    (n.body?.startsWith(HOURS_DAYS) ? n.body.slice(HOURS_DAYS.length).split(". ")[0]! : "").split(", "),
+  );
+  const day = frDay(shift.date);
+  if (said.includes(day)) return;
+  const days = [...new Set([...said.filter(Boolean), day])].sort();
+  await settleNotifications(tx, ctx.organizationId, { kinds: [kind], href, userIds: [userId] });
+  await dispatchNotification(tx, ctx.organizationId, [userId], {
+    category: "planning",
+    kind,
+    title:
+      days.length > 1
+        ? `Heures validées sous vos pointages, ou absence constatée : ${days.length} jours`
+        : shift.noShow
+          ? `Absence constatée par votre responsable le ${day}`
+          : `Heures du ${day} validées sous vos pointages`,
+    body: `${HOURS_DAYS}${days.join(", ")}. Vérifiez vos heures, et parlez-en à votre responsable si elles sont fausses.`,
+    href,
+    email: false,
+    bellOnly: [userId],
+  });
 }
 
 /** Début du texte, suivi des jours : relu pour y ajouter le suivant. */

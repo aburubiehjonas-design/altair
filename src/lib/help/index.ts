@@ -5,6 +5,7 @@
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
+import { MY_NOTICES, NOTICES, noticeAsked } from "./avis-recus";
 import { MY_STATES, STATES, statesAsked, type StatesAsked } from "./etats";
 import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
@@ -1407,6 +1408,10 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "email suspect",
       "message suspect",
       "arnaque",
+      "vraiment d'altair",
+      "vraiment altair",
+      "vrai mail",
+      "vrai email",
     ],
     text: "Ne touchez aucun lien et ne donnez jamais votre mot de passe ni un code. Un doute ? Ouvrez ALTAIR vous-même, comme d'habitude, et regardez vos notifications. Vous avez déjà cliqué ? Changez votre mot de passe tout de suite.",
     guide: "changer-son-mot-de-passe",
@@ -4199,7 +4204,10 @@ function stateHits(
   answers: readonly Answer[],
 ): HelpHits | null {
   const mine = guides.every((g) => g.area === "salarie");
-  const states = statesAsked(enToutesLettres(written), mine ? MY_STATES : STATES);
+  // Le titre d'une notification d'abord : « Écart à valider » contient l'étiquette « Écart » (tour 216).
+  const states =
+    noticeAsked(written, mine ? MY_NOTICES : NOTICES) ??
+    statesAsked(enToutesLettres(written), mine ? MY_STATES : STATES);
   if (!states) return null;
   const label = searchKey(states.label);
   // « En attente », sans dire où : le lexique répond pour tous les écrans.
