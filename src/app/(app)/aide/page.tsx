@@ -9,9 +9,11 @@ import { foundText, ownGuide, searchHelp, heardQuestion } from "@/lib/help";
 import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
 import { knownRule } from "@/lib/help/regle-connue";
 import { enToutesLettres } from "@/lib/help/sms";
+import { autreLangue } from "@/lib/search/autre-langue";
 import { guidesAfter, helpEmergency, lifeAtRisk } from "@/lib/help/urgence";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { EmergencyNotice } from "@/components/emergency-notice";
+import { AutreLangue } from "@/components/help/autre-langue";
 import { HelpSearch } from "@/components/help/search-box";
 import { PageHeader } from "@/components/ui/primitives";
 import { menuCategories } from "../menu-categories";
@@ -34,6 +36,7 @@ export async function generateMetadata({
 async function AideView({
   from,
   q,
+  lue,
   danger,
   found,
   hits,
@@ -51,6 +54,7 @@ async function AideView({
 }: {
   from: string | null;
   q: string;
+  lue: ReturnType<typeof autreLangue>;
   danger: Awaited<ReturnType<typeof helpEmergency>>;
   found: string | null;
   hits: Awaited<ReturnType<typeof searchHelp>> | null;
@@ -80,6 +84,7 @@ async function AideView({
       )}
       <PageHeader title="Aide" />
       <HelpSearch q={q} from={from} found={danger ? "Une consigne d'urgence, juste en dessous." : found} />
+      <AutreLangue lue={lue} />
       {danger && (
         <div className="mb-6 max-w-3xl">
           <EmergencyNotice e={danger} />
@@ -88,7 +93,20 @@ async function AideView({
       {lifeAtRisk(danger) ? (
         <ApresUrgence guides={guidesAfter(hits?.guides ?? [])} missing={hits?.missing ?? null} />
       ) : hits ? (
-        await reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked, rule })
+        await reponsesAide({
+          s,
+          q,
+          demande: lue?.fr ?? q,
+          ask,
+          search,
+          categories,
+          hits,
+          other,
+          away,
+          own,
+          locked,
+          rule,
+        })
       ) : (
         // Les applis des stores n'ont pas la loupe : l'accueil de l'aide ne la conseille pas.
         <AccueilAide s={s} from={from} ask={ask} search={search && !app} guides={guides} categories={categories} />
@@ -111,16 +129,21 @@ export default async function AidePage({
   const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
   const from = safePagePath(typeof sp.depuis === "string" ? sp.depuis : null);
   const guides = await guidesOf(s);
-  const hits = q ? searchHelp(q, guides) : null;
+  // « Where is my payslip » : lue dans la langue de la personne, puis cherchée en français (tour 204).
+  const lue = autreLangue(q);
+  const demande = lue?.fr ?? q;
+  const hits = q ? searchHelp(demande, guides) : null;
   const danger = helpEmergency(q);
-  const other = hits && !hits.missing ? await otherModuleGuide(s, q, guides) : null;
-  const away = hits && !hits.missing ? await elsewhereGuide(s, q, guides) : null;
-  const own = hits ? ownGuide(q, await myOwnGuides(s)) : null;
-  const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, q, guides);
+  const other = hits && !hits.missing ? await otherModuleGuide(s, demande, guides) : null;
+  const away = hits && !hits.missing ? await elsewhereGuide(s, demande, guides) : null;
+  const own = hits ? ownGuide(demande, await myOwnGuides(s)) : null;
+  const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, demande, guides);
   // La règle demandée, sauf quand l'aide a déjà sa réponse ou qu'une consigne d'urgence passe d'abord (tour 147).
-  const heard = hits && !hits.missing && !danger ? heardQuestion(q) : null;
+  const heard = hits && !hits.missing && !danger ? heardQuestion(demande) : null;
   const rule =
-    hits && !hits.missing && !danger ? (knownRule(enToutesLettres(q)) ?? (heard ? knownRule(heard) : null)) : null;
+    hits && !hits.missing && !danger
+      ? (knownRule(enToutesLettres(demande)) ?? (heard ? knownRule(heard) : null))
+      : null;
   const found =
     (rule && !rule.after) || other || away || locked || (own && !hits?.guides.length)
       ? "Une réponse trouvée."
@@ -135,6 +158,7 @@ export default async function AidePage({
   return AideView({
     from,
     q,
+    lue,
     danger,
     found,
     hits,

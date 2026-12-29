@@ -63,7 +63,7 @@ export default async function PayrollSettingsPage({
   const arrivalsRead =
     scope.establishmentIds.length && booksPeriod
       ? salesArrivals(s.ctx, est ? [est.id] : scope.establishmentIds, booksPeriod, today)
-      : Promise.resolve({ late: [], holes: [] });
+      : Promise.resolve({ late: [], holes: [], silent: [] });
   const [versions, tr, bonuses, people] = est
     ? await Promise.all([
         getPayrollParameters(s.ctx, est.id),

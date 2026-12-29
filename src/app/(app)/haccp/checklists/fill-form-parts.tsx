@@ -117,7 +117,7 @@ export function ChecklistPoint({
         <input
           type="file"
           name={`p:${i}`}
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/*"
           capture="environment"
           aria-label={`Photo : ${label}`}
           // Tour 3 : « Choisir le fichier, aucun fichier… » du navigateur débordait sur le texte ; tout le cadre se touche.

@@ -30,6 +30,7 @@ import {
   lateStarts,
   missingSales,
   salesHoles,
+  silentRestaurants,
   type LateSales,
   type SalesHole,
   type SalesStart,
@@ -37,6 +38,7 @@ import {
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 import { getOperatingResult, goodsAndRevenue } from "@/lib/services/steering/reporting";
+import { booksOf } from "@/lib/services/steering/reporting-entrees";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { getOrganization } from "@/lib/services/account/structure";
 import { addDays } from "@/lib/reservations/rules";
@@ -202,30 +204,36 @@ export async function salesToImport(
   });
 }
 
-/** Ventes en retard et trous au milieu des ventes (C19-128), lus ensemble. */
+/** Ventes en retard, trous au milieu des ventes (C19-128) et restaurants du groupe sans aucune vente (C07-231), lus ensemble. */
 export async function salesArrivals(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
   today: string,
   dbx: DB = defaultDb,
-): Promise<{ late: LateSales[]; holes: SalesHole[] }> {
+): Promise<{ late: LateSales[]; holes: SalesHole[]; silent: string[] }> {
   const yesterday = addDays(today, -1);
   const to = period.to < yesterday ? period.to : yesterday;
-  if (to < period.from || !establishmentIds.length) return { late: [], holes: [] };
+  if (to < period.from || !establishmentIds.length) return { late: [], holes: [], silent: [] };
   // Au moins six semaines avant la période : jours de fermeture habituels et trou à cheval sur son premier jour.
   const window = {
     from: [addDays(to, -LATE_SALES_DAYS), addDays(period.from, -HABIT_DAYS)].sort()[0]!,
     to: yesterday,
   };
-  const [rows, noted] = await allFor(dbx, [
+  const [rows, noted, books] = await allFor(dbx, [
     () => dailyActuals(ctx, establishmentIds, window, dbx),
     () => enteredClosures(ctx, establishmentIds, { from: period.from, to }, dbx, true),
+    () => (establishmentIds.length > 1 ? booksOf(ctx, establishmentIds, dbx) : null),
   ]);
   const closed = { from: period.from, to };
+  // Chiffre d'affaires du comptable sur un mois de la période : ce restaurant a bien des ventes, sans fichier de caisse.
+  const booked = (books?.revenue ?? [])
+    .filter((b) => b.month >= period.from.slice(0, 7) && b.month <= to.slice(0, 7))
+    .flatMap((b) => [b.establishmentId, ...(b.sharedWith ?? [])]);
   return {
     late: missingSales(rows, establishmentIds, closed, noted),
     holes: salesHoles(rows, establishmentIds, closed, noted),
+    silent: silentRestaurants(rows, establishmentIds, new Set(booked)),
   };
 }
 
@@ -486,7 +494,7 @@ export async function profitability(
     getOrganization(ctx, dbx),
     getOperatingResult(ctx, establishmentIds, period, dbx),
     goodsAndRevenue(ctx, establishmentIds, comparisonPeriod(period, yearCompareMode(period))!, dbx),
-    today ? salesArrivals(ctx, establishmentIds, period, today, dbx) : { late: [], holes: [] },
+    today ? salesArrivals(ctx, establishmentIds, period, today, dbx) : { late: [], holes: [], silent: [] },
   ]);
   const isDemo = org?.isDemo ?? false;
   return {

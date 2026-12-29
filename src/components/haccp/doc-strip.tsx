@@ -3,6 +3,7 @@ import { sansCoupure, estMessageCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AppareilPhoto } from "@/components/ui/appareil-photo";
 import type { FormState } from "@/components/ui/action-form";
 import { preparerPhotos } from "@/lib/web/shrink-photo";
 import { pluriel } from "@/lib/format/pluriel";
@@ -152,6 +153,11 @@ export function DocStrip({
               </span>
               {busy ? "Envoi…" : addLabel}
             </label>
+          </li>
+        )}
+        {canEdit && (
+          <li className="empty:hidden [&>label]:mt-0 [&>label]:h-11">
+            <AppareilPhoto pour={input} disabled={busy} />
           </li>
         )}
       </ul>

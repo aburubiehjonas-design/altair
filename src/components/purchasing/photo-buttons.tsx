@@ -9,7 +9,7 @@ const PHOTO = "image/jpeg,image/png,image/webp";
 /**
  * Prendre une photo OU choisir un fichier : deux boutons. Un seul champ avec `capture` ouvrait toujours l'appareil photo sur
  * iPhone (ni PDF, ni photo déjà prise) ; sans `capture`, l'appli Android ne propose pas l'appareil photo. À la souris, seul
- * « Choisir » est montré. Après une coupure, « Renvoyer » reprend le même fichier : la photo n'est pas à refaire.
+ * « Choisir » est montré. L'appli Android n'ouvre l'appareil photo que pour `image/*`, écrit tel quel (tour 211). Après une coupure, « Renvoyer » reprend le même fichier : la photo n'est pas à refaire.
  */
 export function PhotoButtons({
   onFile,
@@ -75,7 +75,7 @@ export function PhotoButtons({
             data-photo-take
           >
             <Camera className="h-4 w-4" aria-hidden /> {take}
-            <input {...input} accept={PHOTO} capture="environment" />
+            <input {...input} accept="image/*" capture="environment" />
           </label>
           <label className={cls("secondary")} data-photo-choose>
             <ImagePlus className="h-4 w-4" aria-hidden /> {choose}

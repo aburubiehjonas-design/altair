@@ -1,8 +1,7 @@
 /** Vérification d'un document financier : lecture ligne par ligne. */
-import { toDecimal } from "@/lib/finance/decimal";
+import { type D, toDecimal } from "@/lib/finance/decimal";
 import { parseFrenchAmount } from "@/lib/maintenance/invoice-text";
 import {
-  close,
   fr,
   confusableNumber,
   numbersOf,
@@ -22,6 +21,7 @@ import {
   amountCells,
   stackedTotals,
   MAX_LINE_NUMBERS,
+  VAT_RATES,
   type TriesLeft,
   matchLine,
   type Lu,
@@ -44,21 +44,47 @@ function caracteresConfondus(lu: Lu, src: string, n: number) {
   }
 }
 
+/**
+ * Ligne d'un tableau de TVA, quel que soit l'ordre de ses colonnes : « 20 %  653,14  130,63 », « 653,14  20 %  130,63 »,
+ * avec un code devant (« 3  20 %  … ») ou le TTC au bout. Le taux est le nombre suivi de %, sinon un taux légal.
+ */
+function lireTauxDeTva(src: string): { rate: D; base: D; amount: D } | null {
+  if (/\p{L}/u.test(src.replace(/EUR/g, "").replace(/^[A-Z]\s/, ""))) return null;
+  const nums = numbersOf(src);
+  if (nums.length < 3 || nums.length > 5) return null;
+  const percent = nums.findIndex((x) => /^\s*%/.test(src.slice(x.index + x.raw.length)));
+  // Un code (« 1 ») n'a pas de décimale et n'est pas un taux légal.
+  const legal = nums.findIndex((x) => VAT_RATES.some((v) => v.eq(x.value)));
+  const at = percent >= 0 ? percent : legal >= 0 ? legal : 0;
+  const rate = nums[at]!.value;
+  if (rate.isNegative() || rate.gt(99)) return null;
+  const others = nums.filter((_, i) => i !== at);
+  if (others.length > 2 && /^\d$/.test(others[0]!.raw)) others.shift();
+  if (others.length < 2) return null;
+  // La TVA est plus petite que sa base, elle-même plus petite que le TTC.
+  const [amount, base] = others.map((x) => x.value).sort((x, y) => x.abs().comparedTo(y.abs()));
+  return { rate, base: base!, amount: amount! };
+}
+
+/** Nombres d'une ligne d'article sans le code ou le taux de TVA écrit après son montant (« 1  27,14  27,14  3 »). */
+function sansCodeDeTva(nums: ReturnType<typeof numbersOf>): ReturnType<typeof numbersOf> {
+  const cents = (i: number) => /[.,]\d{2,4}$/.test(nums.at(i)?.raw ?? "");
+  const last = nums.at(-1);
+  const code = last && !cents(-1) && (/^\d$/.test(last.raw) || VAT_RATES.some((v) => v.eq(last.value)));
+  return code && nums.length >= 4 && cents(-2) && cents(-3) ? nums.slice(0, -1) : nums;
+}
+
 /** Total, TVA ou net à payer ; vrai si la ligne en était un. */
 function lireTotal(lu: Lu, src: string, n: number): boolean {
   const { vat, vatAlone } = lu;
   // Tableau de TVA : « 5,50 %   60,00   3,30 » sous un titre « Taux, base, montant ».
-  if (/\btaux\b/i.test(src) && LABEL.tva.test(src) && !/\d[.,]\d{2}(?!\d)/.test(src)) {
+  if (/\b(?:taux|base)\b/i.test(src) && LABEL.tva.test(src) && !/\d[.,]\d{2}(?!\d)/.test(src)) {
     lu.vatTable = true;
     return true;
   }
-  const cells = lu.vatTable ? /^(\d{1,2}(?:[.,]\d{1,2})?)\s*%?\s+(.+)$/.exec(src) : null;
-  const amounts = cells && !/\p{L}/u.test(cells[2]!.replace(/EUR/g, "")) ? numbersOf(cells[2]!) : [];
-  if (cells && amounts.length >= 2) {
-    const rate = toDecimal(parseFrenchAmount(cells[1]!) ?? "0");
-    const [a, b] = [amounts[0]!.value, amounts[1]!.value];
-    const swapped = close(b.times(rate).dividedBy(100).toDecimalPlaces(2), a, toDecimal("0.02"));
-    vat.push({ rate, amount: swapped ? a : b, base: swapped ? b : a, line: n, source: src });
+  const row = lu.vatTable ? lireTauxDeTva(src) : null;
+  if (row) {
+    vat.push({ ...row, line: n, source: src });
     return true;
   }
   if (LABEL.du.test(src)) {
@@ -170,10 +196,13 @@ function lireArticle(lu: Lu, src: string, n: number) {
   // Ligne d'article : du texte puis au moins trois nombres ; on cherche quantité × prix (− remise) = montant.
   // Les dates sont retirées avant (« 12/12/2026 » n'est pas une quantité), les heures aussi.
   const clean = src.replace(DATE_RE, " ").replace(TIME, " ").replace(PHONE, " ");
-  const nums = numbersOf(clean);
+  const nums = sansCodeDeTva(numbersOf(clean));
   if (nums.length < 3 || !/\p{L}{3,}/u.test(clean)) return;
   const amount = nums[nums.length - 1]!;
-  const matched = matchLine(clean, nums, left) ?? matchBeforeVat(clean, nums, left);
+  const found = matchLine(clean, nums, left) ?? matchBeforeVat(clean, nums, left);
+  // « 10 % » est ici la colonne de TVA, pas une remise : la ligne ne tombe juste que par erreur.
+  const vatRate = !lu.discounts && VAT_RATES.some((v) => found?.discount?.eq(v));
+  const matched = vatRate ? null : found;
   // Numéro de SIRET, de GLN ou code-barres : ni une quantité, ni un prix. Sans montant au bout, ce n'est pas un article.
   const long = nums.slice(-3).some((x) => /^\d{8,}$/.test(x.raw));
   const noAmount = amount.value.isZero() || (long && !/[.,]\d{2}$/.test(amount.raw));
@@ -223,6 +252,7 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     extras: [],
     vatAlone: [],
     vatTable: false,
+    discounts: !/\btva\b/i.test(text) || /\brem(?:ise|\.|\s*%)|rabais|ristourne|r[ée]duc|promo|\bdisc/i.test(text),
   };
   const taken = new Set<number>();
   const pair = (name: string, amount: string, at: number) =>

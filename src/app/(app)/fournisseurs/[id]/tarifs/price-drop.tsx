@@ -63,7 +63,7 @@ export function PriceDrop({ reading }: { reading: boolean }) {
         <Camera className="h-4 w-4" aria-hidden /> Prendre une photo
         <input
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/*"
           capture="environment"
           className="sr-only"
           onChange={(e) => {

@@ -22,6 +22,8 @@ import { menuCategories } from "../menu-categories";
 type Trouve = {
   s: Awaited<ReturnType<typeof requirePage>>;
   q: string;
+  /** La question en français, quand elle a été écrite dans une autre langue. */
+  demande: string;
   ask: string;
   search: boolean;
   categories: Awaited<ReturnType<typeof menuCategories>>;
@@ -76,14 +78,27 @@ function RienTrouve({ none, q, hits, ask }: { none: boolean; q: string; hits: Tr
 }
 
 /** Réponses à la question : guides, pages du menu, mots du lexique ; sinon, la question part à ALTAIR. */
-export async function reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked, rule }: Trouve) {
+export async function reponsesAide({
+  s,
+  q,
+  demande,
+  ask,
+  search,
+  categories,
+  hits,
+  other,
+  away,
+  own,
+  locked,
+  rule,
+}: Trouve) {
   // L'application masque les liens de ses autres modules : sans ce filtre, la carte « Ouvrir une page » restait vide.
   const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   const pages =
-    search && !(hits.offTopic && q.includes(" "))
+    search && !(hits.offTopic && demande.includes(" "))
       ? (
-          searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)?.items ??
-          []
+          searchPages(categories, demande, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)
+            ?.items ?? []
         ).filter((p) => !app || storeAppAllows(app, p.href))
       : [];
   const chooses = other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));

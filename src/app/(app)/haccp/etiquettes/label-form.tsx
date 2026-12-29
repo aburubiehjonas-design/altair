@@ -4,6 +4,8 @@ import { Search } from "lucide-react";
 import { SEARCH_INPUT } from "@/components/ui/primitives";
 import type { KitchenLabelKind } from "@/lib/haccp/kitchen-labels";
 import { smoothPrintUrl } from "@/lib/haccp/brother";
+import { siRienNeSOuvre } from "@/lib/web/appli-absente";
+import { showToast } from "@/components/ui/toast";
 import type { PrinterSettings } from "./printer";
 import { PrinterPanel } from "./printer-panel";
 import { fermerFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
@@ -16,6 +18,12 @@ import { GrilleEtiquettes, ResultatImpression, TypesEtiquette } from "./label-fo
 export function launchPrint(p: PrinterSettings, links: LiensEtiquette) {
   if (p.mode === "brother" && links.direct) {
     window.location.href = smoothPrintUrl(links.direct, links.format, p.roll);
+    siRienNeSOuvre(() =>
+      showToast(
+        "Rien ne sort de l'imprimante ? Vérifiez que Brother Smooth Print est installée sur cet appareil, puis relancez l'impression.",
+        "erreur",
+      ),
+    );
     return;
   }
   // Application des stores (AP-01, v0.590) : sa vue web n'imprime pas un PDF ; le lien signé de l'étiquette s'ouvre dans

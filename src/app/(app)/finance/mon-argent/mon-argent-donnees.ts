@@ -84,7 +84,9 @@ export async function myMoneyPageData(
   const [data, pennylaneOn, arrivals] = await Promise.all([
     show ? myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate }) : null,
     hasPermission(s.ctx, "bank.view") && pennylaneAnswers(s.ctx),
-    show ? salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis()) : { late: [], holes: [] },
+    show
+      ? salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis())
+      : { late: [], holes: [], silent: [] },
     dishes,
   ]);
   const canAccounting = hasPermission(s.ctx, "accounting.view");
