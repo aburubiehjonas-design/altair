@@ -100,6 +100,56 @@ export function forToday<C extends Card>(cards: C[], boardDay: string, now: Date
   };
 }
 
+/**
+ * Ce que montre la borne : le tableau reçu et les pointages encore sur la tablette. Coupure qui dure jusqu'au lendemain (tour 24) :
+ * ceux d'hier passaient pour ceux d'aujourd'hui. Une journée finie la veille s'affichait « terminée », et un départ oublié ne
+ * laissait que « Départ » à qui arrivait le matin.
+ */
+export function kioskCards<C extends Card>(
+  cards: C[],
+  boardDay: string,
+  queue: readonly Queued[],
+  now: Date,
+): { cards: C[]; stale: boolean } {
+  const byDay = new Map<string, Queued[]>();
+  for (const q of queue) {
+    const d = serviceDay(new Date(q.at));
+    byDay.set(d, [...(byDay.get(d) ?? []), q]);
+  }
+  let shown = cards,
+    day = boardDay;
+  // Dans l'ordre des jours : chaque lendemain repart de zéro, sauf un service resté ouvert.
+  for (const d of [...byDay.keys()].sort()) {
+    const mine = byDay.get(d)!;
+    if (d < boardDay) shown = withEve(shown, mine);
+    else {
+      shown = withQueued(forToday(shown, day, new Date(mine[0]!.at)).cards, mine);
+      day = d;
+    }
+  }
+  return { cards: forToday(shown, day, now).cards, stale: boardDay !== serviceDay(now) };
+}
+
+/** Pointages plus vieux que le tableau, pas encore partis : seul un service resté ouvert change la carte. */
+function withEve<C extends Card>(cards: C[], past: readonly Queued[]): C[] {
+  const ids = new Set(past.map((q) => q.employeeId));
+  return cards.map((c) => {
+    if (!ids.has(c.employeeId) || (c.clocked.in && !c.eve)) return c;
+    const after = withQueued([c], past)[0]!;
+    if (after.status !== "termine")
+      return { ...after, missed: c.missed, next: [...after.next, "in" as const], eve: true };
+    if (!c.eve) return c;
+    const none = { in: null, out: null, breakMinutes: null };
+    return {
+      ...c,
+      eve: false,
+      next: allowedNext(null),
+      status: c.planned.length ? "a_venir" : "sans_shift",
+      clocked: none,
+    };
+  });
+}
+
 /** Envoi par petits paquets : une longue coupure avec beaucoup de signatures ne dépasse jamais la taille acceptée. */
 export const BATCH_ITEMS = 40;
 export const BATCH_CHARS = 1_000_000;

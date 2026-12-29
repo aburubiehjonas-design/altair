@@ -12,8 +12,11 @@ import { PeriodNav } from "@/components/ui/period-nav";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import { EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { deNom } from "@/lib/format/lieu";
 import { loadScope } from "../../scope-data";
+import { leaverSheets } from "@/lib/services/team/papiers-depart";
 import { sendForSignatureAction, setSignatureAutoAction } from "./actions";
+import { SalariesPartis } from "./salaries-partis";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Envoyer à signer" };
@@ -75,12 +78,16 @@ export default async function SendSignaturePage({
     period === "semaine"
       ? addDays(mondayOf(today), -7)
       : periodBounds("mois", addDays(`${today.slice(0, 7)}-01`, -1)).start;
-  const { start, label, candidates } = await signatureCandidates(
-    s.ctx,
-    est.id,
-    period,
-    isDate(sp.debut) ? sp.debut : fallback,
-  );
+  const {
+    start,
+    end,
+    label,
+    candidates: all,
+  } = await signatureCandidates(s.ctx, est.id, period, isDate(sp.debut) ? sp.debut : fallback);
+  // Une personne partie n'ouvre plus Mon planning : elle signe son relevé d'heures par e-mail, dans son propre bloc (tour 189).
+  const gone = all.filter((c) => c.left && c.state.status !== "signe");
+  const candidates = all.filter((c) => !gone.includes(c));
+  const sheets = await leaverSheets(s.ctx, gone, end);
   const options: { start: string; label: string }[] = [];
   if (period === "semaine")
     for (let i = -8; i <= 2; i++) {
@@ -182,9 +189,13 @@ export default async function SendSignaturePage({
             Salariés (ceux qui ont travaillé sur la période)
           </p>
           {!candidates.length ? (
-            <EmptyState title="Personne au planning sur cette période">
-              Choisissez une autre {period === "semaine" ? "semaine" : "période"}.
-            </EmptyState>
+            gone.length ? (
+              <p className="text-sm text-muted">Toutes les personnes de cette période ont quitté l&apos;équipe.</p>
+            ) : (
+              <EmptyState title="Personne au planning sur cette période">
+                Choisissez une autre {period === "semaine" ? "semaine" : "période"}.
+              </EmptyState>
+            )
           ) : (
             <ActionForm
               key={period + start}
@@ -202,10 +213,10 @@ export default async function SendSignaturePage({
                 {candidates.map((c) => {
                   const can = c.canSign && c.state.status !== "signe";
                   return (
-                    <li key={c.id}>
+                    <li key={c.id} className="flex flex-wrap items-center justify-end">
                       <label
                         className={cn(
-                          "flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm",
+                          "flex min-w-0 flex-1 basis-52 flex-wrap items-center gap-3 px-3 py-2.5 text-sm",
                           can ? "cursor-pointer" : "opacity-80",
                         )}
                       >
@@ -225,6 +236,16 @@ export default async function SendSignaturePage({
                         </span>
                         <StateBadge st={c.state} reason={c.reason} />
                       </label>
+                      {/* Ce qui bloque se règle sur sa fiche : la page le disait sans y mener (C02-307). */}
+                      {c.accessToFix && (
+                        <Link
+                          href={`/equipe/${c.id}?onglet=acces`}
+                          className={buttonClass("secondary", "sm") + " my-2 mr-3"}
+                          aria-label={`Régler l'accès ${deNom(c.name)}`}
+                        >
+                          Régler l&apos;accès
+                        </Link>
+                      )}
                     </li>
                   );
                 })}
@@ -234,11 +255,12 @@ export default async function SendSignaturePage({
                 <p className="text-sm text-muted" data-signature-none>
                   {candidates.every((c) => c.state.status === "signe")
                     ? "Tout le monde a signé."
-                    : "Aucun envoi possible pour l'instant : corrigez ce qui est indiqué en rouge pour chaque salarié."}
+                    : "Aucun envoi possible pour l'instant : réglez l'accès des salariés signalés en rouge."}
                 </p>
               )}
             </ActionForm>
           )}
+          <SalariesPartis sheets={sheets} />
         </div>
         <div>
           <section className="mt-6 rounded-tile border border-border bg-surface p-4 xl:mt-0" data-signature-auto>

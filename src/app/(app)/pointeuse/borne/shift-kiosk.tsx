@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useLatest } from "@/lib/react/use-latest";
-import { forToday, withQueued } from "@/lib/team/borne";
+import { kioskCards, withQueued } from "@/lib/team/borne";
 import { type Board, type Flow } from "./borne-commun";
 import { useSynchroBorne } from "./borne-synchro";
 import { usePointageBorne } from "./borne-pointage";
@@ -44,8 +44,9 @@ export function ShiftKiosk({
   const { board, queue, now } = b;
   const { cards, stale } = useMemo(() => {
     // Rendu serveur : heure inconnue, le tableau vient d'être lu. Ensuite, un tableau d'un autre jour perd ses horaires.
-    const today = now ? forToday(board.cards, board.day, now) : { cards: board.cards, stale: false };
-    return { ...today, cards: withQueued(today.cards, queue) };
+    return now
+      ? kioskCards(board.cards, board.day, queue, now)
+      : { cards: withQueued(board.cards, queue), stale: false };
   }, [board, queue, now]);
   const planned = cards.filter((c) => c.planned.length);
   const others = cards.filter((c) => !c.planned.length);

@@ -1,5 +1,6 @@
 import { formatDiffere } from "@/lib/format/format-differe";
-import { assertPeriod, daysInPeriod, type Period } from "@/lib/finance";
+import type { Period } from "@/lib/finance/data-status";
+import { assertPeriod, daysInPeriod } from "@/lib/finance/period";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 const PARIS_DAY = formatDiffere("en-CA", {

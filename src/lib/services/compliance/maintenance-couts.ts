@@ -5,7 +5,14 @@ import { type AccessContext, assertPermission, PermissionDeniedError, canReadRes
 import { toDecimal } from "@/lib/finance";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { type Figure } from "@/lib/finance/data-status";
-import { type CostLine, kindOfIntervention, buildCostReport, htKnown, shareOfRevenue } from "@/lib/maintenance/rules";
+import {
+  type CostLine,
+  kindOfIntervention,
+  buildCostReport,
+  htKnown,
+  knownHt,
+  shareOfRevenue,
+} from "@/lib/maintenance/rules";
 import { billedVisit, MaintenanceError } from "@/lib/services/compliance/maintenance";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -78,7 +85,7 @@ export async function costLines(
       equipmentName: r.equipmentName,
       repairer: r.repairer,
       kind: r.kind as CostLine["kind"],
-      amountHt: amt(r.amountHt),
+      amountHt: knownHt(amt(r.amountHt), amt(r.amountTtc)),
       amountTtc: amt(r.amountTtc),
       source: "facture" as const,
     })),

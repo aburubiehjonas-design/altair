@@ -78,3 +78,25 @@ describe("tour 234 : le grave passe avant le pratique", () => {
     expect(gerant(q).guides[0]?.slug).toBe(slug);
   });
 });
+
+describe("tour 236 : restes du contre-audit", () => {
+  it.each([
+    "un salarié refuse de travailler le dimanche, il a le droit ?",
+    "je peux obliger un serveur à travailler le dimanche",
+  ])("gérant : « %s » parle du contrat", (q) => {
+    expect(gerant(q).missing).toMatch(/contrat/);
+  });
+  it("fermer le dimanche reste un réglage", () => {
+    expect(gerant("fermer le dimanche").guides[0]?.slug).toBe("indiquer-les-jours-fermes");
+  });
+  it("la détresse donne un numéro, des deux côtés", () => {
+    for (const q of ["je suis triste, parler à quelqu'un", "je suis triste"]) {
+      expect(gerant(q).missing).toMatch(/3114/);
+      expect(salarie(q).missing).toMatch(/3114/);
+    }
+    expect(salarie("je refuse de travailler le dimanche").missing).toMatch(/votre accord/i);
+  });
+  it("« ramonage de la hotte » mène au registre", () => {
+    expect(gerant("ramonage de la hotte").guides[0]?.slug).toBe("tenir-le-registre-de-securite");
+  });
+});

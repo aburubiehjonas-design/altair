@@ -1,10 +1,11 @@
 /** Ventes détaillées : les jours dont les ventes ne sont pas encore reçues, lus avec le seul droit de voir les ventes (C19-181). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { addDaysIso } from "@/lib/reports/period";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { lateSalesSeen } from "@/lib/services/finance/forecast";
+import { enteredClosures, lateSalesSeen } from "@/lib/services/finance/forecast";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -68,6 +69,26 @@ describe("ventes récentes pas encore reçues", () => {
   });
   it("rien à signaler quand tout est reçu", async () => {
     expect(await lateSalesSeen(A.ctx, [est], { from: "2026-12-09", to: DERNIER }, "2026-12-16")).toEqual([]);
+  });
+  it("C07-271 : le jour de fermeture change : les semaines passées gardent l'ancien", async () => {
+    const S = schema.haccpDaySettings;
+    // Fermé le jeudi (3) jusqu'au 18, le mercredi (2) ensuite : le mercredi 16 manque vraiment, le jeudi 17 non.
+    await db.insert(S).values({ organizationId: A.ctx.organizationId, establishmentId: est, closedWeekdays: [2] });
+    await db.insert(schema.auditLog).values({
+      organizationId: A.ctx.organizationId,
+      userId: A.ctx.userId,
+      action: "haccp_day_settings.closed_days",
+      entityType: "haccp_day_settings",
+      entityId: est,
+      before: { closedWeekdays: [3] },
+      after: { closedWeekdays: [2] },
+      createdAt: new Date("2026-12-18T10:00:00Z"),
+    } as never);
+    const lu = await enteredClosures(A.ctx, [est], { from: "2026-12-16", to: "2026-12-24" }, db, true);
+    expect(lu.map((c) => c.date)).toEqual(["2026-12-17", "2026-12-23"]);
+    expect(await lateSalesSeen(A.ctx, [est], { from: "2026-12-16", to: "2026-12-16" }, "2026-12-18")).toHaveLength(1);
+    expect(await lateSalesSeen(A.ctx, [est], { from: "2026-12-17", to: "2026-12-17" }, "2026-12-18")).toEqual([]);
+    await db.delete(S).where(eq(S.establishmentId, est));
   });
   it("ne lit que les établissements permis", async () => {
     await expect(lateSalesSeen(B.ctx, [est], SEMAINE, "2026-12-18")).rejects.toThrow();

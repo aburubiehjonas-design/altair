@@ -18,7 +18,7 @@ import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { myEmployee, weeksTold } from "@/lib/services/team/my-employee";
 import { todayParis } from "@/lib/services/team/employee-commun";
-import { hourBankYear, myHourBank } from "@/lib/services/team/hour-bank";
+import { hourBankYear, hourBankYearStart, myHourBank } from "@/lib/services/team/hour-bank";
 import { myLeaveBalance, myLeaveUnit } from "@/lib/services/team/leave";
 import { cpCounted } from "@/lib/team/leave";
 import { weekContract, workRegime } from "@/lib/team/heures-legales";
@@ -222,7 +222,6 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
           id: schema.establishments.id,
           postalCode: schema.establishments.postalCode,
           companyId: schema.establishments.companyId,
-          hourBank: schema.establishments.hourBank,
         })
         .from(schema.establishments)
         .where(eq(schema.establishments.organizationId, ctx.organizationId)),
@@ -353,8 +352,11 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     .filter((d) => places.find((x) => x.id === d.est)?.companyId === own?.companyId)
     .map((d) => ({ date: d.date, minutes: minutesOf(d) }));
   const finished = payWeeks.map((w) => w.monday).filter((m) => addDays(m, 6) < todayParis());
-  const beyond = own && !own.hourBank ? beyondContract(finished, sameEmployer, contractOn, absences) : null;
-  if (beyond?.overtime) beyond.asRest = (await restRules(ctx.organizationId, dbx)).restOn(home(to), ym);
+  // Réglages de ce mois-là : une année finie garde sa bande d'heures, comme sur la paie (C07-269).
+  const rules = await restRules(ctx.organizationId, dbx);
+  const banked = !!own && rules.bankOn(own.id, payWeeks[0]!.monday);
+  const beyond = own && !banked ? beyondContract(finished, sameEmployer, contractOn, absences) : null;
+  if (beyond?.overtime) beyond.asRest = rules.restOn(home(to), ym);
   return {
     month: ym,
     label: monthLabel(ym),
@@ -441,6 +443,10 @@ export async function myCounters(
       (await weeksTold(me, monday, monday, dbx)).has(me.establishmentId, monday));
   const bankAsOf = thisWeekVisible ? today : addDays(mondayOf(today), -1);
   const [bank, leave] = await Promise.all([myHourBank(ctx, me, bankAsOf, dbx), myLeaveBalance(ctx, { today }, dbx)]);
+  // Le compteur repart au premier lundi de janvier : ce qui restait de l'an passé se lit encore jusqu'en mars (tour 191).
+  const bankFrom = hourBankYearStart(hourBankYear(bankAsOf));
+  const ended =
+    bank && bankAsOf < `${hourBankYear(bankAsOf)}-04-01` ? await myHourBank(ctx, me, addDays(bankFrom, -1), dbx) : null;
   const bankUntil = addDays(mondayOf(bankAsOf), 6);
   return {
     month,
@@ -450,6 +456,7 @@ export async function myCounters(
           daysToPost: bank.daysToPost,
           year: hourBankYear(bankAsOf),
           opening: bank.opening,
+          previous: ended?.balance ? { balance: ended.balance, reported: bank.opening } : null,
           // Une correction datée après ce solde n'y est pas encore.
           corrections: bank.adjustments
             .filter((a) => a.kind === "correction" && a.effectiveDate <= bankUntil)

@@ -8,7 +8,7 @@ import { haccpWait } from "../offline-sync";
 import type { FormState } from "@/components/ui/action-form";
 import { LABEL_PHOTO, preparerPhotos } from "@/lib/web/shrink-photo";
 import { askConfirm } from "@/components/ui/confirm-dialog";
-import { TRACE_USAGES } from "@/lib/haccp/rules";
+import { TRACE_USAGES } from "@/lib/haccp/usages-dates";
 import { dropBurstPhoto, keepBurstPhoto, readBurstPhotos } from "@/lib/haccp/burst-photos";
 
 /** Photos gardées dans le navigateur avant l'enregistrement : au-delà, le téléphone risque de manquer de mémoire. */

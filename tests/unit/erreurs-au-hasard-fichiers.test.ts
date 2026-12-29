@@ -10,7 +10,8 @@ import {
   type GraphRecipe,
 } from "@/lib/finance/recipe-graph";
 import { valueStock } from "@/lib/finance/valuation";
-import { buildComposition, compositionSegments, formatLotNumber, lotPrefix } from "@/lib/haccp/kitchen-labels";
+import { buildComposition } from "@/lib/haccp/composition";
+import { compositionSegments, formatLotNumber, lotPrefix } from "@/lib/haccp/kitchen-labels";
 import {
   deliveryCalendar,
   deliveryFor,

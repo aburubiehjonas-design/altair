@@ -20,10 +20,43 @@ import { InterventionList } from "../../intervention-list";
 import { MessageSquare, Phone } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import { callMessage, plateOf, smsHref } from "@/lib/maintenance/call";
-import { dayWords, newsText } from "@/lib/maintenance/passage";
+import { dayWords, newsText, withReplaced } from "@/lib/maintenance/passage";
 import { isPremises } from "@/lib/maintenance/rules";
 import { linkButton } from "../../../administratif/admin-shell";
 import { fr, type Panne } from "./panne-commun";
+
+/** Les trois dernières nouvelles ; les plus anciennes repliées, et un jour de passage changé dit comme tel (C06-458). */
+function Nouvelles({ notes }: { notes: NonNullable<ReturnType<Awaited<ReturnType<typeof issueNotes>>["get"]>> }) {
+  const all = withReplaced(notes);
+  const list = (rows: typeof all) => (
+    <ul className="space-y-1.5" data-issue-notes>
+      {rows.map((n) => (
+        <li key={n.id} className="break-words text-sm">
+          <span className={n.replaced ? "text-muted" : "font-medium"}>{newsText(n)}</span>
+          {n.replaced && <span className="text-xs text-muted"> (date changée depuis)</span>}{" "}
+          <span className="text-xs text-muted">
+            {n.by}, le {fmtDateTime(n.at)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  if (!all.length) return null;
+  const older = all.slice(3);
+  return (
+    <div className="mb-3">
+      {list(older.length > 1 ? all.slice(0, 3) : all)}
+      {older.length > 1 && (
+        <details className="mt-1" data-older-news>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent hover:underline lg:min-h-8">
+            {older.length} nouvelles plus anciennes
+          </summary>
+          {list(older)}
+        </details>
+      )}
+    </div>
+  );
+}
 
 export function SignalementPanne({
   issue,
@@ -77,22 +110,14 @@ export function SignalementPanne({
                 : `Le dépanneur passe ${visit === today ? "aujourd'hui" : dayWords(visit)}`
             }
           >
-            {visit < today && canManage && "Notez l'intervention plus bas, ou donnez la nouvelle date."}
+            {visit < today &&
+              (canManage
+                ? "Notez l'intervention plus bas, ou donnez la nouvelle date."
+                : "Rien n'est encore noté sur ce passage : demandez à la direction s'il a eu lieu.")}
           </Alert>
         </div>
       )}
-      {notes.length > 0 && (
-        <ul className="mb-3 space-y-1.5" data-issue-notes>
-          {notes.map((n) => (
-            <li key={n.id} className="break-words text-sm">
-              <span className="font-medium">{newsText(n)}</span>{" "}
-              <span className="text-xs text-muted">
-                {n.by}, le {fmtDateTime(n.at)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Nouvelles notes={notes} />
       {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
       {issue.hasPhoto && (
         <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener">

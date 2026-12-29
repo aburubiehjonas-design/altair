@@ -28,15 +28,13 @@ import {
   THAWED_MAX_DAYS,
   THAW_STORAGE,
   allergensToCheck,
-  buildComposition,
   formatLotNumber,
   labelDlc,
   lotPrefix,
-  type CompositionItem,
-  type CompositionRecipe,
   type KitchenLabelKind,
   type LabelFormat,
 } from "@/lib/haccp/kitchen-labels";
+import { buildComposition, type CompositionItem, type CompositionRecipe } from "@/lib/haccp/composition";
 import type { LabelPrint } from "@/lib/haccp/label-pdf";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -102,7 +100,9 @@ async function labelSourcesUnchecked(ctx: AccessContext, dbx: DB) {
           archivedAt: I.archivedAt,
         })
         .from(I)
-        .where(eq(I.organizationId, ctx.organizationId)),
+        .where(eq(I.organizationId, ctx.organizationId))
+        // Même produit en kilos et à la pièce : ordre fixe, il compte dans l'empreinte du plan signé (C12-370).
+        .orderBy(asc(I.createdAt), asc(I.id)),
   ]);
   const itemMap = new Map(items.map((i) => [i.id, i]));
   const raw = new Map(graph.map(({ recipe: r, lines }) => [r.id, { ...r, traces: r.allergenTraces, lines }]));

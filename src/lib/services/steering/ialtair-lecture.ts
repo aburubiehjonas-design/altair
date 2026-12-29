@@ -259,6 +259,18 @@ function entreLesAdresses(brut: string, avant: Contexte | null, { today, tousSit
     )
   )
     brut = `${/argent|rentable|gagne|perd/.test(normaliser(brut)) ? "resultat" : "ca"} par restaurant ${motsDePeriode(avant.periode ?? "", today)}`;
+  // « CA de la brasserie hier », « et le café ? », puis « l'écart ? » : les deux adresses, côte à côte.
+  if (
+    avant?.etablissement &&
+    avant.sujets[0] === "ca" &&
+    tousSites.length > 1 &&
+    // Le nom de l'autre adresse a été retiré de la question d'avant : il n'en reste que « et ».
+    avant.derniere === "et" &&
+    /^(?:et )?(?:l |quel(?:le)? (?:est )?(?:l |la )?|la )?(?:ecart|difference)(?: entre les deux)?$/.test(
+      normaliser(brut),
+    )
+  )
+    brut = `ca par restaurant ${motsDePeriode(avant.periode ?? "", today)}`;
   return brut;
 }
 

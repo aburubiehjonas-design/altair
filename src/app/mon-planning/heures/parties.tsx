@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { monthLabel, type myCounters, shiftMonth } from "@/lib/services/team/my-counters";
-import { asBankDays, hourBankYearEndAlert } from "@/lib/services/team/hour-bank";
+import { asBankDays, hourBankYearEndAlert, hourBankYearStart } from "@/lib/services/team/hour-bank";
 import { addDays, fmtHours, shortDate } from "@/lib/team/planning";
 import { LEAVE_UNITS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 import { Alert } from "@/components/ui/primitives";
@@ -258,6 +258,8 @@ export function MaBande({ bank, today }: { bank: NonNullable<Compteurs["bank"]>;
     bank.opening !== 0 && `${signedHours(bank.opening)} reporté de ${bank.year - 1}`,
     bank.corrections !== 0 && `${signedHours(bank.corrections)} de corrections`,
   ].filter(Boolean);
+  const nextStart = hourBankYearStart(bank.year + 1);
+  const frDate = (d: string) => d.split("-").reverse().join("/");
   return (
     <section className={cn(card, "@container")} data-my-bank>
       <p className="text-xs font-medium text-muted">Bande d&apos;heures au {shortDate(bank.until)}</p>
@@ -284,7 +286,7 @@ export function MaBande({ bank, today }: { bank: NonNullable<Compteurs["bank"]>;
         })()}
       {bank.daysToPost > 0 && hourBankYearEndAlert(today) && (
         <div className="mt-3">
-          <Alert tone="warning" title="À ramener à 0 avant le 1er janvier" />
+          <Alert tone="warning" title={`À ramener à 0 avant le ${shortDate(nextStart)}`} />
         </div>
       )}
       {/* Très grand texte sur petit téléphone : « Fait » et « Contrat » s'effacent, « Semaine par semaine » les donne déjà. */}
@@ -317,9 +319,17 @@ export function MaBande({ bank, today }: { bank: NonNullable<Compteurs["bank"]>;
       )}
       <p className="mt-2 text-xs text-muted">
         {bank.reportedOut
-          ? `Au 1er janvier, repart de ${signedHours(bank.reportedOut)} (reporté sur ${bank.year + 1}).`
-          : "Remis à 0 au 1er janvier."}
+          ? `Nouveau compteur le ${frDate(nextStart)} : il repart de ${signedHours(bank.reportedOut)} (reporté sur ${bank.year + 1}).`
+          : `Nouveau compteur, à 0, le ${frDate(nextStart)} (premier lundi de l'année).`}
       </p>
+      {bank.previous && (
+        <p className="mt-2 text-sm text-fg" data-bank-previous>
+          Fin {bank.year - 1} : {signedHours(bank.previous.balance)}
+          {bank.previous.reported
+            ? `, dont ${signedHours(bank.previous.reported)} reporté sur ${bank.year}.`
+            : `, pas reporté sur ${bank.year}. Une question ? Voyez avec votre responsable.`}
+        </p>
+      )}
     </section>
   );
 }

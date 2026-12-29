@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Input, Label } from "@/components/ui/primitives";
 import { parisTime } from "@/lib/ops/rules";
 import { useNowSecond } from "@/lib/react/use-client-value";
-import { todayParis } from "@/lib/web/scope";
+import { jourParis } from "@/lib/format/date-heure";
 
 /**
  * Date et heure de la livraison : l'heure qu'il est, à la minute, tant que personne ne les change. Avant, l'heure était celle
@@ -16,7 +16,7 @@ export function ReceptionMoment({ today, deliveryNoteNumber }: { today: string; 
   const [chosenTime, setTime] = useState<string | null>(null);
   const clock = now === null ? null : new Date(now);
   // Page ouverte la veille : le jour avance aussi.
-  const current = clock && todayParis(clock) > today ? todayParis(clock) : today;
+  const current = clock && jourParis(clock) > today ? jourParis(clock) : today;
   const date = chosenDate ?? current;
   const time = chosenTime ?? (clock ? parisTime(clock) : "");
   return (

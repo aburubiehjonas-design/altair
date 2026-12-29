@@ -6,6 +6,7 @@ import { FileText, FolderCheck, Plus, Receipt } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/primitives";
 import { deleteFileAction } from "../space-actions";
+import { EnvoiParEmail, envoyeLe } from "./envoi-email";
 import { EmptyRows, Section, softTable } from "./fiche-parts";
 import { type DonneesDocuments, small, fr } from "./documents-donnees";
 
@@ -103,7 +104,10 @@ export function Bulletins({ v }: { v: DonneesDocuments }) {
           <tbody>
             {payslips.map((f) => (
               <tr key={f.id}>
-                <td className="font-medium">{f.title}</td>
+                <td>
+                  <span className="font-medium">{f.title}</span>
+                  {v.mailed.has(f.id) && <span className="block text-xs text-muted">{envoyeLe(v, f.id, "")}</span>}
+                </td>
                 <td className="num text-xs">{f.period ? f.period.split("-").reverse().join("/") : "-"}</td>
                 <td className="num text-xs">{fr(f.createdAt)}</td>
                 <td>
@@ -111,6 +115,7 @@ export function Bulletins({ v }: { v: DonneesDocuments }) {
                     <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className={small}>
                       Voir
                     </a>
+                    <EnvoiParEmail v={v} file={f} />
                     {canManage && (
                       <ActionForm
                         action={deleteFileAction}
