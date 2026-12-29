@@ -21,6 +21,7 @@ import {
   replyHold,
 } from "@/lib/services/marketing/avis-auto-actions";
 import { correctPublishedReplies, replyToOldReviews } from "@/lib/services/marketing/avis-auto-anciens";
+import { stopBulkReplies } from "@/lib/services/marketing/avis-auto-arret";
 import { ReputationPolicyError, saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
@@ -224,6 +225,30 @@ export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promi
       `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisEnd(r.until)}` : ""}).${suite}`,
       `${pluriel(r.scheduled, "réponse enregistrée", "réponses enregistrées")}.${suite}`,
     );
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « Arrêter l'envoi » d'un envoi groupé, anciens avis ou corrections (C04-429). */
+export async function stopBulkRepliesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reviews.manage");
+  const corrections = str(f, "quoi") === "corrections";
+  try {
+    const { stopped: n } = await stopBulkReplies(
+      s.ctx,
+      str(f, "establishmentId"),
+      corrections ? "corrections" : "anciens",
+    );
+    refresh();
+    const suite = corrections
+      ? "L'ancienne réponse reste en ligne."
+      : `${n > 1 ? "Ces avis sont" : "Cet avis est"} de nouveau sans réponse.`;
+    return {
+      status: "success",
+      message: `Envoi arrêté : ${pluriel(n, "réponse")} ne ${n > 1 ? "partiront" : "partira"} pas sur Google. ${suite}`,
+    };
   } catch (e) {
     return fail(e);
   }

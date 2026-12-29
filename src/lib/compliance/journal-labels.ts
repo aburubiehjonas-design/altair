@@ -375,6 +375,7 @@ const EXACT: Record<string, string> = {
   "google.booking_button_remove": "Google : bouton « Réserver » retiré",
   "review.bulk_reply": "Avis client : réponses groupées",
   "review.reply_correction": "Avis client : réponse corrigée",
+  "review.bulk_stop": "Avis client : envoi groupé de réponses arrêté",
   "review.autopublish": "Avis client : publication automatique d'une réponse",
   "review.autopublish_edit": "Avis client : réponse automatique modifiée",
   "review.autopublish_now": "Avis client : réponse automatique à publier tout de suite",
