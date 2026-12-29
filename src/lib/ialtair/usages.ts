@@ -1987,7 +1987,11 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Une analyse du laboratoire non conforme",
       texte:
-        "Mettez de côté ce qui reste du produit et du même lot, marqué « ne pas servir ». Lisez le rapport : le microbe trouvé dit souvent la cause, comme des mains mal lavées, du froid perdu ou un matériel mal nettoyé. Corrigez, nettoyez, puis demandez un nouveau prélèvement. Salmonelle ou listeria : appelez le laboratoire et la DDPP sans attendre. Écrivez ce que vous avez fait dans l'écart, il reste ouvert jusque-là.",
+        "Mettez de côté ce qui reste du produit et du même lot, marqué « ne pas servir ». Lisez le rapport : le microbe trouvé dit souvent la cause, comme des mains mal lavées, du froid perdu ou un matériel mal nettoyé. Corrigez, nettoyez, puis demandez un nouveau prélèvement. Salmonelle ou listeria : appelez le laboratoire et la DDPP sans attendre ; si le produit a déjà été vendu, prévenir la DDPP est obligatoire. Écrivez ce que vous avez fait dans l'écart, il reste ouvert jusque-là.",
+      source: {
+        label: "Règlement européen 178/2002, article 19",
+        url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32002R0178",
+      },
       page: { href: "/haccp/laboratoire", label: "Voir les analyses" },
       certitude: "partielle",
     },
@@ -2024,6 +2028,62 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Ne rangez rien sans étiquette : écrivez-la à la main, lisible, avec le nom du produit, la date de préparation ou d'ouverture, la date limite et le prénom. Puis regardez l'imprimante : allumée, rouleau dans le bon sens, capot fermé, reliée au même réseau que la tablette. Éteignez-la et rallumez-la, puis relancez l'impression depuis la page Étiquettes. C'est un usage du métier.",
       page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 145 (C01-546) : sans réponse, ou celle des charges, des ventes à emporter ou du stock.
+  {
+    si: [
+      mots("bain marie|bains marie"),
+      mots("eaux?|vider?|changer|nettoy\\w*|entretenir|entretien|laver|sale"),
+      mots("quand|comment|combien|changer|entretenir|entretien|sale|faut|vider?"),
+    ],
+    sauf: mots("prix|coute\\w*|achet\\w*|panne|fuit"),
+    dit: {
+      titre: "L'eau du bain-marie",
+      texte:
+        "Videz-le à la fin de chaque service, nettoyez la cuve, puis laissez-la sécher. Remplissez-le d'eau propre avant le service suivant, et faites-le chauffer avant d'y poser les plats : il garde au chaud, il ne réchauffe pas. Chaque plat doit rester à 63 °C au moins. Le rythme est un usage du métier : votre plan de nettoyage passe avant.",
+      page: { href: "/haccp/nettoyage", label: "Voir le nettoyage" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("tartares?|carpaccios?|sushis?|ceviches?|viandes? crues?|poissons? crus?"),
+      mots("emporter|emporte|a emporter|livraison a domicile|doggy ?bag"),
+    ],
+    sauf: mots("vendu\\w*|ventes?|combien|ca|chiffre|marge|canal|prix|tva"),
+    dit: {
+      titre: "Un plat cru à emporter",
+      texte:
+        "Le plus sûr est de le refuser : un tartare se mange tout de suite et bien froid, et vous ne contrôlez plus rien une fois le client parti. Si vous en vendez à emporter, prévoyez-le dans votre plan de maîtrise sanitaire : préparé à la commande, gardé au froid jusqu'à la remise, dans un sac isotherme, avec la consigne de le mettre au frigo et de le manger le jour même. C'est un conseil de prudence, pas une règle écrite.",
+      page: { href: "/haccp/pms", label: "Ouvrir le plan de maîtrise sanitaire" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("reserve seche|epicerie seche|stock sec|produits secs"),
+      mots("temperatures?|humidite|degres?|ranger|chaud"),
+    ],
+    sauf: mots("vendu\\w*|ventes?|combien (?:coute|d euros)|valeur|commander"),
+    dit: {
+      titre: "La réserve sèche",
+      texte:
+        "Je ne connais pas de température imposée pour l'épicerie : suivez l'étiquette du produit. L'usage est un local frais, sec et aéré, sans soleil direct. Posez tout sur des étagères, jamais au sol, fermez les sacs entamés avec la date d'ouverture, et sortez d'abord les plus anciens. Des sacs humides ou collés, ou une odeur de moisi, montrent un local trop humide.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      /^(?:on (?:n )?a |je (?:n )?ai |il (?:n )?y a )?plus (?:de |du )(?:desinfectant|detergent|degraissant|produits? (?:de nettoyage|d entretien|desinfectants?|(?:pour la )?vaisselle))$|^(?:le |les )?(?:desinfectant|detergent|degraissant|produits? (?:de nettoyage|d entretien|vaisselle)) (?:est |sont )(?:finis?|vides?|termines?)$/,
+    ],
+    dit: {
+      titre: "Plus de produit de nettoyage",
+      texte:
+        "Rachetez-en avant de reprendre le nettoyage qui en dépend : l'eau seule n'enlève pas les microbes. En attendant, utilisez le matériel déjà propre. Ne remplacez pas un désinfectant par du vinaigre et ne mélangez jamais deux produits. Un produit de dépannage doit être autorisé au contact des aliments, avec la dose et le temps de l'étiquette. Ne cochez pas un nettoyage qui n'a pas été fait : laissez-le en retard et faites-le dès que possible.",
+      page: { href: "/haccp/nettoyage", label: "Voir le nettoyage" },
       certitude: "partielle",
     },
   },
@@ -6360,7 +6420,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("cuisini\\w*|commis|chef|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|equipier|apprentie?|extra"),
-      mots("(?:a|ont) (?:\\w+ )?(?:la |une )?(?:gastro|diarrhee|plaie infectee)|(?:a|ont) vomi|vomit|fievre"),
+      mots(
+        "(?:a|ont) (?:\\w+ )?(?:la |une )?(?:gastro|diarrhee|plaie infectee)|(?:a|ont) vomi|vomit|fievre|tousse\\w*|enrhumee?s?|(?:a|ont) (?:un |le |la )?(?:rhume|grippe)|malades? en cuisine",
+      ),
     ],
     sauf: mots("combien|arret|paye\\w*|salaire|remplac\\w*|clients?|cliente"),
     dit: MALADE_EN_CUISINE,

@@ -298,4 +298,15 @@ describe("report automatique réglé depuis la borne (tour 29)", () => {
     await settleSolvedAlerts();
     expect((await alertes())[0]!.readAt).not.toBeNull();
   });
+
+  it("un report arrêté se coupe sans devoir le reprendre (tour 30)", async () => {
+    await setAutoReport(A.ctx, est, false);
+    await role(chef.userId, "admin");
+    await setAutoReport((await loadAccessContext(chef.userId, A.org.id))!, est, true);
+    await role(chef.userId, "staff");
+    expect(await getAutoReport(A.ctx, est)).toMatchObject({ enabled: true, stopped: true });
+    await setAutoReport(A.ctx, est, false);
+    expect(await getAutoReport(A.ctx, est)).toMatchObject({ enabled: false, stopped: false });
+    expect(await passe("2026-11-28")).toEqual({ establishments: 0, applied: 0 });
+  });
 });

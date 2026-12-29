@@ -53,6 +53,29 @@ async function anyGoogleReview(organizationId: string, establishmentId: string, 
   return !!r;
 }
 
+/**
+ * Anciens avis Google sans réponse que l'envoi groupé laisse à une personne : réponse retenue pour relecture, ou avis confié à
+ * quelqu'un. Ils ne sont pas dans l'aperçu : sans ce compte, la page disait « Vous n'avez rien à faire » (C04-432).
+ */
+async function waitingForPerson(organizationId: string, establishmentId: string, dbx: DB | Tx) {
+  const [r] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(V)
+    .leftJoin(P, eq(P.reviewId, V.id))
+    .where(
+      and(
+        eq(V.organizationId, organizationId),
+        eq(V.establishmentId, establishmentId),
+        eq(V.source, "google"),
+        isNull(V.replyText),
+        isNull(V.repliedAt),
+        isNotNull(V.externalName),
+        or(eq(P.status, "blocked"), and(isNotNull(V.assignedBy), or(isNull(P.id), eq(P.status, "cancelled")))),
+      ),
+    );
+  return r?.n ?? 0;
+}
+
 async function unansweredOld(organizationId: string, establishmentId: string, dbx: DB | Tx) {
   return (
     dbx
@@ -314,6 +337,7 @@ export async function oldReviewsPreview(ctx: AccessContext, establishmentId: str
   return {
     establishment: { id: e.id, name: e.name },
     total: rows.length,
+    waiting: await waitingForPerson(ctx.organizationId, e.id, dbx),
     /** Au moins un avis lu sur Google : sans aucun avis, « tous vos avis ont une réponse » serait faux (C11-092). */
     anyRead: rows.length > 0 || (await anyGoogleReview(ctx.organizationId, e.id, dbx)),
     examined: items.length,

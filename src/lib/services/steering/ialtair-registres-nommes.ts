@@ -30,7 +30,7 @@ import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import { dernierNettoyage } from "@/lib/services/steering/ialtair-hygiene";
-import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
+import { LUES_MAX, lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
 import { produit } from "@/lib/services/steering/ialtair-registres-suivis";
 import { todayParis } from "@/lib/web/scope";
 
@@ -44,7 +44,7 @@ const relu = (d: Demande) => d.periode?.entiere ?? { from: addDaysIso(d.today, -
 /** Sans nom : le dernier de la cuisine (C01-477). « La blanquette a refroidi ? » : ses refroidissements, et non ceux de toute la cuisine (C01-414). */
 async function refroidi(d: Demande, nom: string): Promise<Bloc | null> {
   const p = relu(d);
-  const xs = (await listCoolings(d.ctx, ids(d), p)).filter(
+  const xs = (await listCoolings(d.ctx, ids(d), p, { limit: LUES_MAX })).filter(
     (x) => !x.row.cancelledAt && (nom ? correspond(x.row.productLabel, nom) : x.row.status !== "en_cours"),
   );
   const x = xs[0];
@@ -80,8 +80,8 @@ async function refroidi(d: Demande, nom: string): Promise<Bloc | null> {
 async function origine(d: Demande, nom: string): Promise<Bloc | null> {
   const p = relu(d);
   const [controles, traces] = await Promise.all([
-    listReceptionControls(d.ctx, ids(d), p),
-    listTraces(d.ctx, ids(d), p, { search: nom, limit: 200 }),
+    listReceptionControls(d.ctx, ids(d), p, undefined, LUES_MAX),
+    listTraces(d.ctx, ids(d), p, { search: nom, limit: LUES_MAX }),
   ]);
   const recus = await receptionLinesFor(controles.filter((x) => !x.control.cancelledAt));
   const xs = [
@@ -186,7 +186,9 @@ function sansProduit(receptions: readonly Recue[], trouvees: readonly Recue[], c
 /** « La dernière livraison de Halles », « quelle température avait la livraison de Marée ? » (C01-415). */
 async function livraisons(d: Demande, nom: string | null, temperature: boolean): Promise<Bloc | null> {
   const p = relu(d);
-  const tous = (await listReceptionControls(d.ctx, ids(d), p)).filter((x) => !x.control.cancelledAt);
+  const tous = (await listReceptionControls(d.ctx, ids(d), p, undefined, LUES_MAX)).filter(
+    (x) => !x.control.cancelledAt,
+  );
   const duFournisseur = nom ? tous.filter((x) => correspond(x.control.supplierName, nom)) : tous;
   // C01-500 : « la dernière réception de poisson » nomme un produit ou une famille, pas un fournisseur.
   const parProduit = !!nom && !duFournisseur.length;

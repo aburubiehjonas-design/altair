@@ -6,7 +6,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { approvePost, cancelPost, getPost } from "@/lib/services/marketing/social";
 import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
-import { cancelledPosts, restorePost } from "@/lib/services/marketing/social-remettre";
+import { cancelledPosts, remettable, restorePost } from "@/lib/services/marketing/social-remettre";
 import { messageAnnulation } from "@/lib/social/en-ligne";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -134,6 +134,15 @@ describe("« Remettre » une publication Instagram ou Facebook annulée (tour 65
     const auto = await post({ status: "annule", source: "photo", sourceKey: "photo:1" });
     expect((await cancelledPosts(A.ctx, est)).map((p) => p.id).sort()).toEqual([id, auto].sort());
     expect(await cancelledPosts(A.ctx, est, new Date(Date.now() + 49 * hour))).toHaveLength(0);
+  });
+  it("annulée par ALTAIR : ni bouton, ni remise, même par un ancien écran (C04-434)", async () => {
+    const id = await post({ status: "annule", source: "photo", sourceKey: null });
+    expect(remettable(await getPost(A.ctx, id))).toBe(false);
+    await expect(restorePost(A.ctx, id)).rejects.toThrow(/ne se remet plus/);
+    const main = await post();
+    expect(remettable(await getPost(A.ctx, main))).toBe(false);
+    await cancelPost(A.ctx, main);
+    expect(remettable(await getPost(A.ctx, main))).toBe(true);
   });
   it("photo retirée depuis : le dire plutôt que remettre une publication sans image", async () => {
     const id = await post();
