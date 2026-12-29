@@ -10,7 +10,7 @@ import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { FREE_CONTROL, cleanPieces, controlByCode, pieceByCode } from "@/lib/administratif/catalogue";
+import { FREE_CONTROL, cleanPieces, controlByCode, periodMatters, pieceByCode } from "@/lib/administratif/catalogue";
 import { pluriel } from "@/lib/format/pluriel";
 import { packInspectorLabel, monthEnd, monthStart, packMonths, periodLabel } from "@/lib/team/inspection-pack";
 import { INSPECTOR_LINK_KIND, enqueueMailId } from "@/lib/services/core/mail";
@@ -335,7 +335,7 @@ export async function publicAdminShareView(token: string, ip: string | null, now
     control: control.label,
     createdByName: share.createdByName,
     expiresAt: share.expiresAt,
-    period: periodLabel(period.from, period.to),
+    period: periodMatters(share.pieces) ? periodLabel(period.from, period.to) : null,
     pieces: pickPieces(b, share.pieces)
       .filter((p) => p.available)
       .map((p) => ({ code: p.code, label: p.label, hint: pieceSays(p) })),

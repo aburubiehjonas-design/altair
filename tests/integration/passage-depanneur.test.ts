@@ -4,6 +4,7 @@ import { pool } from "@/lib/db/pool";
 import { dayWords, newsText, visitMoment } from "@/lib/maintenance/passage";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { cancelIntervention, recordIntervention } from "@/lib/services/compliance/maintenance-interventions";
 import { reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
@@ -169,5 +170,20 @@ describe("IA.LTAIR dit quand passe le dépanneur (C06-214)", () => {
     await addIssueNote(A.ctx, issue.id, "", undefined, null);
     await planEquipmentVisit(A.ctx, hotte, null);
     expect(JSON.stringify(await bloc("Quand passe le dépanneur ?"))).toMatch(/Aucune date de passage/);
+  });
+
+  it("« La hotte est aux normes ? » : ses dates, ou le dire quand rien n'est noté (C06-464)", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Voisin SAS" });
+    const bEst = (await createEstablishment(B.ctx, { companyId: co.id, name: "Cantine Fictive" })).id;
+    const rien = await bloc("La hotte est aux normes ?", B.ctx);
+    expect([rien.titre, rien.certitude]).toEqual(["Entretien de la hotte", "absente"]);
+    await addRegisterEntry(
+      B.ctx,
+      { establishmentId: bEst, kind: "controle", topic: "hotte", performedOn: day(-3) },
+      day(0),
+    );
+    expect(JSON.stringify(await bloc("La hotte est aux normes ?", B.ctx))).toContain(
+      day(-3).split("-").reverse().join("/"),
+    );
   });
 });

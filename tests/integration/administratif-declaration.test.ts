@@ -308,6 +308,40 @@ describe("accident bénin suivi d'un arrêt (C06-152)", () => {
     expect((await stopOn()).get(recent.id)).toBeNull();
   });
 
+  it("noté comme déclaré : sa ligne ne le redemande plus, et le redemande si on revient dessus (C06-460)", async () => {
+    const e = await place("Bistrot Déclaré");
+    const p = await person(e.id, "Lou");
+    const lie = { ...fact, establishmentId: e.id, personName: "" };
+    await addAccident(A.ctx, { ...lie, employeeId: p.id, occurredOn: day(2) }, T);
+    await addAccident(A.ctx, { ...lie, employeeId: (await person(e.id, "Noa")).id, occurredOn: day(1) }, T);
+    await stop(p.id, "accident_travail", 1, 0);
+    const lu = async () => {
+      const r = await safetyRegister(A.ctx, e.id, T);
+      return { id: r.toDeclare[0]!.id, dit: r.accidents!.map((x) => [x.occurredOn, x.declared]).sort() };
+    };
+    const { id, dit } = await lu();
+    expect(dit).toEqual(
+      [
+        [day(2), false],
+        [day(1), false],
+      ].sort(),
+    );
+    await markDeclared(A.ctx, e.id, id, true, new Date(), T, db);
+    expect((await lu()).dit).toEqual(
+      [
+        [day(2), true],
+        [day(1), false],
+      ].sort(),
+    );
+    await markDeclared(A.ctx, e.id, id, false, new Date(), T, db);
+    expect((await lu()).dit).toEqual(
+      [
+        [day(2), false],
+        [day(1), false],
+      ].sort(),
+    );
+  });
+
   it("un arrêt trop ancien ou d'avant l'accident ne compte pas", async () => {
     const e = await place("Bistrot Ancien");
     const p = await person(e.id, "Lou");

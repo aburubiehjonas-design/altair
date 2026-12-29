@@ -476,10 +476,11 @@ const URGENCES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « J'ai entendu des coups de feu dans la rue » recevait « Un feu en cuisine » et l'extincteur (C06-462).
   {
     si: [
       mots(
-        "alerte a la bombe|colis suspect|sac (?:abandonne|suspect)|engin explosif|attentat|fusillade|quelqu un tire|homme arme|(?:a|avec) (?:un |une )(?:pistolet|fusil|arme a feu)",
+        "alerte a la bombe|colis suspect|sac (?:abandonne|suspect)|engin explosif|attentat|fusillade|(?:quelqu un|on|ca|il|ils) (?:nous )?(?:tire|tirent)(?= (?:dehors|dans la rue|dessus|sur (?:nous|les clients|le restaurant))|$)|entend\\w* (?:\\w+ ){0,2}(?:coups? de feu|tirs?)|coups? de feu (?:dehors|devant|dans la rue|a l exterieur|a cote)|homme arme|(?:a|avec) (?:un |une )(?:pistolet|fusil|arme a feu)",
       ),
     ],
     sauf: mots("combien|assurances?|formation|affich\\w*"),
@@ -895,10 +896,10 @@ const URGENCES: readonly RegleDite[] = [
       mots("(?:depart|debut) (?:de |d )(?:feu|incendie)|feu|incendie"),
       mots("hier|semaine derniere|l autre jour|cette nuit|ce matin"),
       mots(
-        "(?:fume(?:nt)?|chaud|brule|fumee) (?:encore|toujours)|(?:encore|toujours) (?:de la |des )?(?:fumee|flammes?|chaud|braises?)|ca fume|a repris|reprend",
+        "(?:fume(?:nt)?|chaud|brule|fumee) (?:encore|toujours)|(?:encore|toujours) (?:de la |des )?(?:fumee|flammes?|chaud|braises?)|ca fume|(?:ca |il )?(?:re)?fume(?:nt)?(?! (?:hier|avant))|braises?|couve|couvait|(?:est|sont|reste|restent) (?:\\w+ )?(?:tres |tout |encore |toujours )?(?:chaude?s?|brulante?s?|tiedes?)|a repris|reprend",
       ),
     ],
-    sauf: mots(PAS_UN_INCENDIE),
+    sauf: mots(`${PAS_UN_INCENDIE}|coups? de feu`),
     dit: FEU_QUI_RESISTE,
   },
   // « On a eu un départ de feu hier » recevait les gestes d'un feu en cours (C06-449). Le moindre doute garde l'urgence.
@@ -911,7 +912,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      `encore|toujours|maintenant|en ce moment|fume(?:nt)?|fumee|flammes?|odeur|sent|repris|reprend|${PAS_UN_INCENDIE}`,
+      `encore|toujours|maintenant|en ce moment|(?:re)?fume(?:nt)?|fumee|flammes?|braises?|couve|chaude?s?|brulante?s?|odeur|sent|repris|reprend|coups? de feu|${PAS_UN_INCENDIE}`,
     ),
     dit: FEU_PASSE,
   },

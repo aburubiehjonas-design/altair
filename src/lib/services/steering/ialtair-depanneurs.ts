@@ -350,6 +350,35 @@ async function annuaire(e: Echange, sites: Site[], metier: ReturnType<typeof met
   };
 }
 
+/** Aucun entretien sur la fiche : la date du registre, ou le dire. « La hotte est aux normes ? » restait incompris (C06-464). */
+async function hotteAuRegistre(e: Echange, sites: Site[]): Promise<Lu> {
+  const liens = [{ href: "/administratif/securite", label: "Ouvrir le registre de sécurité" }];
+  const dus = hasPermission(e.ctx, "compliance.view")
+    ? (await Promise.all(sites.map((s) => safetyRegister(e.ctx, s.id, e.today)))).map((r) =>
+        r.due.find((d) => d.topic === "hotte" && d.last),
+      )
+    : [];
+  const lignes = sites.flatMap((s, i) => {
+    const d = dus[i];
+    return d?.last ? [`${sites.length > 1 ? `${s.name} : ` : ""}dernier nettoyage le ${fr(d.last.performedOn)}`] : [];
+  });
+  return lignes.length
+    ? {
+        titre: "Entretien de la hotte",
+        texte: `Au registre de sécurité, ${lignes.join(" ; ")}. Seul le rapport du professionnel dit si elle est conforme.`,
+        liens,
+      }
+    : {
+        titre: "Entretien de la hotte",
+        texte: "Aucun entretien de hotte n'est noté : je ne peux pas dire si elle est à jour.",
+        certitude: "absente",
+        aSavoir: [
+          "Le nettoyage de la hotte et de ses conduits se fait au moins une fois par an, par un professionnel.",
+        ],
+        liens,
+      };
+}
+
 /** Le dégraissage noté sur la fiche de chaque hotte, quand il est plus récent que la ligne du registre de sécurité. */
 async function hotte(e: Echange, sites: Site[], t: string): Promise<Lu | null> {
   const lues = await db
@@ -375,7 +404,7 @@ async function hotte(e: Echange, sites: Site[], t: string): Promise<Lu | null> {
       ),
     )
     .orderBy(V.equipmentId, desc(V.performedOn), desc(V.createdAt));
-  if (!lues.length) return null;
+  if (!lues.length) return /(?<= |^)a jour(?= |$)/.test(t) ? await hotteAuRegistre(e, sites) : null;
   // Le registre sait répondre et il est au moins aussi récent : sa réponse dit aussi l'état du contrôle.
   if (hasPermission(e.ctx, "compliance.view") && controlesDemandes(t)) {
     const registres = await Promise.all(
