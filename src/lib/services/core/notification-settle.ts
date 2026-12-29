@@ -295,7 +295,8 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           and x.next_attempt_at is not null and x.last_error is not null and ${sameScope(sql`x`)})
       when ${N}.title like 'Réponses aux avis %' then exists (
         select 1 from ${schema.reviewPublications} p join ${schema.reviews} x on x.id = p.review_id
-          where p.status = 'cancelled' and x.replied_at is null and ${sameScope(sql`x`)} and ${notGone})
+          where p.status = 'cancelled' and x.replied_at is null
+            and p.updated_at between ${N}.created_at - interval '1 hour' and ${N}.created_at + interval '1 minute' and ${sameScope(sql`x`)} and ${notGone})
       when ${HREF} like '/reputation?%f=a_repondre%' then exists (
         select 1 from ${schema.reviews} x where x.replied_at is null and ${sameScope(sql`x`)} and ${notGone}
           and x.created_at between ${N}.created_at - interval '1 hour' and ${N}.created_at + interval '1 minute'

@@ -7,7 +7,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
 import { createCampaign, getCampaign, sendCampaign } from "@/lib/services/marketing/marketing";
-import { resendCampaign, unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
+import { resendCampaign, stopCampaign, unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
 import { marketingToday } from "@/lib/services/marketing/today";
 import { PAST_REASON, dropPastMails } from "@/lib/services/core/mail-perimes";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -204,5 +204,57 @@ describe("newsletter suivante", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("newsletter arrêtée avant son départ (C04-428)", () => {
+  const nouvelle = async (title: string) => {
+    const { id } = await createCampaign(A.ctx, {
+      establishmentId: est,
+      title,
+      segment: "accord",
+      subject: title,
+      body: "Bonjour {prénom}, voici l'essai.",
+    });
+    const { recipients } = await sendCampaign(A.ctx, id, TODAY);
+    return { id, recipients };
+  };
+  const file = (subject: string) =>
+    db
+      .select()
+      .from(O)
+      .where(and(eq(O.organizationId, A.ctx.organizationId), eq(O.subject, subject)));
+  const change = (id: string, v: Partial<typeof O.$inferInsert>) => db.update(O).set(v).where(eq(O.id, id));
+  const campagne = async (id: string) =>
+    (await db.select().from(schema.marketingCampaigns).where(eq(schema.marketingCampaigns.id, id)))[0]!;
+
+  it("personne ne l'a reçue : elle redevient un brouillon, se corrige et repart", async () => {
+    const { id, recipients } = await nouvelle("Arrêtée la nuit");
+    expect(recipients).toBeGreaterThan(1);
+    // Validée la nuit : départ à une heure ronde, dans moins d'une heure.
+    const rond = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 50 * 60_000);
+    for (const m of await file("Arrêtée la nuit")) await change(m.id, { nextAttemptAt: rond });
+    await expect(stopCampaign(B.ctx, id)).rejects.toThrow(/introuvable/);
+    await expect(stopCampaign({ ...A.ctx, role: "viewer" }, id)).rejects.toThrow(PermissionDeniedError);
+    expect(await stopCampaign(A.ctx, id)).toEqual({ stopped: recipients, draft: true, leaving: 0 });
+    expect(await file("Arrêtée la nuit")).toEqual([]);
+    expect(await campagne(id)).toMatchObject({ status: "brouillon", sentAt: null, recipientsCount: 0 });
+    await expect(stopCampaign(A.ctx, id)).rejects.toThrow(/déjà partie/);
+    expect(await sendCampaign(A.ctx, id, TODAY)).toMatchObject({ recipients });
+    await stopCampaign(A.ctx, id);
+  });
+
+  it("déjà partie à un client, un autre en train de partir : seuls les suivants sont retirés", async () => {
+    const { id, recipients } = await nouvelle("Arrêtée en route");
+    const [parti, enCours] = await file("Arrêtée en route");
+    await change(parti!.id, { status: "envoye", sentAt: new Date() });
+    await change(enCours!.id, {
+      nextAttemptAt: new Date(Math.floor(Date.now() / 60_000) * 60_000 + 58 * 60_000 + 123),
+    });
+    expect(await stopCampaign(A.ctx, id)).toEqual({ stopped: recipients - 2, draft: false, leaving: 1 });
+    expect((await file("Arrêtée en route")).map((m) => m.id).sort()).toEqual([parti!.id, enCours!.id].sort());
+    expect(await campagne(id)).toMatchObject({ status: "envoyee", recipientsCount: 2 });
+    expect(await db.$count(schema.campaignRecipients, eq(schema.campaignRecipients.campaignId, id))).toBe(2);
+    await expect(stopCampaign(A.ctx, id)).rejects.toThrow(/partent en ce moment/);
   });
 });

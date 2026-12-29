@@ -1,5 +1,4 @@
 /** Paie du mois : lectures en base (services, pointages, salariés, contrats, absences, autres restaurants). Voir `payroll.ts`. */
-import { type LeaveUnit } from "@/lib/team/leave";
 import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
@@ -155,11 +154,8 @@ export async function lireMoisDePaie(
   const [own0] = await dbx
     .select({
       companyId: schema.establishments.companyId,
-      hourBank: schema.establishments.hourBank,
-      cpUnit: schema.leaveSettings.cpUnit,
     })
     .from(schema.establishments)
-    .leftJoin(schema.leaveSettings, eq(schema.leaveSettings.establishmentId, schema.establishments.id))
     .where(
       and(eq(schema.establishments.organizationId, ctx.organizationId), eq(schema.establishments.id, establishmentId)),
     );
@@ -181,10 +177,11 @@ export async function lireMoisDePaie(
     .filter((x) => x.companyId !== own0!.companyId && canAccessEstablishment(ctx, x.id))
     .map((x) => x.id);
   const elsewhere = [...siblings, ...otherCompanies];
-  const hourBank = own0?.hourBank ?? false;
-  const cpUnit: LeaveUnit = own0?.cpUnit === "ouvres" ? "ouvres" : "ouvrables";
-  // Réglage en vigueur ce mois-là : le changer aujourd'hui ne modifie pas la paie des mois passés (C02-098).
-  const overtimeAsRest = (await restRules(ctx.organizationId, dbx)).restOn(establishmentId, month);
+  // Réglages en vigueur ce mois-là : les changer aujourd'hui ne modifie pas la paie des mois passés (C02-098, C07-269, C07-270).
+  const rules = await restRules(ctx.organizationId, dbx);
+  const overtimeAsRest = rules.restOn(establishmentId, month);
+  const cpUnit = rules.cpUnitOn(establishmentId, month);
+  const bankOn = (monday: string) => rules.bankOn(establishmentId, monday);
   const peopleIds = people.map((p) => p.id);
   const [otherShifts, otherEvents] =
     elsewhere.length && peopleIds.length
@@ -273,7 +270,7 @@ export async function lireMoisDePaie(
     people,
     contracts,
     siblings,
-    hourBank,
+    bankOn,
     overtimeAsRest,
     cpUnit,
     weekLeave,

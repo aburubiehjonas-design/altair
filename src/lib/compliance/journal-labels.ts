@@ -406,6 +406,7 @@ const EXACT: Record<string, string> = {
   "ads.meta_account": "Publicité : compte Meta choisi",
   "ads.budget": "Publicité : budget mensuel modifié",
   "campaign.tracking_off": "Campagne : suivi refusé par un client",
+  "campaign.stop": "Campagne : envoi arrêté avant la fin",
   "price_list_inbox.disable": "Tarifs par e-mail : adresse désactivée",
   "price_list.mail": "Tarif fournisseur : reçu par e-mail",
   "price_list.mail_supplier": "Tarif fournisseur reçu par e-mail : fournisseur choisi",

@@ -4,7 +4,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { addManualEvent } from "@/lib/services/team/clock-corrections";
-import { applyToPlanning, runClockAutoApply } from "@/lib/services/team/clock-validation";
+import { applyLate, applyToPlanning, approveDay, runClockAutoApply } from "@/lib/services/team/clock-validation";
 import { setPhoneSettings } from "@/lib/services/team/clock-telephone";
 import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
 import { tellMissingOut } from "@/lib/services/team/tell-missing-out";
@@ -175,5 +175,49 @@ describe("report automatique du matin (tour 22)", () => {
     await shift(D, "18:00", "02:00");
     await pointer(D, "in", at(D, "18:00"));
     expect(await passe("06:05")).toEqual({ establishments: 1, applied: 0 });
+  });
+
+  const lu = async (id: string) => (await db.select().from(schema.shifts).where(eq(schema.shifts.id, id)))[0]!;
+  const tard = (employeeIds: string[], ctx = A.ctx) =>
+    applyLate(ctx, { establishmentId: est, day: D, employeeIds }, at(APRES, "11:00"));
+
+  it("départ oublié ajouté après le passage du matin : les heures partent au planning (tour 26)", async () => {
+    const { id } = await shift(D, "11:00", "15:00");
+    await pointer(D, "in", at(D, "11:00"));
+    // Avant le passage du matin : lui s'en chargera.
+    expect(await tard([zoe])).toBeNull();
+    expect(await passe("06:05")).toEqual({ establishments: 1, applied: 0 });
+    await ajouter("out", "15:10", at(APRES, "11:00"));
+    // Une autre personne complétée le même jour ne touche pas aux heures de Zoé.
+    expect(await tard([A.userId])).toEqual({ applied: 0, skipped: [] });
+    expect((await lu(id)).validatedAt).toBeNull();
+    // Responsable qui ne gère pas le planning : le report garde les droits de la personne qui l'a activé.
+    const caisse = { ...A.ctx, role: "staff", permissions: new Set(["clock.manage"]) } as unknown as typeof A.ctx;
+    expect(await tard([zoe], caisse)).toEqual({ applied: 1, skipped: [] });
+    expect(await lu(id)).toMatchObject({ actualStart: "11:00", actualEnd: "15:10" });
+    expect(await tard([zoe])).toEqual({ applied: 0, skipped: [] });
+  });
+
+  it("borne coupée la veille, pointages acceptés ensuite : reportés aussi ; sans report automatique, rien (tour 26)", async () => {
+    const { id } = await shift(D, "11:00", "15:00");
+    await passe("06:05");
+    for (const [kind, h] of [
+      ["in", "11:02"],
+      ["out", "15:01"],
+    ] as const)
+      await punchOffline(
+        A.ctx,
+        { establishmentId: est, employeeId: zoe, kind, at: at(D, h).toISOString() },
+        at(APRES, "10:00"),
+        undefined,
+        testPng(),
+      );
+    const r = await approveDay(A.ctx, est, D, at(APRES, "11:00"));
+    expect(r).toMatchObject({ approved: 2, employeeIds: [zoe] });
+    await db.update(schema.clockQrSettings).set({ autoApply: false });
+    expect(await tard(r.employeeIds)).toBeNull();
+    await db.update(schema.clockQrSettings).set({ autoApply: true });
+    expect(await tard(r.employeeIds)).toEqual({ applied: 1, skipped: [] });
+    expect(await lu(id)).toMatchObject({ actualStart: "11:02", actualEnd: "15:01" });
   });
 });

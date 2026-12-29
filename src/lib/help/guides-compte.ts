@@ -135,6 +135,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez « Nouvel établissement ».",
       "Indiquez son nom, son adresse et sa société.",
       "Touchez « Créer l'établissement ».",
+      "Touchez « Reprendre les réglages d'un autre restaurant » pour ne pas tout ressaisir.",
       "Pour passer d'un restaurant à l'autre, utilisez le bouton en haut de l'écran.",
     ],
     tip: "Pas encore de société ? Créez-la d'abord avec « Nouvelle société », juste en dessous.",

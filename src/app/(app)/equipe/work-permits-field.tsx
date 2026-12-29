@@ -249,8 +249,10 @@ export function WorkPermitsField({ initial, errors }: { initial: WorkPermit[]; e
                     id={`${id}-from`}
                     type="date"
                     value={p.validFrom ?? ""}
+                    aria-invalid={!!err(i, "validFrom")}
                     onChange={(e) => set(i, { validFrom: e.target.value || null })}
                   />
+                  {err(i, "validFrom") && <p className="mt-1 text-xs text-danger">{err(i, "validFrom")}</p>}
                 </Row>
                 <Row label="Date d'expiration" htmlFor={`${id}-exp`}>
                   <Input
@@ -267,8 +269,12 @@ export function WorkPermitsField({ initial, errors }: { initial: WorkPermit[]; e
                     id={`${id}-auth`}
                     type="date"
                     value={p.authorizationDate ?? ""}
+                    aria-invalid={!!err(i, "authorizationDate")}
                     onChange={(e) => set(i, { authorizationDate: e.target.value || null })}
                   />
+                  {err(i, "authorizationDate") && (
+                    <p className="mt-1 text-xs text-danger">{err(i, "authorizationDate")}</p>
+                  )}
                 </Row>
                 <Row label="L'autorisation n'a pas encore été reçue" htmlFor={`${id}-pending`}>
                   <button

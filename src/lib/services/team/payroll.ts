@@ -258,7 +258,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   // Journée de service en cours : un salarié encore en service n'est pas un oubli.
   const today = serviceDay(new Date());
   const lu = await lireMoisDePaie(ctx, establishmentId, month, monthLast, dbx);
-  const { from, to, people, siblings, hourBank, overtimeAsRest, cpUnit, legalSites } = lu;
+  const { from, to, people, siblings, bankOn, overtimeAsRest, cpUnit, legalSites } = lu;
   const mois = { ...lu, establishmentId, month, monthLast, mondays, today, department };
   const ailleursCache = siblings.some((x) => !canAccessEstablishment(ctx, x));
   // Un mois pour 100 salariés : les autres pages passent entre deux personnes (C10-176).
@@ -290,7 +290,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     from,
     to,
     weeks: mondays.length,
-    hourBank,
+    hourBank: mondays.some(bankOn),
     overtimeAsRest,
     /** Jours ouvrables ou ouvrés : ce que décompte un congé payé. */
     cpUnit,
