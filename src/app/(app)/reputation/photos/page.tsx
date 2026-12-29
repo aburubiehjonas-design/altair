@@ -168,6 +168,14 @@ export default async function GooglePhotosPage({
                     </Badge>
                   )}
                   {p.rank && <Badge tone="info">Prochaine n° {p.rank}</Badge>}
+                  {p.otherPlace && (
+                    <Badge
+                      tone="warning"
+                      title="ALTAIR ne la publie pas tout seul ici. Vous pouvez la choisir vous-même pour une actualité."
+                    >
+                      Nomme un autre restaurant
+                    </Badge>
+                  )}
                   {p.unusable ? (
                     <Badge tone="danger" title="Google demande une photo entière, d’au moins 250 × 250 pixels.">
                       Trop petite ou incomplète

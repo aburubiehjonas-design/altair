@@ -483,6 +483,13 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
                 <p className="truncate text-xs font-medium">{p.title}</p>
                 {p.lastUse ? (
                   <Badge tone="neutral">Publiée le {fmt.format(p.lastUse)}</Badge>
+                ) : p.rank === null ? (
+                  <Badge
+                    tone="warning"
+                    title="ALTAIR ne la publie pas tout seul ici. Vous pouvez la publier vous-même."
+                  >
+                    Nomme un autre restaurant
+                  </Badge>
                 ) : (
                   <Badge tone="success">{p.rank <= 3 ? `Prochaine n° ${p.rank}` : "Jamais publiée"}</Badge>
                 )}

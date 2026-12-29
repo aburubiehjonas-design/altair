@@ -105,7 +105,7 @@ async function socialAutoAlerts(
     {
       tone: "warning",
       text: a.photos
-        ? "Instagram / Facebook : aucune photo, les publications automatiques ne se préparent plus."
+        ? "Instagram / Facebook : aucune photo de ce restaurant, les publications automatiques ne se préparent plus."
         : "Instagram / Facebook : les publications automatiques ne partent plus seules. Réglages à enregistrer de nouveau.",
       href: a.href,
     },
@@ -165,7 +165,7 @@ async function xhsAlerts(ctx: AccessContext, establishmentId: string, now: Date,
   if (noPhoto)
     out.push({
       tone: "warning",
-      text: `Xiaohongshu : ${noPhoto === "aucune" ? "aucune photo dans Mes photos, rien ne se prépare" : "toutes vos photos ont servi, plus rien ne se prépare"}. Ajoutez-en.`,
+      text: `Xiaohongshu : ${noPhoto === "aucune" ? "aucune photo de ce restaurant dans Mes photos, rien ne se prépare" : "toutes vos photos ont servi, plus rien ne se prépare"}. Ajoutez-en.`,
       href: `/instagram/photos?e=${establishmentId}`,
     });
   return out;
