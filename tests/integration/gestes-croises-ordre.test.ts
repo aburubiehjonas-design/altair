@@ -18,7 +18,7 @@ import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { applyPriceList } from "@/lib/services/purchasing/price-import";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
-import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
+import { createReservation, setReservationStatus, updateReservation } from "@/lib/services/reservations/reservations";
 import { assignTables } from "@/lib/services/reservations/reservations-salle";
 import { moveCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { createCardForCustomer, stampCard } from "@/lib/services/marketing/loyalty-cards";
@@ -413,4 +413,77 @@ it("demande de prix attribuée pendant que son produit passe en litres : jamais 
     .from(schema.purchaseOrderLines)
     .where(eq(schema.purchaseOrderLines.itemId, item));
   expect(commandees.filter((x) => x.q !== "60.0000")).toEqual([]);
+});
+
+it("réservation prise ou modifiée pendant la fusion de deux fiches du même client (C12-368)", async () => {
+  const jour = addDays(todayParis(), 2);
+  const deux = async (tel: string, nom: string) => {
+    const retire = (await createCustomer(A.ctx, { firstName: "Mia", lastName: nom, phone: tel })).id;
+    const garde = (await createCustomer(A.ctx, { firstName: "Mia", lastName: `${nom} bis` })).id;
+    return { garde, retire };
+  };
+  const demande = (tel: string, time: string) =>
+    ({
+      establishmentId: est,
+      day: jour,
+      time,
+      covers: 2,
+      name: "Mia Fictive",
+      phone: tel,
+      status: "confirmee",
+      force: true,
+    }) as never;
+  const lire = async (id: string) =>
+    (await db.select().from(schema.reservations).where(eq(schema.reservations.id, id)))[0]!;
+
+  // Nouvelle réservation : elle va à la fiche gardée.
+  const a = await deux("0612345601", "Fictive un");
+  let prise = "";
+  expect(
+    await ensembleAuRalenti(
+      [
+        () => mergeCustomers(A.ctx, a.garde, a.retire),
+        async () => (prise = (await createReservation(A.ctx, demande("0612345601", "19:00"))).reservation.id),
+      ],
+      100,
+    ),
+  ).toEqual([]);
+  expect((await lire(prise)).customerId).toBe(a.garde);
+
+  // Heure changée : la réservation suit la fiche gardée.
+  const b = await deux("0612345602", "Fictive deux");
+  const { reservation: r } = await createReservation(A.ctx, demande("0612345602", "19:30"));
+  expect(r.customerId).toBe(b.retire);
+  expect(
+    await ensembleAuRalenti(
+      [
+        () => mergeCustomers(A.ctx, b.garde, b.retire),
+        () => updateReservation(A.ctx, r.id, demande("0612345602", "20:30")),
+      ],
+      100,
+    ),
+  ).toEqual([]);
+  expect(await lire(r.id)).toMatchObject({ customerId: b.garde, time: "20:30" });
+
+  // Fiche effacée au même instant : le téléphone ne revient pas dessus.
+  const c = await deux("0612345603", "Fictive trois");
+  await db.update(schema.customers).set({ email: null }).where(eq(schema.customers.id, c.retire));
+  expect(
+    await ensembleAuRalenti(
+      [
+        () => anonymizeCustomer(A.ctx, c.retire),
+        async () =>
+          (prise = (
+            await createReservation(A.ctx, {
+              ...(demande("0612345603", "21:00") as object),
+              email: "mia@exemple.test",
+            } as never)
+          ).reservation.id),
+      ],
+      100,
+    ),
+  ).toEqual([]);
+  const [effacee] = await db.select().from(schema.customers).where(eq(schema.customers.id, c.retire));
+  expect(effacee).toMatchObject({ phone: null, email: null });
+  expect((await lire(prise)).customerId).not.toBe(c.retire);
 });
