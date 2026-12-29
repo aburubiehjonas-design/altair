@@ -1,6 +1,6 @@
 # Feuille de route
 
-**29/12/2026 (v0.29800.0)** : Marketing, tours 178 à 180 : newsletter envoyée à plus de 400 clients en plusieurs jours ou finie après un arrêt, sans écrire deux fois à personne, limite du jour dite avant l'envoi (C04-435 à C04-438).
+**29/12/2026 (v0.3479.0)** : Marketing, tours 178 à 180 : newsletter envoyée à plus de 400 clients en plusieurs jours ou finie après un arrêt, sans écrire deux fois à personne, limite du jour dite avant l'envoi (C04-435 à C04-438).
 
 **29/12/2026 (v0.3471.0)** : HACCP, tours 144 à 151 : registres relus sur une année entière et à toute date dans IA.LTAIR, plus de compte arrêté à 5 000 lignes, consigne après une analyse positive, une cinquantaine de questions de cuisine remises sur le bon registre (C01-541 à C01-560).
 **29/12/2026 (v0.3472.0)** : Marketing, tours 175 à 177 : chaque fiche de détail ouverte dans tous ses états, anciens avis qui attendent une personne annoncés, publication annulée remise depuis sa page (C04-432 à C04-434).
