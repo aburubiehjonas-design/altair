@@ -11,6 +11,7 @@ import {
   duplicateCampaign,
   sendCampaign,
   sendTest,
+  suiteCampaign,
   updateCampaign,
   type CampaignInput,
 } from "@/lib/services/marketing/marketing";
@@ -82,6 +83,20 @@ export async function duplicateCampaignAction(_p: FormState, f: FormData): Promi
   redirect(`/marketing/${id}/modifier`);
 }
 
+/** Suite d'une newsletter, pour les clients qui ne l'ont pas reçue (C04-435). */
+export async function suiteCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  let id: string;
+  try {
+    id = (await suiteCampaign(s.ctx, str(f, "id"), todayParis())).id;
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/marketing");
+  redirect(`/marketing/${id}`);
+}
+
 export async function deleteCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
@@ -113,17 +128,28 @@ export async function sendCampaignAction(_p: FormState, f: FormData): Promise<Fo
   const id = str(f, "id");
   let r: Awaited<ReturnType<typeof sendCampaign>>;
   try {
-    r = await sendCampaign(s.ctx, id, todayParis(), undefined, str(f, "vue"));
+    r = await sendCampaign(
+      s.ctx,
+      id,
+      todayParis(),
+      undefined,
+      str(f, "vue"),
+      undefined,
+      Number(str(f, "premiers")) || undefined,
+    );
   } catch (e) {
     return fail(e);
   }
   deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/marketing", "layout");
+  const reste = r.left
+    ? ` ${pluriel(r.left, "client")} à écrire demain : un brouillon est prêt pour ${r.left > 1 ? "eux" : "lui"}.`
+    : "";
   return {
     status: "success",
     message: r.heldUntil
-      ? `Campagne prête pour ${pluriel(r.recipients, "client")}. Elle part à 9 h, pour ne réveiller personne.`
-      : `Campagne envoyée à ${pluriel(r.recipients, "client")}. Les e-mails partent par lots de 50.`,
+      ? `Campagne prête pour ${pluriel(r.recipients, "client")}. Elle part à 9 h, pour ne réveiller personne.${reste}`
+      : `Campagne envoyée à ${pluriel(r.recipients, "client")}. Les e-mails partent par lots de 50.${reste}`,
   };
 }
 

@@ -255,7 +255,7 @@ export function Reglages({ p, editable }: { p: Post; editable: boolean }) {
   return (
     <Card id="modifier-publication">
       <CardTitle hint={story ? "Une story se publie sans légende." : undefined}>
-        {story ? "Réseaux et heure" : "Légende, réseaux et heure"}
+        {!editable ? "Légende" : story ? "Réseaux et heure" : "Légende, réseaux et heure"}
       </CardTitle>
       {editable ? (
         <ActionForm action={updatePostAction} hidden={{ id: p.id, vue: versionPublication(p) }} submit="Enregistrer">
