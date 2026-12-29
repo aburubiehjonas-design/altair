@@ -6,7 +6,8 @@
 import { readFile } from "node:fs/promises";
 import { PDFDict, PDFName, PDFStream, type PDFDocument, type PDFPage } from "pdf-lib";
 import { openPdf } from "./open-pdf";
-import { blockContent, operators, pageContentBytes } from "./page-objects";
+import { blockContent, pageContentBytes } from "./page-objects";
+import { operators } from "./page-operators";
 
 const N = PDFName.of;
 /** Blocs réutilisables ouverts par page, et profondeur suivie : une vraie couche de texte tient dans un seul. */

@@ -102,6 +102,19 @@ describe("newsletter non partie : dite, puis renvoyée", () => {
       })),
     );
     await expect(resendCampaign(A.ctx, camp)).rejects.toThrow(/Limite d'envoi de Gmail/);
+    // Écrits il y a trois jours et renvoyés aujourd'hui : Gmail les compte, une nouvelle newsletter aussi (C04-423).
+    await db
+      .update(O)
+      .set({ createdAt: new Date(Date.now() - 3 * 86_400_000) })
+      .where(eq(O.kind, "limite"));
+    const autre = await createCampaign(A.ctx, {
+      establishmentId: est,
+      title: "Galette",
+      segment: "accord",
+      subject: "Galette",
+      body: "Bonjour {prénom}, la galette est là.",
+    });
+    await expect(sendCampaign(A.ctx, autre.id, TODAY)).rejects.toThrow(/Limite d'envoi de Gmail/);
     await db.delete(O).where(eq(O.kind, "limite"));
   });
 

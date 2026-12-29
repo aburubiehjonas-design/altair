@@ -3,7 +3,8 @@ import Link from "next/link";
 import { startTransition, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
-import { Button, buttonClass } from "@/components/ui/primitives";
+// Pas `primitives` : chaque page télécharge cet écran d'avance, et tous les champs de saisie venaient avec (tour 233).
+import { buttonClass } from "@/components/ui/button-class";
 import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
 import { showToast } from "@/components/ui/toast";
 import { ENVOI_COUPURE, ENVOI_MUET, estCoupureReseau, serveurMuet } from "@/lib/web/coupure-reseau";
@@ -94,9 +95,9 @@ export function ModuleError({
             ? "Une mise à jour est peut-être en cours. Réessayez dans une minute."
             : "La page n'a pas pu joindre ALTAIR. Vérifiez le réseau, puis réessayez."}
         </p>
-        <Button variant="secondary" onClick={() => reprendre(reset, muet)} className="mt-4">
+        <button type="button" onClick={() => reprendre(reset, muet)} className={`${buttonClass("secondary")} mt-4`}>
           Réessayer
-        </Button>
+        </button>
       </div>
     );
   if (refus)
@@ -129,7 +130,9 @@ export function ModuleError({
         bien là avant de recommencer. {!enPanne && "Vous pouvez aussi continuer sur une autre page."}
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <Button onClick={reessayer}>Réessayer</Button>
+        <button type="button" onClick={reessayer} className={buttonClass()}>
+          Réessayer
+        </button>
         <Link href={home} className={buttonClass("secondary")}>
           {back}
         </Link>

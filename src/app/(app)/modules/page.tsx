@@ -39,7 +39,10 @@ function pagesOf(c: NavCategory, can: (permission: string) => boolean) {
     ),
   ];
   const more = labels.length - 6;
-  return labels.slice(0, 6).join("\u00a0· ") + (more > 0 ? `\u00a0· et ${more} ${more > 1 ? "autres" : "autre"}` : "");
+  return (
+    labels.slice(0, 6).join("\u00a0· ") +
+    (more > 0 ? `\u00a0· et\u00a0${more}\u00a0${more > 1 ? "autres" : "autre"}` : "")
+  );
 }
 
 const ICONS: Partial<Record<CategoryTone, LucideIcon>> = {
@@ -111,7 +114,7 @@ export default async function ModulesPage() {
                     {pagesOf(c, (p) => hasPermission(s0.ctx, p as Permission))}
                   </span>
                 </span>
-                <ChevronRight aria-hidden className="mt-1 h-4 w-4 shrink-0 text-muted" />
+                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center text-muted" />
               </Link>
             </li>
           ))}

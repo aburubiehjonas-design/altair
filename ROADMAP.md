@@ -1,5 +1,7 @@
 # Feuille de route
 
+**29/12/2026 (v0.3431.0)** : Marketing, tours 163 à 165 : annulation qui dit ce qui reste en ligne, limite du jour de Gmail commune à l'envoi et au renvoi, photo attendue par une actualité à réessayer (C04-422 à C04-424).
+
 **29/12/2026 (v0.3419.0)** : Marketing, tours 160 à 162 : publicité Meta renouvelée sans perdre le compte choisi, compte Google d'avant proposé d'office et suites d'un changement dites (C04-420, C04-421).
 v0.3420.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
 **29/12/2026 (v0.3425.0)** : HACCP, tours 139 à 141 : vitrine chaude jugée à 63 °C, produit rappelé, laboratoire non conforme, torchons, camion pas froid et suites de questions dans IA.LTAIR (C01-527 à C01-533).
@@ -444,8 +446,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3345.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 202 à 204. Document unique à relire après des travaux (C06-402), pour une nouvelle équipe (C06-403), pour une nouvelle machine à risque (C06-404).
 - v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
 - v0.27800.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 254 à 257. Accident déclaré plus redemandé (C06-460), période sans effet retirée (C06-461), coups de feu et questions de cuisine dans IA.LTAIR (C06-462 à C06-465).
-- v0.27500.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 249 à 253. Réponses de sécurité d'IA.LTAIR (C06-449 à C06-456), pannes vues par l'équipe (C06-457), jours de passage remplacés (C06-458), appareil HS dans un rapport (C06-459).
-- v0.27100.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 244 à 248. Étapes d'une panne (C06-444), facture à zéro (C06-445), lignes plus courtes (C06-446), réparateur écrit de deux façons (C06-447), lecture des rapports (C06-448).
+- v0.3435.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 249 à 253. Réponses de sécurité d'IA.LTAIR (C06-449 à C06-456), pannes vues par l'équipe (C06-457), jours de passage remplacés (C06-458), appareil HS dans un rapport (C06-459).
+- v0.3434.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 244 à 248. Étapes d'une panne (C06-444), facture à zéro (C06-445), lignes plus courtes (C06-446), réparateur écrit de deux façons (C06-447), lecture des rapports (C06-448).
 - v0.3415.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 229 à 233. Résultat d'un contrôle : deux personnes à la fois (C06-429), réponse d'IA.LTAIR (C06-430), documents libres (C06-431), alarme (C06-432), constats courants d'un rapport (C06-433).
 - v0.3417.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 234 à 237. Matériel retiré : alerte éteinte (C06-434), ancien rendez-vous (C06-436). Longue liste de remises (C06-435), lecture des rapports (C06-437).
 - v0.3422.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 238 à 243. Date de réparation d'une panne (C06-438), registre plus court et juste (C06-439, C06-440, C06-443), numéros d'urgence (C06-441), lecture des rapports (C06-442).

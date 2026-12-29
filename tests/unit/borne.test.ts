@@ -6,6 +6,7 @@ import {
   agoText,
   clockOffset,
   forToday,
+  kioskCards,
   nextBatch,
   reloadHour,
   withQueued,
@@ -73,6 +74,80 @@ describe("Borne de pointage : règles de l'écran", () => {
     });
     // 2 h du matin : encore la journée de service de la veille.
     expect(forToday(cards, "2026-12-23", new Date("2026-12-24T01:00:00Z"))).toEqual({ cards, stale: false });
+  });
+
+  describe("coupure d'internet qui dure jusqu'au lendemain (tour 24)", () => {
+    const now = new Date("2026-12-24T09:00:00Z"); // 10 h à Paris
+    const show = (queue: Queued[], c = card(), boardDay = "2026-12-23", at = now) =>
+      kioskCards([c], boardDay, queue, at);
+    const yesterday = [q("in", "2026-12-23T10:00:00Z"), q("out", "2026-12-23T14:00:00Z")];
+
+    it("la journée finie hier ne s'affiche pas comme celle d'aujourd'hui", () => {
+      const r = show(yesterday);
+      expect(r.stale).toBe(true);
+      expect(r.cards[0]).toMatchObject({
+        status: "sans_shift",
+        next: ["in"],
+        planned: [],
+        clocked: { in: null, out: null },
+      });
+    });
+    it("départ oublié hier : l'arrivée du matin est proposée, puis la journée suit son cours", () => {
+      const open = yesterday.slice(0, 1);
+      expect(show(open).cards[0]).toMatchObject({ next: ["break_start", "out", "in"], eve: true });
+      expect(show([...open, q("in", "2026-12-24T08:55:00Z")]).cards[0]).toMatchObject({
+        status: "en_cours",
+        eve: false,
+        next: ["break_start", "out"],
+        clocked: { in: "09:55", out: null },
+      });
+    });
+    it("nuit finie après 5 h : le départ ferme le service de la veille", () => {
+      const r = show([q("in", "2026-12-23T21:00:00Z"), q("out", "2026-12-24T04:30:00Z")]);
+      expect(r.cards[0]).toMatchObject({ next: ["in"], status: "termine", clocked: { in: "22:00", out: "05:30" } });
+    });
+    it("trois jours de coupure : l'heure affichée est celle du dernier service", () => {
+      const r = show(
+        [...yesterday, q("in", "2026-12-24T17:00:00Z")],
+        card(),
+        "2026-12-23",
+        new Date("2026-12-25T09:00:00Z"),
+      );
+      expect(r.cards[0]).toMatchObject({ eve: true, clocked: { in: "18:00", out: null } });
+    });
+    it("tableau du jour reçu, pointages d'hier pas encore partis : le shift prévu reste affiché", () => {
+      const fresh = card({ status: "a_venir" });
+      expect(show(yesterday, fresh, "2026-12-24").cards[0]).toBe(fresh);
+      expect(show(yesterday.slice(0, 1), fresh, "2026-12-24").cards[0]).toMatchObject({
+        planned: fresh.planned,
+        eve: true,
+        next: ["break_start", "out", "in"],
+      });
+      const night = card({
+        eve: true,
+        status: "en_cours",
+        next: ["break_start", "out", "in"],
+        clocked: { in: "18:00", out: null, breakMinutes: null },
+      });
+      expect(show(yesterday.slice(1), night, "2026-12-24").cards[0]).toMatchObject({
+        eve: false,
+        status: "a_venir",
+        next: ["in"],
+        clocked: { in: null },
+      });
+      // Déjà arrivé aujourd'hui, connu d'ALTAIR : rien ne change.
+      const here = card({
+        status: "en_cours",
+        next: ["break_start", "out"],
+        clocked: { in: "09:30", out: null, breakMinutes: null },
+      });
+      expect(show(yesterday, here, "2026-12-24").cards[0]).toBe(here);
+    });
+    it("même jour : rien ne change", () => {
+      expect(show(yesterday, card(), "2026-12-23", new Date("2026-12-23T16:00:00Z")).cards).toEqual(
+        withQueued([card()], yesterday),
+      );
+    });
   });
 
   it("la file part par paquets bornés, sans jamais bloquer sur une grosse signature", () => {
