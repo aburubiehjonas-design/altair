@@ -5,7 +5,7 @@
  * Les valeurs proposées sont des valeurs par défaut modifiables équipement par équipement.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { D } from "@/lib/finance";
+import { D } from "@/lib/finance/decimal";
 import { toMinutes } from "./now";
 
 export type EquipmentKind =

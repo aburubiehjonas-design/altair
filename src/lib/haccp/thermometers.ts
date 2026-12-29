@@ -6,7 +6,7 @@
  * Ce n'est pas un étalonnage métrologique (laboratoire accrédité) : c'est le contrôle de routine demandé par le plan de
  * maîtrise sanitaire pour prouver que les relevés sont justes.
  */
-import { D } from "@/lib/finance";
+import { D } from "@/lib/finance/decimal";
 
 /** Valeur de référence du bain d'eau glacée (°C). */
 export const THERMO_REFERENCE = "0";

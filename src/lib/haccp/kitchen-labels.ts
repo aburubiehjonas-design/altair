@@ -14,7 +14,7 @@
 import { jourParis } from "@/lib/format/date-heure";
 import { sansAccent } from "@/lib/format/sans-accent";
 import { chiffresLatins } from "@/lib/format/nombre-saisi";
-import { D } from "@/lib/finance";
+import { D } from "@/lib/finance/decimal";
 import { allergenLabel, normalizeAllergens } from "@/lib/recipes/allergens";
 import type { KitchenLabelIngredient } from "@/lib/db/schema";
 

@@ -1,5 +1,5 @@
 /** Textes du registre de refroidissement rapide (historique, export Excel, dossier PDF, vue contrôleur). */
-import { toDecimal } from "@/lib/finance";
+import { toDecimal } from "@/lib/finance/decimal";
 import { fmtTime } from "@/lib/format/date-heure";
 import { coolingMethodLabel, formatMinutes, sortCurve, tropRapide, type CurvePoint } from "./cooling";
 
