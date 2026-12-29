@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ChevronRight, ListChecks, PenLine } from "lucide-react";
 import type { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
+import { pluriel } from "@/lib/format/pluriel";
 import { cn } from "@/components/ui/cn";
 import type { myPendingSignatures } from "@/lib/services/team/planning-signatures-salarie";
 import type { myQuizStatus } from "@/lib/services/administratif/administratif-qcm";
@@ -34,6 +35,28 @@ export function ArriveeProchaine({ day }: { day: string }) {
       <span>
         <span className="block font-semibold text-fg">Vous commencez le {label}</span>
         <span className="block text-xs text-muted">Voir cette semaine-là</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+    </Link>
+  );
+}
+
+/**
+ * Premières semaines : ce qui manque pour le contrat et le premier salaire n'était dit que dans l'onglet Moi, que rien ne
+ * faisait ouvrir (tour 183). Disparaît une fois la fiche remplie, ou un mois après l'embauche.
+ */
+export function FicheACompleter({ count }: { count: number }) {
+  return (
+    <Link
+      href="/mon-planning/moi"
+      className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-2.5 text-sm"
+      data-fiche-a-completer
+    >
+      <span>
+        <span className="block font-semibold text-fg">Complétez votre fiche</span>
+        <span className="block text-xs text-muted">
+          {pluriel(count, "information manque", "informations manquent")} pour votre contrat et votre salaire
+        </span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
     </Link>

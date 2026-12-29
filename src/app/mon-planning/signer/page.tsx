@@ -10,6 +10,8 @@ import { NotLinked } from "@/components/team/my-space/not-linked";
 import { topFirst } from "@/components/team/my-space/recent-first";
 import { BackLink } from "@/components/team/my-space/back-link";
 
+export const metadata = { title: "Signer mes horaires" };
+
 const dayName = (d: string) => DAY_LABELS[(new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7]!.slice(0, 3);
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 

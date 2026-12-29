@@ -250,7 +250,8 @@ export async function sendWeekNotice(
   // Seuls des jours déjà passés ont changé (heures corrigées après coup) : dit dans la cloche, sans sonnerie ni e-mail
   // (l'e-mail reste pour un salarié sans accès, qui ne le saurait pas autrement).
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-  const past = weekOver(o.monday) || (o.changed && o.changedDays.length > 0 && o.changedDays.every((d) => d < today));
+  const told = o.changed ? o.changedDays : o.lines.map((l) => l.date);
+  const past = weekOver(o.monday) || (told.length > 0 && told.every((d) => d < today));
   const nightOk = touchesTonight(o.changedDays.length ? o.changedDays : weekDays(o.monday));
   if (e.userId && (await opensMySpace(dbx, organizationId, e.id))) {
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
@@ -620,15 +621,16 @@ async function tellWeek(tx: Tx, w: FollowedWeek, o: { today: string; soon: strin
       days,
       before: prev?.changedDays,
     });
-    await saveNotice(tx, { ...version, changedDays: news });
+    await saveNotice(tx, { ...version, changedDays: prev ? news : [] });
     if (await changedAlone(tx, w.organizationId, e.userId, prev?.notifiedAt ?? w.publishedAt)) continue;
-    // Un salarié qui n'avait rien cette semaine et reçoit un shift est prévenu comme d'une modification.
+    // Première fois qu'il reçoit cette semaine (embauché ou ajouté après la publication) : « publié », avec son premier service ;
+    // « modifié » laissait croire à une version précédente (tour 184).
     const mailed = await sendWeekNotice(tx, w.organizationId, e, {
       monday: w.weekStart,
       lines: cur.lines,
       minutes: cur.minutes,
-      changed: true,
-      changedDays: news,
+      changed: !!prev,
+      changedDays: prev ? news : [],
       cfg,
       place,
       unsigned: await signatureLost(tx, w.organizationId, e.id, days),

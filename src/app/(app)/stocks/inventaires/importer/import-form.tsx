@@ -227,7 +227,13 @@ function Preview({
     const c = choices[i]!;
     if (!usable(r, c)) return [];
     return c.itemId
-      ? [{ itemId: c.itemId, quantity: stockOf(r, c).quantity! }]
+      ? [
+          {
+            itemId: c.itemId,
+            quantity: stockOf(r, c).quantity!,
+            unit: (c.itemId === r.itemId ? r.itemUnit : byId.get(c.itemId)?.unit) ?? undefined,
+          },
+        ]
       : [
           {
             create: { name: r.label, unit: r.create!.unit, category: r.create!.category, priceHt: r.create!.priceHt },
