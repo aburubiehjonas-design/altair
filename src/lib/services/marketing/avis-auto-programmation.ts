@@ -18,6 +18,7 @@ import {
   isHeld,
   P,
   holdReason,
+  tropVieux,
   V,
 } from "@/lib/services/marketing/avis-auto-commun";
 import { alertBlocked } from "@/lib/services/marketing/avis-auto-publication";
@@ -31,6 +32,8 @@ export interface NewGoogleReview {
   author: string | null;
   text: string | null;
   createdAt: Date;
+  /** Avis déjà lu que le client vient de changer : le jour du changement. */
+  changedAt?: Date;
   hasReply: boolean;
 }
 
@@ -61,6 +64,8 @@ export async function scheduleAutoReplies(
     // Seulement les nouveaux avis (jamais l'historique), sans réponse, niveau activé. Avis 1-2 ★ : réponse préparée, à relire.
     const manual = heldNegative(r.rating, levels);
     if ((!lv.enabled && !manual) || r.hasReply || r.createdAt.getTime() < from) continue;
+    // Resté non lu longtemps : à une personne de répondre, avec l'aperçu des anciens avis (C07-218).
+    if (tropVieux(r.changedAt ?? r.createdAt, now)) continue;
     if (manual && !LEVEL_KEYS.some((k) => levels[k].enabled)) continue;
     const d = await draftFor(ctx.organizationId, establishmentId, r, tx, policy, facts);
     if (manual) d.hold.unshift(NEVER_AUTO_REASON);

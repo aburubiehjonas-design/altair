@@ -1,4 +1,4 @@
-import { eq, and, lt, gte, inArray, lte, isNotNull, sql, isNull } from "drizzle-orm";
+import { eq, and, lt, gte, inArray, lte, isNotNull, sql, isNull, type SQL } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, hasPermission, canAccessEstablishment } from "@/lib/auth/permissions";
 import {
@@ -44,6 +44,7 @@ import {
   NEVER_AUTO_REASON,
   bytes,
   sameReply,
+  AUTO_REPLY_MAX_AGE_DAYS,
 } from "@/lib/services/marketing/avis-auto-commun";
 
 export async function alertBlocked(
@@ -204,6 +205,7 @@ export async function publishDueReplies(
       .returning({ organizationId: P.organizationId, establishmentId: P.establishmentId, reviewId: P.reviewId });
     for (const p of ended) await tellAbandoned(tx, p, lost);
   });
+  await retirerTropTard(organizationId, now, dbx);
   const isDue = and(
     eq(P.organizationId, organizationId),
     inArray(P.status, ["scheduled", "failed"]),
@@ -297,22 +299,31 @@ export async function publishDueReplies(
   return res;
 }
 
-/** Personne partie ou sans droit : ses réponses en attente s'annulent, et un seul message le dit (C16-222). */
-async function cancelOrphans(dbx: DB, organizationId: string, establishmentId: string, ids: string[], now: Date) {
+/** Réponses en attente retirées, avec un seul message par restaurant. */
+async function cancelReplies(
+  dbx: DB,
+  organizationId: string,
+  establishmentId: string,
+  which: SQL | undefined,
+  now: Date,
+  say: { lastError: string; title: string; body: string },
+) {
   await dbx.transaction(async (tx) => {
     const done = await tx
       .update(P)
-      .set({
-        status: "cancelled",
-        lastError: "La personne qui a demandé ces réponses n'a plus les droits sur les avis : rien n'a été publié.",
-        nextAttemptAt: null,
-        updatedAt: now,
-      })
-      .where(and(inArray(P.id, ids), inArray(P.status, ["scheduled", "failed"])))
+      .set({ status: "cancelled", lastError: say.lastError, nextAttemptAt: null, updatedAt: now })
+      .where(
+        and(
+          eq(P.organizationId, organizationId),
+          eq(P.establishmentId, establishmentId),
+          inArray(P.status, ["scheduled", "failed"]),
+          which,
+        ),
+      )
       .returning({ id: P.id });
     if (!done.length) return;
     const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
-    const title = "Réponses aux avis annulées : la personne n'a plus accès";
+    const { title, body } = say;
     const href = `/reputation?${new URLSearchParams({ e: establishmentId, f: "a_repondre" })}`;
     // Les réponses partent par petits paquets : le message d'avant, encore non lu, est remplacé.
     await settleNotifications(tx, organizationId, { kinds: ["avis_alerte"], title, href });
@@ -320,15 +331,38 @@ async function cancelOrphans(dbx: DB, organizationId: string, establishmentId: s
       tx,
       organizationId,
       people.map((x) => x.id),
-      {
-        kind: "avis_alerte",
-        title,
-        body: "La personne qui avait demandé ces réponses n'a plus les droits sur les avis. Rien n'a été publié à sa place : ces avis attendent de nouveau une réponse.",
-        href,
-        establishmentId,
-      },
+      { kind: "avis_alerte", title, body, href, establishmentId },
     );
   });
+}
+
+/** Personne partie ou sans droit : ses réponses en attente s'annulent, et un seul message le dit (C16-222). */
+const cancelOrphans = (dbx: DB, organizationId: string, establishmentId: string, ids: string[], now: Date) =>
+  cancelReplies(dbx, organizationId, establishmentId, inArray(P.id, ids), now, {
+    lastError: "La personne qui a demandé ces réponses n'a plus les droits sur les avis : rien n'a été publié.",
+    title: "Réponses aux avis annulées : la personne n'a plus accès",
+    body: "La personne qui avait demandé ces réponses n'a plus les droits sur les avis. Rien n'a été publié à sa place : ces avis attendent de nouveau une réponse.",
+  });
+
+/**
+ * Réponses bloquées plus de 7 jours après l'heure prévue (module masqué, fiche refusée, arrêt d'urgence) : elles ne partent
+ * pas toutes d'un coup au retour (C07-219). Les avis redeviennent « à répondre ».
+ */
+async function retirerTropTard(organizationId: string, now: Date, dbx: DB) {
+  const late = and(
+    isNotNull(P.nextAttemptAt),
+    lt(P.scheduledFor, new Date(now.getTime() - AUTO_REPLY_MAX_AGE_DAYS * 86_400_000)),
+  );
+  const places = await dbx
+    .selectDistinct({ id: P.establishmentId })
+    .from(P)
+    .where(and(eq(P.organizationId, organizationId), inArray(P.status, ["scheduled", "failed"]), late));
+  for (const { id } of places)
+    await cancelReplies(dbx, organizationId, id, late, now, {
+      lastError: `Restée en attente plus de ${AUTO_REPLY_MAX_AGE_DAYS} jours : ALTAIR ne l'envoie pas en retard.`,
+      title: "Réponses aux avis non envoyées à temps",
+      body: `Elles attendaient depuis plus de ${AUTO_REPLY_MAX_AGE_DAYS} jours : rien n'est parti en retard. Relisez ces avis, puis répondez.`,
+    });
 }
 
 async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {

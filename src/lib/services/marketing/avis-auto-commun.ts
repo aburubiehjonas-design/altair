@@ -66,6 +66,12 @@ export const DEFAULT_DELAYS: Record<LevelKey, number> = { "5": 60, "4": 120, "3"
  * enregistrés avant avec un délai plus court passent à 1 h par la migration « reponses_avis_une_heure ».
  */
 export const AUTO_REPLY_DELAY_MINUTES = 60;
+/**
+ * Au-delà, une réponse automatique ne part plus d'elle-même : module masqué, fiche refusée ou arrêt d'urgence pendant des
+ * semaines, tout partait d'un coup au retour (C07-218, C07-219). L'avis reste « à répondre ».
+ */
+export const AUTO_REPLY_MAX_AGE_DAYS = 7;
+export const tropVieux = (at: Date, now: Date) => now.getTime() - at.getTime() > AUTO_REPLY_MAX_AGE_DAYS * 86_400_000;
 /** Délai maximal : 7 jours (en minutes). */
 export const MAX_DELAY_MINUTES = 10_080;
 export const defaultLevels = (): AutopublishLevels =>
