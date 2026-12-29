@@ -154,6 +154,23 @@ describe("report automatique du matin (tour 22)", () => {
     expect(await passe("08:15")).toEqual({ establishments: 0, applied: 0 });
   });
 
+  it("parti à 8 h 20 au lieu de 7 h : ses heures sont attendues", async () => {
+    const { id } = await shift(D, "21:00", "07:00");
+    await pointer(D, "in", at(D, "21:00"));
+    expect(await passe("08:15")).toEqual({ establishments: 0, applied: 0 });
+    await pointer(D, "out", at(APRES, "08:20"));
+    expect(await passe("08:30")).toEqual({ establishments: 1, applied: 1 });
+    const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, id));
+    expect(s).toMatchObject({ actualEnd: "08:20" });
+  });
+
+  it("départ de nuit oublié : la passe reprend à 11 h", async () => {
+    await shift(D, "21:00", "07:00");
+    await pointer(D, "in", at(D, "21:00"));
+    expect(await passe("10:45")).toEqual({ establishments: 0, applied: 0 });
+    expect(await passe("11:00")).toEqual({ establishments: 1, applied: 0 });
+  });
+
   it("un service fini à 2 h, même sans départ pointé, ne retarde pas le report de 6 h", async () => {
     await shift(D, "18:00", "02:00");
     await pointer(D, "in", at(D, "18:00"));

@@ -228,6 +228,16 @@ async function assertNotSigned(dbx: DB, organizationId: string, contractId: stri
     );
 }
 
+/** Salarié tenu avant ses demandes de signature et ses contrats : même ordre partout, transfert compris (C12-074, C12-365). */
+export async function tenirSalarie(tx: Pick<DB, "select">, organizationId: string, employeeId: string) {
+  const E = schema.employees;
+  await tx
+    .select({ id: E.id })
+    .from(E)
+    .where(and(eq(E.id, employeeId), eq(E.organizationId, organizationId)))
+    .for("no key update");
+}
+
 /**
  * Annule les demandes de signature encore en attente : le document envoyé ne correspond plus au contrat. Inscrit au journal de
  * preuve de la demande ; renvoie le nombre de demandes annulées, pour dire à la direction qu'il faut renvoyer le document.
@@ -307,6 +317,7 @@ export async function correctContract(
   );
   return dbx
     .transaction(async (tx) => {
+      await tenirSalarie(tx, ctx.organizationId, emp.id);
       // Demandes en attente closes d'abord : une signature donnée au même instant est vue, et le contrat signé reste (C13-132).
       const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await assertNotSigned(tx, ctx.organizationId, c.id);
@@ -443,6 +454,7 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
   await dbx.transaction(async (tx) => {
     // Signé, déclaré ou suivi d'un avenant au même instant (C13-132) : revérifié contrat verrouillé, demandes en attente closes.
     await unSeulGeste(tx, `contrat:${c.employeeId}`);
+    await tenirSalarie(tx, ctx.organizationId, c.employeeId);
     await cancelPendingSignatures(tx, ctx.organizationId, c.id);
     await assertNotSigned(tx, ctx.organizationId, c.id);
     const [vu] = await tx.select({ dpae: C.dpaeStatus }).from(C).where(eq(C.id, c.id)).for("update");
@@ -736,11 +748,7 @@ export async function endContract(
       absencesLeft: { count: number; first: string } | null;
     }> => {
       // Le salarié d'abord, puis son contrat : même ordre qu'un transfert, sinon les deux gestes se bloquent (C12-074).
-      await tx
-        .select({ id: schema.employees.id })
-        .from(schema.employees)
-        .where(eq(schema.employees.id, c.employeeId))
-        .for("no key update");
+      await tenirSalarie(tx, ctx.organizationId, c.employeeId);
       const [row] = await tx
         .update(schema.employeeContracts)
         .set({ endDate, endReason: input.endReason, updatedAt: new Date() })
