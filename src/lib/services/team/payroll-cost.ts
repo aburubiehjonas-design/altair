@@ -38,6 +38,7 @@ import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 
+import { parcourir } from "@/lib/web/souffleur";
 import { lireCoutPaie } from "@/lib/services/team/payroll-cost-lectures";
 import { assembler } from "@/lib/services/team/payroll-cost-morceaux";
 import { tauxParJour } from "@/lib/services/team/payroll-cost-taux";
@@ -171,13 +172,13 @@ async function payrollCostInputsUncached(
     dbx,
   );
   const payOn = tauxParJour(lignes.contracts);
-  const { chosen, siblingDays } = heuresRetenues(lignes);
+  const { chosen, siblingDays } = await heuresRetenues(lignes);
   const { meals, unvaluedMeals } = repasValides({ shifts: lignes.shifts, params }, inPeriod);
 
   const days: PayrollDayInput[] = [],
     contextDays: PayrollDayInput[] = [];
   const notes = new Map<string, PayrollNotes>();
-  for (const { g, h, supersededMinutes } of chosen) {
+  await parcourir(chosen, ({ g, h, supersededMinutes }) => {
     if (inPeriod(g.day)) {
       const n = notes.get(g.est) ?? { establishmentId: g.est, draftMinutes: 0, pendingClock: 0, supersededMinutes: 0 };
       n.draftMinutes += h.draftMinutes;
@@ -185,7 +186,7 @@ async function payrollCostInputsUncached(
       n.supersededMinutes = (n.supersededMinutes ?? 0) + supersededMinutes;
       notes.set(g.est, n);
     }
-    if (!h.method || h.minutes <= 0) continue;
+    if (!h.method || h.minutes <= 0) return;
     (inPeriod(g.day) ? days : contextDays).push({
       establishmentId: g.est,
       employeeId: g.emp,
@@ -195,7 +196,7 @@ async function payrollCostInputsUncached(
       // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
       ...payOn(g.emp, g.day),
     });
-  }
+  });
   return {
     days,
     versions: params.map((v) => ({
