@@ -267,6 +267,59 @@ export async function firstSalesUnchecked(org: string, ids: readonly string[], d
   return new Map(found.flatMap(([id, from]) => (from ? [[id, String(from)] as const] : [])));
 }
 
+/** Sans vente depuis plus longtemps, un restaurant qui vendait à cette saison l'an dernier est tenu pour arrêté. */
+const STOPPED_DAYS = 60;
+/** Au-delà, il n'a plus un seul jour de référence dans l'année passée. */
+const FORGOTTEN_DAYS = 400;
+/**
+ * Restaurants qui ne vendent plus (vendu, fermé, caisse plus reliée) avec leur dernière vente (C19-512). Fermé aussi à cette
+ * saison l'an dernier (un restaurant de plage) : il rouvrira, il garde sa prévision ; des couverts réservés sur la période
+ * disent la même chose. Interne : l'appelant a vérifié son droit et chaque établissement.
+ */
+export async function stoppedSalesUnchecked(
+  org: string,
+  ids: readonly string[],
+  day: string,
+  period: Period,
+  dbx: DB,
+): Promise<Map<string, string>> {
+  const e = schema.salesEntries,
+    r = schema.reservations;
+  const lastBefore = async (id: string, to: string) => {
+    const [x] = await dbx
+      .select({ d: max(e.businessDate) })
+      .from(e)
+      .where(and(eq(e.organizationId, org), eq(e.establishmentId, id), lte(e.businessDate, to)));
+    return x?.d ? String(x.d) : null;
+  };
+  const found = await allFor(
+    dbx,
+    ids.map((id) => async () => {
+      const last = await lastBefore(id, day);
+      if (!last || last >= addDays(day, -STOPPED_DAYS)) return [];
+      if (last >= addDays(day, -FORGOTTEN_DAYS)) {
+        const yearAgo = await lastBefore(id, addDays(day, -364));
+        if (!yearAgo || yearAgo < addDays(day, -364 - STOPPED_DAYS)) return [];
+      }
+      const [booked] = await dbx
+        .select({ id: r.id })
+        .from(r)
+        .where(
+          and(
+            eq(r.organizationId, org),
+            eq(r.establishmentId, id),
+            gte(r.day, period.from),
+            lte(r.day, period.to),
+            inArray(r.status, [...FORECAST_RESERVATION_STATUSES]),
+          ),
+        )
+        .limit(1);
+      return booked ? [] : [[id, last] as const];
+    }),
+  );
+  return new Map(found.flat());
+}
+
 /**
  * Jours de fermeture notés dans ALTAIR, jour par jour : fermetures d'une journée entière des Réservations et fermetures
  * exceptionnelles de HACCP › Heures et jours (congés, travaux, jour férié). « On est ouvert » touché ce jour-là l'emporte.
