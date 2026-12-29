@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { CalendarPlus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { contractDates, isNewcomer, myEmployee, startsOn } from "@/lib/services/team/my-employee";
+import { contractDates, isNewcomer, myEmployee, myLongLeave, startsOn } from "@/lib/services/team/my-employee";
 import { inMyCalendar, myNightShiftOver, myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { addDays, fmtHours, mondayOf } from "@/lib/team/planning";
 import { parisHHMM } from "@/lib/team/clock";
 import { runningNightShift } from "@/lib/team/night-shift";
+import { contractEndedBefore } from "@/lib/team/hr";
+import { myLastDay } from "@/lib/services/team/depart-annonce";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { myPendingSignatures } from "@/lib/services/team/planning-signatures-salarie";
@@ -18,7 +20,15 @@ import { logged } from "@/lib/fallback";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 import { Compteurs, tuiles } from "./compteurs";
-import { ArriveeProchaine, FicheACompleter, PlanningsASigner, RappelQcm, ServiceEnCours } from "./rappels";
+import {
+  ArriveeProchaine,
+  DernierJour,
+  LongueAbsence,
+  FicheACompleter,
+  PlanningsASigner,
+  RappelQcm,
+  ServiceEnCours,
+} from "./rappels";
 import { ChoixSemaine, Jour } from "./semaine";
 
 /**
@@ -38,15 +48,17 @@ export default async function MyPlanningApp({
   if (!me) {
     return <NotLinked title="Mon planning" />;
   }
-  const [w, pending, counters, quiz, contracts, missing] = await Promise.all([
+  const [w, pending, counters, quiz, contracts, missing, leave] = await Promise.all([
     myPlanningWeek(s.ctx, date),
     myPendingSignatures(s.ctx),
     myCounters(s.ctx, { today }),
     myQuizStatus(s.ctx).catch(logged("mon-planning", null)),
     contractDates(s.ctx.organizationId, me.id),
     myMissingFields(s.ctx).catch(logged("mon-planning", null)),
+    myLongLeave(me, today).catch(logged("mon-planning", null)),
   ]);
   const arrival = startsOn(contracts, today);
+  const lastDay = await myLastDay(me, contracts, today).catch(logged("mon-planning", null));
   // Après minuit, le service d'hier soir encore en cours. Dans la nuit de dimanche à lundi, il est dans l'autre semaine.
   const hhmm = parisHHMM(new Date());
   const lateShift =
@@ -84,6 +96,8 @@ export default async function MyPlanningApp({
     <>
       <h1 className="mb-3 text-h3 font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
       {arrival && mondayOf(date) < mondayOf(arrival) && <ArriveeProchaine day={arrival} />}
+      {leave && <LongueAbsence leave={leave} />}
+      {lastDay && <DernierJour day={lastDay} today={today} />}
       {!!missing?.length && !me.archivedAt && isNewcomer(contracts, today) && (
         <FicheACompleter count={missing.length} />
       )}
@@ -118,7 +132,15 @@ export default async function MyPlanningApp({
           {/* Sept colonnes sur grand écran seulement : sur tablette, l'horaire tenait sur trois lignes et le poste débordait. */}
           <ul className="space-y-1.5 xl:grid xl:grid-cols-7 xl:gap-2 xl:space-y-0" data-my-planning>
             {w.days.map((d, i) => (
-              <Jour key={d} w={w} d={d} i={i} today={today} changed={changed} />
+              <Jour
+                key={d}
+                w={w}
+                d={d}
+                i={i}
+                today={today}
+                changed={changed}
+                ended={contractEndedBefore(contracts, d)}
+              />
             ))}
           </ul>
           {/* v0.276 : compte « Espace salarié » (pas « Mon espace » seul) : le planning de l'équipe reste consultable. */}

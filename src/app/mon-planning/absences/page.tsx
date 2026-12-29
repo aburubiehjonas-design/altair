@@ -53,6 +53,14 @@ export default async function MyAbsences() {
   ]);
   // Contrat terminé et aucun autre à venir : toute demande serait refusée, autant le dire à la place du formulaire.
   const left = leftOn(contracts, todayParis());
+  // Fin saisie, sans contrat ensuite : ce que deviennent les congés restants (tour 187).
+  const ends =
+    contracts.length > 0 && contracts.every((c) => c.endDate)
+      ? contracts
+          .map((c) => c.endDate!)
+          .sort()
+          .at(-1)!
+      : null;
   const showLeave = !!leave && (leave.cp.eligible || leave.rc.shown);
   return (
     <>
@@ -85,6 +93,12 @@ export default async function MyAbsences() {
                     </div>
                   </dl>
                 </>
+              )}
+              {ends && leave.cp.eligible && (
+                <p className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-sm text-fg" data-conges-fin-contrat>
+                  Votre contrat {ends < todayParis() ? "s'est terminé" : "se termine"} le {day(ends)}. Les congés acquis
+                  et non pris sont payés avec votre dernier salaire.
+                </p>
               )}
               {leave.cp.toConfirm && (
                 <p className="mt-2 text-xs text-warning" data-solde-a-confirmer>

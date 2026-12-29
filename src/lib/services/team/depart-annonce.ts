@@ -57,6 +57,26 @@ async function told(dbx: DB | Tx, organizationId: string, userId: string, since:
   return !!d;
 }
 
+/**
+ * Accueil de Mon espace : le dernier jour, quand l'alerte ci-dessous est partie (tour 186). Une fois lue, elle sort de la cloche, et rien
+ * ne rappelait plus de garder ses documents. Même règle qu'elle : tant que l'alerte n'a rien dit, l'accueil ne dit rien.
+ */
+export async function myLastDay(
+  me: { organizationId: string; userId: string | null; archivedAt: Date | null },
+  contracts: readonly { endDate: string | null }[],
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  if (!me.userId || me.archivedAt || !contracts.length || contracts.some((c) => !c.endDate)) return null;
+  const last = contracts
+    .map((c) => c.endDate!)
+    .sort()
+    .at(-1)!;
+  // Le lendemain matin, l'accès est encore ouvert (`exitDay`).
+  if (last < addDays(today, -1) || last > addDays(today, DAYS_BEFORE)) return null;
+  return (await told(dbx, me.organizationId, me.userId, new Date(), titleFor(last))) ? last : null;
+}
+
 /** Planificateur : dernier contrat fini dans la semaine, sans suite enregistrée. */
 export async function runExitNotices(
   now = new Date(),

@@ -314,7 +314,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Ouvrez « Actions », puis touchez « Terminer le contrat ».",
       "Indiquez le motif et le dernier jour travaillé. ALTAIR rappelle le préavis. Un message rouge ? Le salarié est protégé : voyez un conseil avant tout licenciement.",
       "Touchez « Enregistrer la fin de contrat ».",
-      "Touchez « Préparer les documents de sortie ». Des shifts restent après son départ ? Touchez « Ouvrir cette semaine ».",
+      "Touchez « Préparer les documents de sortie ». Des shifts restent après son départ ? Touchez « Libérer ces jours au planning ».",
     ],
     tip: "Des chaussures ou une tenue à rendre ? « Équipements à récupérer » les liste. Son accès à ALTAIR est retiré à la sortie. Sa fiche reste dans le registre du personnel.",
     href: "/equipe",
