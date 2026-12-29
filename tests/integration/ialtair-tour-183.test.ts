@@ -14,7 +14,6 @@ const vue: Vue = {
   guides: async () => HELP_GUIDES,
 };
 let T: Awaited<ReturnType<typeof makeTenant>>;
-const plat = (s: string) => s.replace(/[\u202f\u00a0]/g, " ");
 const poser = async (...questions: string[]) => {
   let avant: Contexte | null = null;
   let r!: Awaited<ReturnType<typeof repondre>>;
