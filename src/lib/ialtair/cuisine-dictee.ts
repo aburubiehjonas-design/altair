@@ -7,6 +7,33 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 143 (C01-540) : une réception notée, et non une livraison attendue.
+  [
+    /^(?:les |mes |nos )?receptions? (?:de |d )(la semaine|cette semaine|ce matin|la journee|aujourd hui|ce mois(?: ci)?)$/,
+    (m) =>
+      `combien de receptions controlees ${m[1]!.replace("la semaine", "cette semaine").replace("la journee", "aujourd hui")}`,
+  ],
+  [
+    /^(?:les |la derniere )receptions? (?:du |de mon |de notre )fournisseur ([a-z]+(?: [a-z]+)?)$/,
+    (m) => `les receptions de ${m[1]}`,
+  ],
+  // Tour 143 (C01-538)
+  [
+    /^(?:quelles? (?:est |sont |etait |etaient )?)?(?:la |les )?temperatures? (?:du |de la |de l |des )((?:frigo|congelateur|chambre|vitrine|armoire|cave)(?: [a-z0-9]+){0,4}) (?:pendant )?(?:cette nuit|la nuit(?: derniere)?|de la nuit)$/,
+    (m) => `les temperatures du ${m[1]} depuis hier`,
+  ],
+  [
+    /^(?:le |la |mon )?(frigo|congelateur|chambre froide|vitrine) (?:le |la )plus (?:chaude?|haute?)$/,
+    (m) => `quel ${m[1]} est le plus chaud`,
+  ],
+  [
+    /^(?:les |quelles )?etiquettes? (?:de |pour |qui (?:expirent|perimment|periment|finissent) )?demain$/,
+    () => "quel produit expire demain",
+  ],
+  [
+    /^combien de (?:kilos?|kg) (?:de |du |d )([a-z]+)(?: (?:on a|j ai|a t on))? ?(?:recue?s?|livree?s?|rentree?s?)( (?:ce mois(?: ci)?|cette semaine|le mois dernier|la semaine derniere|hier|aujourd hui))?$/,
+    (m) => `les receptions de ${m[1]}${m[2] ?? ""}`,
+  ],
   // Tour 142 (C01-537)
   [
     /^(?:(?:qu est ce qu |c est quoi ce qu )?il (?:me |nous )?reste (?:quoi )?(?:a faire )?(?:en |pour (?:le |l )?|cote )(?:haccp|hygiene)|il (?:me |nous )?reste quoi (?:a faire )?(?:en |pour (?:le |l )?|cote )(?:haccp|hygiene)|qu est ce qu il (?:me |nous )?reste a faire (?:en |pour (?:le |l )?|cote )(?:haccp|hygiene))$/,
