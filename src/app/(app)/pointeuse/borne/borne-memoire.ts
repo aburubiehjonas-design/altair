@@ -26,6 +26,12 @@ export function stored(key: string): string {
   }
 }
 
+/** Valeur trouvée à l'ouverture, lue une seule fois : une file de plusieurs jours pèse des millions de caractères. */
+export function storedAtStart(key: string): () => string {
+  let v: string | undefined;
+  return () => (v ??= stored(key));
+}
+
 export const readQueue = () => parseList<Queued>(stored(QUEUE_KEY));
 
 /** true si la file est bien gardée sur la tablette (audit ChatGPT PEO-01 : jamais « gardé » quand le stockage échoue). */
@@ -44,11 +50,13 @@ export function writeQueue(q: Queued[]): boolean {
   }
 }
 
-export function writeRefused(list: Refused[]) {
+/** false si la mémoire est pleine : la liste reste au moins affichée jusqu'au rechargement. */
+export function writeRefused(list: Refused[]): boolean {
   try {
     localStorage.setItem(REFUSED_KEY, JSON.stringify(list));
+    return true;
   } catch {
-    // Mémoire pleine : la liste reste au moins affichée jusqu'au rechargement.
+    return false;
   }
 }
 

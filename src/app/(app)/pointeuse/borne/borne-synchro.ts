@@ -11,7 +11,7 @@ import {
   clockOffset,
   nextBatch,
   reloadHour,
-  sameQueued,
+  withoutSettled,
   type Queued,
   type Refused,
 } from "@/lib/team/borne";
@@ -23,6 +23,7 @@ import {
   RELOAD_KEY,
   parseList,
   stored,
+  storedAtStart,
   readQueue,
   writeQueue,
   writeRefused,
@@ -55,8 +56,9 @@ export function useSynchroBorne({ establishmentId, initial, version, device, flo
   const nowMs = tick === null ? null : tick + offset;
   const now = useMemo(() => (nowMs === null ? null : new Date(nowMs)), [nowMs]);
   const onlineAtStart = useClientValue(() => navigator.onLine, true);
-  const queueAtStart = useClientValue(() => stored(QUEUE_KEY), "");
-  const refusedAtStart = useClientValue(() => stored(REFUSED_KEY), "");
+  const [atStart] = useState(() => ({ queue: storedAtStart(QUEUE_KEY), refused: storedAtStart(REFUSED_KEY) }));
+  const queueAtStart = useClientValue(atStart.queue, "");
+  const refusedAtStart = useClientValue(atStart.refused, "");
   const [onlineState, setOnline] = useState<boolean | null>(null);
   const online = onlineState ?? onlineAtStart;
   const [queueState, setQueue] = useState<Queued[] | null>(null);
@@ -134,11 +136,14 @@ export function useSynchroBorne({ establishmentId, initial, version, device, flo
     flushing.current = true;
     let refusals: Refused[] | null = null;
     try {
+      // Relue seulement après chaque réponse : un pointage a pu s'y ajouter pendant l'envoi.
+      let left = readQueue();
       for (;;) {
         // PEO-01 (v0.563) : par paquets, et seuls les pointages envoyés quittent la tablette.
-        const batch = nextBatch(readQueue().filter((x) => x.establishmentId === establishmentId));
+        const batch = nextBatch(left.filter((x) => x.establishmentId === establishmentId));
         if (!batch.length) break;
         const r = await demanderBorne<OfflineResult>("file", { items: batch }, SEND_WAIT_MS);
+        let kept = true;
         if (r.refused.length) {
           // Gardés à l'écran, avec le nom et l'heure, jusqu'à ce que le responsable les ait notés.
           refusals = addRefused(
@@ -151,13 +156,13 @@ export function useSynchroBorne({ establishmentId, initial, version, device, flo
               return [{ ...rest, name, reason: message }];
             }),
           );
-          writeRefused(refusals);
-          setRefusedState(refusals);
+          kept = writeRefused(refusals);
         }
         const settled = batch.filter((_, i) => !r.retry.includes(i));
-        writeQueue(readQueue().filter((x) => !settled.some((b) => sameQueued(b, x))));
+        left = withoutSettled(readQueue(), settled);
+        writeQueue(left);
         // Mémoire pleine : la file vient de libérer de la place, les refus sont écrits de nouveau.
-        if (r.refused.length) writeRefused(refusals!);
+        if (!kept) writeRefused(refusals!);
         setOnline(true);
         if (r.retry.length) break;
       }
@@ -165,6 +170,8 @@ export function useSynchroBorne({ establishmentId, initial, version, device, flo
       if (e instanceof AppareilRetire) setRemoved(true);
       else setOnline(false);
     } finally {
+      // Affichés en une fois : une longue coupure peut en faire refuser des centaines, paquet après paquet.
+      if (refusals) setRefusedState(refusals);
       flushing.current = false;
     }
   }, [establishmentId, cardsRef]);
