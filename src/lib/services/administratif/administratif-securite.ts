@@ -254,7 +254,10 @@ async function remindersOf(
       detail:
         duerp.accident === duerp.publishedOn
           ? `accident noté le ${fr(duerp.accident)}, après la version publiée le même jour`
-          : `dernière version du ${fr(duerp.publishedOn!)}, avant l'accident`,
+          : // Sans la date : celle d'un arrêt ne se lit pas ici (C13-143).
+            duerp.accident < duerp.publishedOn!
+            ? `accident arrivé avant la version du ${fr(duerp.publishedOn!)}, mais noté après`
+            : `dernière version du ${fr(duerp.publishedOn!)}, avant l'accident`,
       late: false,
       date: null,
       href,
