@@ -16,6 +16,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { type PriceSource, lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
+import { uniteChangeeUnchecked } from "@/lib/services/purchasing/stock-commun";
 import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
 import { computeTheoreticalUnchecked, coverageFigure } from "@/lib/services/purchasing/sales-recipes";
 import { ProductError, qty, isUuid, today, parisDay } from "@/lib/services/purchasing/products-commun";
@@ -105,13 +106,17 @@ export async function saveStockSettings(
     );
   if (owned.length !== new Set(parsed.map((p) => p.itemId)).size) throw new ProductError("Produit inconnu.");
   const seen = new Map(rows.map((r) => [r.itemId, r.unit]));
-  const moved = owned.find((i) => seen.get(i.id) && seen.get(i.id) !== i.unit);
-  if (moved)
-    throw new ProductError(
-      `« ${moved.name} » se compte maintenant en ${moved.unit} : rechargez la page, puis vérifiez ses seuils.`,
-      { code: "conflit" },
-    );
   await dbx.transaction(async (tx) => {
+    const moved = await uniteChangeeUnchecked(
+      tx,
+      ctx.organizationId,
+      new Map(owned.map((i) => [i.id, seen.get(i.id) || i.unit])),
+    );
+    if (moved)
+      throw new ProductError(
+        `« ${moved.name} » se compte maintenant en ${moved.unit} : rechargez la page, puis vérifiez ses seuils.`,
+        { code: "conflit" },
+      );
     for (const p of parsed) {
       await tx
         .insert(schema.itemStockSettings)

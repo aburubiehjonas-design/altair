@@ -1,5 +1,6 @@
 "use client";
 import { useActionGardee } from "@/components/ui/action-gardee";
+import { messageBouton } from "@/lib/web/coupure-reseau";
 import { noterSortieAction, retirerSortieAction } from "./actions";
 
 const BOUTON =
@@ -24,7 +25,7 @@ export function SortieBoutons({ ids, quoi }: { ids: readonly string[]; quoi: str
       </button>
       {s.status === "error" && (
         <p role="alert" className="basis-full text-right text-xs text-danger">
-          {s.message}
+          {messageBouton(s.message)}
         </p>
       )}
     </form>
@@ -46,7 +47,7 @@ export function RemettreBouton({ id, quoi }: { id: string; quoi: string }) {
       </button>
       {s.status === "error" && (
         <p role="alert" className="text-xs text-danger">
-          {s.message}
+          {messageBouton(s.message)}
         </p>
       )}
     </form>

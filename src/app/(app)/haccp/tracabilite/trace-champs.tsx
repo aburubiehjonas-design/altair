@@ -9,7 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { traceItemByBarcodeAction } from "../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Input, Label } from "@/components/ui/primitives";
-import { estCoupureReseau, MESSAGE_COUPURE, selonPanne } from "@/lib/web/coupure-reseau";
+import { envoiPerdu, MESSAGE_COUPURE, selonPanne } from "@/lib/web/coupure-reseau";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { useLabelReading } from "./use-label-reading";
 
@@ -82,7 +82,7 @@ export function ProductField({
   if (useChanged(saved) && saved) setScanMsg(null);
   const onScan = async (code: string) => {
     const r = await traceItemByBarcodeAction(code).catch((e: unknown) => {
-      if (estCoupureReseau(e)) return { name: null, message: selonPanne(e, MESSAGE_COUPURE) };
+      if (envoiPerdu(e)) return { name: null, message: selonPanne(e, MESSAGE_COUPURE) };
       throw e;
     });
     if (r.name && productRef.current) productRef.current.value = r.name;

@@ -25,6 +25,7 @@ import {
   type Tx,
   qtyStr,
   frDate,
+  uniteChangeeUnchecked,
 } from "@/lib/services/purchasing/stock-commun";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 
@@ -261,12 +262,16 @@ export async function saveInventoryCounts(
     : [];
   if (items.length !== parsed.length) throw new StockError("Article inconnu dans cet inventaire.");
   const shownIn = new Map(parsed.map((p) => [p.itemId, p.unit]));
-  const moved = items.find((i) => shownIn.get(i.id) && shownIn.get(i.id) !== i.unit);
-  if (moved)
-    throw new StockError(
-      `« ${moved.name} » se compte maintenant en ${moved.unit}, plus en ${shownIn.get(moved.id)} : rechargez la page et recomptez ce produit.`,
-    );
   return dbx.transaction(async (tx) => {
+    const moved = await uniteChangeeUnchecked(
+      tx,
+      ctx.organizationId,
+      new Map(items.map((i) => [i.id, shownIn.get(i.id) || i.unit])),
+    );
+    if (moved)
+      throw new StockError(
+        `« ${moved.name} » se compte maintenant en ${moved.unit}, plus en ${shownIn.get(moved.id) || items.find((i) => i.id === moved.id)!.unit} : rechargez la page et recomptez ce produit.`,
+      );
     await lockDraftInventory(ctx, tx, id, "Inventaire déjà validé : il ne peut plus être modifié.");
     if (opts.merge) {
       const touched = [...new Set(counts.map((c) => c.itemId))];

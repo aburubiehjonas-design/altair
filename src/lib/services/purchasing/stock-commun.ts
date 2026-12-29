@@ -1,7 +1,8 @@
 import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { z } from "zod";
-import { type DB } from "@/lib/db/pool";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { schema, type DB } from "@/lib/db/pool";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -20,3 +21,20 @@ export const qtyStr = z
   .transform((v) => typedNumber(v, ""))
   .refine(pasTropGrand, tropGrand("Quantité"))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");
+
+/**
+ * Tient ces produits jusqu'à la fin de la transaction et compare leur unité à celle de la saisie : « 4 fûts » enregistrés
+ * pendant que le produit passe en litres devenaient 4 L (C12-364). À appeler avant toute autre écriture. Rend le premier produit
+ * dont l'unité a changé, sinon null. Droits déjà vérifiés par l'appelant.
+ */
+export async function uniteChangeeUnchecked(tx: Tx, organizationId: string, saisies: ReadonlyMap<string, string>) {
+  if (!saisies.size) return null;
+  const I = schema.purchaseItems;
+  const tenus = await tx
+    .select({ id: I.id, name: I.name, unit: I.unit })
+    .from(I)
+    .where(and(eq(I.organizationId, organizationId), inArray(I.id, [...saisies.keys()])))
+    .orderBy(asc(I.id))
+    .for("share");
+  return tenus.find((i) => i.unit !== saisies.get(i.id)) ?? null;
+}
