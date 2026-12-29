@@ -21,6 +21,6 @@ describe("Un envoi coupé ne recharge pas la page (C14-194)", () => {
     const refresh = src.split("\n").filter((l) => l.includes("router.refresh()"));
     expect(refresh.length).toBeGreaterThan(0);
     for (const l of refresh) expect(l).toMatch(/if \(.*!(coupure|estMessageCoupure\(r\.message\))\)/);
-    expect(src).toMatch(/estCoupureReseau|estMessageCoupure/);
+    expect(src).toMatch(/estCoupureReseau|envoiPerdu|estMessageCoupure/);
   });
 });

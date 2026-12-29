@@ -1,4 +1,5 @@
 "use client";
+import { FICHIER_COUPURE, selonPanne } from "@/lib/web/coupure-reseau";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { appFileLinkAction } from "@/lib/web/app-file-actions";
@@ -86,7 +87,7 @@ export async function openAppFile(href: string, opts: { newTab?: boolean } = {})
     else window.location.assign(href);
     return null;
   }
-  const r = await appFileLinkAction(href).catch(() => ({ error: "Réseau indisponible : réessayez." }));
+  const r = await appFileLinkAction(href).catch((e: unknown) => ({ error: selonPanne(e, FICHIER_COUPURE) }));
   if ("url" in r) {
     // AP2-04 (audit applis v0.705, lot 3) : avec le module « Browser » (nouvelle version des applis du lot 3), le fichier s'ouvre
     // dans une fenêtre du navigateur par-dessus l'appli (Safari intégré, onglet Chrome) : on le lit, l'enregistre ou le
