@@ -12,6 +12,7 @@ import { lirePreuve } from "@/lib/services/team/preuves-pointage";
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
+import { logged } from "@/lib/fallback";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, lte, ne, or } from "drizzle-orm";
@@ -651,7 +652,10 @@ export async function presenceSheetPdf(
         );
       for (const r of rows) {
         if (r.mime !== "image/png") continue;
-        const data = await lirePreuve("signature", ctx.organizationId, r.id, r.data);
+        // Une signature abîmée ne prive pas de toute la feuille : la ligne garde son texte (C12-349).
+        const data = await lirePreuve("signature", ctx.organizationId, r.id, r.data).catch(
+          logged("signature illisible, feuille de présence", null),
+        );
         if (data) kioskSignatures.set(r.id, new Uint8Array(data));
       }
     }

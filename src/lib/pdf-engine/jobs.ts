@@ -79,10 +79,13 @@ export async function runJob<T>(
       .catch(() => undefined);
   }, BEAT_MS);
   let answered = false;
+  let ended = false;
   const finished = withJobContext({ signal: stop.signal, onStep: (s) => (job.step = s) }, work).then(async (value) => {
     clearInterval(beat);
     await writing;
     await rm(stopFile(id), { force: true });
+    // Décidé d'un bloc : si le délai tombait pendant l'effacement ci-dessous, la page recevait le numéro d'un travail effacé (C12-350).
+    ended = true;
     if (answered) await save(id, { ...job, done: true, value }).catch(() => undefined);
     else await rm(file(id), { force: true });
     return value;
@@ -92,6 +95,7 @@ export async function runJob<T>(
     finished.then((value) => ({ value })),
     new Promise<null>((resolve) => {
       timer = setTimeout(() => {
+        if (ended) return;
         answered = true;
         resolve(null);
       }, waitMs);

@@ -50,31 +50,50 @@ export async function sweepResults(now = Date.now()) {
   );
 }
 
+/** Fichiers produits gardés pour une personne ; au-delà, ses plus anciens partent avant leurs 30 minutes (C12-348). */
+export const RESULTS_OWNER_BYTES = 1024 * 1024 * 1024;
+async function dropOldest(owner: Owner, most: number): Promise<void> {
+  let kept = 0;
+  // Les plus récents d'abord ; le tout dernier reste toujours.
+  for (const [i, r] of (await listOwnerResults(owner)).entries()) {
+    kept += r.files.reduce((n, f) => n + f.size, 0);
+    if (i && kept > most) await rm(join(root(), r.token), { recursive: true, force: true });
+  }
+}
+
 /** Range les fichiers produits ; rend le jeton de téléchargement (aléatoire, 32 caractères). */
 export async function storeResults(
   owner: Owner,
   files: { name: string; mime: string; path: string; checks: QcCheck[] }[],
   tool?: string,
+  most = RESULTS_OWNER_BYTES,
 ): Promise<{ token: string; files: StoredFile[] }> {
   await sweepResults();
   const token = randomBytes(24).toString("base64url");
   const dir = join(root(), token);
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const stored: StoredFile[] = [];
-  for (const [i, f] of files.entries()) {
-    // Même fichier sous un second nom, sans copie : deux exemplaires d'un gros fichier ne tiennent pas dans la mémoire du serveur.
-    await link(f.path, join(dir, String(i))).catch(() => copyFile(f.path, join(dir, String(i))));
-    const data = await readFile(join(dir, String(i)));
-    stored.push({
-      name: f.name,
-      mime: f.mime,
-      size: data.length,
-      sha256: createHash("sha256").update(data).digest("hex"),
-      checks: f.checks,
-    });
+  try {
+    for (const [i, f] of files.entries()) {
+      // Même fichier sous un second nom, sans copie : deux exemplaires d'un gros fichier ne tiennent pas dans la mémoire du serveur.
+      await link(f.path, join(dir, String(i))).catch(() => copyFile(f.path, join(dir, String(i))));
+      const data = await readFile(join(dir, String(i)));
+      stored.push({
+        name: f.name,
+        mime: f.mime,
+        size: data.length,
+        sha256: createHash("sha256").update(data).digest("hex"),
+        checks: f.checks,
+      });
+    }
+    const meta: Meta = { ...owner, createdAt: Date.now(), tool, files: stored };
+    await writeFile(join(dir, "meta.json"), JSON.stringify(meta), { mode: 0o600 });
+  } catch (e) {
+    // Disque plein au milieu : ce qui est déjà copié ne reste pas une demi-heure à le remplir.
+    await rm(dir, { recursive: true, force: true });
+    throw e;
   }
-  const meta: Meta = { ...owner, createdAt: Date.now(), tool, files: stored };
-  await writeFile(join(dir, "meta.json"), JSON.stringify(meta), { mode: 0o600 });
+  await dropOldest(owner, most);
   return { token, files: stored };
 }
 

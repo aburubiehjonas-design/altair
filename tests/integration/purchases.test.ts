@@ -107,7 +107,11 @@ describe("Fournisseurs", () => {
     expect(await setSupplierPlanningTerms(A.ctx, id, { orderNote: "   " })).toMatchObject({ orderNote: null });
     await expect(setSupplierPlanningTerms(A.ctx, id, { orderNote: "x".repeat(301) })).rejects.toThrow(/300 caractères/);
     await expect(setSupplierPlanningTerms(B.ctx, id, { orderNote: "Intrus" })).rejects.toThrow(/introuvable/);
-    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.entityId, id))
+      .orderBy(schema.auditLog.chainSeq);
     expect(audit.filter((a) => a.action === "supplier.planning_terms").map((a) => a.before)).toEqual([
       { orderNote: "Ancien" },
       { orderNote: "Commande le dimanche pour le lundi" },

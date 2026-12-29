@@ -15,6 +15,7 @@ import {
   entretenirDossierPreuves,
   nettoyerDossierPreuves,
 } from "@/lib/services/team/preuves-pointage";
+import { presenceSheetPdf } from "@/lib/services/team/presence-sheet";
 import { createEmployee } from "@/lib/services/team/team";
 import { testJpeg, testPng } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -150,11 +151,41 @@ describe("preuves de pointage dans un dossier (C12-010)", () => {
     expect(await clockEventPhoto(A.ctx, id)).toBeNull();
   });
 
-  it("si le dossier est inaccessible, aucun pointage n'est enregistré à moitié", async () => {
-    const avant = await db.$count(schema.clockEvents);
+  it("si le dossier est inaccessible, on peut toujours pointer : photo et signature restent dans la base (C12-349)", async () => {
+    const erreurs = vi.spyOn(console, "error").mockImplementation(() => {});
     writeFileSync(join(dossier, "pointage"), "pas un dossier");
-    await expect(pointer()).rejects.toThrow();
-    expect(await db.$count(schema.clockEvents)).toBe(avant);
+    const id = await pointer();
+    expect(await enBase(id)).toBe(JPEG.length);
+    expect(Buffer.from((await clockEventSignature(A.ctx, id))!.data).equals(Buffer.from(testPng()))).toBe(true);
+    expect(erreurs).toHaveBeenCalledTimes(2);
+    // Dossier réparé : la nuit suivante les déplace.
+    rmSync(join(dossier, "pointage"));
+    expect(await deplacerPreuves()).toBe(2);
+    expect(await enBase(id)).toBe(0);
+  });
+
+  it("un seul fichier abîmé n'empêche pas les autres de revenir dans la base, ni le ménage (C12-349)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const ids = [await pointer(), await pointer(), await pointer()].sort();
+    writeFileSync(fichier("photo", ids[0]!), "abîmé");
+    const perdu = await pointer();
+    await effacer(perdu);
+    vieillir(fichier("photo", perdu));
+    vi.stubEnv("ALTAIR_FILE_STORAGE", "base");
+    expect(await entretenirDossierPreuves(new Date(), { hour: 4 })).toEqual({ deplaces: 5, effaces: 1 });
+    expect(await enBase(ids[0]!)).toBe(0);
+    expect(await enBase(ids[2]!)).toBe(JPEG.length);
+  });
+
+  it("une signature abîmée ne prive pas de toute la feuille de présence (C12-349)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    if ((await db.$count(schema.clockEvents)) % 2) await pointer();
+    // Un autre jour : la feuille ne lit que la signature de la première arrivée.
+    minute += 24 * 60;
+    writeFileSync(fichier("signature", await pointer()), "abîmé");
+    const pdf = await presenceSheetPdf(A.ctx, est, "mois", "2026-11-24");
+    expect(Buffer.from(pdf.bytes).subarray(0, 5).toString()).toBe("%PDF-");
   });
 
   it("le ménage efface les fichiers sans pointage et garde les autres", async () => {
