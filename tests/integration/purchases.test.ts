@@ -94,7 +94,11 @@ describe("Fournisseurs", () => {
     await expect(setSupplierPlanningTerms(A.ctx, id, { leadTimeDays: "-1" })).rejects.toThrow(/Délai/);
     await expect(setSupplierPlanningTerms(A.ctx, id, { orderCutoff: "25:00" })).rejects.toThrow(/HH:MM/);
     await expect(setSupplierPlanningTerms(B.ctx, id, { leadTimeDays: "1" })).rejects.toThrow(/introuvable/);
-    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.entityId, id))
+      .orderBy(schema.auditLog.createdAt);
     expect(audit.filter((a) => a.action === "supplier.planning_terms").length).toBe(4);
   });
 

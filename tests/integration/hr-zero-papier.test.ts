@@ -36,7 +36,8 @@ const outbox = (kind: string) =>
   db
     .select()
     .from(schema.emailOutbox)
-    .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind)));
+    .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind)))
+    .orderBy(schema.emailOutbox.createdAt);
 const readText = async (bytes: Uint8Array) => {
   const { extractText, getDocumentProxy } = await import("unpdf");
   return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;

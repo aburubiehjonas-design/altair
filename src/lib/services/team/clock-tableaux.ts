@@ -54,7 +54,8 @@ export async function clockDayRowsUnchecked(
         eq(schema.shifts.date, d),
         expectedShift(),
       ),
-    );
+    )
+    .orderBy(asc(schema.shifts.startTime));
   const ids = [
     ...new Set([...all.map((e) => e.employeeId), ...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : []))]),
   ];

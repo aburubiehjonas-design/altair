@@ -56,6 +56,7 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     ["qui a modifié", "/administration/journal"],
     ["mots interdits", "/reputation/reponses"],
     ["plats témoins", "/haccp/heures"],
+    ["copier les réglages", "/administration/etablissements/courant"],
   ])("%s", (q, href) => expect(first(q)).toContain(href));
 
   // C07-171 : la phrase entière, comme on la dit ; le bon réglage doit être le premier.

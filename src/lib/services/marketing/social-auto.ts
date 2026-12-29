@@ -9,6 +9,7 @@
  * - Préparée au plus deux jours avant, une par jour au plus, jamais en démonstration ni pendant l'arrêt d'urgence.
  * Droits : `marketing.view` (voir), `marketing.manage` (régler). Chaque écriture est auditée.
  */
+import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { ALCOHOL_HOLD, mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
@@ -151,17 +152,19 @@ export async function getSocialAuto(
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const row = await settingsRow(ctx.organizationId, e.id, dbx);
   const v = valuesOf(row);
-  const [conn, state, photos, forced] = await Promise.all([
+  const [conn, state, photos, elsewhere, forced] = await Promise.all([
     activeConnection(ctx.organizationId, e.id, dbx),
     automationState(ctx.organizationId, dbx),
-    socialPhotoQueue(ctx.organizationId, e.id, dbx, 1),
+    socialPhotoQueue(ctx.organizationId, e.id, dbx, PHOTO_LIBRARY_MAX),
+    namesAnotherPlace(ctx.organizationId, e.id, dbx),
     approvalForced(row, dbx),
   ]);
   return {
     ...v,
     linked: !!conn,
     paused: state.paused,
-    hasPhoto: photos.length > 0,
+    /** Au moins une photo qu'ALTAIR peut prendre seul : celles d'un autre restaurant ne comptent pas (C21-288). */
+    hasPhoto: photos.some((p) => !elsewhere(p.title)),
     /** « Part sans validation » est coché, mais plus rien ne part seul : l'auteur des réglages n'a plus accès (C04-357). Compte non relié : dit à part. */
     approvalForced: !!conn && forced,
     /** Prochain créneau du rythme enregistré, ou null si rien n'est actif. */
@@ -280,8 +283,10 @@ const approvalForced = async (st: Settings | undefined, dbx: DB) =>
 /** Première photo lisible de la file (jamais publiée d'abord), ou null. `skip` : titres à laisser passer. */
 async function nextPhoto(st: Settings, dbx: DB, skip?: (title: string | null) => boolean) {
   const elsewhere = await namesAnotherPlace(st.organizationId, st.establishmentId, dbx);
-  for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTOS_ESSAYEES)) {
-    if (elsewhere(ph.title) || skip?.(ph.title)) continue;
+  const queue = (await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTO_LIBRARY_MAX)).filter(
+    (ph) => !elsewhere(ph.title) && !skip?.(ph.title),
+  );
+  for (const ph of queue.slice(0, PHOTOS_ESSAYEES)) {
     const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
     if (m && (await toJpeg(m.data, m.mime))) return ph;
   }

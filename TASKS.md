@@ -609,6 +609,8 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 137 et 138 (v0.3299) : comptes débranchés, expirés ou rebranchés sur un autre : publications, avis de paiement, biens, coefficient de charges, caisse, états affichés (C07-209 à C07-217).
 - [x] Audit 360°, chantier 07, Réglages, tours 139 et 140 (v0.3305) : aucun envoi ancien ou en masse après un réglage rallumé, un import ou une reconnexion : avis Google, avis de paiement, newsletter (C07-218 à C07-222).
 - [x] Audit 360°, chantier 07, Réglages, tours 141 et 142 (v0.3318) : un restaurant supprimé n'envoie plus rien (newsletter, bons en attente d'un nouvel essai, demandes de prix), rappel HACCP réglé quand tout est retiré (C07-223 à C07-226).
+- [x] Audit 360°, chantier 07, Réglages, tours 143 et 144 (v0.3329) : nouveau restaurant réglé comme un autre en un geste : nettoyage, listes, heures HACCP, refroidissement, horaires types (C07-227).
+- [x] Audit 360°, chantier 07, Réglages, tours 145 et 146 (v0.3329) : une alerte n'ouvre plus une page refusée (C07-228), réponse à une commande envoyée seulement à qui travaille encore là (C07-229), outre-mer à l'heure de Paris dit sur la fiche (C07-230, K-23200).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -1168,6 +1170,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lots 123 à 125 (v0.3332.0) : les photos d'un autre restaurant ne cachent plus les nôtres, déconnecter Google retire aussi les phrases d'avis des actualités non envoyées, une seule note Google sur Aujourd'hui et dans IA.LTAIR (C21-288 à C21-291).
 - [x] Audit 360°, chantier 21 Google, lots 121 et 122 (v0.3316.0) : une photo ou un avis qui nomme un autre restaurant du compte n'est plus publié seul ; essais à date fixe (C21-286, C21-287).
 - [x] Audit 360°, chantier 21 Google, lots 119 et 120 (v0.3302.0) : fiche marquée fermée sur Google, plus d'invitation à venir envoyée seule ; avis cités mieux choisis (C21-282 à C21-284).
 - [x] Audit 360°, chantier 21 Google, lot 118 (v0.3287.0) : moins d'alertes pour rien sur les compliments (CA21-12, CA21-14).

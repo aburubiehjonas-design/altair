@@ -332,7 +332,11 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
       expect(await requestPasswordReset(email, M)).toMatchObject({ sent: true, organizationId: T.org.id });
       await suspendre(new Date(), [S.org.id]);
       expect(await requestPasswordReset(email, M)).toMatchObject({ sent: true, organizationId: T.org.id });
-      const liens = await db.select().from(schema.accountInvites).where(eq(schema.accountInvites.userId, u!.id));
+      const liens = await db
+        .select()
+        .from(schema.accountInvites)
+        .where(eq(schema.accountInvites.userId, u!.id))
+        .orderBy(schema.accountInvites.createdAt);
       expect(liens.filter((l) => l.purpose === "reset").map((l) => l.organizationId)).toEqual([S.org.id, B2.org.id]);
       // L'administration dit pourquoi rien ne part (C14-283).
       const envoyer = (id: string) => sendAccountResetLink(admin.userId, id, M);

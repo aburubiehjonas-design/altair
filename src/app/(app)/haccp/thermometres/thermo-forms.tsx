@@ -18,6 +18,7 @@ import {
 } from "./actions";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { temperatureTapee } from "@/lib/haccp/offline-queue";
 import { haccpWait, useEnvoiGarde } from "../offline-sync";
 import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
@@ -30,7 +31,7 @@ export interface Preparer {
 
 /** Écart à 0 °C hors tolérance, calculé sur l'appareil pour afficher tout de suite le choix de l'action (le serveur recalcule). */
 function outOfRange(neg: boolean, digits: string): boolean | null {
-  const v = Number(signedTemperature(neg, digits).replace(",", "."));
+  const v = temperatureTapee(signedTemperature(neg, digits));
   if (!digits.trim() || Number.isNaN(v)) return null;
   return Math.abs(v) > Number(THERMO_TOLERANCE);
 }

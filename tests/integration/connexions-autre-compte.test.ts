@@ -226,7 +226,13 @@ describe("Pennylane", () => {
         depuis: await autreSocieteJusqua(A.org.id, est, db),
       });
     const taux = async () =>
-      (await db.select({ f: p.effectiveFrom, t: p.employerChargePct }).from(p).where(eq(p.establishmentId, est)))
+      (
+        await db
+          .select({ f: p.effectiveFrom, t: p.employerChargePct })
+          .from(p)
+          .where(eq(p.establishmentId, est))
+          .orderBy(p.effectiveFrom)
+      )
         .filter((x) => x.t !== null)
         .map((x) => [x.f, x.t]);
     await lire(mois("4000.00"));

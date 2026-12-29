@@ -176,12 +176,14 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
           .where(
             and(eq(I.organizationId, org), eq(I.establishmentId, est.id), isNull(I.cancelledAt), isNotNull(I.provider)),
           )
+          .orderBy(asc(I.provider))
       : [],
     maintenance
       ? dbx
           .selectDistinct({ name: Q.repairer })
           .from(Q)
           .where(and(eq(Q.organizationId, org), eq(Q.establishmentId, est.id)))
+          .orderBy(asc(Q.repairer))
       : [],
     levels.length
       ? dbx
@@ -190,6 +192,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
           .where(
             and(eq(B.organizationId, org), eq(B.establishmentId, est.id), isNull(B.archivedAt), isNotNull(B.party)),
           )
+          .orderBy(asc(B.party), asc(B.category))
       : [],
     citedProviders(ctx, est.id, dbx),
     formerCompanyNames(org, est.id, dbx),
