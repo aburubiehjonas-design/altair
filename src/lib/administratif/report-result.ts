@@ -11,6 +11,9 @@ const DEFECT = "(?:non.?conformites?|observations?|anomalies?|reserves?|defauts?
 const BROKEN = "(?:hors service|hs|hors d'usage|manquante?s?|inaccessibles?|non accessibles?|perimee?s?|fuites?)";
 const ANY = `(?:${DEFECT}|${BROKEN})`;
 const FIXED = "(?:levee?s?|corrigee?s?|reparee?s?|soldee?s?)";
+/** Mots d'un constat, juste avant sa réponse (« Goupille absente : non ») ou sa réparation (« Joint défectueux remplacé ce jour »). */
+const FOUND =
+  "(?:(?:hs|hors service|hors d'usage|danger (?:grave|immediat)(?: (?:et|ou) (?:grave|immediat))?|non etanche|(?:manquant|inaccessible|perime|incomplet|impossible|partiel|absent|casse|arrache|deteriore|dechire|defectueu[xs]|depasse|encombre|obstrue|bloque|condamne|entrave|verrouille|encrasse|decharge|vide|eteint|insuffisant|allume|use)e?s?|dangereu(?:x|ses?)))";
 /** « Aucune anomalie constatée », « observations : néant » : le contraire d'un défaut. */
 const NOTHING = [
   new RegExp(
@@ -18,6 +21,15 @@ const NOTHING = [
     "g",
   ),
   new RegExp(`\\b${ANY}(?: [a-z]+){0,2} ?[:=] ?(?:neant|aucune?s?|non(?!.?conform)|sans objet|ras|0)\\b`, "g"),
+  new RegExp(`\\b${FOUND} ?[:?] ?(?:non|neant|aucune?s?|ras|sans objet|0)\\b(?!.?conform)`, "g"),
+  new RegExp(
+    `\\b${FOUND}(?:,? (?!non |pas |etre |a )[a-z]+)?,? (?:remplace|change|repare|corrige|refait|recharge|nettoye|debouche|degage|remis|ajoute|pose|installe)e?s?\\b`,
+    "g",
+  ),
+  // « Ne présente aucun danger grave ou immédiat », « appareil non dangereux » : la phrase d'un bon rapport (C06-482).
+  /\b(?:aucune?s?|pas (?:de |d'|un )?|sans|absence de|ni|nul|zero)(?: ?[a-z]+)? ?dangers?\b(?: [a-z]+)?(?: (?:ou|et|ni) [a-z]+)?/g,
+  /\b(?:non|pas|nullement|aucunement) dangereu(?:x|ses?)\b/g,
+  /\bvoyants?(?: (?:de|du|d'))? ?(?:defaut|alarme|derangement)s? ne s'allume(?:nt)? (?:pas|plus)\b/g,
   /\bpas de non.?conforme/g,
   /\bn(?:e |')(?:est|sont) pas non.?conformes?\b/g,
   /\bni (?:[a-z']+ ){1,3}ni (?:[a-z']+ ){0,3}non.?conformes?\b/g,
@@ -26,6 +38,12 @@ const NOTHING = [
 ];
 /** Consigne imprimée sur tous les rapports : « En cas d'anomalie constatée, prévenir », « Toute anomalie doit être signalée ». */
 const RULE = [
+  // Un travail fait ou prévu, pas un constat : « Remplacement des filtres encrassés ».
+  new RegExp(
+    `\\b(?:remplacement|nettoyage|controle|verification|remplissage|recharge|depose|reparation) (?:de |du |des |d')(?:la |l'|les )?[a-z]+(?: [a-z]+)? ${FOUND}\\b`,
+    "g",
+  ),
+  /\b(?:tout|toute|tous|toutes|chaque)(?: les)? [a-z]+ dangereu(?:x|ses?)\b/g,
   new RegExp(
     `\\b(?:en cas (?:de |d')|si (?:une? |des |l'|la |le |les )?|toute? |chaque |eventuelles? )(?:[a-z]+ ){0,1}${ANY}(?: [a-z]+){0,3}`,
     "g",
@@ -39,6 +57,7 @@ const FORM = [
   /\bnc ?[:=-] ?non.?conformes?\b/g,
   /\bhs ?[:=-] ?hors (?:service|d'usage)\b/g,
   /\b(?:non.?|in)?satisfaisante?s?\b ?(?:\/|ou|☐|□) ?(?:non.?|in)?satisfaisante?s?\b/g,
+  /\betanches?\b ?(?:\/|ou|☐|□) ?non etanches?\b/g,
   /\b(?:bon|moyen|mauvais)\b(?: ?(?:\/|,|ou|☐|□) ?(?:bon|moyen|mauvais|hs)\b)+/g,
   /\bsous (?:toute )?reserves? (?:de|du|des|d'|que|qu')/g,
 ];
@@ -77,9 +96,9 @@ const NOT_SEEN = "(?<!\\b(?:si|lorsque?|quand|aucune?|sans|pas|en cas|risque)\\b
 const FAILED = [
   /\b(?:resultats?|fonctionnement|essais?|tests?|etat) (?:non.?|in)satisfaisante?s?\b/,
   // Mot du résultat, sans « non conforme » (C06-479).
-  /\b(?:resultats?|etat(?: general)?|conclusion|appreciation|fonctionnement|controle|essais?|tests?) ?(?::|est|sont|juges?|juge) ?(?:insatisfaisant|non.?satisfaisant|mauvais|negatif|nc\b|ko\b)/,
+  /\b(?:resultats?|etat(?: general)?|conclusion|appreciation|fonctionnement|controle|essais?|tests?) ?(?::|est|sont|juges?|juge) ?(?:insatisfaisant|non.?satisfaisant|mauvais|nc\b|ko\b)/,
   /\binstallations? (?:[a-z]+ ){0,2}a mettre en conformite\b/,
-  /\bmises? en conformite (?:[a-z]+ ){0,2}(?:necessaire|obligatoire|requise|a (?:prevoir|realiser|faire|effectuer))s?\b/,
+  /\bmises? en conformite (?:[a-z]+ ){0,2}(?:necessaire|obligatoire|requise|a (?:prevoir|realiser|faire|effectuer))s?\b(?! (?:effectue|realise|faite|terminee|achevee))/,
   new RegExp(
     `${NOT_SEEN}\\b(?:installation|appareil|equipement|situation|materiel)s? (?:[a-z]+ )?dangereu(?:x|ses?)\\b`,
   ),
@@ -87,19 +106,31 @@ const FAILED = [
   /\b(?:ne |n' ?)(?:sont|est|soit) (?:donc )?pas conformes?\b/,
   /\bavis (?:[a-z]+ )?defavorable\b/,
   /\bdanger grave\b|\bdanger immediat\b/,
-  /\bpeu(?:t|vent) entrainer des risques d'(?:incendie|explosion)/,
+  /\b(?:presente|constitue)(?:nt)? un (?:reel |serieux )?danger\b/,
+  /(?<!\bne )\bpeu(?:t|vent) entrainer des risques d'(?:incendie|explosion)/,
 ];
 const NOTED = [
   /\b(?:anomalies?|reserves?|observations?|defauts?|non.?conformites?)(?: [a-z]+)? ?: ?oui\b(?! ?(?:\/|ou |☐|□|non))/,
+  /\b(?:nombre|nb|total) (?:de )?nc ?:? ?[1-9]/,
   // Constats courants, sans le mot « anomalie » (C06-479).
+  new RegExp(`${NOT_SEEN}\\bnon etanches?\\b`),
+  new RegExp(`${NOT_SEEN}\\b(?:extincteurs?|cartouches?)(?: n ?[°o]? ?\\d+)? (?:est |sont )?vides?\\b`),
   new RegExp(
-    `${NOT_SEEN}\\b(?:nettoyage|degraissage|ramonage|controle|verification|essai) (?:(?!non |pas |jamais )[a-z]+ )?(?:incomplet|impossible|partiel|non (?:realise|effectue|fait))e?\\b`,
+    `${NOT_SEEN}\\bblocs?(?: de| d'eclairage de)? secours (?:n ?[°o]? ?\\d+ )?(?:est |sont |reste )?eteints?\\b(?! (?:en presence|si|quand|hors))`,
+  ),
+  new RegExp(
+    `${NOT_SEEN}\\b(?:hotte|conduit|gaine|filtre|moteur|ventilateur|caisson)s? (?:est |sont )?(?:tres |fortement |encore |partiellement )?(?:encrasse|obstrue|bouche)e?s?\\b(?! avant)`,
+  ),
+  new RegExp(
+    `${NOT_SEEN}\\b(?:nettoyage|degraissage|ramonage|controle|verification|essai) (?:(?!non |pas |jamais )[a-z]+ )?(?:incomplet|impossible|partiel|non (?:realise|effectue|fait))e?\\b(?! (?:inclus|annuel|mensuel|trimestriel|semestriel|prevu|au contrat|possible|sans|si|en cas))`,
   ),
   new RegExp(
     `${NOT_SEEN}\\b(?:nettoyage|degraissage|ramonage|reglage|etancheite|fixation|plombage|calfeutrement|raccordement) a (?:refaire|reprendre|revoir)\\b(?! ?[:=☐□]| (?:en|avant|le|dans|tous|toutes|chaque|pour|si|au)\\b)`,
   ),
   new RegExp(`${NOT_SEEN}\\bpression (?:[a-z]+ )?(?:insuffisante|nulle|trop (?:basse|faible|elevee))\\b`),
-  new RegExp(`${NOT_SEEN}\\bextincteurs?\\b[^.;:\\n]{0,20}(?<!\\b(?:a|de|en|la|une)) decharges?\\b(?! (?:de|electri))`),
+  new RegExp(
+    `${NOT_SEEN}\\bextincteurs?\\b[^.,;:\\n]{0,20}(?<!\\b(?:a|de|en|la|une)) decharges?\\b(?! (?:de|d'|electri))`,
+  ),
   new RegExp(
     `${NOT_SEEN}\\b(?:goupille|plombage|trappe(?: d'acces| de visite)?|percuteur|notice|plaque|signalisation|etiquette|grille|filtre|joint|capot)s? (?:(?!non |pas |jamais )[a-z]+ )?(?:absent|casse|arrache|deteriore|dechire|defectueux|defectueuse)e?s?\\b`,
   ),
@@ -165,7 +196,9 @@ function cellFailed(raw: string): boolean {
     // « Extincteur 3   NC » : en capitales, en fin de ligne, sans légende « C / NC ».
     if (
       /[\p{L}\d)] +NC\.?$/u.test(l.trim()) &&
-      !/(?:^|[\s/|,])C(?=[\s/|,:=]|$)|\b(?:SO|NA|N\/A|NV)\b|l[ée]gende|nombre|total/iu.test(l.replace(/NC\.?\s*$/, ""))
+      !/(?:^|[\s/|,])C(?=[\s/|,:=]|$)|\b(?:SO|NA|N\/A|NV)\b|l[ée]gende|nombre|nb|total|^(?:points?|[ée]l[ée]ments?|articles?|[ée]carts?|items?|liste|colonne|observations?)$/iu.test(
+        l.replace(/\s*NC\.?\s*$/, "").trim(),
+      )
     )
       return true;
     let line = plain(l).trim();
