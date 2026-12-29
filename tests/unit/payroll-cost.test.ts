@@ -232,6 +232,16 @@ describe("FIN-PAYROLL-002 : masse salariale chargée", () => {
     );
   });
 
+  it("même taux enregistré deux fois : aucun « coefficients différents » (C11-195)", () => {
+    const jours = [day("2026-11-02", 60), day("2026-11-20", 60)];
+    const p = estimate(jours, [v("2026-01-01", "31"), v("2026-11-15", "31.00")]);
+    expect(p.byEstablishment[0]!.warnings.join(" ")).not.toMatch(/Coefficients différents/);
+    const q = estimate(jours, [v("2026-01-01", "31"), v("2026-11-10", "31.00"), v("2026-11-15", "33")]);
+    expect(q.byEstablishment[0]!.warnings.join(" ")).toMatch(
+      /Coefficients différents sur la période : 31 % à partir du 01\/01\/2026, 33 % à partir du 15\/11\/2026/,
+    );
+  });
+
   it("version sans coefficient (seuil seul) : le coefficient précédent continue de s'appliquer", () => {
     const p = estimate([day("2026-11-02", 60), day("2026-11-20", 60)], [v("2026-01-01", "42"), v("2026-11-15", null)]);
     expect(p.loadedHt.value).toBe("34.08"); // 24 × 1,42
