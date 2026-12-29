@@ -432,7 +432,7 @@ const QUESTION_D_ETAT =
   /^(?:est ce qu|y a t il|qu est ce)|(?<= |^)(?:ok|bons?|bonnes?|va bien|vont bien|ca va|tout va|est il|est elle|sont ils|sont elles|a t il|marchent? bien|fonctionnent? bien|il fait froid|a tenu|ont tenu|tient|tiennent|restee?s? froide?s?|bien reglee?s?)(?= |$)/;
 /** « Le frigo a-t-il chauffé cette semaine ? », « un frigo trop chaud ce mois-ci » : les relevés de la période répondent. */
 const QUESTION_SUR_LES_RELEVES =
-  /^est ce qu(?:e|il|elle|un)? (?!c est|ca |c )|(?<= |^)(?:a t|ont|est|sont) (?:il|elle|ils|elles)(?= |$)|(?<= |^)(?:previen\w*|preven\w*|alert\w*)(?= |$)|(?<= |^)(?:a|ont) eu (?:un|des) (?:problemes?|soucis?)(?= |$)|^(?:un|des|les?|mes) frigos? trop chauds? (?:ce mois|cette semaine|hier|en )/;
+  /(?<= |^)ecarts? (?:notes? )?(?:sur |de |du |d )|^est ce qu(?:e|il|elle|un)? (?!c est|ca |c )|(?<= |^)(?:a t|ont|est|sont) (?:il|elle|ils|elles)(?= |$)|(?<= |^)(?:previen\w*|preven\w*|alert\w*)(?= |$)|(?<= |^)(?:a|ont) eu (?:un|des) (?:problemes?|soucis?)(?= |$)|^(?:un|des|les?|mes) frigos? trop chauds? (?:ce mois|cette semaine|hier|en )/;
 /** « Le frigo de la cuisine hier », « chambre froide ce matin » : un nom et une date, sans rien décrire. */
 const NOM_SEUL = new RegExp(
   `^(?:(?:et|puis|pour|dans|le|la|les|l|mon|ma|mes|nos|notre|du|de|des|celui|celle) )*${APPAREIL}(?: (?:(?:du|de la|de l|des|de|d|au) )?[a-z]+)?(?: \\d{1,2})?(?: (?:hier|aujourd hui|ce|cette|la|le|en|soir|matin|midi|nuit|semaine|mois|derniere?|passee?|week|end|\\d{1,2}|[a-z]+bre|janvier|fevrier|mars|avril|mai|juin|juillet|aout|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))*$`,
