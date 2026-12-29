@@ -6,13 +6,9 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { addDocument } from "@/lib/services/finance/business-docs";
-import {
-  addRegisterEntry,
-  cancelRegisterEntry,
-  listRegister,
-  registersSummary,
-  vigilanceOverview,
-} from "@/lib/services/compliance/registers";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
+import { cancelRegisterEntry } from "@/lib/services/compliance/registers-corrections";
+import { listRegister, registersSummary, vigilanceOverview } from "@/lib/services/compliance/registers-lecture";
 import {
   assetLinkCandidates,
   assetSuggestions,

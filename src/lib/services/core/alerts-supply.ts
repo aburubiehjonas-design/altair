@@ -1,6 +1,6 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { D, Money, fmtThreshold, formatEUR, formatUnitPrice, totalRiseImpact, type Figure } from "@/lib/finance";
-import { listCreditRequests } from "@/lib/services/finance/credit-requests";
+import { listCreditRequests } from "@/lib/services/finance/credit-requests-lecture";
 import { lateOrders } from "@/lib/services/purchasing/orders-lecture";
 import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders-controle";
 import { incomingQuantities } from "@/lib/services/purchasing/supplier-usage";
@@ -11,7 +11,7 @@ import { expiryAlerts, expiryKindLabel } from "@/lib/services/haccp/stock-expiry
 import { supplierGaps } from "@/lib/services/purchasing/supplier-control-ecarts";
 import { hasOverstockThreshold, stockRotation } from "@/lib/services/purchasing/theoretical-stock";
 import { priceRises } from "@/lib/services/purchasing/price-rises";
-import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "@/lib/services/purchasing/recipes";
+import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "@/lib/services/purchasing/recipes-lecture";
 import type { AlertItem, AlertScope } from "./alerts-common";
 import { frDay, minusDays, pct, CREDIT_WAIT_ALERT_DAYS } from "./alerts-common";
 

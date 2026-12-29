@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { REQUEST_STATUS_LABEL, holidaysInRequest, listAbsenceRequests } from "@/lib/services/team/employee-demandes";
+import {
+  REQUEST_STATUS_LABEL,
+  canStillAccept,
+  holidaysInRequest,
+  listAbsenceRequests,
+} from "@/lib/services/team/employee-demandes";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { absenceLabel, postedAbsencesText } from "@/lib/team/planning";
 import { awayText, type AwayColleague } from "@/lib/team/absence-overlap";
@@ -142,9 +147,22 @@ export default async function AbsenceRequests() {
                   {firstName} {lastName} · {absenceLabel(r.kind)} {period(r)}
                   {r.decisionNote && <span className="block text-xs text-muted">{r.decisionNote}</span>}
                 </span>
-                <Badge tone={r.status === "acceptee" ? "success" : r.status === "refusee" ? "danger" : "neutral"}>
-                  {REQUEST_STATUS_LABEL[r.status]}
-                </Badge>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Badge tone={r.status === "acceptee" ? "success" : r.status === "refusee" ? "danger" : "neutral"}>
+                    {REQUEST_STATUS_LABEL[r.status]}
+                  </Badge>
+                  {/* Refus sur lequel le responsable revient : il fallait poser les jours à la main, et la demande restait refusée. */}
+                  {canManage && canStillAccept(r) && (
+                    <ActionForm
+                      action={decideRequestAction}
+                      hidden={{ id: r.id, decision: "accept" }}
+                      submit="Accepter finalement"
+                      quoi={`${firstName} ${lastName}, ${absenceLabel(r.kind)} ${period(r)}`}
+                      className="space-y-0"
+                      buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                    />
+                  )}
+                </span>
               </li>
             ))}
           </ul>

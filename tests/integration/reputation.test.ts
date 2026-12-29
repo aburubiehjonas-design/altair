@@ -1,20 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  ReviewError,
-  addReview,
-  deleteReview,
-  getReview,
-  getSettings,
-  importReviews,
-  reviewFigures,
-  unansweredReviews,
-  listReviews,
-  saveNote,
-  saveReply,
-  saveSettings,
-} from "@/lib/services/marketing/reputation";
+import { ReviewError } from "@/lib/services/marketing/reputation-commun";
+import { addReview, importReviews } from "@/lib/services/marketing/reputation";
+import { deleteReview, saveNote, saveReply } from "@/lib/services/marketing/reputation-reponses";
+import { getReview, reviewFigures, unansweredReviews, listReviews } from "@/lib/services/marketing/reputation-lecture";
+import { getSettings, saveSettings } from "@/lib/services/marketing/reputation-reglages";
 import { versionTexte } from "@/lib/marketing/version-vue";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";

@@ -14,7 +14,7 @@ import { listTrackedItems, priceHistory } from "@/lib/services/purchasing/purcha
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { measureRisesUnchecked } from "@/lib/services/purchasing/price-rises";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
-import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { aLaDate } from "../aides/horloge";
 

@@ -45,6 +45,7 @@ import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { type Box, unreadAfter, unreadCheck } from "./ocr-unread";
 import { type Bend, flattenFile } from "./flatten";
 import { inkOf } from "./tools-shared";
+import { asideNote, readAside, textsAside } from "./aside";
 import { straightNote, straightTexts } from "./tilt";
 
 export async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> {
@@ -56,7 +57,13 @@ export async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<To
   });
   const pages = r.stdout.toString("utf8").split("\f");
   const straight = await straightTexts(dir, p.viewPath, pages).catch(logged("altair-pdf.texte-penche", null));
-  const text = bareText(pages.map((t, i) => straight?.found.get(i + 1) ?? t).join("\f"));
+  const skip = new Set(straight?.found.keys());
+  const aside = await readAside(dir, p.viewPath, pages, { skip, layout: true }).catch(logged("altair-pdf.biais", null));
+  const lines = pages.map((t, i) => {
+    const own = aside?.pages.get(i + 1);
+    return own ? `${own.level.trimEnd()}\n\n${own.slanted}\n` : (straight?.found.get(i + 1) ?? t);
+  });
+  const text = bareText(lines.join("\f"));
   const out = join(dir, "texte.txt");
   await writeFile(out, text);
   const garbled = p.info.garbledPages.length;
@@ -91,7 +98,10 @@ export async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<To
     });
   return {
     outputs: [{ name: `${stem(p.name)}.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
-    notes: straight?.found.size ? [straightNote(straight.found, straight.more)] : [],
+    notes: [
+      ...(straight?.found.size ? [straightNote(straight.found, straight.more)] : []),
+      ...(aside ? [asideNote(aside.pages, "placé à la fin de sa page")] : []),
+    ],
     engines: ["Poppler"],
   };
 }
@@ -145,12 +155,14 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
       `${toOcr.length} pages à lire par OCR, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois : divisez le document.`,
     );
   if (toOcr.length) await assertLang(dir, lang);
+  // Un filigrane glissait ses lettres dans les lignes : une facture juste paraissait mal calculée.
+  const native = await textsAside(dir, p.viewPath, p.seenText);
   const texts: string[] = [];
   const words: OcrWord[] = [];
   const unread = new Map<number, Box[]>();
   for (let pg = 1; pg <= p.info.pages; pg++) {
     if (!toOcr.includes(pg)) {
-      texts.push(p.seenText[pg - 1] ?? "");
+      texts.push(native.texts[pg - 1] ?? "");
       continue;
     }
     reportStep(`Lecture de la page ${toOcr.indexOf(pg) + 1} sur ${toOcr.length}`);
@@ -168,7 +180,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     ocrPages: toOcr,
     meanConf: mean(words),
     unread,
-    pdf: { path: p.viewPath, pages: texts, source: p.path, attachments: p.info.attachments },
+    pdf: { path: native.path, pages: texts, source: p.path, attachments: p.info.attachments },
   };
 }
 

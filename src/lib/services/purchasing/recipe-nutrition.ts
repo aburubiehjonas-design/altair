@@ -10,7 +10,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { NUTRIENTS, type Nutrient } from "@/lib/public-data/ciqual";
 import { recipeNutrition, type NutritionItem } from "@/lib/recipes/nutrition";
 import { resolveItemContent } from "@/lib/finance/stock";
-import { recipeGraphMaps } from "./recipes";
+import { recipeGraphMaps } from "./recipes-graphe";
 
 export interface IngredientFood {
   itemId: string;

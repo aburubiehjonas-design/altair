@@ -279,6 +279,40 @@ const inWords = (t: string) =>
     .trim()} `;
 const cites = (text: string, name: string) => inWords(name).trim() !== "" && inWords(text).includes(inWords(name));
 
+/**
+ * Le texte nomme un autre restaurant du même compte (C21-287) : une photo commune « Terrasse de La Cantine » partait seule sur la
+ * fiche du Bistrot. Un nom d'un seul mot (« Lille », « Burger ») ne compte qu'après « à », « de » ou « chez » : un plat ou une
+ * ville du même mot n'écarte rien.
+ */
+export async function namesAnotherPlace(
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB,
+): Promise<(text: string | null) => boolean> {
+  const E = schema.establishments;
+  const all = await dbx.select({ id: E.id, name: E.name }).from(E).where(eq(E.organizationId, organizationId));
+  const forms = (name: string) => {
+    const [plain, ...placed] = formesDuNom(name).map((f) => inWords(f));
+    return (plain!.trim().includes(" ") ? [plain!, ...placed] : placed.filter((f) => f !== plain)).filter((f) =>
+      f.trim(),
+    );
+  };
+  const own = new Set(all.filter((e) => e.id === establishmentId).flatMap((e) => [inWords(e.name), ...forms(e.name)]));
+  const others = all.filter((e) => e.id !== establishmentId).flatMap((e) => forms(e.name));
+  // Le nom le plus long d'abord : « Le Soleil d'Or » contient « Le Soleil ».
+  const names = [...new Set([...own, ...others])].filter((f) => f.trim()).sort((a, b) => b.length - a.length);
+  return (text) => {
+    if (!text || !others.length) return false;
+    let t = inWords(text);
+    for (const f of names) {
+      if (!t.includes(f)) continue;
+      if (!own.has(f)) return true;
+      t = t.replaceAll(f, " | ");
+    }
+    return false;
+  };
+}
+
 /** Un des plats cités (« vos coups de cœur ») a été retiré de la carte depuis la préparation (C21-276). */
 async function citedDishGone(organizationId: string, written: { text: string; at: Date }, dbx: DB): Promise<boolean> {
   const RC = schema.recipes,
@@ -624,11 +658,12 @@ export async function gatherCommonFacts(
       )
       .orderBy(desc(RV.rating), desc(RV.reviewedOn), desc(RV.createdAt))
       .limit(100);
+    const elsewhere = await namesAnotherPlace(org, est, dbx);
     let kept = 0;
     for (const r of rows) {
       if (used.has(`avis|${r.id}`)) continue;
       if (kept >= 5) break;
-      if (!isShowableReview({ rating: r.rating, text: r.text! })) continue;
+      if (!isShowableReview({ rating: r.rating, text: r.text! }) || elsewhere(r.text)) continue;
       const excerpt = anonymizeReviewExcerpt(r.text!, r.author);
       if (excerpt.length >= 20 && !used.has(quoteKey(excerpt))) {
         out.push({ source: "avis", key: r.id, rating: r.rating, excerpt });

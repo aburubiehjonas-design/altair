@@ -5,6 +5,9 @@ import { PDFDocument } from "pdf-lib";
 import { db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import * as duerp from "@/lib/services/compliance/compliance-duerp";
+import * as duerpModele from "@/lib/services/compliance/compliance-duerp-modele";
+import * as duerpVersions from "@/lib/services/compliance/compliance-duerp-versions";
+import * as duerpSaisie from "@/lib/services/compliance/compliance-duerp-saisie";
 import { depositPiece, editDocument, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
 import { registerOverdue } from "@/lib/services/administratif/administratif-registre";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
@@ -26,21 +29,21 @@ describe("document unique : un geste annulé n'est pas un changement (C06-373)",
   const state = async () => (await duerp.getDuerp(ctx, est)).state;
   const draft = async () => (await duerp.duerpReminders(ctx.organizationId, est, addDays(T, 20), db)).draft;
   beforeEach(async () => {
-    await duerp.loadDuerpTemplate(ctx, est);
-    await duerp.publishDuerp(ctx, est, { note: "Création", authorName: "N" });
+    await duerpModele.loadDuerpTemplate(ctx, est);
+    await duerpVersions.publishDuerp(ctx, est, { note: "Création", authorName: "N" });
   });
 
   it("risque ou unité supprimé puis remis : toujours à jour, rien à publier", async () => {
     const [unit] = (await duerp.getDuerp(ctx, est)).units;
-    await duerp.archiveDuerpRisk(ctx, unit!.risks[0]!.id);
+    await duerpSaisie.archiveDuerpRisk(ctx, unit!.risks[0]!.id);
     expect(await state()).toBe("a_publier");
     expect(await draft()).toBe("modifie");
-    await duerp.restoreDuerpRisk(ctx, unit!.risks[0]!.id);
+    await duerpSaisie.restoreDuerpRisk(ctx, unit!.risks[0]!.id);
     expect(await state()).toBe("a_jour");
     expect(await draft()).toBeNull();
-    await duerp.archiveDuerpUnit(ctx, unit!.id);
+    await duerpSaisie.archiveDuerpUnit(ctx, unit!.id);
     expect(await state()).toBe("a_publier");
-    await duerp.restoreDuerpUnit(ctx, unit!.id);
+    await duerpSaisie.restoreDuerpUnit(ctx, unit!.id);
     expect(await state()).toBe("a_jour");
     expect(await draft()).toBeNull();
   });

@@ -9,12 +9,9 @@ import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasin
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
-import {
-  claimsNotBilled,
-  createCreditRequest,
-  getCreditRequest,
-  suggestionsFromOrder,
-} from "@/lib/services/finance/credit-requests";
+import { claimsNotBilled, suggestionsFromOrder } from "@/lib/services/finance/credit-requests-propositions";
+import { createCreditRequest } from "@/lib/services/finance/credit-requests";
+import { getCreditRequest } from "@/lib/services/finance/credit-requests-lecture";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

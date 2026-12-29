@@ -1,7 +1,7 @@
 import { FigureInline } from "@/components/finance/figure";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import type { Figure } from "@/lib/finance";
-import type { reputationComparison, reputationMonthly } from "@/lib/services/marketing/reputation";
+import type { reputationComparison, reputationMonthly } from "@/lib/services/marketing/reputation-comparaison";
 import { RatingChart } from "./rating-chart";
 
 const frDay = (iso: string) => iso.split("-").reverse().join("/");

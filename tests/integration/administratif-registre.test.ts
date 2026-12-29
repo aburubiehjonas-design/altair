@@ -30,18 +30,20 @@ import {
 } from "@/lib/services/administratif/administratif-registre-equipements";
 import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import {
-  addRegisterEntry,
   cancelRegisterEntry,
   correctRegisterEntry,
-  noteDepositedControls,
-  hasRegisterLine,
   restoreRegisterEntry,
-} from "@/lib/services/compliance/registers";
-import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+} from "@/lib/services/compliance/registers-corrections";
+import { noteDepositedControls } from "@/lib/services/compliance/registers-controles";
+import { hasRegisterLine } from "@/lib/services/compliance/registers-lecture";
+import { getDuerp } from "@/lib/services/compliance/compliance-duerp";
+import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
 import { setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { exportEmployeeData } from "@/lib/services/compliance/privacy-export-salarie";
-import { setAbsence } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
 import { strFromU8, unzipSync } from "fflate";

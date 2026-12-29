@@ -5,7 +5,7 @@ import { brokenConnections } from "@/lib/services/account/connect";
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { maintenanceTodos } from "@/lib/services/administratif/administratif-entretien";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import { dueDocuments } from "@/lib/services/finance/business-docs";
+import { dueDocuments } from "@/lib/services/finance/business-docs-lecture";
 import type { LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
 /** Comptes qui se relient sur leur propre page ; les autres s'ouvrent dans leur ligne de Réglages › Connexions. */

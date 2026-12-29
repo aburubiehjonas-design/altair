@@ -9,12 +9,8 @@ import {
   setSupplierArchived,
   updateSupplier,
 } from "@/lib/services/purchasing/purchases-fournisseurs";
-import {
-  createInventory,
-  saveInventoryCounts,
-  validateInventory,
-  lastPricesUnchecked,
-} from "@/lib/services/purchasing/stock";
+import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";

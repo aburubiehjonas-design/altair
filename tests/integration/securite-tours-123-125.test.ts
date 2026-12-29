@@ -14,7 +14,8 @@ import {
 import { workGearPdf } from "@/lib/services/administratif/administratif-remises";
 import { correctIssue, reportIssue } from "@/lib/services/compliance/maintenance-signalements";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
-import { addRegisterEntry, alreadyThatDay, correctRegisterEntry } from "@/lib/services/compliance/registers";
+import { addRegisterEntry, alreadyThatDay } from "@/lib/services/compliance/registers";
+import { correctRegisterEntry } from "@/lib/services/compliance/registers-corrections";
 import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import { createEmployee } from "@/lib/services/team/team";
 import { addDays } from "@/lib/team/planning";

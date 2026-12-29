@@ -6,7 +6,7 @@ import { suiteDeMoyenne, ventesParServeur, motsPropres, demandeEffectif } from "
 import { type Relance } from "@/lib/ialtair/relance";
 import { type Contexte } from "@/lib/ialtair/reponse";
 import * as finance from "@/lib/services/steering/ialtair-finance";
-import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import * as terrainAchats from "@/lib/services/steering/ialtair-terrain-achats";
 import * as calculs from "@/lib/services/steering/ialtair-calculs";
 import { suiteDuCalcul, phraseDuCalcul } from "@/lib/ialtair/calculs";
 import { compteDe } from "@/lib/services/steering/ialtair-base";
@@ -188,7 +188,7 @@ function memeProduit({ a, ecrit, dit, derniere }: Suite): Relance | null {
   )
     return { genre: "autre", question: "le frigo est tombe en panne je jette quoi", sujets: [] };
   // « Prix de la farine ? », puis « il m'en reste combien ? ».
-  const produit = a("prix_produit") ? terrain.produitDemande(dit) : null;
+  const produit = a("prix_produit") ? terrainAchats.produitDemande(dit) : null;
   if (
     produit &&
     /^(?:et )?(?:il )?(?:m |nous )?(?:en )?reste(?: t il)? combien$|^(?:et )?(?:combien )?il (?:m |nous )?en reste$|^(?:et )?(?:le )?stock$|^j en ai encore$/.test(

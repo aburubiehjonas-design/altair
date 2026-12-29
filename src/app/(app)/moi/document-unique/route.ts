@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { duerpPdf, myDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { duerpPdf, myDuerpVersion } from "@/lib/services/compliance/compliance-duerp-versions";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 

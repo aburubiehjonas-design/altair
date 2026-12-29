@@ -13,7 +13,7 @@ import { type CatalogRow, type OtherItem } from "../editeur-produits";
 import { deliveryNoteControl, deliveryNotePages } from "@/lib/services/purchasing/supplier-control";
 import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control-factures";
 import { canOpenOrderGroup } from "@/lib/services/purchasing/order-groups";
-import { creditRequestsFor } from "@/lib/services/finance/credit-requests";
+import { creditRequestsFor } from "@/lib/services/finance/credit-requests-lecture";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { needsTransmission } from "@/lib/purchasing/order-mail-state";
 import { frDate, priceHint } from "./order-format";

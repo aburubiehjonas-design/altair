@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listProductTemperatures, productTempChoices } from "@/lib/services/haccp/haccp-trace";
+import { listProductTemperatures, productTempChoices } from "@/lib/services/haccp/haccp-trace-temperatures";
 import { PRODUCT_TEMP_KINDS, formatTemperature, productTempKindLabel } from "@/lib/haccp/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";

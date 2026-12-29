@@ -5,16 +5,13 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
+import { addControlVisit, addRegisterEntry, addHandover, alreadyThatDay } from "@/lib/services/compliance/registers";
 import {
-  addControlVisit,
-  addRegisterEntry,
-  addHandover,
-  alreadyThatDay,
   cancelRegisterEntry,
   correctRegisterEntry,
   restoreRegisterEntry,
-  type RegisterEntryInput,
-} from "@/lib/services/compliance/registers";
+} from "@/lib/services/compliance/registers-corrections";
+import { type RegisterEntryInput } from "@/lib/services/compliance/registers-commun";
 import {
   addAccident,
   cancelAccident,

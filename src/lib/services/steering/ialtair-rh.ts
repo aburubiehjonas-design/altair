@@ -28,7 +28,7 @@ import {
   type Demande,
   type Reponseur,
 } from "@/lib/services/steering/ialtair-commun";
-import { nomDe, nommees } from "@/lib/services/steering/ialtair-presence";
+import { nomDe, nommees } from "@/lib/services/steering/ialtair-presence-commun";
 
 const LIGNES = 40;
 const frDate = (d: string) => d.split("-").reverse().join("/");

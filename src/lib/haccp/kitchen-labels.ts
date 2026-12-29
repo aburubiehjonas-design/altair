@@ -122,6 +122,12 @@ export function addDaysIso(day: string, n: number): string {
 /** Durée de conservation la plus longue d'une étiquette. */
 export const MAX_LABEL_DAYS = 90;
 
+/** Durées les plus longues gardées sur une fiche : la base refuse au-delà, l'étiquette s'imprime quand même. */
+export const OPENED_MAX_DAYS = 60;
+export const THAWED_MAX_DAYS = 30;
+export const joursMemorisables = (kind: KitchenLabelKind): number =>
+  kind === "decongelation" ? THAWED_MAX_DAYS : kind === "ouverture" ? OPENED_MAX_DAYS : MAX_LABEL_DAYS;
+
 /** Au-delà, une préparation maison se justifie par des analyses : même règle que le plan de maîtrise (pms-produits.ts). */
 export const PREPARATION_JOURS_COURANTS = 3;
 

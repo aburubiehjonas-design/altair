@@ -20,7 +20,8 @@ import {
   printKitchenLabel,
   saveShelfLife,
 } from "@/lib/services/haccp/kitchen-labels";
-import { cancelTrace, listTraces, tracePage } from "@/lib/services/haccp/haccp-trace";
+import { cancelTrace } from "@/lib/services/haccp/haccp-trace";
+import { listTraces, tracePage } from "@/lib/services/haccp/haccp-trace-lecture";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import {
   cancelStaffMeal,

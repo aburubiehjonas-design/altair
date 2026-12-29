@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
-import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { deleteEquipment, saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import {
@@ -384,5 +384,10 @@ describe("Tournée du matin oubliée (C01-212)", () => {
     expect((await runHaccpLateAlerts(at("13:20"))).sent).toBe(1);
     expect(await unread()).toBe(1);
     expect((await runHaccpLateAlerts(at("13:35"))).sent).toBe(0);
+    // C07-225 : le seul frigo est retiré des réglages, plus rien n'est à faire : le rappel ne reste pas « non lu ».
+    await onThatDay("13:20");
+    await deleteEquipment(A.ctx, f);
+    await runHaccpLateAlerts(at("13:50"));
+    expect(await unread()).toBe(0);
   });
 });

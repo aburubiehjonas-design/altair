@@ -5,7 +5,8 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { depositPiece } from "@/lib/services/administratif/administratif-documents";
-import { addDocument, dueDocuments, setDocumentArchived } from "@/lib/services/finance/business-docs";
+import { addDocument, setDocumentArchived } from "@/lib/services/finance/business-docs";
+import { dueDocuments } from "@/lib/services/finance/business-docs-lecture";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { noteSickReturn, sickReturnsTold } from "@/lib/services/team/sick-return";
 import { createEmployee } from "@/lib/services/team/team";

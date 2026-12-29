@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { mySignatures } from "@/lib/services/team/signatures-signataire";
-import { myAutoInitials, mySignatureOnFile } from "@/lib/services/team/planning-signatures";
+import { myAutoInitials, mySignatureOnFile } from "@/lib/services/team/planning-signatures-salarie";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { ActionForm } from "@/components/ui/action-form";
 import { signWithMySignatureAction } from "../actions";

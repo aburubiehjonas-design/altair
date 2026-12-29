@@ -31,7 +31,8 @@ import * as suivis from "@/lib/services/steering/ialtair-registres-suivis";
 import type { Cloture, Echange } from "@/lib/services/steering/ialtair-echange";
 import { sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 import { huiles, temperatures } from "@/lib/services/steering/ialtair-hygiene";
-import { haccp, haccpBilan, haccpOublis, livraisons } from "@/lib/services/steering/ialtair-terrain";
+import { haccp, haccpBilan, haccpOublis } from "@/lib/services/steering/ialtair-terrain-haccp";
+import { livraisons } from "@/lib/services/steering/ialtair-terrain-achats";
 
 const jour = (iso: string) => iso.split("-").reverse().join("/");
 const quand = (at: Date) => `${frDate(at)} ${fmtTime(at)}`;

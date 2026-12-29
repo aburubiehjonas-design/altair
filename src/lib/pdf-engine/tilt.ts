@@ -5,15 +5,30 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { concatTransformationMatrix, PDFArray, PDFName, popGraphicsState, pushGraphicsState } from "pdf-lib";
+import {
+  concatTransformationMatrix,
+  PDFArray,
+  PDFDict,
+  PDFName,
+  popGraphicsState,
+  pushGraphicsState,
+  type PDFPage,
+} from "pdf-lib";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
+import { logged } from "@/lib/fallback";
 import { runEngine } from "./exec";
 import { openFile } from "./open-pdf";
+import { renderPage, type Raster } from "./page-raster";
 import { pageList } from "./parse";
+import type { PreparedPdf } from "./prepare";
 import { type BboxWord, parseBbox } from "./redact";
 
 /** Pages relues ainsi, au plus, et lettres regardées dans chacune. */
 const [MOST_PAGES, MOST_LETTERS] = [50, 4000];
+/** Liens et notes déplacés avec leur page, au plus. */
+const MOST_ANNOTS = 2000;
+/** Rendu qui sert à trouver les bords du dessin, et marge laissée autour, en points. */
+const [FIT_DPI, MARGIN] = [36, 24];
 
 /** Longueur moyenne des mots écrits en lettres, hors chinois ; 0 s'il y en a trop peu pour juger. Règle pure. */
 export function wordLength(text: string): number {
@@ -90,8 +105,8 @@ export function keepsSigns(before: string, after: string): boolean {
 }
 
 /** Texte d'une page, rangé comme elle ; null si la lecture échoue. */
-async function pageText(dir: string, pdf: string, n: number): Promise<string | null> {
-  const args = ["-q", "-layout", "-f", String(n), "-l", String(n), "-enc", "UTF-8", pdf, "-"];
+export async function pageText(dir: string, pdf: string, n: number, layout = true): Promise<string | null> {
+  const args = ["-q", ...(layout ? ["-layout"] : []), "-f", String(n), "-l", String(n), "-enc", "UTF-8", pdf, "-"];
   const r = await runEngine("pdftotext", args, { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
   return r.code === 0 ? r.stdout.toString("utf8").replace(/\f$/, "") : null;
 }
@@ -122,57 +137,153 @@ async function bothWays(
   return sorted && keepsSigns(before, sorted) ? `${sorted}\n` : `${level.join("\n")}\n\n${straight}`;
 }
 
-/** Textes de pages penchées, relus une fois la page redressée ; les autres pages manquent. `more` : pages laissées telles quelles. */
-export async function straightTexts(
-  dir: string,
-  pdf: string,
-  pages: string[],
-): Promise<{ found: Map<number, string>; more: boolean }> {
-  const found = new Map<number, string>();
+interface Tilted {
+  /** Pente et mots, dans l'ordre d'écriture, de chaque page penchée. */
+  pages: Map<number, { tilt: number; words: BboxWord[] }>;
+  /** D'autres pages suivent, laissées telles quelles. */
+  more: boolean;
+}
+/** Pages aux mots en miettes dont les lettres s'accordent sur une pente. */
+async function tiltedPages(dir: string, pdf: string, texts: string[]): Promise<Tilted> {
   const shredded: number[] = [];
-  for (const [i, text] of pages.entries()) {
+  for (const [i, text] of texts.entries()) {
     if (isShredded(text) && shredded.push(i + 1) > MOST_PAGES) break;
     await setImmediate();
   }
   const more = shredded.splice(MOST_PAGES).length > 0;
-  const tilts = new Map<number, number>();
-  const written = new Map<number, BboxWord[]>();
+  const pages: Tilted["pages"] = new Map();
   for (const n of shredded) {
     const words = await writtenWords(dir, pdf, n);
-    const letters = words.slice(0, MOST_LETTERS).map((w) => ({ x: (w.x0 + w.x1) / 2, y: (w.y0 + w.y1) / 2 }));
-    written.set(n, words);
-    const tilt = tiltOf(letters);
-    if (tilt) tilts.set(n, tilt);
+    const tilt = tiltOf(words.slice(0, MOST_LETTERS).map((w) => ({ x: (w.x0 + w.x1) / 2, y: (w.y0 + w.y1) / 2 })));
+    if (tilt) pages.set(n, { tilt, words });
   }
-  if (!tilts.size) return { found, more };
+  return { pages, more };
+}
+
+/** Tourne le contenu et les liens d'une page autour de son centre, dans une page assez grande pour tout garder. */
+export function turnPage(page: PDFPage, tilt: number) {
+  const { x, y, width, height } = page.getMediaBox();
+  const [cx, cy, a] = [x + width / 2, y + height / 2, (-tilt * Math.PI) / 180];
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const ctx = page.doc.context;
+  const start = ctx.contentStream([
+    pushGraphicsState(),
+    concatTransformationMatrix(cos, sin, -sin, cos, cx - cx * cos + cy * sin, cy - cx * sin - cy * cos),
+  ]);
+  // Contenu écrit d'un seul tenant, le cas le plus courant : pdf-lib n'enveloppe qu'une liste.
+  const whole = page.node.get(PDFName.Contents);
+  if (whole && !(page.node.Contents() instanceof PDFArray)) page.node.set(PDFName.Contents, ctx.obj([whole]));
+  page.node.wrapContentStreams(ctx.register(start), ctx.register(ctx.contentStream([popGraphicsState()])));
+  const side = Math.hypot(width, height);
+  setBox(page, { x: cx - side / 2, y: cy - side / 2, w: side, h: side });
+  const annots = page.node.Annots();
+  for (let i = 0; i < Math.min(annots?.size() ?? 0, MOST_ANNOTS); i++) {
+    const annot = annots!.lookup(i);
+    const rect = annot instanceof PDFDict ? annot.lookup(PDFName.of("Rect")) : null;
+    if (!(annot instanceof PDFDict) || !(rect instanceof PDFArray) || rect.size() !== 4) continue;
+    const r = rect.asRectangle();
+    const [mx, my] = [r.x + r.width / 2 - cx, r.y + r.height / 2 - cy];
+    const [nx, ny] = [cx + mx * cos - my * sin, cy + mx * sin + my * cos];
+    annot.set(PDFName.of("Rect"), ctx.obj([nx - r.width / 2, ny - r.height / 2, nx + r.width / 2, ny + r.height / 2]));
+  }
+}
+
+const setBox = (page: PDFPage, b: { x: number; y: number; w: number; h: number }) => {
+  page.setMediaBox(b.x, b.y, b.w, b.h);
+  page.setCropBox(b.x, b.y, b.w, b.h);
+};
+
+/** Copie du PDF aux pages redressées ; `fitted` : leur format suit ce qui y est dessiné, au lieu d'un grand carré. */
+async function turnedCopy(dir: string, pdf: string, tilts: Map<number, number>, fitted: boolean): Promise<string> {
   const doc = await openFile(dir, pdf);
-  for (const [n, tilt] of tilts) {
-    const page = doc.getPage(n - 1);
-    const { x, y, width, height } = page.getMediaBox();
-    const [cx, cy, a] = [x + width / 2, y + height / 2, (-tilt * Math.PI) / 180];
-    const [cos, sin] = [Math.cos(a), Math.sin(a)];
-    const ctx = doc.context;
-    const start = ctx.register(
-      ctx.contentStream([
-        pushGraphicsState(),
-        concatTransformationMatrix(cos, sin, -sin, cos, cx - cx * cos + cy * sin, cy - cx * sin - cy * cos),
-      ]),
-    );
-    // Contenu écrit d'un seul tenant, le cas le plus courant : pdf-lib n'enveloppe qu'une liste.
-    const whole = page.node.get(PDFName.Contents);
-    if (whole && !(page.node.Contents() instanceof PDFArray)) page.node.set(PDFName.Contents, ctx.obj([whole]));
-    page.node.wrapContentStreams(start, ctx.register(ctx.contentStream([popGraphicsState()])));
-    const side = Math.hypot(width, height);
-    page.setMediaBox(cx - side / 2, cy - side / 2, side, side);
-    page.setCropBox(cx - side / 2, cy - side / 2, side, side);
-  }
   const out = join(dir, "pages-redressees.pdf");
-  await writeFile(out, await enregistrerPdf(doc, { updateFieldAppearances: false }));
+  const save = async () => writeFile(out, await enregistrerPdf(doc, { updateFieldAppearances: false }));
+  for (const [n, tilt] of tilts) turnPage(doc.getPage(n - 1), tilt);
+  await save();
+  if (!fitted) return out;
   for (const n of tilts.keys()) {
-    const text = await bothWays(dir, out, n, pages[n - 1]!, written.get(n)!);
-    if (text !== null && wordLength(text) > wordLength(pages[n - 1]!) * 1.2) found.set(n, text);
+    const page = doc.getPage(n - 1);
+    // Une page tournée d'un quart de tour garde son grand carré : ses bords affichés ne sont pas ceux du fichier.
+    const seen = page.getRotation().angle % 360 ? null : await renderPage(dir, out, n, FIT_DPI, true);
+    const ink = seen && inkBox(seen);
+    if (!ink) continue;
+    const { x, y, height } = page.getMediaBox();
+    const k = 72 / FIT_DPI;
+    setBox(page, {
+      x: x + ink.x0 * k - MARGIN,
+      y: y + height - ink.y1 * k - MARGIN,
+      w: (ink.x1 - ink.x0) * k + 2 * MARGIN,
+      h: (ink.y1 - ink.y0) * k + 2 * MARGIN,
+    });
+  }
+  await save();
+  return out;
+}
+
+/** Cadre de ce qui est dessiné sur une page rendue en gris ; null si elle est blanche. Règle pure. */
+export function inkBox({ width, height, per, data }: Raster) {
+  const b = { x0: width, y0: height, x1: 0, y1: 0 };
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      if (data[(y * width + x) * per]! < 245) {
+        b.x0 = Math.min(b.x0, x);
+        b.x1 = Math.max(b.x1, x + 1);
+        b.y0 = Math.min(b.y0, y);
+        b.y1 = Math.max(b.y1, y + 1);
+      }
+  return b.x1 > b.x0 ? b : null;
+}
+
+/** Les mots relus sont-ils nettement plus longs ? Sinon la page n'était pas penchée. */
+const reads = (after: string, before: string) => wordLength(after) > wordLength(before) * 1.2;
+
+/** Textes de pages penchées, relus une fois la page redressée ; les autres pages manquent. `more` : pages laissées telles quelles. */
+export async function straightTexts(
+  dir: string,
+  pdf: string,
+  texts: string[],
+): Promise<{ found: Map<number, string>; more: boolean }> {
+  const { pages, more } = await tiltedPages(dir, pdf, texts);
+  const found = new Map<number, string>();
+  if (!pages.size) return { found, more };
+  const turned = await turnedCopy(dir, pdf, new Map([...pages].map(([n, p]) => [n, p.tilt])), false);
+  for (const [n, { words }] of pages) {
+    const text = await bothWays(dir, turned, n, texts[n - 1]!, words);
+    if (text !== null && reads(text, texts[n - 1]!)) found.set(n, text);
   }
   return { found, more };
+}
+
+/** `mixed` : pages penchées qui ont aussi des lignes droites. */
+type StraightPdf = { p: PreparedPdf; notes: string[]; mixed: number[] };
+
+/**
+ * Le PDF à convertir en Word ou en Excel, pages penchées redressées, et les phrases qui le disent. Une page qui a aussi des
+ * lignes droites reste comme elle est : la redresser les pencherait à leur tour.
+ */
+export async function straightPdf(dir: string, p: PreparedPdf): Promise<StraightPdf> {
+  const done = await turnedPdf(dir, p).catch(logged("altair-pdf.page-penchee", null));
+  return done ?? { p, notes: [], mixed: [] };
+}
+async function turnedPdf(dir: string, p: PreparedPdf): Promise<StraightPdf> {
+  const { pages, more } = await tiltedPages(dir, p.viewPath, p.seenText);
+  const mixed = [...pages].filter(([, page]) => levelLines(page.words).length).map(([n]) => n);
+  const notes = mixed.length
+    ? [`Texte penché à côté de lignes droites, mal repris : ${pageList(mixed)}. « PDF en texte » lit les deux.`]
+    : [];
+  const tilts = new Map([...pages].filter(([n]) => !mixed.includes(n)).map(([n, page]) => [n, page.tilt]));
+  if (!tilts.size) return { p, notes, mixed };
+  const path = await turnedCopy(dir, p.viewPath, tilts, true);
+  const found = new Map<number, string>();
+  for (const n of tilts.keys()) {
+    const text = await pageText(dir, path, n);
+    if (text !== null && reads(text, p.seenText[n - 1]!)) found.set(n, text);
+  }
+  if (!found.size) return { p, notes, mixed };
+  const kept = new Map([...tilts].filter(([n]) => found.has(n)));
+  const out = kept.size < tilts.size ? await turnedCopy(dir, p.viewPath, kept, true) : path;
+  const seenText = p.seenText.map((t, i) => found.get(i + 1) ?? t);
+  return { p: { ...p, path: out, viewPath: out, seenText }, notes: [straightNote(found, more), ...notes], mixed };
 }
 
 /** Phrase du résultat : pages redressées, et limite atteinte. */

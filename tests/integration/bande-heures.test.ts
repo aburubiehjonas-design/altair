@@ -5,7 +5,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { setAbsence } from "@/lib/services/team/planning-absences";
 import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import {

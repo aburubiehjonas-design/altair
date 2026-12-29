@@ -8,7 +8,7 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { FOOD_COST_ALERT_PCT, listRecipes } from "@/lib/services/purchasing/recipes";
+import { FOOD_COST_ALERT_PCT, listRecipes } from "@/lib/services/purchasing/recipes-lecture";
 import { listRecipeCategories, type RecipeCategory } from "@/lib/services/purchasing/recipe-categories";
 import { effectiveRecipeCategory, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { Money, formatEUR } from "@/lib/finance";

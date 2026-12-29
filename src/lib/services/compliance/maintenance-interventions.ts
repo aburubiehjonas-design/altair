@@ -13,7 +13,8 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 import { isNamedTopic } from "@/lib/admin/registers";
 import { isSafetyTopic } from "@/lib/admin/safety";
-import { addRegisterEntry, uncompleteReport } from "./registers";
+import { addRegisterEntry } from "./registers";
+import { uncompleteReport } from "./registers-corrections";
 import {
   isUuid,
   optText,

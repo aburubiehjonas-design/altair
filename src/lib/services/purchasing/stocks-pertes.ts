@@ -10,7 +10,7 @@ import { D, Money } from "@/lib/finance";
 import { serviceDay } from "@/lib/team/clock";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { closeLotsForLossUnchecked, reopenLotsForLossUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
 import { motifSaisi } from "@/lib/format/motif";
 import { isoDate, LOSS_REASONS, optText, today, ProductError, isUuid } from "@/lib/services/purchasing/products-commun";

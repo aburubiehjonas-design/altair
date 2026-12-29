@@ -35,7 +35,7 @@ import {
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
+import { recipeGraphMaps } from "@/lib/services/purchasing/recipes-graphe";
 import { DomainError } from "@/lib/errors";
 import { matchSoldProductsByName, type NameMatch } from "@/lib/finance/sales-name-match";
 import { isCalendarDay } from "@/lib/format/date-heure";

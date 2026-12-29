@@ -11,7 +11,7 @@ import { loadScope } from "../../../scope-data";
 import type { InvoicePrefill } from "./facture-commun";
 import { InvoiceForm } from "./invoice-form";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
-import { getCreditRequest } from "@/lib/services/finance/credit-requests";
+import { getCreditRequest } from "@/lib/services/finance/credit-requests-lecture";
 import { formatQuantity } from "@/lib/finance";
 
 export const metadata: Metadata = { title: "Nouvelle facture d'achat" };

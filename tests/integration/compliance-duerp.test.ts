@@ -7,23 +7,20 @@ import { ComplianceError } from "@/lib/services/compliance/compliance";
 import {
   archiveDuerpRisk,
   archiveDuerpUnit,
-  duerpPdf,
   completeDuerpAction,
-  duerpReminders,
-  duerpReview,
-  getDuerp,
-  getDuerpVersion,
-  loadDuerpTemplate,
-  myDuerpVersion,
-  markDuerpSent,
-  publishDuerp,
   saveDuerpRisk,
   saveDuerpUnit,
   withDoneAction,
-  duerpSources,
-  copyDuerp,
-  type DuerpSnapshot,
-} from "@/lib/services/compliance/compliance-duerp";
+} from "@/lib/services/compliance/compliance-duerp-saisie";
+import {
+  duerpPdf,
+  getDuerpVersion,
+  myDuerpVersion,
+  publishDuerp,
+} from "@/lib/services/compliance/compliance-duerp-versions";
+import { duerpReminders, duerpReview, getDuerp, markDuerpSent } from "@/lib/services/compliance/compliance-duerp";
+import { loadDuerpTemplate, duerpSources, copyDuerp } from "@/lib/services/compliance/compliance-duerp-modele";
+import { type DuerpSnapshot } from "@/lib/services/compliance/compliance-duerp-commun";
 import { addAccident } from "@/lib/services/administratif/administratif-registre-accidents";
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";

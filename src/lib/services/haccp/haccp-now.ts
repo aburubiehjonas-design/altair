@@ -20,7 +20,7 @@ import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { writeAudit } from "@/lib/services/core/audit";
 import { openOnDay } from "@/lib/services/haccp/haccp-jours-ouverts";
 import { countsAsRound } from "@/lib/db/reading-rounds";
-import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
@@ -520,6 +520,14 @@ export async function runHaccpLateAlerts(
     or exists (select 1 from ${schema.cleaningZones} z where z.establishment_id = "establishments"."id" and z.archived_at is null)
     or exists (select 1 from ${schema.checklistTemplates} t where t.establishment_id = "establishments"."id" and t.archived_at is null))`);
   const suite = chacun("HACCP en retard");
+  // C07-225 : dernier frigo, dernière zone ou dernière liste retiré. Plus rien n'est à faire ici, et cette passe n'y revenait
+  // pas : le rappel du jour restait « non lu ».
+  const suivis = new Set(ests.map((e) => e.id));
+  for (const w of await unreadReminders(dbx, "haccp_en_retard", now))
+    if (w.est && w.href && !suivis.has(w.est))
+      await suite.essayer(`établissement ${w.est}`, () =>
+        settleNotifications(dbx, w.org, { kinds: ["haccp_en_retard"], href: w.href!, serviceDay: today }),
+      );
   let sent = 0,
     touched = 0;
   for (const e of ests) {

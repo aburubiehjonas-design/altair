@@ -3,7 +3,7 @@ import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { formatQuantity, type Period } from "@/lib/finance";
 import { type SoldProductRow } from "@/lib/services/purchasing/sales-recipes";
-import { COURSES } from "@/lib/services/purchasing/recipes";
+import { COURSES } from "@/lib/services/purchasing/recipes-commun";
 import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { deleteMappingAction } from "./actions";

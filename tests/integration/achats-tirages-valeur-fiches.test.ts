@@ -10,7 +10,8 @@ import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
-import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
+import { getRecipe } from "@/lib/services/purchasing/recipes-lecture";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

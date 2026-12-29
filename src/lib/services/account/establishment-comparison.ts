@@ -41,7 +41,7 @@ import { goodsAndRevenue, type GoodsResult } from "@/lib/services/steering/repor
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
 import { supplierGaps } from "@/lib/services/purchasing/supplier-control-ecarts";
-import { listCreditRequests, pendingTotal } from "@/lib/services/finance/credit-requests";
+import { listCreditRequests, pendingTotal } from "@/lib/services/finance/credit-requests-lecture";
 import { priceRises } from "@/lib/services/purchasing/price-rises";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
