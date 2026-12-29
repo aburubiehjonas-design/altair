@@ -7,12 +7,14 @@ import { packsOuverts } from "@/lib/services/account/module-packs";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { isSafetyReport, type ResultCode } from "@/lib/admin/safety";
 import { PIECES, pieceByCode, type PieceDef } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX, baseCode, checklistSlot } from "@/lib/business-docs/checklist";
 import { DocError, fileSha256, type DocFile } from "@/lib/services/finance/business-docs-commun";
-import { addDocumentDetailed, updateDocumentDetailed } from "@/lib/services/finance/business-docs";
+import { addDocumentDetailed, type DuplicateInfo, updateDocumentDetailed } from "@/lib/services/finance/business-docs";
 import { getDocument } from "@/lib/services/finance/business-docs-lecture";
 import { logged } from "@/lib/fallback";
+import { noteDepositResult } from "@/lib/services/compliance/registers-corrections";
 import { type DocumentBefore, noteDepositedControls } from "@/lib/services/compliance/registers-controles";
 import { readableLevels } from "@/lib/business-docs/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -32,6 +34,8 @@ export interface DepositInput {
   mode?: "remplacer" | "ajouter" | "suite" | null;
   /** Document à remplacer, ou dont voici la suite, quand la pièce en a plusieurs ; sans lui, le premier. */
   replaceId?: string | null;
+  /** Résultat écrit sur le rapport d'un contrôle, noté au registre de sécurité (C06-423). */
+  result?: string | null;
 }
 
 /** Montant relu de la base (4 décimales) au format saisi (2). */
@@ -151,7 +155,20 @@ async function renew(
   return { id, duplicate: duplicate ?? (again ? { id, title: d.title } : null), noticeEnded, category: d.category };
 }
 
-export async function depositPiece(ctx: AccessContext, input: DepositInput, file: DocFile, dbx: DB = defaultDb) {
+type Deposited = {
+  id: string;
+  duplicate: DuplicateInfo;
+  noticeEnded: boolean;
+  /** Résultat noté au registre ; null s'il a été choisi sans pouvoir être noté ; absent si rien n'a été choisi. */
+  noted?: ResultCode | null;
+};
+
+export async function depositPiece(
+  ctx: AccessContext,
+  input: DepositInput,
+  file: DocFile,
+  dbx: DB = defaultDb,
+): Promise<Deposited> {
   assertPermission(ctx, "documents.manage");
   const est = await requireEstablishment(ctx, input.establishmentId, dbx);
   if (!file.bytes.length) throw new DocError("Choisissez un fichier.");
@@ -214,7 +231,16 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
     return { ...added, noticeEnded: false };
   });
   await noteControl(ctx, est.id, checklistSlot(def.slots[0]!)?.category ?? "", dbx);
-  return done;
+  // Le fichier est rangé : un résultat refusé ne le fait pas perdre, l'écran dit qu'il reste à noter.
+  const noted =
+    input.result && isSafetyReport(def.slots)
+      ? dates.issuedOn
+        ? await noteDepositResult(ctx, done.id, dates.issuedOn, input.result, dbx).catch(
+            logged("registre-resultat", null),
+          )
+        : null
+      : undefined;
+  return { ...done, noted };
 }
 
 /**

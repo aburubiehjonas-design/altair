@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql, isNull, inArray, isNotNull } from "drizzle-orm";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { RESULTS, type ResultCode } from "@/lib/admin/safety";
 import { type RegisterKind, topicOf, proposedNextDue, topicKey } from "@/lib/admin/registers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
@@ -235,4 +236,84 @@ export async function restoreRegisterEntry(ctx: AccessContext, id: string, dbx: 
       after: { cancelledAt: null },
     });
   });
+}
+
+/** Résultat d'un rapport, écrit sur sa ligne. L'appelant a vérifié les droits. Rend false s'il n'y a rien à changer. */
+async function writeResult(
+  ctx: AccessContext,
+  id: string,
+  input: { result: string; observations?: string | null },
+  dbx: DB,
+): Promise<boolean> {
+  const result = RESULTS.find((x) => x.code === input.result)?.code;
+  if (!result) throw new RegisterError("Choisissez le résultat écrit sur le rapport.");
+  const notes = input.observations?.trim();
+  if (notes && notes.length > 2000) throw new RegisterError("Observations : 2 000 caractères au plus.");
+  const r = schema.registerEntries;
+  return dbx.transaction(async (tx) => {
+    const [old] = await tx
+      .select()
+      .from(r)
+      .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId), eq(r.kind, "controle")))
+      .for("no key update");
+    if (!old) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+    await requireEstablishment(ctx, old.establishmentId, tx);
+    if (old.cancelledAt) throw new RegisterError("Cette ligne est annulée : rechargez la page.");
+    if (old.source !== "document") throw new RegisterError("Cette ligne se modifie avec « Corriger ».");
+    const before = { result: old.result, observations: old.observations };
+    const after = { result, observations: input.observations === undefined ? old.observations : notes || null };
+    if (before.result === after.result && before.observations === after.observations) return false;
+    await tx.update(r).set(after).where(eq(r.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "register.complete",
+      entityType: "register_entry",
+      entityId: id,
+      establishmentId: old.establishmentId,
+      before,
+      after,
+    });
+    return true;
+  });
+}
+
+/** Au registre : « Noter le résultat » d'un rapport déposé. Sa ligne ne se corrigeait nulle part (C06-424). */
+export async function noteReportResult(
+  ctx: AccessContext,
+  id: string,
+  input: { result: string; observations?: string | null },
+  dbx: DB = defaultDb,
+): Promise<boolean> {
+  assertPermission(ctx, "compliance.manage");
+  if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+  return writeResult(ctx, id, input, dbx);
+}
+
+/** Au dépôt : le résultat choisi avec le rapport, sur la ligne qu'il vient d'écrire (C06-423). Rend le résultat noté, ou null. */
+export async function noteDepositResult(
+  ctx: AccessContext,
+  documentId: string,
+  performedOn: string,
+  result: string,
+  dbx: DB = defaultDb,
+): Promise<ResultCode | null> {
+  assertPermission(ctx, "documents.manage");
+  const r = schema.registerEntries;
+  const [line] = await dbx
+    .select({ id: r.id })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.documentId, documentId),
+        eq(r.performedOn, performedOn),
+        eq(r.kind, "controle"),
+        eq(r.source, "document"),
+        isNull(r.cancelledAt),
+      ),
+    );
+  if (!line) return null;
+  await writeResult(ctx, line.id, { result }, dbx);
+  return result as ResultCode;
 }
