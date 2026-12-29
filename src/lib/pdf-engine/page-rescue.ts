@@ -13,6 +13,8 @@ const MOST_OBJECTS = 500_000;
 /** Groupes d'objets compressés, chacun puis tous ensemble. */
 const GROUP_MAX_BYTES = 32 * 1024 * 1024;
 const GROUPS_MAX_BYTES = 128 * 1024 * 1024;
+/** Table d'un groupe : numéro et place de chaque objet (une centaine d'objets d'ordinaire). */
+const GROUP_HEAD_MAX = 256 * 1024;
 /** Une page ou une liste de pages se décrit en quelques lignes. */
 const DICT_MAX = 1_000_000;
 const MOST_LEVELS = 50;
@@ -84,27 +86,32 @@ export const refs = (value: string) =>
   [...value.matchAll(/(\d{1,10})\s{1,4}\d{1,5}\s{1,4}R\b/g)].map((m) => Number(m[1]));
 export const typeOf = (text: string) => /\/Type\s{0,9}\/(Pages|Page|Catalog|ObjStm)(?![A-Za-z])/.exec(text)?.[1];
 
-/** Objets rangés dans un groupe compressé ; un groupe coupé donne ceux qui sont entiers. */
-async function grouped(dict: string, packed: Buffer): Promise<[number, string][]> {
+/** Objets rangés dans un groupe compressé ; un groupe coupé donne ceux qui sont entiers. `size` : texte décompressé. */
+async function grouped(dict: string, packed: Buffer): Promise<{ size: number; inside: [number, string][] }> {
+  const none = { size: 0, inside: [] };
   const entries = new Map(dictEntries(dict).map((e) => [e.key, e.value]));
   const filter = entries.get("Filter");
-  if (entries.has("DecodeParms") || (filter && !/^\[?\s*\/(FlateDecode|Fl)\s*\]?$/.test(filter))) return [];
+  const first = Number(entries.get("First"));
+  if (!(first > 0) || first > GROUP_HEAD_MAX) return none;
+  if (entries.has("DecodeParms") || (filter && !/^\[?\s*\/(FlateDecode|Fl)\s*\]?$/.test(filter))) return none;
   const options = { maxOutputLength: GROUP_MAX_BYTES, finishFlush: constants.Z_SYNC_FLUSH };
   const plain = filter ? await unpack(packed, options).catch(() => null) : packed;
-  if (!plain) return [];
-  const text = plain.toString("latin1");
-  const first = Number(entries.get("First"));
-  if (!(first > 0) || first > text.length) return [];
-  const numbers = text.slice(0, first).trim().split(/\s+/).map(Number);
-  const out: [number, string][] = [];
-  for (let i = 0; i + 1 < numbers.length; i += 2) {
-    const [from, to] = [first + numbers[i + 1]!, first + (numbers[i + 3] ?? NaN)];
-    if (to > text.length) break;
+  // Illisible, il compte pour ce qu'il a pu coûter.
+  if (!plain) return { size: GROUP_MAX_BYTES, inside: [] };
+  const numbers = plain.toString("latin1", 0, first).trim().split(/\s+/).map(Number);
+  // Rangés par place : chaque signe du groupe n'est lu qu'une fois, quel que soit l'ordre annoncé.
+  const places: { n: number; from: number }[] = [];
+  for (let i = 0; i + 1 < numbers.length; i += 2)
+    if (numbers[i + 1]! >= 0) places.push({ n: numbers[i]!, from: first + numbers[i + 1]! });
+  places.sort((x, y) => x.from - y.from);
+  const inside: [number, string][] = [];
+  for (const [i, { n, from }] of places.entries()) {
+    const to = places[i + 1]?.from ?? plain.length;
+    if (to > plain.length) break;
     // Le dernier d'un groupe coupé peut l'être aussi : il n'a pas de voisin pour le dire.
-    const body = text.slice(from, Number.isNaN(to) ? undefined : to);
-    if (body.trim()) out.push([numbers[i]!, body]);
+    if (to - from >= 2) inside.push([n, plain.toString("latin1", from, to)]);
   }
-  return out;
+  return { size: plain.length, inside };
 }
 
 /** Objets du fichier, la dernière version de chacun. */
@@ -130,10 +137,10 @@ export function* readObjects(source: Buffer, text: string): Morceaux<Map<number,
       end = close < 0 ? text.length : close;
       stream = { from: data, to: end, cut: close < 0 };
       if (typeOf(dict) === "ObjStm" && unpacked < GROUPS_MAX_BYTES) {
-        let inside: [number, string][] = [];
-        yield grouped(dict, source.subarray(data, end)).then((r) => void (inside = r));
-        for (const [n, t] of inside) {
-          unpacked += t.length;
+        let group: Awaited<ReturnType<typeof grouped>> = { size: 0, inside: [] };
+        yield grouped(dict, source.subarray(data, end)).then((r) => void (group = r));
+        unpacked += group.size;
+        for (const [n, t] of group.inside) {
           objects.delete(n);
           objects.set(n, { gen: 0, at: -1, text: t });
         }

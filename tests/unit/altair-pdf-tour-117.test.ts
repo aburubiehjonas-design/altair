@@ -57,6 +57,26 @@ it("rien à retrouver, ou fichier chiffré", async () => {
   expect(await parMorceaux(damagedPages(pdf("<</Encrypt 3 0 R>>")))).toBeNull();
 });
 
+const grouped = (places: string, first: number, body: string, more = "") =>
+  pdf(`<</Type/ObjStm/First ${first}${more}>>\nstream\n${places.padEnd(first)}${body}\nendstream`);
+
+it("groupe d'objets mal rangé : chaque objet est retrouvé, chaque signe lu une fois", async () => {
+  const [a, b] = [page(9, "/N 1"), page(9, "/N 2")];
+  const r = (await rescued(grouped(`21 ${a.length} 20 0 22 -5`, 60, a + b)))!;
+  expect(r.pages).toBe(2);
+  expect(r.text).toContain("/N 1");
+
+  const places = Array.from({ length: 20_000 }, (_, i) => `${i + 10} ${i % 2 ? 0 : 1_000_000}`).join(" ");
+  const start = performance.now();
+  expect(await rescued(grouped(places, places.length + 1, page(9).padEnd(1_000_010)))).toMatchObject({ pages: 1 });
+  expect(performance.now() - start).toBeLessThan(1500);
+});
+
+it("table d'un groupe trop grande, ou groupe illisible : laissé de côté", async () => {
+  expect(await rescued(grouped("20 0", 2_000_000, page(9)))).toBeNull();
+  expect(await rescued(grouped("20 0", 10, page(9), "/Filter/FlateDecode"))).toBeNull();
+});
+
 it("contenu manquant ou illisible : la page est nommée, ses voisines non", async () => {
   const bytes = pdf(
     "<</Type/Pages/Kids[2 0 R 3 0 R 4 0 R 9 0 R]>>",
