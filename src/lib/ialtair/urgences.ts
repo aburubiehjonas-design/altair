@@ -1075,12 +1075,13 @@ const danger = (texte: string) =>
   TOUTES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
 
 /** Un cri, dans tous les sens du mot : seul, il peut dire la colère ; avec une blessure, il dit la douleur (CA15-260). */
-const CRI = /(?<= |^)(?:hurl|cri|pleur|gemi)(?:e|es|ent|er|ait|aient|t|ssait)?(?: (?:tres |si )?fort)?(?= |$)/;
+const CRI =
+  /(?<= |^)(?:hurl|cri|pleur|gemi|gueul|engueul|insult|jur|enerv)(?:e|es|ent|er|ait|aient|t|ssait)?(?: (?:tres |si )?fort)?(?= |$)/;
 const APPEL_A_L_AIDE = mots(
   "(?:cri|hurl|appel)\\w* (?:tres fort |fort )?(?:au secours|a l aide|de douleur|sa douleur)|(?:au secours|a l aide) .*(?:cri|hurl)\\w*",
 );
 const DOULEUR = mots(
-  "(?:il |elle |s |se |a |est )(?:\\w+ )?(?:saigne\\w*|coince\\w*|ecrase\\w*|ebouillante\\w*|tombee?|mal)|du sang|(?:main|doigts?|bras|jambe|pied|tete|cheville|genou|poignet|dos) (?:coince\\w*|casse\\w*|coupe\\w*|ouverte?|ecrase\\w*|brule\\w*|en sang)",
+  "(?:il |elle |s |se |a |est )(?:\\w+ )?(?:saigne\\w*|coince\\w*|ecrase\\w*|ebouillante\\w*|tombee?|mal)|du sang|(?:main|doigts?|bras|jambe|pied|tete|cheville|genou|poignet|dos) (?:coince\\w*|casse\\w*|coupe\\w*|ouverte?|ecrase\\w*|brule\\w*|en sang)|s est (?:ouverte?|entaille\\w*|casse\\w*|plante\\w*) (?:la |le |l |les |une |un )(?:mains?|doigts?|pouce|bras|avant bras|jambe|genou|tete|crane|front|pied|poignet|cheville|paume)",
 );
 const TOMBE_SANS_MAL = mots(
   "tombee? (?:en panne|enceinte|amoureu\\w+|d accord|sur (?:un |une )?(?:os|avis|client|erreur))|mal (?:paye|parl|repond|regarde|compris|pris|servi)\\w*|parl\\w* mal",
