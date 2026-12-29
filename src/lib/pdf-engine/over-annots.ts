@@ -36,7 +36,7 @@ function opaque(annot: PDFDict): boolean {
   if (!(look instanceof PDFRawStream) || look.contents.length > 65_536) return look instanceof PDFRawStream;
   try {
     const text = Buffer.from(streamBytes(look, 1024 * 1024)).toString("latin1");
-    return /\bre\s{1,8}(?:f\*?|F|B\*?|b\*?)(?=\s)|\sDo(?=\s|$)/.test(text);
+    return /\b(?:re|h)\s{1,8}(?:f\*?|F|B\*?|b\*?)(?=\s)|\sDo(?=\s|$)/.test(text);
   } catch {
     return true;
   }
