@@ -32,7 +32,7 @@ Conservation). Un test compare ce tableau aux règles du code (`src/lib/privacy/
 | Pointages | 3 ans | Jour pointé |
 | Signatures de planning et du règlement d'hygiène | 5 ans | Signature |
 | Candidats non retenus | 2 ans | Dernier contact |
-| Clients inactifs | 3 ans | Dernière visite, réservation, tampon de fidélité ou modification |
+| Clients inactifs | 3 ans | Dernière visite, réservation, demande, devis, tampon de fidélité ou modification |
 | Prospects et demandes | 3 ans | Dernier contact |
 | Devis acceptés | 10 ans | Date du devis |
 | Devis refusés, expirés ou brouillons | 3 ans | Date du devis |
