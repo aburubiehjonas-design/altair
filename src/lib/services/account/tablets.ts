@@ -59,7 +59,7 @@ export const TABLET_HOME: Record<TabletMode, string> = {
   achats: "/achats/accueil",
 };
 /** Page où l'appareil se retire. */
-const TABLET_DEVICES_PAGE: Record<TabletMode, string> = {
+export const TABLET_DEVICES_PAGE: Record<TabletMode, string> = {
   pointeuse: "/pointeuse/appareils",
   haccp: "/haccp/appareils",
   achats: "/achats/appareils",
@@ -153,7 +153,7 @@ const createSchema = z.object({
   signatureOnPunch: z.boolean().default(false),
 });
 
-async function loadOwned(ctx: AccessContext, id: string, dbx: DB) {
+export async function loadOwned(ctx: AccessContext, id: string, dbx: DB) {
   if (!isUuid(id)) throw new TabletError("Tablette introuvable.", { code: "introuvable" });
   const [d] = await dbx
     .select()
@@ -305,7 +305,7 @@ export async function setTabletPhoto(ctx: AccessContext, id: string, on: boolean
 }
 
 /** La personne qui a ajouté l'appareil a-t-elle toujours le droit de le gérer ? Sinon il ne s'ouvre plus. */
-const stillManages = (creator: AccessContext | null, d: { mode: string; establishmentId: string }) =>
+export const stillManages = (creator: AccessContext | null, d: { mode: string; establishmentId: string }) =>
   !!creator &&
   hasPermission(creator, TABLET_MANAGE_PERMISSION[d.mode as TabletMode]) &&
   (creator.establishmentIds === null || creator.establishmentIds.includes(d.establishmentId));

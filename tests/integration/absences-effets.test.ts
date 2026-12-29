@@ -197,9 +197,10 @@ describe("demande refusée, puis accordée (tour 163)", () => {
   it("le responsable revient sur son refus : posée une fois, seule la dernière réponse reste à lire", async () => {
     const id = await ask(0, 2);
     await decideAbsenceRequest(tenant.ctx, id, false, "Trop de monde absent");
-    await expect(decideAbsenceRequest(tenant.ctx, id, false)).rejects.toThrow(/déjà/);
+    // Renvoyées après une coupure de réseau : confirmées, sans rien refaire (tour 172).
+    await decideAbsenceRequest(tenant.ctx, id, false);
     await decideAbsenceRequest(tenant.ctx, id, true);
-    await expect(decideAbsenceRequest(tenant.ctx, id, true)).rejects.toThrow(/déjà/);
+    await decideAbsenceRequest(tenant.ctx, id, true);
     expect((await unread("absence_reponse")).map((n) => n.title)).toEqual(["Demande d'absence acceptée"]);
     expect(await status(id)).toMatchObject({ status: "acceptee", decisionNote: null, removedDays: [] });
     expect(await planned(monday)).toHaveLength(1);

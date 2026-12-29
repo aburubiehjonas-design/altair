@@ -31,6 +31,9 @@ import { devicesNeverChecked, notedControls, registerOverdue } from "./administr
 import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/lib/services/core/notification-rappel";
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
 import { fireLinesGone, lastAiderLeft, orphanActions } from "./administratif-partis";
+import { workChangeText } from "@/lib/services/compliance/duerp-changements";
+import { firstAidersAway, safetyArrivals } from "./administratif-arrivees";
+import { rescueCare, type RescueCare } from "./administratif-secours";
 import { worksToNote } from "./administratif-fermetures";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
@@ -211,6 +214,17 @@ function duerpPoints(duerp: Awaited<ReturnType<typeof duerpReminders>>, establis
       href,
       action: "Relire",
     });
+  // Un seul rappel de relecture : le déménagement et l'accident passent avant (C06-402 à C06-404).
+  else if (duerp.changed.length && !duerp.old && !duerp.draft)
+    out.push({
+      key: "duerp-travail",
+      label: "Document unique (DUERP) à relire, le travail a changé",
+      detail: cutText(workChangeText(duerp.changed[0]!), 110),
+      late: false,
+      date: null,
+      href,
+      action: "Relire",
+    });
   if (duerp.old)
     out.push({
       key: "duerp-relire",
@@ -272,6 +286,86 @@ async function departurePoints(
   return out;
 }
 
+/** Trousse, défibrillateur et extincteurs à regarder (C06-405 à C06-407). */
+function rescuePoints(c: RescueCare, establishmentId: string): SafetyReminder[] {
+  const base = { late: false, date: null };
+  const out: SafetyReminder[] = c.undated.map((u) => ({
+    ...base,
+    key: `sans-date-${u.topic}`,
+    label:
+      u.topic === "trousse_secours"
+        ? "Trousse de secours : contenu à vérifier"
+        : "Défibrillateur : électrodes et batterie à vérifier",
+    detail: u.last ? `dernier contrôle le ${fr(u.last)}, sans prochaine date` : "aucun contrôle noté depuis un an",
+    href: noteHref(establishmentId, u.topic),
+    action: "Noter",
+  }));
+  if (c.used && !c.undated.some((u) => u.topic === "trousse_secours"))
+    out.push({
+      ...base,
+      key: "trousse-entamee",
+      label: "Trousse de secours à compléter après un accident",
+      detail: `accident noté au registre le ${fr(c.used)}, trousse pas revue depuis`,
+      href: noteHref(establishmentId, "trousse_secours"),
+      action: "Noter",
+    });
+  if (c.extinguishers.length)
+    out.push({
+      ...base,
+      key: "extincteurs-age",
+      label:
+        c.extinguishers.length > 1
+          ? `${c.extinguishers.length} extincteurs de plus de 10 ans : révision à vérifier`
+          : "Extincteur de plus de 10 ans : révision à vérifier",
+      detail: cutText(c.extinguishers.map((x) => x.location).join(", "), 110),
+      href: `/administratif/securite?e=${establishmentId}#moyens`,
+      action: "Voir",
+    });
+  return out;
+}
+
+/** Arrivées récentes et secouristes absents (C06-408 à C06-410). Ni nom, ni motif : la cloche se lit sur un écran verrouillé. */
+async function presencePoints(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+): Promise<SafetyReminder[]> {
+  const [a, away] = await Promise.all([
+    safetyArrivals(organizationId, establishmentId, today, dbx),
+    firstAidersAway(organizationId, establishmentId, today, dbx),
+  ]);
+  const base = { late: false, date: null, action: "Voir" };
+  const href = `/administratif/securite?e=${establishmentId}`;
+  const who = (n: number) => (n > 1 ? `${n} personnes arrivées récemment` : "une personne arrivée récemment");
+  const out: SafetyReminder[] = [];
+  if (a.trainingsKept && a.untrained.length)
+    out.push({
+      ...base,
+      key: "arrivee-formation",
+      label: `Formation à la sécurité à noter pour ${who(a.untrained.length)}`,
+      detail: `première arrivée le ${fr(a.untrained[0]!.on)}`,
+      href: `${href}#formations`,
+    });
+  if (a.unequipped.length)
+    out.push({
+      ...base,
+      key: "arrivee-equipement",
+      label: `Équipement de protection à remettre à ${who(a.unequipped.length)}`,
+      detail: "le reste de l'équipe a déjà le sien",
+      href: `${href}#equipements`,
+    });
+  if (away)
+    out.push({
+      ...base,
+      key: "secouriste-absent",
+      label: "Aucun secouriste présent pendant deux semaines",
+      detail: "d'après le planning, à partir d'aujourd'hui",
+      href: `${href}#formations`,
+    });
+  return out;
+}
+
 async function remindersOf(
   organizationId: string,
   establishmentId: string,
@@ -279,19 +373,22 @@ async function remindersOf(
   o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number; now?: Date },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked, due, stops, trainings, noted, site, works, gone] = await Promise.all([
-    loadDocs({ organizationId }, establishmentId, dbx),
-    o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
-    o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
-    o.register ? devicesNeverChecked(organizationId, establishmentId, today, dbx) : [],
-    o.register ? handoversDue(organizationId, establishmentId, today, dbx, o.planDays) : null,
-    o.rh && o.register ? stopsToDeclare(organizationId, establishmentId, o.now ?? new Date(), today, dbx) : [],
-    o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
-    notedControls(organizationId, establishmentId, today, dbx),
-    siteAnswers(organizationId, establishmentId, dbx),
-    o.register ? worksToNote(organizationId, establishmentId, today, dbx) : null,
-    o.register ? departurePoints(organizationId, establishmentId, today, o.rh, dbx) : [],
-  ]);
+  const [docs, register, duerp, unchecked, due, stops, trainings, noted, site, works, gone, rescue, presence] =
+    await Promise.all([
+      loadDocs({ organizationId }, establishmentId, dbx),
+      o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
+      o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
+      o.register ? devicesNeverChecked(organizationId, establishmentId, today, dbx) : [],
+      o.register ? handoversDue(organizationId, establishmentId, today, dbx, o.planDays) : null,
+      o.rh && o.register ? stopsToDeclare(organizationId, establishmentId, o.now ?? new Date(), today, dbx) : [],
+      o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
+      notedControls(organizationId, establishmentId, today, dbx),
+      siteAnswers(organizationId, establishmentId, dbx),
+      o.register ? worksToNote(organizationId, establishmentId, today, dbx) : null,
+      o.register ? departurePoints(organizationId, establishmentId, today, o.rh, dbx) : [],
+      o.register ? rescueCare(organizationId, establishmentId, today, dbx) : null,
+      o.register ? presencePoints(organizationId, establishmentId, today, dbx) : [],
+    ]);
   const out = oldControls(
     docs.filter(o.readable),
     establishmentId,
@@ -328,6 +425,8 @@ async function remindersOf(
       action: "Noter",
     });
   out.push(...gone);
+  if (rescue) out.push(...rescuePoints(rescue, establishmentId));
+  out.push(...presence);
   // Aucun nom ici : la cloche se lit sur l'écran verrouillé d'un téléphone.
   for (const [key, dates, one, many] of [
     [
@@ -462,7 +561,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           has(sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt))}`),
           has(sql`select 1 from ${V} where ${eq(V.establishmentId, E.id)}`),
           has(
-            sql`select 1 from employee_trainings t join employees p on p.id = t.employee_id where p.establishment_id = ${E.id} and p.archived_at is null and t.category in ('sst', 'incendie', 'electrique', 'securite') and t.status = 'realisee' and t.valid_until is not null`,
+            sql`select 1 from employee_trainings t join employees p on p.id = t.employee_id where p.establishment_id = ${E.id} and p.archived_at is null and t.category in ('accueil', 'sst', 'incendie', 'electrique', 'securite') and t.status = 'realisee'`,
           ),
           // Le dernier secouriste parti a sa fiche archivée, et une affiche peut être la seule chose écrite ici (C06-399, C06-401).
           has(

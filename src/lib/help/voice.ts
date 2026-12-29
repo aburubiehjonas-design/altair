@@ -27,9 +27,9 @@ export type Voice = { classes: number; ids: Map<string, number>; rarity: Float64
 /** Un bout de mot jamais entendu pour un guide n'est pas impossible, seulement peu probable. */
 const SMOOTH = 0.02;
 
-const weigh = (v: Pick<Voice, "ids" | "rarity">, text: string): [number, number][] => {
+const weigh = (v: Pick<Voice, "ids" | "rarity">, said: ReadonlyMap<string, number>): [number, number][] => {
   const l: [number, number][] = [];
-  for (const [p, n] of pieces(text)) {
+  for (const [p, n] of said) {
     const id = v.ids.get(p);
     if (id !== undefined) l.push([id, (1 + Math.log(n)) * v.rarity[id]!]);
   }
@@ -38,32 +38,61 @@ const weigh = (v: Pick<Voice, "ids" | "rarity">, text: string): [number, number]
 };
 
 /** Une liste de phrases par guide. */
-export function listen(groups: readonly (readonly string[])[]): Voice {
+export function listen(groups: Iterable<readonly string[]>): Voice {
+  const work = listening(groups);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** Le même calcul, qui s'arrête à chaque guide : préparé d'avance, il laisse passer les pages (C10-160). */
+export function* listening(groups: Iterable<readonly string[]>): Generator<void, Voice, void> {
   const ids = new Map<string, number>();
   const seen: number[] = [];
   let total = 0;
-  for (const text of groups.flat()) {
-    total++;
-    for (const p of pieces(text).keys()) {
-      const id = ids.get(p) ?? ids.size;
-      ids.set(p, id);
-      seen[id] = (seen[id] ?? 0) + 1;
-    }
+  // Chaque phrase n'est découpée qu'une fois (C10-159).
+  const cut: Map<string, number>[][] = [];
+  for (const texts of groups) {
+    cut.push(texts.map(pieces));
+    yield;
   }
+  for (const texts of cut) {
+    for (const said of texts) {
+      total++;
+      for (const p of said.keys()) {
+        const id = ids.get(p) ?? ids.size;
+        ids.set(p, id);
+        seen[id] = (seen[id] ?? 0) + 1;
+      }
+    }
+    yield;
+  }
+  const width = ids.size;
   const rarity = Float64Array.from(seen, (n) => Math.log((1 + total) / (1 + n)) + 1);
-  const odds = new Float32Array(groups.length * ids.size);
-  groups.forEach((texts, c) => {
-    const row = new Float64Array(ids.size).fill(SMOOTH);
-    for (const t of texts) for (const [id, x] of weigh({ ids, rarity }, t)) row[id]! += x;
-    const sum = row.reduce((n, x) => n + x, 0);
-    for (let i = 0; i < row.length; i++) odds[c * ids.size + i] = Math.log(row[i]! / sum);
-  });
-  return { classes: groups.length, ids, rarity, odds };
+  const odds = new Float32Array(cut.length * width);
+  const row = new Float64Array(width);
+  for (const [c, texts] of cut.entries()) {
+    yield;
+    row.fill(SMOOTH);
+    const heard = new Set<number>();
+    for (const said of texts)
+      for (const [id, x] of weigh({ ids, rarity }, said)) {
+        row[id]! += x;
+        heard.add(id);
+      }
+    let sum = 0;
+    for (let i = 0; i < width; i++) sum += row[i]!;
+    // Presque tous les bouts de mots n'ont jamais été entendus pour ce guide : la même valeur, calculée une seule fois.
+    odds.fill(Math.log(SMOOTH / sum), c * width, (c + 1) * width);
+    for (const id of heard) odds[c * width + id] = Math.log(row[id]! / sum);
+  }
+  return { classes: cut.length, ids, rarity, odds };
 }
 
 /** Pour chaque guide : à quel point la question lui ressemble (plus grand = mieux). `null` si rien n'est reconnu. */
 export function voiceOf(v: Voice, question: string): Float64Array | null {
-  const asked = weigh(v, question);
+  const asked = weigh(v, pieces(question));
   if (!asked.length) return null;
   const width = v.ids.size;
   const out = new Float64Array(v.classes);

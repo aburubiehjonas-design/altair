@@ -11,10 +11,15 @@ import {
   type HelpGuide,
   type HelpHits,
 } from "@/lib/help";
+import { MY_TABS, pageAnswer, type PageAsked } from "@/lib/help/page-demandee";
 import { redMessage } from "@/lib/help/message-rouge";
 import { themesOf } from "@/lib/help/themes";
+import { HELP_QUESTION_MAX } from "@/lib/help/question-max";
 import { guidesAfter, helpEmergency } from "@/lib/help/urgence";
 import { autreLangue } from "@/lib/search/autre-langue";
+import { BoutonDemande } from "@/components/help/bouton";
+import { EtatDemande } from "@/components/help/etat";
+import { PageDemandee } from "@/components/help/page-demandee";
 import { AutreLangue } from "@/components/help/autre-langue";
 import { CallNumbers, EmergencyNotice } from "@/components/emergency-notice";
 import { isPlanningOnly } from "@/lib/team/access-parts";
@@ -35,6 +40,35 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { q } = await searchParams;
   return { title: typeof q === "string" && q.trim() ? `Réponses à « ${q.trim().slice(0, 100)} »` : "Aide" };
+}
+
+/** La réponse est déjà dite : pas de message rouge à expliquer en plus. */
+const answered = (hits: HelpHits | null) => !!hits?.missing || !!hits?.button || !!hits?.states;
+
+/** La page ou le bouton que la question nomme (tours 210 et 211). */
+function Nomme({ asked, hits }: { asked: readonly PageAsked[]; hits: HelpHits | null }) {
+  return (
+    <>
+      {asked.length > 0 && (
+        <section className="mb-6 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs">
+          <h2 className="mb-2 text-body font-bold text-fg">« {asked[0]!.label} »</h2>
+          <PageDemandee pages={asked} gestures={hits !== null && hits.guides.length > 0} />
+        </section>
+      )}
+      {hits?.button && (
+        <section className="mb-6 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs">
+          <h2 className="mb-2 text-body font-bold text-fg">« {hits.button.label} »</h2>
+          <BoutonDemande button={hits.button} mine />
+        </section>
+      )}
+      {hits?.states && (
+        <section className="mb-6 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs">
+          <h2 className="mb-2 text-body font-bold text-fg">« {hits.states.label} »</h2>
+          <EtatDemande states={hits.states} />
+        </section>
+      )}
+    </>
+  );
 }
 
 /** Guides de la question posée. */
@@ -108,7 +142,7 @@ function SansReponse({
           !guides.length &&
           !maybe.length &&
           !hits.terms.length &&
-          !hits.missing &&
+          !answered(hits) &&
           `Rien trouvé pour « ${q} ». `}
         Pour vos horaires, vos heures ou votre paie, demandez à votre responsable. Pour un problème dans
         l&apos;application, écrivez à ALTAIR.
@@ -137,7 +171,7 @@ export default async function MyHelpPage({
   const s = await requirePage("self.view");
   const help = salarieHelp(!isPlanningOnly(s.ctx));
   const sp = await searchParams;
-  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
+  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, HELP_QUESTION_MAX);
   // Audit 360° (tour 6) : la recherche manquait ici, il fallait lire tous les titres.
   const danger = helpEmergency(q);
   // Une urgence : la consigne et les numéros, puis seulement ce qu'il faut faire ensuite (tour 132).
@@ -145,10 +179,13 @@ export default async function MyHelpPage({
   // « Where is my payslip » : lue dans la langue de la personne, puis cherchée en français (tour 204).
   const lue = autreLangue(q);
   const demande = lue?.fr ?? q;
-  const found = q ? searchHelp(demande, help.guides, 4, help.answers) : null;
+  const { hits: found, asked } = q
+    ? pageAnswer(demande, MY_TABS, searchHelp(demande, help.guides, 4, help.answers), help.guides)
+    : { hits: null, asked: [] };
   const hits: HelpHits | null =
     found && urgent ? { guides: guidesAfter(found.guides), terms: [], missing: found.missing, unknown: [] } : found;
-  const red = hits && !hits.missing && !urgent ? redMessage(demande) : null;
+  const named = answered(hits) || asked.length > 0;
+  const red = hits && !named && !urgent ? redMessage(demande) : null;
   // Tour 35 : ouverte depuis une page de Mon espace, l'aide commence par les gestes de cette page.
   const from = mySpacePage(typeof sp.depuis === "string" ? sp.depuis : "");
   const here = from && !hits ? guidesForPage(from, help.guides) : [];
@@ -198,6 +235,7 @@ export default async function MyHelpPage({
           {!urgent && <CallNumbers text={hits.missing} />}
         </p>
       )}
+      {!urgent && <Nomme asked={asked} hits={hits} />}
       {red && (
         <section className="mb-6 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs" data-help-red>
           <h2 className="mb-1 text-body font-bold text-fg">{red.titre}</h2>

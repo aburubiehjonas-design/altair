@@ -5,9 +5,12 @@ import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
-import { foundText, ownGuide, searchHelp, heardQuestion } from "@/lib/help";
+import { foundText, ownGuide, searchHelp, heardQuestion, type HelpGuide } from "@/lib/help";
+import { buttonHere } from "@/lib/help/boutons";
+import { menuPages, pageAnswer, type PageAsked } from "@/lib/help/page-demandee";
 import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
 import { knownRule } from "@/lib/help/regle-connue";
+import { HELP_QUESTION_MAX } from "@/lib/help/question-max";
 import { enToutesLettres } from "@/lib/help/sms";
 import { autreLangue } from "@/lib/search/autre-langue";
 import { guidesAfter, helpEmergency, lifeAtRisk } from "@/lib/help/urgence";
@@ -49,6 +52,7 @@ async function AideView({
   own,
   locked,
   rule,
+  asked,
   app,
   guides,
 }: {
@@ -67,6 +71,7 @@ async function AideView({
   own: Awaited<ReturnType<typeof ownGuide>> | null;
   locked: null | Awaited<ReturnType<typeof lockedGuide>>;
   rule: KnownRule | null;
+  asked: PageAsked[];
   app: Awaited<ReturnType<typeof storeAppFromUserAgent>>;
   guides: Awaited<ReturnType<typeof guidesOf>>;
 }) {
@@ -106,6 +111,7 @@ async function AideView({
           own,
           locked,
           rule,
+          asked,
         })
       ) : (
         // Les applis des stores n'ont pas la loupe : l'accueil de l'aide ne la conseille pas.
@@ -113,6 +119,18 @@ async function AideView({
       )}
     </>
   );
+}
+
+/** Les guides trouvés, et la page ou le bouton que la question nomme. */
+function trouver(demande: string, guides: HelpGuide[], from: string | null, categories: NavCategory[]) {
+  if (!demande) return { hits: null, asked: [], direct: false };
+  const { hits, asked } = pageAnswer(
+    demande,
+    menuPages(categories),
+    buttonHere(searchHelp(demande, guides), from),
+    guides,
+  );
+  return { hits, asked, direct: !!hits.missing || !!hits.button || !!hits.states || asked.length > 0 };
 }
 
 /**
@@ -126,31 +144,30 @@ export default async function AidePage({
 }) {
   const s = await requirePage();
   const sp = await searchParams;
-  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
+  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, HELP_QUESTION_MAX);
   const from = safePagePath(typeof sp.depuis === "string" ? sp.depuis : null);
   const guides = await guidesOf(s);
   // « Where is my payslip » : lue dans la langue de la personne, puis cherchée en français (tour 204).
   const lue = autreLangue(q);
   const demande = lue?.fr ?? q;
-  const hits = q ? searchHelp(demande, guides) : null;
-  const danger = helpEmergency(q);
-  const other = hits && !hits.missing ? await otherModuleGuide(s, demande, guides) : null;
-  const away = hits && !hits.missing ? await elsewhereGuide(s, demande, guides) : null;
-  const own = hits ? ownGuide(demande, await myOwnGuides(s)) : null;
-  const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, demande, guides);
-  // La règle demandée, sauf quand l'aide a déjà sa réponse ou qu'une consigne d'urgence passe d'abord (tour 147).
-  const heard = hits && !hits.missing && !danger ? heardQuestion(demande) : null;
-  const rule =
-    hits && !hits.missing && !danger
-      ? (knownRule(enToutesLettres(demande)) ?? (heard ? knownRule(heard) : null))
-      : null;
-  const found =
-    (rule && !rule.after) || other || away || locked || (own && !hits?.guides.length)
-      ? "Une réponse trouvée."
-      : hits && foundText(hits);
   // Appli HACCP, tour 133 : dans une appli des stores, un autre module sans guide s'ouvrait sur une rubrique vide.
   const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   const categories = (await menuCategories(s)).filter((c) => !app || storeAppAllows(app, c.href));
+  // Un bouton ou une page nommés sont la réponse : ni règle, ni geste d'un autre module à côté (tours 210 et 211).
+  const { hits, asked, direct } = trouver(demande, guides, from, categories);
+  const danger = helpEmergency(q);
+  const other = hits && !direct ? await otherModuleGuide(s, demande, guides) : null;
+  const away = hits && !direct ? await elsewhereGuide(s, demande, guides) : null;
+  const own = hits && !hits.button && !hits.states && !asked.length ? ownGuide(demande, await myOwnGuides(s)) : null;
+  const locked = !hits || own || other || away || direct ? null : await lockedGuide(s, demande, guides);
+  // La règle demandée, sauf quand l'aide a déjà sa réponse ou qu'une consigne d'urgence passe d'abord (tour 147).
+  const heard = hits && !direct && !danger ? heardQuestion(demande) : null;
+  const rule =
+    hits && !direct && !danger ? (knownRule(enToutesLettres(demande)) ?? (heard ? knownRule(heard) : null)) : null;
+  const found =
+    (rule && !rule.after) || asked.length || other || away || locked || (own && !hits?.guides.length)
+      ? "Une réponse trouvée."
+      : hits && foundText(hits);
   // Audit du 23/12 (CO-01) : la recherche suit le même droit que la loupe de l'en-tête (sinon « Accès refusé »).
   const search = !s.tablet && canSearch(s.ctx);
   const ask = `/idees?${new URLSearchParams({ ...(from ? { depuis: from } : {}), type: "question", ...(q ? { sujet: q } : {}) })}`;
@@ -171,6 +188,7 @@ export default async function AidePage({
     own,
     locked,
     rule,
+    asked,
     app,
     guides,
   });

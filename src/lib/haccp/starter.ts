@@ -78,9 +78,9 @@ export function starterNeeded(f: StarterFacts): boolean {
 }
 
 /** Une étape ne s'ouvre que si on peut la faire : le relevé attend au moins un frigo. */
-export function stepOpen(s: StarterStep, facts: StarterFacts, canManage: boolean): boolean {
+export function stepOpen(s: StarterStep, facts: StarterFacts, canManage: boolean, canRecord = true): boolean {
   if (s.done) return false;
-  if (s.key === "releve") return facts.equipment > 0;
+  if (s.key === "releve") return canRecord && facts.equipment > 0;
   return !s.manager || canManage;
 }
 

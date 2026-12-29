@@ -6,7 +6,7 @@
 import { dansLeDelai } from "@/lib/delai";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { droitManquant } from "@/lib/auth/droits-des-pages";
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { assertPermission, estRefusDeDroit, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
 import { logged } from "@/lib/fallback";
@@ -138,6 +138,6 @@ export async function homeSetup(
     multi: ests.length > 1,
     // Une étape dont la page est refusée à ce compte n'est pas sa tâche (C08-226).
     reprise: !!sources?.length,
-    steps: setupSteps(packs, facts, id).filter((x) => !droitManquant(ctx, x.href)),
+    steps: setupSteps(packs, facts, id).filter((x) => lienOuvrable(ctx, x.href) === x.href),
   };
 }

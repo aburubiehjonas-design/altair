@@ -3,7 +3,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { eq, and, lte, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { type ClockKind } from "@/lib/team/clock";
 import { pngIntact } from "@/lib/documents/drawn-signature";
 import { photoCoupee } from "@/lib/images/photo-coupee";
@@ -180,7 +180,8 @@ export async function getPhotoMode(
   establishmentId: string,
   dbx: DB = defaultDb,
 ): Promise<PhotoMode> {
-  assertPermission(ctx, "clock.kiosk");
+  // Lu par la borne, et par la personne qui la règle sans l'ouvrir (C07-243).
+  if (!hasPermission(ctx, "clock.manage")) assertPermission(ctx, "clock.kiosk");
   await requireEstablishment(ctx, establishmentId, dbx);
   return readPhotoMode(ctx.organizationId, establishmentId, dbx);
 }

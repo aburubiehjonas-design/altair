@@ -50,6 +50,18 @@ export const HISTORY_MODULES = [
   ...HISTORY_SUIVIS,
 ] as const;
 export type HistoryModule = (typeof HISTORY_MODULES)[number]["code"];
+/** Registres qui disent « Conforme » ou « Non conforme » : eux seuls se filtrent sur les non conformes (appli HACCP, tour 215). */
+const AVEC_CONFORMITE = new Set<HistoryModule>([
+  "temperatures",
+  "receptions",
+  "checklists",
+  "huiles",
+  "refroidissement",
+  "produit",
+  "thermometres",
+  "laboratoire",
+]);
+export const filtreNonConformes = (m: HistoryModule): boolean => AVEC_CONFORMITE.has(m);
 export const isHistoryModule = (v: string): v is HistoryModule => HISTORY_MODULES.some((m) => m.code === v);
 
 export type HistoryRow = {
@@ -125,15 +137,18 @@ export async function haccpHistoryExport(
   q: string | null | undefined,
   dbx: DB = defaultDb,
   max = EXPORT_MAX_ROWS,
+  nc = false,
 ): Promise<{ rows: HistoryRow[]; cut: boolean }> {
-  const read = await ownHistory(ctx, establishmentIds, module, period, q, dbx, max);
+  const read = await ownHistory(ctx, establishmentIds, module, period, q, dbx, max, 0, nc);
   const imported = await importedHistory(ctx, establishmentIds, module, period, q, dbx, max);
-  return { rows: merged(keep(module, read, q), imported), cut: read.length >= max };
+  return { rows: merged(keep(module, read, q, nc), mauvais(imported, nc)), cut: read.length >= max };
 }
 
 /** Recherche dans les lignes lues ; températures et traçabilité cherchent déjà en base, avant la limite. */
-const keep = (module: HistoryModule, rows: HistoryRow[], q: string | null | undefined) =>
-  module === "tracabilite" || module === "temperatures" ? rows : rows.filter((r) => matchesSearch(r, q));
+const keep = (module: HistoryModule, rows: HistoryRow[], q: string | null | undefined, nc = false) =>
+  mauvais(module === "tracabilite" || module === "temperatures" ? rows : rows.filter((r) => matchesSearch(r, q)), nc);
+/** Les non conformes seulement, annulées comprises : elles restent visibles avec leur motif, comme dans les relevés. */
+const mauvais = (rows: HistoryRow[], nc: boolean) => (nc ? rows.filter((r) => r.conform === false) : rows);
 const merged = (own: HistoryRow[], imported: HistoryRow[]) =>
   imported.length ? [...own, ...imported].sort((a, b) => b.at.getTime() - a.at.getTime()) : own;
 
@@ -158,18 +173,19 @@ export async function haccpHistoryPage(
   establishmentIds: string[],
   module: HistoryModule,
   period: Period,
-  o: { q?: string | null; page?: string; size: number },
+  o: { q?: string | null; page?: string; size: number; nc?: boolean },
   dbx: DB = defaultDb,
 ): Promise<HistoryPage> {
-  const imported = await importedHistory(ctx, establishmentIds, module, period, o.q, dbx, SCREEN_MAX);
+  const nc = o.nc ?? false;
+  const imported = mauvais(await importedHistory(ctx, establishmentIds, module, period, o.q, dbx, SCREEN_MAX), nc);
   if (module === "temperatures") {
     const equipmentIds = await searchedEquipment(ctx, establishmentIds, o.q, dbx);
-    const n = await readingCounts(ctx, establishmentIds, period, { equipmentIds }, dbx);
+    const n = await readingCounts(ctx, establishmentIds, period, { equipmentIds, nonConformOnly: nc }, dbx);
     const p = pageDemandee(o.page, n.total + imported.length, o.size);
     // Sans import, la base saute droit à la page. Avec, il faut les lignes du début pour intercaler les deux journaux.
     const own = imported.length
-      ? await ownHistory(ctx, establishmentIds, module, period, o.q, dbx, p.debut + o.size)
-      : await ownHistory(ctx, establishmentIds, module, period, o.q, dbx, o.size, p.debut);
+      ? await ownHistory(ctx, establishmentIds, module, period, o.q, dbx, p.debut + o.size, 0, nc)
+      : await ownHistory(ctx, establishmentIds, module, period, o.q, dbx, o.size, p.debut, nc);
     const all = merged(own, imported);
     return {
       shown: imported.length ? all.slice(p.debut, p.debut + o.size) : all,
@@ -184,7 +200,7 @@ export async function haccpHistoryPage(
     };
   }
   const read = await ownHistory(ctx, establishmentIds, module, period, o.q, dbx, SCREEN_MAX);
-  const rows = merged(keep(module, read, o.q), imported);
+  const rows = merged(keep(module, read, o.q, nc), imported);
   const active = rows.filter((r) => !r.cancelledAt);
   const p = pageDemandee(o.page, rows.length, o.size);
   return {
@@ -255,6 +271,8 @@ async function ownHistory(
   dbx: DB = defaultDb,
   max = SCREEN_MAX,
   offset = 0,
+  /** Relevés seulement : filtrés en base, avant la page. Les autres registres le sont ensuite (`keep`). */
+  nc = false,
 ): Promise<HistoryRow[]> {
   if (isHistorySuivi(module)) return suiviHistory(ctx, establishmentIds, module, period, dbx, max);
   let rows: HistoryRow[];
@@ -265,7 +283,12 @@ async function ownHistory(
           ctx,
           establishmentIds,
           period,
-          { limit: max, offset, equipmentIds: await searchedEquipment(ctx, establishmentIds, q, dbx) },
+          {
+            limit: max,
+            offset,
+            nonConformOnly: nc,
+            equipmentIds: await searchedEquipment(ctx, establishmentIds, q, dbx),
+          },
           dbx,
         )
       ).map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => ({

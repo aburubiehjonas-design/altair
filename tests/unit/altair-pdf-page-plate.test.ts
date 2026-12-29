@@ -157,4 +157,30 @@ describe("mots oubliés par la première lecture", () => {
     const vague = async () => ({ words: [word("2S,S0", 300, 100, 1, 30)] });
     expect(await withMissed(seen, [word("", 300, 100, 0).box], vague)).toBe(seen);
   });
+
+  it("papier de chaque endroit : même image qu'en triant tous ses points (C10-156)", () => {
+    const [w, h] = [130, 95];
+    // Papier inégal, points sombres isolés plus ou moins marqués : aucun filet à effacer.
+    const gray = Uint8Array.from({ length: w * h }, (_, i) => {
+      const [x, y] = [i % w, Math.floor(i / w)];
+      return x % 7 === 3 && y % 5 === 2 ? 120 + ((x * y) % 90) : 180 + ((x * 31 + y * 17) % 60);
+    });
+    // Le calcul d'avant, écrit simplement : gris au 80e centième des points voisins, carreau par carreau de 24 points.
+    const papers = new Map<number, number>();
+    const paper = (x: number, y: number) => {
+      const [cx, cy] = [Math.floor(x / 24) * 24, Math.floor(y / 24) * 24];
+      const key = cy * w + cx;
+      if (!papers.has(key)) {
+        const near = [...gray].filter((_, i) => {
+          const [px, py] = [i % w, Math.floor(i / w)];
+          return px >= cx - 12 && px < cx + 36 && py >= cy - 12 && py < cy + 36;
+        });
+        papers.set(key, near.sort((a, b) => a - b)[Math.floor(near.length * 0.8)]!);
+      }
+      return papers.get(key)!;
+    };
+    const wanted = Uint8Array.from(gray, (v, i) => (v >= 0.85 * paper(i % w, Math.floor(i / w)) ? 255 : 0));
+    expect(wanted.includes(0)).toBe(true);
+    expect(Buffer.from(bareWords(gray, w, h)).equals(Buffer.from(wanted))).toBe(true);
+  });
 });

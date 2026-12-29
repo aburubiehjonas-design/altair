@@ -335,5 +335,11 @@ describe("moins de 18 ans", () => {
     const mai = ["Travail le 1er mai : payé double (C. trav. L3133-6)"];
     expect(textes([service("2026-05-01")], {}, [], "2026-04-27")).toEqual(mai);
     expect(textes([service("2026-05-01")], { birthDate: "2009-06-01" }, [], "2026-04-27")).toEqual(mai);
+    // Service du 30 avril : seules ses heures après minuit tombent le 1er mai (tour 168).
+    const veille = (endTime: string) => [{ ...s("08", "21:00", endTime), date: "2026-04-30" }];
+    expect(textes(veille("02:00"), {}, [], "2026-04-27")).toEqual([
+      "Service du 30 avril fini après minuit : 2h le 1er mai, payées double (C. trav. L3133-6)",
+    ]);
+    expect(textes(veille("00:00"), {}, [], "2026-04-27")).toEqual([]);
   });
 });

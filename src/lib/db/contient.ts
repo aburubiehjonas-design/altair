@@ -28,8 +28,71 @@ const echappe = (m: string) => m.replace(/[%_\\]/g, (x) => `\\${x}`);
  */
 const compare = (colonne: SQLWrapper): SQL =>
   sql`case when octet_length(${colonne}) = char_length(${colonne}) then lower(${colonne}) else ${simple(colonne)} end`;
-export const contient = (colonne: SQLWrapper, motif: string): SQL =>
-  sql`(${compare(colonne)} LIKE ${sansAccent(motif)})`;
+
+/** Lettres écrites avec chaque lettre simple : « e » vient aussi de « É », « œ » ou « æ ». */
+const ECRITURES = new Map<string, string>();
+for (const [i, c] of [...AVEC].entries()) ECRITURES.set(SANS[i]!, (ECRITURES.get(SANS[i]!) ?? "") + c);
+// « ß » compte pour deux « s » ; « K », le signe du kelvin, devient « k » en minuscules.
+for (const [lettre, autres] of [
+  ["o", "œŒ"],
+  ["e", "œŒæÆ"],
+  ["a", "æÆ"],
+  ["s", "ß"],
+  ["k", "\u212a"],
+] as const)
+  ECRITURES.set(lettre, (ECRITURES.get(lettre) ?? "") + autres);
+
+const ecritures = (c: string): string => {
+  if (/[a-z]/.test(c)) return `[${c}${c.toUpperCase()}${ECRITURES.get(c) ?? ""}]`;
+  if (c === "'") return `['${ECRITURES.get(c)!}]`;
+  if (/[0-9 ]/.test(c)) return c;
+  // Une autre écriture (grec, arabe, chinois) ou une lettre rare : n'importe quel caractère, la comparaison entière tranche.
+  return /[!-~]/.test(c) ? `\\${c}` : ".";
+};
+
+/**
+ * Tri rapide avant de retirer les accents : une expression qui reconnaît au moins tous les textes où le motif sera trouvé.
+ * `translate` compare chaque caractère à 123 lettres : 4 000 avis prenaient 0,16 s à chaque recherche (C10-161). `motif` est
+ * déjà sans accents ; `debut` : seulement au début d'un mot (mêmes séparateurs que `debutDeMot`). `null` : rien à trier.
+ */
+export function triRapide(motif: string, debut = false): string | null {
+  // Le plus long morceau entre deux « % » suffit : tous doivent être dans le texte.
+  const morceaux: string[][] = [[]];
+  const lettres = [...motif];
+  for (let i = 0; i < lettres.length; i++) {
+    if (lettres[i] === "%") morceaux.push([]);
+    else if (lettres[i] === "_") morceaux.at(-1)!.push(".");
+    else morceaux.at(-1)!.push(ecritures(lettres[i] === "\\" ? (lettres[++i] ?? "\\") : lettres[i]!));
+  }
+  const long = morceaux.reduce((a, b) => (b.length > a.length ? b : a));
+  if (!long.some((x) => x !== ".")) return null;
+  const [A, E, O, S] = ["a", "e", "o", "s"].map(ecritures) as [string, string, string, string];
+  let dit = "";
+  for (let i = 0; i < long.length; i++) {
+    // « oe » s'écrit aussi en une lettre ; une suite de « s » peut être deux fois plus courte.
+    if ((long[i] === O || long[i] === A) && long[i + 1] === E) {
+      dit += `(?:${long[i]}${E}|${long[i] === O ? "[œŒ]" : "[æÆ]"})`;
+      i++;
+    } else if (long[i] === S && long[i + 1] === S) {
+      let n = 1;
+      while (long[i + n] === S) n++;
+      dit += `${S}{${Math.ceil(n / 2)},}`;
+      i += n - 1;
+    } else dit += long[i];
+  }
+  return `${debut ? "(?:^|[ '’‘(/.,_-])" : ""}${dit}|${RARES}`;
+}
+
+const contientTrie = (colonne: SQLWrapper, motif: string, debut: boolean): SQL => {
+  const nu = sansAccent(motif);
+  const tri = triRapide(nu, debut);
+  const ecarte = tri === null ? sql`` : sql`when (${colonne} ~ ${tri}) is false then false`;
+  return sql`(case when octet_length(${colonne}) = char_length(${colonne}) then lower(${colonne}) LIKE ${nu} ${ecarte} else ${simple(colonne)} LIKE ${nu} end)`;
+};
+export const contient = (colonne: SQLWrapper, motif: string): SQL => contientTrie(colonne, motif, false);
+/** `suite` n'est regardée que sur les lignes qui contiennent le motif : elle retire les accents de tout le texte. */
+const contientPuis = (colonne: SQLWrapper, motif: string, suite: SQL, debut: boolean): SQL =>
+  sql`(case when ${contientTrie(colonne, motif, debut)} then ${suite} else false end)`;
 
 /**
  * Ordre des résultats : le nom exact, puis ceux qui commencent par ce qui est tapé, puis ceux où un mot commence ainsi, puis le
@@ -51,7 +114,7 @@ export const contientCode = (colonne: SQLWrapper, motif: string): SQL =>
   sql`(${colonne} ILIKE ${sansAccent(motif)} OR (octet_length(${colonne}) <> char_length(${colonne}) AND ${contient(colonne, motif)}))`;
 
 const debutDeMot = (colonne: SQLWrapper, mot: string): SQL =>
-  sql`' ' || translate(${simple(colonne)}, '''-(/.,_', '       ') LIKE ${`% ${sansAccent(mot)}%`}`;
+  sql`' ' || translate(${compare(colonne)}, '''-(/.,_', '       ') LIKE ${`% ${sansAccent(mot)}%`}`;
 
 /**
  * Chaque mot tapé est dans une des colonnes, dans n'importe quel ordre : « café grains » trouve « Café en grains », « Lou Marinier »
@@ -66,8 +129,14 @@ export const contientMots = (colonnes: readonly SQLWrapper[], tape: string): SQL
       // Deux ou trois lettres : au début d'un mot seulement, « sel » trouvait « Lave-vaisselle » (contre-audit CA08-02).
       const court = /^\p{L}{2,3}$/u.test(m);
       // Le singulier d'abord, comparaison rapide : la fin du mot n'est regardée que sur les lignes qui le contiennent.
-      const fini = (c: SQLWrapper) => (m === entier ? undefined : sql`${compare(c)} ~ ${finDeMot(entier)}`);
-      return or(...colonnes.map((c) => and(contient(c, motif), court ? debutDeMot(c, m) : fini(c))));
+      const suite = (c: SQLWrapper) =>
+        court ? debutDeMot(c, m) : m === entier ? null : sql`${compare(c)} ~ ${finDeMot(entier)}`;
+      return or(
+        ...colonnes.map((c) => {
+          const x = suite(c);
+          return x ? contientPuis(c, motif, x, court) : contient(c, motif);
+        }),
+      );
     }),
   );
 

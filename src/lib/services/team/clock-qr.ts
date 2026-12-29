@@ -3,7 +3,7 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { type ClockKind, longBreakSince, stateAfter, phoneNext, parisHHMM } from "@/lib/team/clock";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -31,7 +31,8 @@ const qrSign = (secret: string, establishmentId: string, w: number) =>
   createHmac("sha256", secret).update(`altair-clock:${establishmentId}:${w}`).digest("base64url").slice(0, 22);
 
 export async function getQrEnabled(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.kiosk");
+  // La borne le lit, et la personne qui règle la borne sans l'ouvrir elle-même (C07-243 : sa page tombait en erreur).
+  if (!hasPermission(ctx, "clock.manage")) assertPermission(ctx, "clock.kiosk");
   await requireEstablishment(ctx, establishmentId, dbx);
   return (await qrSettings(ctx.organizationId, establishmentId, dbx))?.enabled ?? false;
 }

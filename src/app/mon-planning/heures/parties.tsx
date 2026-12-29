@@ -1,11 +1,13 @@
 /** Parties de la page Mes heures (découpée au tour 127 de l'audit 360°, chantier 12). */
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type myCounters, shiftMonth } from "@/lib/services/team/my-counters";
+import { monthLabel, type myCounters, shiftMonth } from "@/lib/services/team/my-counters";
 import { asBankDays, hourBankYearEndAlert } from "@/lib/services/team/hour-bank";
 import { addDays, fmtHours, shortDate } from "@/lib/team/planning";
 import { LEAVE_UNITS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 import { Alert } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
+import { deMois } from "@/lib/home/dates";
 import { cn } from "@/components/ui/cn";
 import { signedHours } from "./format";
 
@@ -109,6 +111,8 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
               <span className="whitespace-nowrap text-xs text-muted">
                 {shortDate(h.date)}
                 {h.eve && ", après minuit"}
+                {h.date.slice(5) === "05-01" && ", payé double"}
+                {h.day < m.pay.from && `, paie ${deMois(moisSeul(shiftMonth(m.month, -1)))}`}
               </span>
             </dt>
             <dd className="num whitespace-nowrap font-semibold">{fmtHours(h.minutes)}</dd>
@@ -151,13 +155,29 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
       )}
       <SemaineParSemaine weeks={m.weeks} today={today} />
       <AuDelaDuContrat m={m} />
-      {m.pay.minutes > 0 && m.pay.minutes !== m.total && (
-        <p className="mt-2 text-xs text-muted" data-my-pay-weeks>
-          La paie compte des semaines entières : pour {m.label.split(" ")[0]}, du {shortDate(m.pay.from)} au{" "}
-          {shortDate(m.pay.to)}, soit <strong className="num font-semibold text-fg">{fmtHours(m.pay.minutes)}</strong>.
-        </p>
-      )}
+      <PaieDuMois m={m} />
     </section>
+  );
+}
+
+const moisSeul = (ym: string) => monthLabel(ym).split(" ")[0]!;
+
+/** Ce que le comptable reçoit pour ce mois : semaines entières, avec leurs nuits, leurs repas et leurs fériés (tour 174). */
+function PaieDuMois({ m }: { m: Mois }) {
+  const { pay } = m;
+  if (!pay.minutes || (pay.minutes === m.total && !pay.meals)) return null;
+  const nuit = pay.night > 0 && pay.night !== m.night;
+  return (
+    <p className="mt-2 text-xs text-muted" data-my-pay-weeks>
+      La paie compte des semaines entières : pour {moisSeul(m.month)}, du {shortDate(pay.from)} au {shortDate(pay.to)},
+      soit <strong className="num font-semibold text-fg">{fmtHours(pay.minutes)}</strong>
+      {nuit && `, dont ${fmtHours(pay.night)} de nuit`}
+      {pay.meals > 0 && `, et ${pluriel(pay.meals, "repas", "repas")} sur place`}.
+      {pay.holidays.map(
+        (h) =>
+          ` ${h.label} (${shortDate(h.date)}${h.eve ? ", après minuit" : ""}) : ${fmtHours(h.minutes)}, dans cette paie.`,
+      )}
+    </p>
   );
 }
 

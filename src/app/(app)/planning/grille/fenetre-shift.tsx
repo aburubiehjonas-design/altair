@@ -126,6 +126,7 @@ export function ShiftPopover({
       breakMinutes: shift.breakMinutes,
       tag: shift.tag,
       meals: shift.meals ?? 0,
+      validated: shift.validated,
     }),
   );
   const done = (r: DndResult) => {
@@ -213,7 +214,7 @@ export function ShiftPopover({
               disabled={pending}
               data-quick-unvalidate
               title="Annule la validation : les heures pointées sont reprises (noté au journal)"
-              onClick={() => run(quickUnvalidateShift(shift.id), done)}
+              onClick={() => run(quickUnvalidateShift(shift.id, vu), done)}
               className={btnGhost}
             >
               <Undo2 aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Dévalider
@@ -235,7 +236,7 @@ export function ShiftPopover({
           <button
             type="button"
             disabled={pending}
-            onClick={() => run(quickDeleteShift(shift.id), done)}
+            onClick={() => run(quickDeleteShift(shift.id, vu), done)}
             className={cn(btnGhost, "text-danger")}
           >
             Supprimer
@@ -267,6 +268,7 @@ export function ShiftPopover({
  * (alertes que ce shift leur ajouterait). « Lui donner » déplace le shift avec les contrôles habituels.
  */
 function ReplacementPicker({ shift, onDone }: { shift: ShiftView; onDone: () => void }) {
+  const g = useGrid();
   const { pending, run } = useRun();
   const [list, setList] = useState<ReplacementSuggestion[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -314,7 +316,12 @@ function ReplacementPicker({ shift, onDone }: { shift: ShiftView; onDone: () => 
                 type="button"
                 disabled={pending}
                 className={cn(btn, "shrink-0")}
-                onClick={() => run(moveShiftDnd({ id: shift.id, employeeId: c.id }), (r) => r.ok && onDone())}
+                onClick={() =>
+                  run(
+                    moveShiftDnd({ id: shift.id, employeeId: c.id, vu: g.history.seen(shift.id) }),
+                    (r) => r.ok && onDone(),
+                  )
+                }
               >
                 Lui donner
               </button>

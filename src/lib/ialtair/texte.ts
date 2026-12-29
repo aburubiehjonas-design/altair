@@ -255,8 +255,26 @@ const signeDuFroid = (v: string) =>
         .replace(/(?<=^|[^\d\s] {1,2}|[:=(])[-−–](?=\d{1,2}(?:[.,]\d)?(?![.,/-]?\d| ?[%€]| euros?))/g, "moins ")
     : v;
 
+/**
+ * Les mêmes noms de produits, de services et de charges reviennent des milliers de fois dans une seule réponse : leur
+ * lecture est gardée (C10-158). Seulement les textes courts, et jamais plus de `GARDES_MAX` à la fois.
+ */
+const GARDES_MAX = 5000;
+const COURT = 80;
+const gardes = new Map<string, string>();
+
 /** « Où en est l'œuf ? » → « ou en est l oeuf ». Les séparateurs des dates (15/11) et des nombres (12,5) sont gardés. */
 export function normaliser(v: string): string {
+  if (v.length > COURT) return lire(v);
+  let lu = gardes.get(v);
+  if (lu === undefined) {
+    if (gardes.size >= GARDES_MAX) gardes.clear();
+    gardes.set(v, (lu = lire(v)));
+  }
+  return lu;
+}
+
+function lire(v: string): string {
   return periodesEnLettres(
     datesATirets(
       montantsEntiers(

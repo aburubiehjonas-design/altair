@@ -73,7 +73,8 @@ export default async function TabletPage({
               data-appareil-retire
               className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm"
             >
-              Cet appareil n&apos;est plus relié au restaurant. Demandez un nouveau code à un responsable.
+              Cet appareil n&apos;est plus relié au restaurant. Un responsable peut le remettre en service ou donner un
+              nouveau code.
               {retire === "haccp" &&
                 " Les relevés gardés sans réseau sur cet appareil ne sont pas perdus : ils partiront dès que l'appareil sera relié."}
             </p>

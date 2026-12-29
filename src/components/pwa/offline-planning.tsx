@@ -1,7 +1,7 @@
 "use client";
 import { effacerCopies } from "@/lib/pwa/effacer-copies";
 import { oublierOnglet } from "@/lib/web/cle-saisie";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { showToast } from "@/components/ui/toast";
 import { usePageGardee } from "@/lib/pwa/use-page-gardee";
 import { signalApres } from "@/lib/web/demande-json";
@@ -40,11 +40,13 @@ function onOfflineClick(e: MouseEvent) {
 
 /** Copie du planning refaite au plus toutes les 10 minutes. */
 const GARDER_MS = 10 * 60_000;
+/** Planning relu à l'écran ou réseau revenu : la copie suit, sinon elle montrerait ensuite un planning plus ancien que celui déjà lu. */
+const RELU_MS = 60_000;
 let gardeLe = 0;
 
 /** Demande au service worker de garder cette semaine et la suivante (dès la première connexion, puis au retour dans l'appli). */
-async function garderPlanning() {
-  if (!("serviceWorker" in navigator) || !navigator.onLine || Date.now() - gardeLe < GARDER_MS) return;
+async function garderPlanning(delai = GARDER_MS) {
+  if (!("serviceWorker" in navigator) || !navigator.onLine || Date.now() - gardeLe < delai) return;
   gardeLe = Date.now();
   (await navigator.serviceWorker.ready).active?.postMessage("garder-planning");
 }
@@ -66,14 +68,23 @@ export function OfflinePlanning({ savedAt }: { savedAt: string }) {
   const [offline, setOffline] = useState(false);
   // Page relue depuis (retour dans l'appli) : ce n'est plus la copie gardée sur le téléphone.
   const fromCopy = usePageGardee(savedAt);
+  const dernier = useRef(savedAt);
+  useEffect(() => {
+    if (dernier.current === savedAt) return;
+    dernier.current = savedAt;
+    void garderPlanning(RELU_MS);
+  }, [savedAt]);
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
-    const update = () => setOffline(!navigator.onLine);
+    const update = () => {
+      setOffline(!navigator.onLine);
+      // Copie commencée juste avant la coupure : reprise dès le retour du réseau (tour 173).
+      if (navigator.onLine) void garderPlanning(RELU_MS);
+    };
     const visible = () => {
       if (document.visibilityState === "visible") void garderPlanning();
     };
     update();
-    void garderPlanning();
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("online", update);
     window.addEventListener("offline", update);

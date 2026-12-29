@@ -1,29 +1,14 @@
 "use client";
 import { useActionState, useState } from "react";
-import { previewPriceListAction, type PriceImportState } from "./actions";
+import type { PriceImportState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { useChanged } from "@/lib/react/use-changed";
-import { shrinkPhoto } from "@/lib/web/shrink-photo";
-import { MESSAGE_COUPURE, envoiSansCoupure } from "@/lib/web/coupure-reseau";
-import { PriceDrop, READ_PHOTO } from "./price-drop";
+import { PriceDrop } from "./price-drop";
 import { PricePreview } from "./price-preview";
+import { priceListReader } from "./price-reader";
 
 const idle: PriceImportState = { status: "idle" };
-// Tour 16 (v0.875) : une coupure de réseau pendant la lecture du fichier affiche un message au lieu de la page d'erreur.
-const readList = (p: PriceImportState, f: FormData): Promise<PriceImportState> =>
-  envoiSansCoupure(previewPriceListAction(p, f), { status: "error" as const, message: MESSAGE_COUPURE }, f);
-/** Photo prise de travers : redressée sur l'appareil, puis relue une seule fois. */
-const previewSansCoupure = async (p: PriceImportState, f: FormData): Promise<PriceImportState> => {
-  const r = await readList(p, f);
-  const photo = f.get("file");
-  if (r.status !== "error" || !r.turn || !(photo instanceof File)) return r;
-  const upright = await shrinkPhoto(photo, { ...READ_PHOTO, turn: r.turn });
-  if (upright === photo) return r;
-  f.set("file", new File([upright], photo.name, { type: "image/jpeg" }));
-  return readList(p, f);
-};
-
 /** `baseSupplierId` (v0.238) : la mercuriale met à jour la Base Achats ALTAIR (fournisseur de la base) et tous les restaurants. */
 /** `accounts` (v0.302) : établissements abonnés ; ceux cochés reçoivent leurs propres prix, aucun = prix de la base pour tous. */
 /** `suppliers` (v0.4xx, Mercuriales › Importer) : choix du fournisseur dans le formulaire, « Reconnaître tout seul » par défaut. */
@@ -44,7 +29,8 @@ export function PriceImportForm({
   usedBy?: string[];
   suppliers?: { id: string; name: string }[] | null;
 }) {
-  const [s, a, p] = useActionState(previewSansCoupure, idle);
+  const [lireSansCoupure] = useState(priceListReader);
+  const [s, a, p] = useActionState(lireSansCoupure, idle);
   const aSubmit = useKeptSubmit(s, a);
   // Chaque lecture repart de zéro : le même fichier relu (autre colonne de prix, fichier corrigé) gardait les cases d'avant,
   // et la confirmation « bonne colonne » restait cochée.

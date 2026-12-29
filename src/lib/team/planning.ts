@@ -963,6 +963,14 @@ function legalChecks(
         `Mineur un jour férié (${holiday}) : journée payée double pour un apprenti (HCR avenant 2 art. 11.3)`,
       );
     if (s.date.slice(5) === "05-01") add(s.date, "warning", "Travail le 1er mai : payé double (C. trav. L3133-6)");
+    // Service du 30 avril fini après minuit : ses dernières heures sont faites le 1er mai (tour 168).
+    const lateMayDay = s.date.slice(5) === "04-30" && s.endTime < s.startTime ? span(s).end - 24 * 60 : 0;
+    if (lateMayDay > 0)
+      add(
+        s.date,
+        "warning",
+        `Service du 30 avril fini après minuit : ${fmtHours(lateMayDay)} le 1er mai, payées double (C. trav. L3133-6)`,
+      );
   }
   if (minor) {
     if (total > minor.weeklyMax)
@@ -1193,6 +1201,8 @@ export type ShiftVu = Partial<{
   note: string | null;
   color: string | null;
   meals: number;
+  /** Déjà validé : un shift validé entre-temps ne se supprime ni ne se déplace sans le savoir (tour 171). */
+  validated: boolean;
 }>;
 const CHAMPS_VUS = [
   "employeeId",
@@ -1204,14 +1214,16 @@ const CHAMPS_VUS = [
   "note",
   "color",
   "meals",
+  "validated",
 ] as const;
 export const shiftVu = (s: ShiftVu): string =>
   JSON.stringify(Object.fromEntries(CHAMPS_VUS.filter((k) => s[k] !== undefined).map((k) => [k, s[k] || ""])));
 /** Même empreinte pour une ligne d'émargement, qui n'affiche que les horaires prévus. */
 export const plannedVu = (p: { start: string; end: string; breakMinutes: number }): string =>
   shiftVu({ startTime: p.start, endTime: p.end, breakMinutes: p.breakMinutes });
+type ShiftLu = Required<Omit<ShiftVu, "validated">> & Pick<ShiftVu, "validated">;
 /** Le shift enregistré est-il encore celui que la personne avait sous les yeux ? Illisible ou absent : pas de contrôle. */
-export function shiftEncoreVu(vu: string | null | undefined, actuel: Required<ShiftVu>): boolean {
+export function shiftEncoreVu(vu: string | null | undefined, actuel: ShiftLu): boolean {
   if (!vu) return true;
   let lu: unknown;
   try {
@@ -1221,5 +1233,6 @@ export function shiftEncoreVu(vu: string | null | undefined, actuel: Required<Sh
   }
   if (!lu || typeof lu !== "object") return true;
   const champs = lu as Record<string, unknown>;
-  return CHAMPS_VUS.every((k) => champs[k] === undefined || champs[k] === (actuel[k] || ""));
+  // `validated` ne compte que si l'appelant le donne : une validation renvoyée après une coupure reste acceptée.
+  return CHAMPS_VUS.every((k) => champs[k] === undefined || actuel[k] === undefined || champs[k] === (actuel[k] || ""));
 }

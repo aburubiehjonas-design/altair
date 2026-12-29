@@ -4,10 +4,12 @@
  */
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
+import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
+import { MY_STATES, STATES, statesAsked, type StatesAsked } from "./etats";
 import { offerShown } from "@/lib/billing/switch";
 import { OFF_TOPIC, phrasesOf } from "./guide-phrases";
 import { isWord, senseOf } from "./sense";
-import { listen, voiceOf, type Voice } from "./voice";
+import { listen, listening, voiceOf, type Voice } from "./voice";
 import { nearWord, searchKey } from "@/lib/search/pages";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { ACHATS_GUIDES } from "./guides-achats";
@@ -260,21 +262,31 @@ const senses = (g: HelpGuide) => {
 };
 /** Les phrases de tous les guides, comptées une seule fois ; puis celles hors sujet. */
 let voice: { v: Voice; at: Map<string, number> } | undefined;
+function* sayings(): Generator<readonly string[], void, void> {
+  for (const g of HELP_GUIDES)
+    yield [
+      g.title,
+      ...g.words.filter((w) => w.includes(" ")),
+      ...phrasesOf(g.slug),
+      `${g.title} ${g.words.join(" ")}`,
+    ].map(explained);
+  yield* OFF_TOPIC;
+}
+const heardBy = (v: Voice) => ({ v, at: new Map(HELP_GUIDES.map((g, i) => [g.slug, i])) });
+/** Les phrases des guides, comptées d'avance et par petits morceaux ; sans cela, la première recherche les attend (C10-160). */
+export function* prepareHelp(): Generator<void, void, void> {
+  if (!voice) {
+    const v = yield* listening(sayings());
+    voice ??= heardBy(v);
+  }
+  for (const g of HELP_GUIDES) {
+    once(g, guideIndex);
+    senses(g);
+    yield;
+  }
+}
 const spoken = (question: string) => {
-  voice ??= {
-    v: listen([
-      ...HELP_GUIDES.map((g) =>
-        [
-          g.title,
-          ...g.words.filter((w) => w.includes(" ")),
-          ...phrasesOf(g.slug),
-          `${g.title} ${g.words.join(" ")}`,
-        ].map(explained),
-      ),
-      ...OFF_TOPIC,
-    ]),
-    at: new Map(HELP_GUIDES.map((g, i) => [g.slug, i])),
-  };
+  voice ??= heardBy(listen(sayings()));
   const said = voiceOf(voice.v, explained(question));
   if (!said) return null;
   const { at } = voice;
@@ -373,6 +385,8 @@ export type HelpHits = {
   /** La question n'a rien à voir avec un restaurant (« prix du bitcoin ») : ni guide, ni page, ni mot à proposer. */ offTopic?: true;
   /** Combien de guides, en tête, répondent vraiment : les suivants sont proposés à part (« Peut-être aussi »). */ sure?: number;
   /** Question dont on doute : guides à proposer à part, jamais comme une réponse. */ maybe?: HelpGuide[];
+  /** La question nomme un bouton ou un mot de l'écran : l'étape qui s'en sert est la réponse (tour 210). */ button?: ButtonUse;
+  /** Étiquette d'état nommée (« Sans commande ») : ce qu'elle veut dire, là où elle se trouve (tour 213). */ states?: StatesAsked;
 };
 
 const NOTHING: HelpHits = { guides: [], terms: [], missing: null, unknown: [] };
@@ -1496,6 +1510,14 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "Vous pouvez refuser une monnaie étrangère : proposez la carte. ALTAIR compte seulement en euros.",
   },
   {
+    // Service-Public, démission du salarié : préavis non fait. Tour 208.
+    words: [],
+    gerant: true,
+    when: (asked) => / (?:parti|partie|quitte|demissionne|s en va) .*\bsan .*\bpreavi /.test(asked),
+    text: "Vous ne payez pas les jours de préavis non faits, et vous pouvez demander au conseil de prud'hommes une somme égale à ces jours. Remettez-lui quand même son certificat de travail, son solde et son attestation. Des clés gardées ? Réclamez-les par lettre recommandée. Notez son départ dans sa fiche.",
+    guide: "enregistrer-un-depart",
+  },
+  {
     words: ["perdu la clé", "perdu les clés", "clés du restaurant", "clé de la réserve", "double des clés"],
     text: "ALTAIR ne suit pas les clés. Clé perdue ? Prévenez votre responsable, changez la serrure s'il y a un risque, et vérifiez ce que demande votre assurance.",
   },
@@ -1541,7 +1563,18 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["sms", "texto"],
-    unless: ["ne veut plus", "veut plus", "ne plus recevoir", "désinscrire", "réparateur", "dépanneur", "fournisseur"],
+    unless: [
+      "arrêt de travail",
+      "malade",
+      "m'a envoyé",
+      "ne veut plus",
+      "veut plus",
+      "ne plus recevoir",
+      "désinscrire",
+      "réparateur",
+      "dépanneur",
+      "fournisseur",
+    ],
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },
   {
@@ -4134,7 +4167,11 @@ export function searchHelp(
   limit = 8,
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
-  let hits = search(written, guides, limit, answers);
+  const button = buttonHits(written, guides, limit, answers);
+  // « Que veut dire À vérifier » : une étiquette, même si un guide cite aussi ce mot. « Le bouton … » reste un bouton.
+  const state = button?.button?.sure ? null : stateHits(written, guides, limit, answers);
+  if (state ?? button) return (state ?? button)!;
+  let hits = twoQuestions(written, guides, limit, answers) ?? search(written, guides, limit, answers);
   // Rien trouvé, et des mots mal écrits : les guides se cherchent aussi avec la question relue.
   if (hits.offTopic && !hits.missing) {
     const heard = heardQuestion(written);
@@ -4149,6 +4186,97 @@ export function searchHelp(
     guides: list,
     sure: Math.min(list.length, known.length + (hits.sure ?? hits.guides.length)),
     terms: hits.terms,
+    missing: null,
+    unknown: [],
+  };
+}
+
+/** L'état nommé : son sens, puis le guide de ce qu'il faut faire. */
+function stateHits(
+  written: string,
+  guides: readonly HelpGuide[],
+  limit: number,
+  answers: readonly Answer[],
+): HelpHits | null {
+  const mine = guides.every((g) => g.area === "salarie");
+  const states = statesAsked(enToutesLettres(written), mine ? MY_STATES : STATES);
+  if (!states) return null;
+  const label = searchKey(states.label);
+  // « En attente », sans dire où : le lexique répond pour tous les écrans.
+  if (!states.placed && GLOSSARY.some((t) => answerKey(t.term) === label)) return null;
+  if (search(written, guides, limit, answers).missing) return null;
+  const next = states.list.map((s) => guides.find((g) => g.slug === s.guide)).filter((g) => g !== undefined);
+  const first = [...new Set([...next, ...knownPhrase(written, guides)])];
+  return {
+    guides: first.slice(0, limit),
+    sure: Math.min(first.length, limit),
+    terms: [],
+    missing: null,
+    unknown: [],
+    states,
+  };
+}
+
+/** Le bouton nommé : ses guides d'abord, dans l'ordre où la phrase entière les aurait rangés. */
+function buttonHits(
+  written: string,
+  guides: readonly HelpGuide[],
+  limit: number,
+  answers: readonly Answer[],
+): HelpHits | null {
+  const found = buttonAsked(enToutesLettres(written), guides);
+  if (!found) return null;
+  const known = knownPhrase(written, guides);
+  if (known.length && !found.uses.some((u) => known.includes(u.guide))) return null;
+  // « C'est quoi le ticket moyen » demande un sens.
+  if (!found.sure && wordsDefined(` ${searchKey(enToutesLettres(written))} `).length) return null;
+  const of = (q: string, among: readonly HelpGuide[]) => search(q, among, guides.length, answers).guides;
+  const mine = found.uses.map((u) => u.guide);
+  const order = mine.length > 1 ? of(written, mine) : [];
+  const rank = (g: HelpGuide) => (order.includes(g) ? order.indexOf(g) : order.length);
+  const uses = [...found.uses].sort(
+    (a, b) => titleHas(b.guide, found.about) - titleHas(a.guide, found.about) || rank(a.guide) - rank(b.guide),
+  );
+  const placed = titleHas(uses[0]!.guide, found.about) > 0;
+  // Au-delà de cinq pages, ou quand la page nommée n'est aucune des siennes.
+  const vague = !placed && (uses.length > 5 || (uses.length > 1 && found.about.length > 0));
+  const list = uses.map((u) => u.guide).slice(0, Math.min(limit, 5));
+  // « Pointer » n'est cité que dans « sans internet » : les guides que ce mot trouve seul viennent après, à part.
+  const also = of(found.label, guides).filter((g) => !mine.includes(g));
+  return {
+    guides: [...list, ...also.slice(0, 2)].slice(0, limit),
+    sure: list.length,
+    terms: [],
+    missing: null,
+    unknown: [],
+    button: { ...found, uses, here: placed, vague },
+  };
+}
+
+/**
+ * « Comment ajouter un frigo et comment imprimer une étiquette » : deux questions en une. Le premier guide de chacune, puis
+ * leurs voisins (tour 207). Rien si l'une des deux a sa propre réponse, n'est pas sûre ou mène au même guide.
+ */
+const ET_AUSSI =
+  /[,.?!;]? +(?:et|puis) +(?:aussi +|en plus +|apr[eè]s +)?(?=(?:comment|o[uù]|combien) |(?:envoyer|imprimer|faire|ajouter|changer|voir|commander|supprimer|modifier|poser|demander) )|[.?!;] +(?=(?:et +)?(?:comment|o[uù]|combien) )/i;
+function twoQuestions(
+  written: string,
+  guides: readonly HelpGuide[],
+  limit: number,
+  answers: readonly Answer[],
+): HelpHits | null {
+  const parts = written.split(ET_AUSSI).map((p) => p.trim());
+  if (parts.length !== 2 || parts.some((p) => p.split(/\s+/).length < 3)) return null;
+  if (missingFor(` ${searchKey(enToutesLettres(written))} `, answers)) return null;
+  const [a, b] = parts.map((p) => search(p, guides, limit, answers));
+  if ([a!, b!].some((h) => h.missing || h.defined || !h.guides.length)) return null;
+  const first = [a!.guides[0]!, b!.guides[0]!];
+  if (first[0] === first[1]) return null;
+  const rest = [...a!.guides.slice(1, 3), ...b!.guides.slice(1, 3)].filter((g) => !first.includes(g));
+  return {
+    guides: [...new Set([...first, ...rest])].slice(0, limit),
+    sure: 2,
+    terms: [],
     missing: null,
     unknown: [],
   };
@@ -4404,7 +4532,7 @@ const guidesFound = (all: number, sure: number): string => {
 };
 
 export const foundText = (hits: HelpHits): string =>
-  hits.missing || (hits.defined && hits.guides.length)
+  hits.missing || hits.button || hits.states || (hits.defined && hits.guides.length)
     ? "Une réponse trouvée."
     : hits.guides.length
       ? guidesFound(hits.guides.length, hits.sure ?? hits.guides.length)

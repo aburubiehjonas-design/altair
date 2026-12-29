@@ -232,7 +232,7 @@ export function garble(text: string): "all" | "some" | null {
 }
 
 /** Une page dont les images couvrent au moins cette part est un scan (ticket compris), sauf si elle porte aussi un vrai texte. */
-const SCAN_SHARE = 0.25;
+export const SCAN_SHARE = 0.25;
 
 /**
  * Pages qui ont leur propre texte (les autres sont à lire par OCR). Compter les lettres ne suffit pas : une page courte

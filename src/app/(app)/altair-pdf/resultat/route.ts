@@ -12,12 +12,14 @@ export async function GET(req: NextRequest) {
   const f = await readStudioResult(s.ctx, q.get("t") ?? "", Number(q.get("i") ?? "-1"));
   if (!f) return new NextResponse("Fichier expiré ou introuvable : relancez le traitement.", { status: 404 });
   const inline = q.get("voir") === "1" && /^(application\/pdf|image\/)/.test(f.mime);
-  const ascii = f.name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  // Moitié d'émoji laissée par une coupure : elle ne s'écrit pas dans une adresse et le téléchargement échouait.
+  const name = f.name.replace(/\p{Cs}/gu, "_");
+  const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\%]/g, "_");
   return new NextResponse(new Uint8Array(f.data), {
     headers: {
       "Content-Type": f.mime,
       "Content-Length": String(f.data.length),
-      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",

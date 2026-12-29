@@ -1,3 +1,4 @@
+import { logged } from "@/lib/fallback";
 import { eq, and, notInArray, inArray, sql, lte, or, isNull, gte } from "drizzle-orm";
 import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -199,11 +200,7 @@ export async function addContract(
       return { ...row!, retroImpact, rehired };
     })
     .then(async (r) => {
-      await syncTeamsFromContracts(
-        today(),
-        { organizationId: ctx.organizationId, employeeId, userId: ctx.userId },
-        dbx,
-      );
+      await suivreEquipe({ organizationId: ctx.organizationId, employeeId, userId: ctx.userId }, dbx);
       return r;
     });
 }
@@ -376,11 +373,7 @@ export async function correctContract(
       return { ...row!, signaturesCancelled };
     })
     .then(async (r) => {
-      await syncTeamsFromContracts(
-        today(),
-        { organizationId: ctx.organizationId, employeeId: emp.id, userId: ctx.userId },
-        dbx,
-      );
+      await suivreEquipe({ organizationId: ctx.organizationId, employeeId: emp.id, userId: ctx.userId }, dbx);
       return r;
     });
 }
@@ -473,11 +466,18 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
       reason,
     });
   });
-  await syncTeamsFromContracts(
-    today(),
-    { organizationId: ctx.organizationId, employeeId: emp.id, userId: ctx.userId },
-    dbx,
-  );
+  await suivreEquipe({ organizationId: ctx.organizationId, employeeId: emp.id, userId: ctx.userId }, dbx);
+}
+
+/**
+ * Équipe d'un salarié remise au poste de son contrat, une fois le contrat enregistré. En panne, le contrat reste annoncé comme
+ * enregistré (C12-355) : dit refusé, il était ressaisi, et la fiche créée deux fois. Le passage quotidien reprend l'équipe.
+ */
+export async function suivreEquipe(
+  scope: { organizationId: string; employeeId: string; userId: string },
+  dbx: DB,
+): Promise<void> {
+  await syncTeamsFromContracts(today(), scope, dbx).catch(logged("equipe-contrat", 0));
 }
 
 /**

@@ -340,7 +340,7 @@ export async function deleteMyAccount(
             body:
               "Cette personne n'a plus accès à ALTAIR. Ses relevés, signatures et sa fiche salarié sont gardés." +
               (devices.length
-                ? ` ${devices.length > 1 ? "Ces appareils qu'elle avait ajoutés se sont arrêtés" : "Cet appareil qu'elle avait ajouté s'est arrêté"} : ${devices.join(", ")}. Créez un nouveau code dans les réglages du module.`
+                ? ` ${devices.length > 1 ? "Ces appareils qu'elle avait ajoutés se sont arrêtés" : "Cet appareil qu'elle avait ajouté s'est arrêté"} : ${devices.join(", ")}. Touchez « Remettre en service » dans Tablettes et téléphones du module, s'ils sont toujours au restaurant.`
                 : ""),
             href: "/administration/membres",
           },

@@ -63,4 +63,22 @@ const RACCOURCIS: readonly (readonly [string, string])[] = [
 const LUS = RACCOURCIS.map(([ecrit, mot]) => [new RegExp(`(^|\\s)${ecrit}(?=[\\s?!.,]|$)`, "gi"), mot] as const);
 
 export const enToutesLettres = (q: string): string =>
-  LUS.reduce((v, [ecrit, mot]) => v.replace(ecrit, (_, avant: string) => avant + mot), q);
+  LUS.reduce((v, [ecrit, mot]) => v.replace(ecrit, (_, avant: string) => avant + mot), sansPolitesse(q));
+
+/** « Bonjour, je voudrais savoir si vous pouvez me dire… s'il vous plaît, merci d'avance » : tout ce qui n'est pas la question. */
+const POLI = [
+  "(?:all[oô]|bonjour|bonsoir|salut|coucou|hello|re-?bonjour)(?: [aà] (?:tous|vous|toi))?(?: (?:madame|monsieur|messieurs|mesdames))?",
+  "(?:excusez|excuse|d[eé]sol[eé]e?)(?:[- ]moi)?(?: de (?:vous|te) d[eé]ranger)?(?: mais)?",
+  "(?:s'il|sil|s il) (?:vous|te) pla[iî]t|svp|stp",
+  "(?:un grand )?merci(?: beaucoup| d'avance| [aà] vous| pour votre (?:aide|r[eé]ponse))*",
+  "bonne (?:journ[eé]e|soir[eé]e)|cordialement",
+  "euh+|heu+|du coup|en fait",
+  "(?:alors |bon )?voil[aà](?= (?:j|je|on|mon|ma|alors)(?: |'))",
+  "(?:je (?:voudrais|voulais|souhaite(?:rais)?|cherche [aà])|j'aimerais|(?:est[- ]ce que )?(?:vous|tu) (?:pouvez|peux|pourriez|pourrais)|pouvez[- ]vous|pourriez[- ]vous|peux[- ]tu|j'ai besoin de) (?:bien )?(?:me )?(?:savoir|dire|expliquer)",
+].map((p) => new RegExp(`(^|[\\s,.;:!?])(?:${p})(?=$|[\\s,.;:!?])[\\s,.;:!]*`, "gi"));
+
+/** Les formules retirées, sauf s'il ne reste presque rien : « bonjour » ou « vous pouvez m'expliquer » restent tels quels. */
+export function sansPolitesse(q: string): string {
+  const reste = POLI.reduce((v, re) => v.replace(re, "$1"), q).trim();
+  return reste !== q.trim() && reste.split(/\s+/).length > 1 ? reste : q;
+}

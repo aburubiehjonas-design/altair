@@ -12,6 +12,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { eq, and, inArray, isNull, sql, or, gte, lt, desc } from "drizzle-orm";
 import { serviceDayIs } from "@/lib/db/service-day";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
+import { toutOuRien } from "@/lib/db/tout-ou-rien";
 import { type AccessContext, assertPermission, memberSubject } from "@/lib/auth/permissions";
 import { pathRemoved } from "@/lib/modules/removed";
 import { viewOf, pathHidden } from "@/lib/modules/packs";
@@ -233,7 +234,16 @@ async function prevenir(envoi: Envoi, p: Destinataire, notices: (typeof N.$infer
  * Envoie une notification à des membres de l'organisation (les autres identifiants sont ignorés), dans la transaction
  * de l'action qui la provoque. Ne lève pas d'erreur pour un canal indisponible : l'historique le dit.
  */
-export async function dispatchNotification(
+export function dispatchNotification(
+  dbx: DB | Tx,
+  organizationId: string,
+  userIds: readonly string[],
+  n: NotificationInput,
+): Promise<DispatchResult> {
+  return toutOuRien(dbx as DB, (tx) => prevenirEnsemble(tx, organizationId, userIds, n));
+}
+
+async function prevenirEnsemble(
   dbx: DB | Tx,
   organizationId: string,
   userIds: readonly string[],
@@ -286,7 +296,7 @@ export async function dispatchNotification(
       // Le restaurant se lisait dans le lien : sans lui, l'alerte ne dirait plus lequel.
       const establishmentId = n.establishmentId ?? lieuDuLien(n.href);
       for (const [href, groupe] of parLien) {
-        const r = await dispatchNotification(dbx, organizationId, groupe, { ...n, href, establishmentId });
+        const r = await prevenirEnsemble(dbx, organizationId, groupe, { ...n, href, establishmentId });
         for (const c of ["inApp", "email", "push", "sms"] as const) res[c] += r[c];
         repeated += r.repeated ?? 0;
       }
@@ -355,25 +365,27 @@ export async function dispatchNotification(
   return res;
 }
 
+type Reglee = {
+  kinds: readonly string[];
+  title?: string;
+  body?: string;
+  href?: string;
+  serviceDay?: string;
+  userIds?: readonly string[];
+  /** Rappel de la semaine d'un restaurant : reconnu par sa clé, le titre ne sert qu'aux rappels envoyés sans elle. */
+  rappel?: string;
+};
+
 /**
  * Demande traitée, retirée ou panne réparée : l'alerte devient « lue » chez tous ceux qui l'avaient reçue (elle reste dans la
  * liste), et son push gardé pour le matin ne part plus. Avant, chaque responsable devait ouvrir la page pour découvrir
  * qu'un collègue avait déjà répondu. `body` : fin du texte (le nom du restaurant peut le précéder).
  */
-export async function settleNotifications(
-  dbx: DB | Tx,
-  organizationId: string,
-  n: {
-    kinds: readonly string[];
-    title?: string;
-    body?: string;
-    href?: string;
-    serviceDay?: string;
-    userIds?: readonly string[];
-    /** Rappel de la semaine d'un restaurant : reconnu par sa clé, le titre ne sert qu'aux rappels envoyés sans elle. */
-    rappel?: string;
-  },
-): Promise<number> {
+export function settleNotifications(dbx: DB | Tx, organizationId: string, n: Reglee): Promise<number> {
+  return toutOuRien(dbx as DB, (tx) => reglerEnsemble(tx, organizationId, n));
+}
+
+async function reglerEnsemble(dbx: DB | Tx, organizationId: string, n: Reglee): Promise<number> {
   if (n.userIds && !n.userIds.length) return 0;
   const done = await dbx
     .update(N)
