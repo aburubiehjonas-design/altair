@@ -455,11 +455,14 @@ function readRow(kind: ImportKind, c: Cols, cells: string[]): Omit<ImportedRow, 
     detail.push(`${label} : ${at(i)}`);
   });
   if (!item) return "élément absent";
+  // Ligne annulée dans l'autre logiciel (nos propres exports le disent) : gardée avec son motif, sans compter comme un écart
+  // ni comme un contrôle conforme (C07-248). Une faute de frappe à 30 °C revenait en non-conformité.
+  const annulee = c.labels.some((label, i) => /^annulee? /.test(normalizeLabel(label)) && parseMoment(at(i), null));
   return {
     item: cut(item, 200),
     detail: cut(detail.filter(Boolean).join(" · "), 600),
     value: cut(value, 200),
-    conform,
+    conform: annulee ? null : conform,
     action: cut(one("action"), 500) || null,
     comment: cut(all("comment").join(" · "), 500) || null,
     by: cut(one("by"), 120) || null,

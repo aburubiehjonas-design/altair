@@ -17,7 +17,7 @@
  */
 import { montantsDuFichier } from "@/lib/format/milliers";
 import { euroCents } from "@/lib/format/nombre-saisi";
-import { parseCsvRecords } from "@/lib/imports/csv-records";
+import { erreursDeStructure, parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
 import { D, Money, fromTTC, parseVatRate, FinancialInputError } from "@/lib/finance";
 import { valeurDe } from "@/lib/format/dictionnaire";
@@ -205,7 +205,7 @@ export function* etapesSalesCsv(content: string, opts: { today?: string } = {}):
   });
   if (!parsed) return empty;
   const delimiter = parsed.meta.delimiter || ";";
-  for (const e of parsed.errors) errors.push({ line: (e.row ?? 0) + 2, message: `Structure CSV : ${e.message}` });
+  errors.push(...erreursDeStructure(parsed.errors));
 
   const fields = parsed.meta.fields ?? [];
   for (const req of ["date", "reference", "montant_ttc", "taux_tva"] as const) {
