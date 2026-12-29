@@ -31,6 +31,7 @@ export const MY_NOTICES: readonly Notice[] = [
   {
     titles: ["Aujourd'hui, votre service commence à", "Demain, votre service commence à"],
     label: "Votre service commence à…",
+    code: ["Aujourd'hui", "Demain", ", votre service commence à "],
     text: "Le rappel que vous avez demandé dans vos réglages de notifications, avec vos horaires du jour. Pour ne plus le recevoir, décochez « Me rappeler mes services ».",
     from: `${S}team/rappel-service.ts`,
   },
