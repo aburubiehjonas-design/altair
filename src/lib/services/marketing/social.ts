@@ -46,7 +46,7 @@ import { reasonToReread, VALIDATE_AGAIN } from "@/lib/services/marketing/post-fa
 import { findForbiddenWords } from "@/lib/reputation/rules";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { raisonLisible } from "@/lib/errors";
-import { readyVideo } from "@/lib/services/marketing/social-video";
+import { readyVideo, tenirVideo } from "@/lib/services/marketing/social-video";
 import {
   getPostRow,
   V,
@@ -406,6 +406,8 @@ export async function scheduleVideoPost(
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   if (publicationTropLoin(at, now)) throw new SocialError(PUBLICATION_TROP_LOIN);
   return dbx.transaction(async (tx) => {
+    if (!(await tenirVideo(tx, ctx.organizationId, video.id)))
+      throw new SocialError("La vidéo a été effacée : envoyez-la de nouveau.");
     await refuseTwinPost(tx, ctx, e.id, { kind: "reel", caption, networks, videoId: video.id });
     const [r] = await tx
       .insert(P)
