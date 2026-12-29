@@ -7,7 +7,7 @@ import { CATEGORIES, CHANNEL_CODES, resolveEnabled, normalizePhone } from "@/lib
 import { activeSmsProvider } from "@/lib/notify/sms";
 import { nativePushReady, isNativeEndpoint, parseNativeEndpoint, apnsKeyProblem } from "@/lib/notify/native-push";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
-import { NIGHT_PREF, LEAVE_PREF } from "@/lib/notify/priority";
+import { NIGHT_PREF, LEAVE_PREF, SHIFT_PREF } from "@/lib/notify/priority";
 import { dropWaiting } from "@/lib/services/core/notification-waiting";
 import { writeAudit } from "@/lib/services/core/audit";
 import { teamMailConfig, mailLimitReached } from "@/lib/services/core/mail";
@@ -177,6 +177,10 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
     quietLeave: staffFile
       ? (prefs.find((p) => p.category === LEAVE_PREF && p.channel === "push")?.enabled ?? true)
       : null,
+    /** null : pas de fiche salarié, donc aucun service à rappeler. */
+    shiftReminder: staffFile
+      ? (prefs.find((p) => p.category === SHIFT_PREF && p.channel === "push")?.enabled ?? false)
+      : null,
     pushAvailable: encryptionAvailable(),
     sms: { provider: sms.label, real: sms.real },
   };
@@ -190,7 +194,7 @@ const prefSchema = z.object({
 
 export async function setPreference(ctx: AccessContext, input: z.input<typeof prefSchema>, dbx: DB = defaultDb) {
   const v = prefSchema.parse(input);
-  const quiet = [NIGHT_PREF, LEAVE_PREF].includes(v.category) && v.channel === "push";
+  const quiet = [NIGHT_PREF, LEAVE_PREF, SHIFT_PREF].includes(v.category) && v.channel === "push";
   const cat = CATEGORIES.find((c) => c.code === v.category);
   if (!cat && !quiet) throw new NotificationError("Sujet inconnu.");
   if (cat && cat.channels[v.channel].mode !== "choice")

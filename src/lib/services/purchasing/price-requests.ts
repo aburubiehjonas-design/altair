@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 /**
  * Demandes de prix à plusieurs fournisseurs (v0.165, FIN-PURCH-RFQ).
  * 1. ALTAIR propose seul les produits à commander (stock cible − stock − en cours) et les fournisseurs qui les vendent
@@ -76,7 +77,8 @@ export async function priceRequestCatalog(ctx: AccessContext, establishmentId: s
     .select()
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
-    .orderBy(asc(ordreNom(schema.purchaseItems.name)));
+    .orderBy(asc(schema.purchaseItems.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   const levels = hasPermission(ctx, "stock.view") ? await stockLevels(ctx, establishmentId, {}, dbx) : [];
   const levelOf = new Map(levels.map((r) => [r.item.id, r]));
   const O = schema.purchaseOrders,

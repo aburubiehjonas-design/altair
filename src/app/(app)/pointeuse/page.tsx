@@ -67,7 +67,7 @@ export default async function ClockDayPage({
         <div className="space-y-6">
           <ChoixDuJour establishmentId={est.id} day={day} today={today} href={q} canKiosk={canKiosk} />
           {/* Trois chiffres côte à côte, même sur téléphone (v0.365) : avant, trois grandes cartes empilées. */}
-          <Chiffres b={b} />
+          <Chiffres b={b} past={day < today} />
           {canManage && <PendingDays ctx={s.ctx} establishmentId={est.id} day={day} href={q} />}
           {canManage && <DepartsIndiques ctx={s.ctx} establishmentId={est.id} day={day} rows={b.rows} />}
           {canManage && waiting > 1 && (

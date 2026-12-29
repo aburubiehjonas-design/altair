@@ -2,11 +2,15 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.3458.0 : Marketing, tours 172 à 174, arrêt d'un envoi groupé de réponses aux avis (C04-429 à C04-431).
+- [x] v0.3461.0 (audit 360°, chantier 11, tours 161 et 162) : haut de l'écran des 5 applis lu sur l'iPhone et l'Android simulés, aucune bande beige, trait ou bandeau.
 - [x] **v0.3441.0** (29/12/2026) : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).
 - [x] **v0.3431.0** (29/12/2026) : Marketing, tours 163 à 165 : annulation qui dit ce qui reste en ligne, limite du jour de Gmail commune à l'envoi et au renvoi, photo attendue par une actualité à réessayer (C04-422 à C04-424).
+- [x] v0.3460.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 261 à 263. PDF déposés lus comme on les voit : montants dans le bon ordre (C06-472), échéance au-dessus de sa date (C06-473), restaurant jamais son propre réparateur (C06-474), prochaine visite (C06-475), « non conforme » dans un tableau (C06-476), totaux en ligne sous leurs titres (C06-477).
 - [x] v0.3442.0 (29/12/2026) : aide, tours 238 à 240 : une trentaine de questions graves reçoivent une vraie réponse, nouveautés 0.3400 à 0.3417 expliquées.
 - [x] v0.3443.0 (29/12/2026) : audit 360°, chantier 11, tours 157 à 160 : iPhone couché, plus rien sous l'encoche (C11-199) ; v0.3417 comparée à la v0.3255, rien de cassé.
 - [x] **v0.3450.0** (29/12/2026) : Marketing, tours 169 à 171 : une newsletter encore en file s'arrête d'un geste et redevient un brouillon si personne ne l'a reçue, réponses annulées comptées à la période de leur alerte (C04-427 et C04-428).
+- [x] v0.3456.0 (29/12/2026) : aide, tours 241 à 244 : coups et gestes déplacés des deux côtés, mots de tous les jours, nouveautés 0.3418 à 0.3438.
 - [x] **v0.3419.0** (29/12/2026) : Marketing, tours 160 à 162 : publicité Meta renouvelée sans perdre le compte choisi, compte Google d'avant proposé d'office et suites d'un changement dites (C04-420, C04-421).
 - [x] v0.3417.1 (29/12/2026) : au téléphone, plus de phrase, de trait ni de vide au-dessus de l'en-tête (demande de Jonas, C11-197).
 - [x] **v0.3411.0** (29/12/2026) : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
@@ -46,6 +50,7 @@
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
+- [x] v0.3467.0 (audit 360°, chantier 20, tour 126) : AltairPDF, « PDF en Excel » et « PDF en Word » gardent les colonnes d'un relevé d'une page à l'autre et les lignes d'un tableau serré (CA20-287 à CA20-291)
 - [x] v0.3433.0 (audit 360°, chantier 20, tour 125) : AltairPDF, « Modifier » déplace une image sans rien cacher et propose celles écrites dans la page ; « Caviarder » masque un nom à la main très mal lu (CA20-282 à CA20-286)
 - [x] v0.3407.0 (audit 360°, chantier 20, tour 124) : AltairPDF, « Excel en PDF » refait les totaux d'un modèle rempli par un autre logiciel, ou dit qu'ils datent (CA20-280, CA20-281)
 - [x] v0.3381.0 (audit 360°, chantier 20, tour 122) : AltairPDF, « Office en PDF » ne montre plus les objets masqués, accepte tout document avec du texte masqué et signale les corrections suivies partout (CA20-274 à CA20-276)
@@ -677,6 +682,7 @@
 - [x] Audit 360° chantier 07, tours 161-162 (v0.3418) : textes et noms des réglages, langue des actualités sans effet, enregistrements au même instant (C07-256 à C07-261).
 - [x] Audit 360° chantier 07, tours 163-164 (v0.3437) : pages des réglages au téléphone, étapes de suppression, anciennes notifications reconnues (C07-262 à C07-267).
 - [x] Audit 360° chantier 07, tours 165-168 (v0.3452.0) : réglages changés sans toucher au passé, 2e restaurant réglé en un geste, notifications par rôle (C07-268 à C07-275).
+- [x] Audit 360° chantier 07, tours 169-170 (v0.3469.0) : droits poussés à bout, ancienne valeur d'un réglage lisible et remise depuis le journal (C07-276 à C07-278).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -1170,6 +1176,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
+- [x] Chantier appli Planning, tours 210 à 218 (v0.3462.0) : rappel avant service, publication de nuit, fin de contrat, solde de congés avant d'accepter, congés rendus en cas d'arrêt, date du changement de contrat, moins de 18 ans encore pointé le soir, règles dites au salarié mineur, 964 heures de l'étudiant étranger, premier jour sans planning publié.
 - [x] Chantier appli Planning, tours 192 à 209 (v0.3447.0) : couleurs plus foncées, glisser et lecteur d'écran, responsable du second restaurant prévenu d'une absence, changement d'année et d'heure relus, arrêts envoyés avec leurs dates, paie du mois face au bulletin, deux restaurants, changement de restaurant en cours de semaine, nuits du changement d'heure, alertes en double et congés demandés depuis l'appli, Wi-Fi sans Internet, équipes de 100 salariés.
 - [x] Chantier appli Planning, tours 189 à 191 (v0.3424.0) : relevé signé et papiers envoyés par e-mail après un départ, passage à la nouvelle année.
 - [x] Chantier appli Planning, tours 186 à 188 (v0.3408.0) : départ d'un salarié (dernier soir, planning libéré, congés restants) et longues absences.

@@ -509,7 +509,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Dans « Reporter dans le planning », touchez « Reporter les heures pointées ».",
       "Les shifts du jour prennent l'heure d'arrivée, l'heure de départ et les pauses pointées.",
     ],
-    tip: "Une journée incomplète, ou un pointage encore à valider, ne se reporte pas : réglez-les à la main dans le planning.",
+    tip: "Une journée incomplète ne se reporte pas. Pour le faire chaque matin sans y penser : Réglages de la borne, « Reporter les heures pointées automatiquement ».",
     href: "/pointeuse",
     open: "Pointeuse",
     needs: ["clock.view", "clock.manage", "team.manage"],

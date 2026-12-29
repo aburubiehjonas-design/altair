@@ -19,6 +19,47 @@ const NOUVEAUTES: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
+      / (?:site|altair|application|appli) (?:est |a l air )?(?:en panne|plante|plantee?|bloquee?|hors service|mort|morte|casse|cassee) /.test(
+        asked,
+      ),
+    text: "Vérifiez d'abord le Wi-Fi ou la 4G : un autre site s'ouvre ? Fermez ALTAIR puis rouvrez-le. Toujours rien ? Écrivez depuis altair.paris/assistance. En attendant, notez les températures et les heures sur papier.",
+    guide: "demander-de-laide",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:gere|gerer|remplace|remplacer|s occupe|s occuper) (?:.* )?(?:a ma place|quand je sui|pendant que je sui|si je sui|me|mon absence) /.test(
+        asked,
+      ) || / qui (?:me remplace|gere) .*(?:malade|vacance|absent|absente|hopital) /.test(asked),
+    gerant: true,
+    text: "Donnez un accès à une personne de confiance : invitez-la, puis choisissez son rôle, qui dit ce qu'elle peut faire. Ne prêtez pas votre mot de passe. À votre retour, retirez l'accès ou changez le rôle.",
+    guide: "inviter-un-collegue",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:date de naissance|annee de naissance) /.test(asked) &&
+      / (?:refuse\w*|marche|passe|accepte|erreur|faux|fau|fausse|impossible|rouge) /.test(asked),
+    text: "La date tapée n'est pas possible : regardez l'année, un chiffre est souvent de travers, comme 2091 au lieu de 1991. Corrigez-la sous la case, puis enregistrez.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:recupere\w*|cherche\w*|perdu) (?:son|sa|ses) (?:echarpe|veste|manteau|sac|parapluie|lunette|cle|telephone|bonnet|gant|chapeau|portefeuille|doudou) /.test(
+        asked,
+      ) && / client\w* /.test(asked),
+    gerant: true,
+    text: "ALTAIR n'a pas de liste d'objets trouvés. Demandez une description avant de rendre l'objet, et le jour du repas. Rien trouvé ? Prenez son numéro et regardez avec l'équipe.",
+  },
+  {
+    words: [],
+    when: (asked) => / meteo /.test(asked) && / (?:fausse|fau|faux|trompe\w*|erreur|mauvaise|juste) /.test(asked),
+    gerant: true,
+    text: "ALTAIR affiche une prévision publique, relue une fois par jour : elle peut se tromper. Vérifiez aussi l'adresse du restaurant, car la météo est celle de votre ville. Elle ne change aucun chiffre déjà enregistré.",
+  },
+  {
+    words: [],
+    when: (asked) =>
       / code postal /.test(asked) &&
       / (?:refuse\w*|marche|accepte|faux|fau|erreur|incomplet|etranger|belgique|suisse|passe) /.test(asked),
     text: "En France, un code postal a 5 chiffres : il manque souvent le 0 du début, comme 01000. Une adresse à l'étranger ? Écrivez la lettre du pays devant, par exemple B-1050 pour la Belgique ou CH-1200 pour la Suisse.",
@@ -36,8 +77,28 @@ const NOUVEAUTES: readonly Answer[] = [
   },
 ];
 
+const WHO =
+  "(?:il|elle|patron|patronne|chef|cheffe|responsable|gerant|gerante|directeur|directrice|collegue|cuisinier|cuisiniere|serveur|serveuse|salarie|salariee|employe|employee|commi|plongeur|livreur|client|cliente|quelqu un|homme|on)";
+const ACT = new RegExp(
+  ` ${WHO} (?:.* )?(?:me|m|m a|m ont) (?:deja |encore |toujour |souvent )?(?:touche|touchee|embrasse|embrassee|caresse|caressee|pelote|pelotee|frappe|frappee|gifle|giflee|tape|tapee|cogne|cognee) `,
+);
+const BLOW =
+  / (?:me|m a|m ont) (?:.* )?(?:mis?|mise|met|mettent|donne|colle|foutu|fout|flanque) (?:.* )?(?:main (?:aux?|sur le|sur la|entre le) (?:fesse|cul|sein|cuisse|poitrine)|coup de (?:poing|pied|tete|coude|couteau)|gifle|claque|baffe)\w* /;
+/** « Il m'a touché un mot », « tapé le planning », « tapé dans la voiture » : personne n'a été frappé. */
+const HARMLESS =
+  / (?:touche\w*|frappe\w*|tape\w*|cogne\w*) (?:un mot|deux mot|un message|un mail|mon|le (?!bra|dos|visage|ventre|fesse|sein)|la (?!tete|main|cuisse|poitrine|joue|figure)|l (?!epaule|oeil)|dan l oeil|dan (?:la|le|ma|notre) (?:voiture|camion|scooter|velo|porte|mur))/;
+
+/** Des coups ou des gestes déplacés subis par la personne qui écrit, responsable ou salarié (tour 241). */
+const hitOrGroped = (asked: string) => BLOW.test(asked) || (ACT.test(asked) && !HARMLESS.test(asked));
+
 /** Du côté du responsable. */
 export const GRAVES: readonly Answer[] = [
+  {
+    words: [],
+    when: hitOrGroped,
+    gerant: true,
+    text: "Ce n'est pas votre faute, et c'est interdit. En danger, appelez le 17, ou écrivez au 114 sans parler. Blessé ? Voyez un médecin aujourd'hui. Notez l'heure et les témoins, gardez les images, puis portez plainte. Le 116 006 vous écoute gratuitement.",
+  },
   ...NOUVEAUTES,
   {
     words: [],
@@ -204,9 +265,49 @@ export const MES_GRAVES: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:il|elle|patron|patronne|chef|cheffe|responsable|gerant|gerante|directeur|directrice|collegue|cuisinier|serveur|serveuse|client|cliente|quelqu un|on) (?:.* )?(?:me|m|m a|m ont) (?:deja |encore |toujour |souvent )?(?:touche|touchee|embrasse|embrassee|caresse|caressee|pelote|pelotee|frappe|frappee|gifle|giflee|tape|tapee|cogne|cognee)(?: (?!un mot|deux mot|dan l oeil|un message|mon|le salaire)| $)/.test(
+      / (?:gps|position|localisation) /.test(asked) &&
+      / (?:marche|trouve\w*|fonctionne|refuse\w*|bloque\w*|erreur|loin|active\w*|capte) /.test(asked),
+    unless: ["surveille", "suivre"],
+    text: "Ouvrez les réglages du téléphone, puis Localisation : elle doit être allumée et permise pour ALTAIR. Mettez-vous près de l'entrée, puis réessayez. Toujours rien ? Pointez sur la borne, ou dites l'heure à votre responsable.",
+    guide: "pointer-avec-mon-telephone",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:annule\w*|arrete\w*|raccourci\w*|reprendre avant|revenir avant) .*(?:arret maladie|arret de travail|mon arret) /.test(
         asked,
       ),
+    text: "Un arrêt ne s'annule pas tout seul : pour reprendre plus tôt, voyez votre médecin et prévenez votre responsable. Ne travaillez pas avant son accord. Un mauvais papier envoyé ? Il se retire dans « Documents ».",
+    guide: "retirer-un-document-envoye",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:signe|signature) .*(?:par erreur|trop vite|san lire|sans lire|regrette) /.test(asked) ||
+      / regrette .*sign/.test(asked),
+    text: "Une signature ne s'efface pas dans Mon espace. Écrivez tout de suite à votre responsable ce qui ne va pas : il peut refaire le papier. Gardez une copie. Un contrat ou une démission ? L'inspection du travail vous renseigne gratuitement.",
+    guide: "signer-un-document",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / pause /.test(asked) &&
+      / (?:enleve\w*|retire\w*|deduit\w*|compte\w*|deduite) /.test(asked) &&
+      / (?:pas|jamai) (?:prise|pri|eu|fait) /.test(asked),
+    text: "Dites-le à votre responsable le jour même, avec la date et l'heure : une pause où vous avez travaillé se compte comme du travail. Il corrige le pointage. Notez aussi ces jours-là de votre côté.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / repo de nuit /.test(asked) &&
+      / (?:disparu|perdu|efface|plu|reste|combien|an dernier|annee derniere) /.test(asked),
+    text: "Votre repos de nuit est écrit dans Absences. Celui de l'année finie y reste jusqu'au 30 juin. Il n'y est pas ? Demandez à votre responsable de vérifier vos heures de nuit.",
+    guide: "demander-une-absence",
+  },
+  {
+    words: [],
+    when: hitOrGroped,
     text: "Ce n'est pas votre faute, et c'est interdit. En danger, appelez le 17, ou écrivez au 114 sans parler. Notez le jour, l'heure et les témoins. Le 116 006 vous écoute gratuitement. La médecine et l'inspection du travail vous aident aussi.",
   },
   {
@@ -337,7 +438,20 @@ export const MES_GRAVES: readonly Answer[] = [
       / (?:j ai|ai|toujour) mal (?:au|a la|a l|aux) (?:bra|dos|epaule|poignet|main|genou|jambe|pied|coude|cou)\w* /.test(
         asked,
       ) && / (?:depui|toujour|tout le temp|chaque jour|tou le jour) /.test(asked),
-    unless: ["chute", "tombé", "tombée", "accident", "coup", "choc", "glissé", "glissade"],
+    unless: [
+      "chute",
+      "tombé",
+      "tombée",
+      "accident",
+      "coup",
+      "choc",
+      "glissé",
+      "glissade",
+      "coupé",
+      "coupée",
+      "brûlé",
+      "brûlée",
+    ],
     text: "Voyez votre médecin et dites-lui votre métier : un mal qui dure peut être reconnu comme maladie du travail. Demandez aussi une visite à la médecine du travail (numéro dans « Affichage du restaurant »), qui peut adapter le poste.",
     guide: "lire-laffichage-du-restaurant",
   },

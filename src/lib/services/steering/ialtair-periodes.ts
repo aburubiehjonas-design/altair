@@ -28,7 +28,13 @@ const NOMBRE_DE_PERIODE =
 export const queDesMotsDePeriode = (texte: string) =>
   seulementPeriode(texte.replace(RANG_DE_PERIODE, "trimestre").replace(NOMBRE_DE_PERIODE, "2 "));
 export function motsDePeriode(texte: string, today: string): string {
-  const mots = normaliser(texte).split(" ");
+  // « Ont été vendus hier » : le verbe, et non l'été.
+  const mots = normaliser(texte)
+    .replace(
+      /(?<= |^)((?:a|ont|ai|as|avons|avez|avait|avaient|aurait)(?: (?:pas|deja|jamais|bien|toujours))?) ete(?= |$)/g,
+      "$1 _",
+    )
+    .split(" ");
   for (let n = mots.length; n > 0; n--)
     for (let i = 0; i + n <= mots.length; i++) {
       const bout = mots.slice(i, i + n).join(" ");

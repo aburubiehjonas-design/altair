@@ -23,7 +23,7 @@
  */
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { D } from "@/lib/finance/decimal";
-import { addDays } from "./planning";
+import { addDays, freeParts } from "./planning";
 import { addMonths } from "./development";
 import { paidLeaveThresholdMinutes } from "./payroll";
 
@@ -159,6 +159,25 @@ export function cpDaysBetween(r: { startDate: string; endDate: string; part: str
   for (let d = r.startDate; d <= r.endDate; d = addDays(d, 1))
     total = total.plus(cpDayValue({ date: d, kind: "conge_paye", part: r.part }, unit));
   return total.toFixed(2);
+}
+
+/**
+ * Jours de CP qu'une demande prendra au solde une fois acceptée : les jours où une absence déjà posée reste (`kept`) n'en
+ * prennent pas (tour 213).
+ */
+export function cpTakenBy(
+  r: { startDate: string; endDate: string; part: string },
+  unit: LeaveUnit,
+  kept: readonly { date: string; part: string }[],
+): D {
+  const days: { date: string; part: string }[] = [];
+  for (let date = r.startDate; date <= r.endDate; date = addDays(date, 1))
+    for (const part of freeParts(
+      r.part as "journee" | "matin" | "apres_midi",
+      kept.filter((k) => k.date === date).map((k) => k.part),
+    ))
+      days.push({ date, part });
+  return cpCounted(days, unit);
 }
 
 export interface CpMonth {

@@ -97,6 +97,13 @@ describe("fin de mois : contrôle avant l'envoi", () => {
     exits: [],
   };
   it("rien à signaler", () => expect(monthChecks(base)).toEqual([]));
+  it("sorties du mois : six noms au plus, les autres comptés (C02-313)", () => {
+    const exits = Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, name: `Fictif ${i}`, date: "2026-11-30" }));
+    const detail = (n: number) => monthChecks({ ...base, exits: exits.slice(0, n) })[0]!.detail;
+    expect(detail(9)).toMatch(/Fictif 5 le 30\/11 et 3 autres : solde de tout compte/);
+    expect(detail(9)).not.toContain("Fictif 6");
+    expect(detail(6)).not.toContain("autre");
+  });
   it("les liens ouvrent le mois contrôlé, au premier jour à regarder (C12-210)", () => {
     const eva = { id: "a", name: "Eva" };
     const links = Object.fromEntries(

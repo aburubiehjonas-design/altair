@@ -1,9 +1,9 @@
+import { rangerParNom } from "@/lib/format/ordre";
 /**
  * ALTAIR Stocks : inventaires physiques datés, valorisés au dernier prix d'achat connu à la date d'inventaire,
  * et consommation réelle entre deux inventaires validés. ALTAIR Menus : fiches techniques et coût matière.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
-import { ordreNom } from "@/lib/db/contient";
 import { unitWhenSaved } from "@/lib/services/purchasing/purchases-commun";
 import { and, eq, or, isNull, inArray, asc, sql, desc, ne, lt, gt } from "drizzle-orm";
 import { z } from "zod";
@@ -51,7 +51,23 @@ export async function listItems(ctx: AccessContext, dbx: DB = defaultDb, keep: r
         ),
       ),
     )
-    .orderBy(asc(schema.purchaseItems.category), asc(ordreNom(schema.purchaseItems.name)));
+    .orderBy(asc(schema.purchaseItems.category), asc(schema.purchaseItems.name))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.category,
+        (x) => x.name,
+      ),
+    );
+}
+
+/** Nombre d'articles actifs : la liste des inventaires les lisait tous pour ce seul chiffre (C10-180). */
+export async function countItems(ctx: AccessContext, dbx: DB = defaultDb): Promise<number> {
+  assertPermission(ctx, "stock.view");
+  return dbx.$count(
+    schema.purchaseItems,
+    and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)),
+  );
 }
 
 /* ───────────── Inventaires ───────────── */

@@ -1,4 +1,4 @@
-import { ordreNom } from "@/lib/db/contient";
+import { rangerParNom } from "@/lib/format/ordre";
 import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { reusableComment } from "@/lib/purchasing/order-note";
 import { archivedNote, isUnpriced, unpricedNote } from "@/lib/purchasing/unpriced-note";
@@ -618,7 +618,8 @@ export async function otherOrderableItems(
           : undefined,
       ),
     )
-    .orderBy(asc(ordreNom(schema.purchaseItems.name)));
+    .orderBy(asc(schema.purchaseItems.name))
+    .then((l) => rangerParNom(l, (x) => x.name));
   const offers: Awaited<ReturnType<typeof offerPricesFor>> = supplierId
     ? await offerPricesFor(ctx, supplierId, rows, dbx)
     : new Map();

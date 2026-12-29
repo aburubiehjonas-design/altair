@@ -7,12 +7,13 @@ import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { closedMonthsIn, assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { addDays } from "@/lib/team/development";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { isoDate, ClockError, fullName } from "@/lib/services/team/clock-commun";
+import { autoActor, reportStopped } from "@/lib/services/team/report-pointages";
 import { dayBoard } from "@/lib/services/team/clock-tableaux";
 
 /**
@@ -128,8 +129,8 @@ export async function applyToPlanning(
   day: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
-  /** Ces salariés seulement (report en retard) ; toute la journée par défaut. */
-  only?: readonly string[],
+  /** Report en retard : ces salariés seulement, et la personne qui vient de compléter leur journée. */
+  late?: { only: readonly string[]; completedBy: string },
 ) {
   assertPermission(ctx, "clock.manage");
   if (!hasPermission(ctx, "team.manage"))
@@ -138,7 +139,7 @@ export async function applyToPlanning(
   let applied = 0;
   const skipped: string[] = [];
   for (const r of board.rows) {
-    if (only && !only.includes(r.employee.id)) continue;
+    if (late && !late.only.includes(r.employee.id)) continue;
     const open = r.shifts.filter((s) => !s.validated);
     if (!open.length) continue;
     if (!r.sessions.length) {
@@ -201,11 +202,12 @@ export async function applyToPlanning(
       }
     }
   }
-  if (only && !applied) return { applied, skipped };
+  if (late && !applied) return { applied, skipped };
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "clock.apply_planning",
+    // Celle qui a complété la journée, pas celle dont le report automatique emprunte les droits (tour 27).
+    userId: late ? late.completedBy : ctx.userId,
+    action: late ? "clock.apply_late" : "clock.apply_planning",
     entityType: "establishment",
     entityId: establishmentId,
     after: { day, applied, skipped },
@@ -281,17 +283,6 @@ async function missedDays(r: typeof schema.clockQrSettings.$inferSelect, day: st
   return rows.map((x) => x.day);
 }
 
-/** La personne qui a activé le report, si elle a encore les droits de le faire. */
-async function autoActor(r: typeof schema.clockQrSettings.$inferSelect, dbx: DB): Promise<AccessContext | null> {
-  const actor = r.autoApplyBy ? await loadAccessContext(r.autoApplyBy, r.organizationId, dbx) : null;
-  return actor &&
-    hasPermission(actor, "clock.manage") &&
-    hasPermission(actor, "team.manage") &&
-    (actor.establishmentIds === null || actor.establishmentIds.includes(r.establishmentId))
-    ? actor
-    : null;
-}
-
 /**
  * Journée complétée après le passage du matin (tour 26) : pointages de la borne arrivés après une coupure puis acceptés, ou départ
  * oublié ajouté à la main. Le report automatique ne revient jamais sur un jour déjà fait : ces heures manquaient au planning, donc à
@@ -316,7 +307,10 @@ export async function applyLate(
   const actor = hasPermission(ctx, "team.manage") ? ctx : await autoActor(r, dbx);
   if (!actor) return null;
   try {
-    return await applyToPlanning(actor, v.establishmentId, v.day, now, dbx, v.employeeIds);
+    return await applyToPlanning(actor, v.establishmentId, v.day, now, dbx, {
+      only: v.employeeIds,
+      completedBy: ctx.userId,
+    });
   } catch (e) {
     // Planning verrouillé : le pointage est bien enregistré, seul le report reste à la main.
     if (e instanceof DomainError) return { applied: 0, skipped: [e.message] };
@@ -372,14 +366,7 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
     try {
       const actor = await autoActor(r, dbx);
       if (!actor) {
-        await writeAudit(dbx, {
-          organizationId: r.organizationId,
-          userId: null,
-          action: "clock.auto_apply_skipped",
-          entityType: "establishment",
-          entityId: r.establishmentId,
-          after: { day, reason: "droits de la personne qui a activé le report" },
-        });
+        await reportStopped(r, day, dbx);
         await marquer();
         continue;
       }

@@ -169,7 +169,7 @@ export async function getRotationSettings(ctx: AccessContext, establishmentId: s
   return rotationSettingsUnchecked(ctx, establishmentId, dbx);
 }
 
-async function rotationSettingsUnchecked(ctx: AccessContext, establishmentId: string, dbx: DB) {
+export async function rotationSettingsUnchecked(ctx: AccessContext, establishmentId: string, dbx: DB) {
   const R = schema.stockRotationSettings;
   const [r] = await dbx
     .select()
