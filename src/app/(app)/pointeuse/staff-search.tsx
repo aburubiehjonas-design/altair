@@ -11,6 +11,10 @@ export const suiteNom = (nom: string, total: number) =>
 /** Nom cherché, lu dans l'adresse de la page. */
 export const nomCherche = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim().slice(0, 60) : "");
 
+/** Même recherche pour les listes qui portent le nom sur la ligne (RH). */
+export const parNomSimple = <T extends { name: string }>(rows: readonly T[], q: string): T[] =>
+  rows.filter((r) => !q || trouveMots(r.name, q));
+
 /** Lignes des salariés dont le nom correspond ; toutes sans recherche. */
 export const parNom = <T extends { employee: { name: string } }>(rows: T[], q: string): T[] =>
   q ? rows.filter((r) => trouveMots(r.employee.name, q)) : rows;
@@ -25,8 +29,11 @@ export function StaffSearch({
   q,
   total,
   found,
+  ancre = "",
 }: {
   action: string;
+  /** « #liste » : la page se rouvre sur la liste quand elle est loin sous le haut (C02-312). */
+  ancre?: string;
   /** Réglages de la page à garder (établissement, jour ou mois). */
   keep: Record<string, string>;
   q: string;
@@ -35,7 +42,7 @@ export function StaffSearch({
 }) {
   if (!q && total <= LONGUE) return null;
   return (
-    <form method="get" action={action} role="search" className="flex flex-wrap items-center gap-2">
+    <form method="get" action={`${action}${ancre}`} role="search" className="flex flex-wrap items-center gap-2">
       {Object.entries(keep).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
@@ -59,7 +66,7 @@ export function StaffSearch({
         <p className="w-full text-sm text-muted sm:w-auto" role="status">
           {found ? `${found} sur ${total}` : `Aucune ligne pour « ${q} »`} ·{" "}
           <Link
-            href={`${action}?${new URLSearchParams(keep)}`}
+            href={`${action}?${new URLSearchParams(keep)}${ancre}`}
             className="inline-flex items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
           >
             Effacer la recherche

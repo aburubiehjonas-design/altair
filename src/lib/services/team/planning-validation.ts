@@ -1,3 +1,4 @@
+import { internChargedRate } from "@/lib/team/internships";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { and, eq, sql, not, gte, lte } from "drizzle-orm";
@@ -349,15 +350,18 @@ export async function weekPerformance(
     const planned = list.reduce((n, x) => n + workedMinutes(x), 0);
     const validated = list.filter((x) => x.validatedAt);
     const real = validated.reduce((n, x) => n + (realWorkedMinutes(x) ?? 0), 0);
-    const costOf = (pick: (x: (typeof list)[number]) => number) => {
+    // `charged` : la part soumise aux cotisations, plus petite que le coût quand un stagiaire est présent (C02-311).
+    const costOf = (pick: (x: (typeof list)[number]) => number, charged = false) => {
       let t = new D(0);
       for (const x of list) {
         const m = pick(x);
         if (!m) continue;
         const row = rowOf.get(x.employeeId!);
-        const r = hourlyRate(row?.contractByDay[date] ?? row?.contract ?? null);
+        const contract = row?.contractByDay[date] ?? row?.contract ?? null;
+        const r = hourlyRate(contract);
         if (!r) return null;
-        t = t.plus(grossCost(m, r));
+        const part = charged ? internChargedRate(contract, r.toFixed(), date) : undefined;
+        t = t.plus(grossCost(m, part === undefined ? r : new D(part)));
       }
       return t;
     };
@@ -374,6 +378,8 @@ export async function weekPerformance(
       allValidated,
       plannedCost,
       realCost,
+      plannedCharged: costOf((x) => workedMinutes(x), true),
+      realCharged: validated.length ? costOf((x) => realWorkedMinutes(x) ?? 0, true) : null,
       salesHt,
       productivity: productivity(salesHt, allValidated ? real : planned),
       costPct: costPct(allValidated ? realCost : plannedCost, salesHt),
@@ -414,7 +420,8 @@ export async function weekPerformance(
     employerChargePct: v.employerChargePct,
     sourceNote: v.sourceNote,
   }));
-  const loadedOf = (pick: (d: (typeof days)[number]) => D | null, only: (d: (typeof days)[number]) => boolean) => {
+  type Day = (typeof days)[number];
+  const loadedOf = (pick: (d: Day) => D | null, charged: (d: Day) => D | null, only: (d: Day) => boolean) => {
     let t = new D(0);
     for (const d of days.filter(only)) {
       const cost = pick(d);
@@ -422,7 +429,7 @@ export async function weekPerformance(
       if (cost.isZero()) continue;
       const v = chargeRateAt(versions, establishmentId, d.date);
       if (!v?.employerChargePct) return null;
-      t = t.plus(cost.times(new D(1).plus(new D(v.employerChargePct).div(100))));
+      t = t.plus(cost).plus((charged(d) ?? cost).times(v.employerChargePct).div(100));
     }
     return t.toDecimalPlaces(2, D.ROUND_HALF_UP);
   };
@@ -433,12 +440,14 @@ export async function weekPerformance(
     planned: plannedCost
       ? loadedOf(
           (d) => d.plannedCost,
+          (d) => d.plannedCharged,
           () => true,
         )
       : null,
     real: realCost
       ? loadedOf(
           (d) => d.realCost,
+          (d) => d.realCharged,
           (d) => d.validatedCount > 0,
         )
       : null,
