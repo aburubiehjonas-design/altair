@@ -15,7 +15,7 @@ import { issueLine } from "@/lib/maintenance/rules";
 import type { missingCommon } from "@/lib/maintenance/starter";
 import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
-import { dayWords, visitMoment } from "@/lib/maintenance/passage";
+import { dayWords, pastVisitText, visitMoment } from "@/lib/maintenance/passage";
 import { LongList, opener } from "../long-list";
 import { addCommonEquipmentAction, addEquipmentAction } from "./actions";
 
@@ -102,12 +102,14 @@ export function LigneEntretien({
   visit,
   today,
   costs,
+  manage,
 }: {
   r: Awaited<ReturnType<typeof equipmentRegister>>[number];
   /** Rendez-vous pris, pas encore noté. */
   visit: string | undefined;
   today: string;
   costs: boolean;
+  manage: boolean;
 }) {
   return (
     <li data-equipment={r.equipment.name}>
@@ -121,7 +123,8 @@ export function LigneEntretien({
             {[
               r.equipment.location,
               r.lastServiceOn ? `dernier passage le ${fr(r.lastServiceOn)}` : "aucun passage noté",
-              visit && `passage prévu ${dayWords(visit)}${visitMoment(visit, today) === "passe" ? ", à noter" : ""}`,
+              visit &&
+                `passage prévu ${dayWords(visit)}${visitMoment(visit, today) === "passe" ? `, ${pastVisitText(manage)}` : ""}`,
               costs && r.cost12Ht && `${formatEUR(Money.of(r.cost12Ht))} HT sur 12 mois`,
             ]
               .filter(Boolean)

@@ -50,6 +50,10 @@ describe("résultat écrit dans un rapport", () => {
     "Extincteur n° 2 HS",
     "Friteuse HS 3 jours",
     "Hotte HS depuis 2 h",
+    // C06-459 : les heures qui suivent ne cachent pas l'appareil en panne.
+    "Hotte HS : 2 h d'intervention",
+    "Congélateur HS : 3 h de travail",
+    "Bloc de secours HS : 1 h",
     "Défaut d'isolement sur le circuit cuisine",
     "Anomalies relevées qui doivent être corrigées",
     "Réserves émises, non levées à ce jour",
@@ -94,6 +98,7 @@ describe("résultat écrit dans un rapport", () => {
     "Main d'œuvre HS : 2 h",
     "Main-d'œuvre HS 2 heures",
     "HS : 1,5 h",
+    "Visite du 12 mars\nHS : 2 h\nInstallation conforme",
     "L'alarme ne se déclenche pas de façon intempestive",
     "Pièces à remplacer : néant",
     "Aucun joint à changer",
