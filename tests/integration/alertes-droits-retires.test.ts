@@ -150,3 +150,24 @@ it("module masqué par le restaurant : ses alertes quittent la cloche, et revien
   await packs(["haccp", "rh", "achats", "finance"]);
   expect(await cloche(max)).toHaveLength(8);
 });
+
+it("C07-275 : la demande de groupe se lit chez qui fait les devis sans gérer les réservations", async () => {
+  await db.delete(N);
+  await db
+    .update(schema.organizations)
+    .set({ modulePacks: ["marketing"] })
+    .where(eq(schema.organizations.id, A.org.id));
+  const fiche = eq(M.id, await memberId(max));
+  await db
+    .update(M)
+    .set({ role: "chef", permissionsAdded: ["quotes.manage"] })
+    .where(fiche);
+  // Le chef lit les réservations : avec les devis, il est bien destinataire des demandes de groupe.
+  const ids = await membersWith(db, A.org.id, ["quotes.manage", "reservations.view"], quai);
+  expect(ids).toContain(max);
+  await db.insert(N).values({ organizationId: A.org.id, userId: max, kind: "groupe_en_ligne", title: "Groupe de 20" });
+  expect(await cloche(max)).toEqual(["Groupe de 20"]);
+  // Droit retiré : elle n'est plus montrée.
+  await db.update(M).set({ permissionsAdded: [] }).where(fiche);
+  expect(await cloche(max)).toEqual([]);
+});

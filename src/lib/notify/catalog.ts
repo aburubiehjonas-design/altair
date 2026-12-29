@@ -235,7 +235,8 @@ export const CATEGORIES: readonly Category[] = [
       "page_reservation_coupee",
     ],
     modules: ["reservations-google", "groupes"],
-    needs: ["reservations.manage", "reservations.settings"],
+    // `quotes.manage` : les demandes de groupe vont à qui fait les devis, même sans gérer les tables (C07-275).
+    needs: ["reservations.manage", "reservations.settings", "quotes.manage"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
   {

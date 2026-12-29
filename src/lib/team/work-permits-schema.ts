@@ -2,6 +2,7 @@
  * Contrôle des autorisations de travail saisies. À part de `work-permits.ts`, que la fiche salarié lit : la bibliothèque zod
  * ne part pas dans le navigateur avec elle (C10-071).
  */
+import { anneePlausible } from "@/lib/team/date-plausible";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -25,9 +26,10 @@ const workPermitSchema = z
   .object({
     type: text(160, "Type de document"),
     number: text(40, "Numéro du document"),
-    validFrom: date,
-    expiry: date,
-    authorizationDate: date,
+    validFrom: date.superRefine(anneePlausible({ apres: 2 })),
+    // Les titres les plus longs valent dix ans, une pièce d'identité européenne quinze.
+    expiry: date.superRefine(anneePlausible({ apres: 20 })),
+    authorizationDate: date.superRefine(anneePlausible({ apres: 1 })),
     pending: z.boolean().optional().default(false),
   })
   .superRefine((p, c) => {

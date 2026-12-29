@@ -231,7 +231,6 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
           id: schema.establishments.id,
           postalCode: schema.establishments.postalCode,
           companyId: schema.establishments.companyId,
-          hourBank: schema.establishments.hourBank,
         })
         .from(schema.establishments)
         .where(eq(schema.establishments.organizationId, ctx.organizationId)),
@@ -362,8 +361,11 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     .filter((d) => places.find((x) => x.id === d.est)?.companyId === own?.companyId)
     .map((d) => ({ date: d.date, minutes: minutesOf(d) }));
   const finished = payWeeks.map((w) => w.monday).filter((m) => addDays(m, 6) < todayParis());
-  const beyond = own && !own.hourBank ? beyondContract(finished, sameEmployer, contractOn, absences) : null;
-  if (beyond?.overtime) beyond.asRest = (await restRules(ctx.organizationId, dbx)).restOn(home(to), ym);
+  // Réglages de ce mois-là : une année finie garde sa bande d'heures, comme sur la paie (C07-269).
+  const rules = await restRules(ctx.organizationId, dbx);
+  const banked = !!own && rules.bankOn(own.id, payWeeks[0]!.monday);
+  const beyond = own && !banked ? beyondContract(finished, sameEmployer, contractOn, absences) : null;
+  if (beyond?.overtime) beyond.asRest = rules.restOn(home(to), ym);
   return {
     month: ym,
     label: monthLabel(ym),

@@ -430,7 +430,7 @@ describe("Émargement", () => {
     // Deux touchers en même temps : un seul compte.
     const r = await Promise.allSettled([approveDay(A.ctx, est, JOUR), approveDay(A.ctx, est, JOUR)]);
     expect(r.flatMap((x) => (x.status === "fulfilled" ? [x.value] : []))).toEqual([
-      { approved: 3, leftAside: 0, alreadyValidated: [] },
+      { approved: 3, leftAside: 0, alreadyValidated: [], employeeIds: expect.any(Array) },
     ]);
     const jour = await emargementDay(A.ctx, est, JOUR);
     expect(jour.pendingOffline).toBe(0);

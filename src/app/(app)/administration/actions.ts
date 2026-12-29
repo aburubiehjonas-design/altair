@@ -15,6 +15,7 @@ import {
   sameSiretName,
   siretOtherCompany,
 } from "@/lib/services/account/structure";
+import { membresSansAcces } from "@/lib/services/account/members";
 import { reprendreReglages, sourcesReprise } from "@/lib/services/account/reprise-reglages";
 import { viewOf } from "@/lib/modules/packs";
 import { saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
@@ -24,13 +25,22 @@ import { DomainError } from "@/lib/errors";
 import { logged } from "@/lib/fallback";
 import { asForm } from "@/lib/web/action-args";
 
-export type AdminState = { status: "idle" | "success" | "error"; message: string | null };
+export type AdminState = {
+  status: "idle" | "success" | "error";
+  message: string | null;
+  /** Page où continuer, proposée sous le message. */
+  suite?: { href: string; label: string };
+};
 
-async function run<T>(fn: () => Promise<T>, ok: string | ((r: T) => string)): Promise<AdminState> {
+async function run<T>(
+  fn: () => Promise<T>,
+  ok: string | ((r: T) => string | Pick<AdminState, "message" | "suite">),
+): Promise<AdminState> {
   try {
     const r = await fn();
     revalidatePath("/", "layout");
-    return { status: "success", message: typeof ok === "string" ? ok : ok(r) };
+    const dit = typeof ok === "string" ? ok : ok(r);
+    return { status: "success", ...(typeof dit === "string" ? { message: dit } : dit) };
   } catch (e) {
     if (e instanceof SharedSettingError) return { status: "error", message: e.message };
     if (e instanceof PermissionDeniedError)
@@ -161,9 +171,17 @@ export async function createEstablishmentAction(_p: AdminState, f: FormData): Pr
         const reprise = await sourcesReprise(s.ctx, e.id, viewOf(s.org).packs).catch(
           logged("administration/reprise", []),
         );
-        return `${await siretNote(s.ctx, e)}${reprise.length ? " Sa fiche permet de reprendre les réglages d'un autre restaurant." : ""}`;
+        const sans = await membresSansAcces(s.ctx, e.id).catch(logged("administration/acces", 0));
+        return {
+          // Le toucher dans la liste ouvre l'onglet Employeur, où la reprise n'est pas : on y mène directement (C07-272).
+          message: `Établissement créé.${await siretNote(s.ctx, e)}${sans ? ` ${sans > 1 ? `${sans} membres limités à d'autres restaurants ne le voient` : "1 membre limité à un autre restaurant ne le voit"} pas : ouvrez l'accès dans Équipe et accès.` : ""}`,
+          suite: {
+            href: `/administration/etablissements/${e.id}${reprise.length ? "#reprise" : ""}`,
+            label: reprise.length ? "Reprendre les réglages d'un autre restaurant" : "Ouvrir sa fiche",
+          },
+        };
       },
-      (note) => `Établissement créé.${note}`,
+      (r) => r,
     ),
   );
 }
