@@ -1284,7 +1284,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:cuisinier|serveur|serveuse|plongeur|commi|chef|salarie|salariee|employe) a (?:donne|mis?|colle) (?:un |une |des |le |la )?(?:coup de (?:poing|pied|tete|boule|genou|coude)|coup (?:a|au|aux) |gifle|claque|baffe|droite dan|coup de couteau (?:a|au|aux) )/.test(
         asked,
       ),
-    unless: ["client", "clients"],
+    unless: ["client", "clients", "livreur", "porte", "mur", "frigo", "poubelle", "machine", "four", "carton", "table"],
     gerant: true,
     text: "Séparez-les et ne les laissez pas finir le service ensemble. Quelqu'un est blessé ? Appelez le 15, puis déclarez l'accident sous 48 heures. Écoutez chacun seul, notez les faits et les témoins, puis voyez un avocat avant toute sanction.",
     guide: "faire-un-avertissement",
@@ -3720,7 +3720,18 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     // justice.fr : 12 mois après la rupture.
-    words: ["on m'a viré", "on m'a virée", "je suis viré", "je suis virée", "licencié", "licenciée", "licenciement"],
+    words: [
+      "on m'a viré",
+      "on m'a virée",
+      "j'ai été viré",
+      "j'ai été virée",
+      "me faire virer",
+      "je suis viré",
+      "je suis virée",
+      "licencié",
+      "licenciée",
+      "licenciement",
+    ],
     when: (asked) =>
       / (?:chef|patron|responsable|il|elle|ils) (?:m a|m ont|veut me|veulent me|va me) (?:vire|viree|virer|licencie|licencier) /.test(
         asked,
@@ -4157,7 +4168,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     guide: "demander-une-absence",
   },
   {
-    words: ["je suis enceinte", "suis enceinte", "ma grossesse"],
+    words: ["je suis enceinte", "suis enceinte", "ma grossesse", "j'attends un bébé", "j'attends un enfant"],
     text: "Parlez-en à votre responsable quand vous êtes prête, et envoyez-lui le certificat du médecin. Vous pouvez aller aux examens obligatoires sans perdre de salaire, et la loi vous protège contre le licenciement.",
     guide: "envoyer-un-papier-a-mon-responsable",
   },
