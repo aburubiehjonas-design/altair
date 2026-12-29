@@ -47,7 +47,9 @@ function nombreAttendu(r: Refus): string | null {
   const refus = r.code === "invalid_union" ? (r.errors ?? []).flat() : [r];
   const attendu = refus.find((x) => x.code === "invalid_type" && (x.expected === "number" || x.expected === "int"));
   if (!attendu || (typeof r.input !== "string" && typeof r.input !== "number")) return null;
-  return attendu.expected === "int" ? "Nombre entier attendu, sans virgule." : "Nombre attendu, en chiffres et sans virgule.";
+  return attendu.expected === "int"
+    ? "Nombre entier attendu, sans virgule."
+    : "Nombre attendu, en chiffres et sans virgule.";
 }
 
 function motif(r: Refus): string {
