@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.26100.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
+v0.3420.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
 
 v0.25800.0 (29/12/2026) : aide, tours 229 à 231 : une question de tous les jours n'est plus prise pour une notification (CA17-21).
 
