@@ -1,5 +1,6 @@
 import { grandTexteScript } from "@/lib/web/grand-texte";
 import { hauteurEcranScript } from "@/lib/web/hauteur-ecran";
+import { barreEtatScript } from "@/lib/web/barre-etat";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { FRAME_COLOR } from "@/lib/pwa/module-apps";
 import type { Metadata, Viewport } from "next";
@@ -77,13 +78,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locked = await zoomLocked();
   const ua = h.get("user-agent") ?? "";
   // Applis iPhone des stores seulement (le zoom, lui, reste réglé par le témoin de tablette appairée, WEB-06).
-  const iosApp = !!storeAppFromUserAgent(ua) && /iPhone|iPad|iPod/.test(ua);
+  const storeApp = !!storeAppFromUserAgent(ua);
+  const iosApp = storeApp && /iPhone|iPad|iPod/.test(ua);
   return (
     <html lang="fr" data-theme="light" style={police} suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript + vieillesTeintesScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: toucherPrecoceScript }} />
+        {storeApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: barreEtatScript }} />}
         {iosApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: iosTextSizeScript }} />}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: grandTexteScript + hauteurEcranScript }} />
       </head>
