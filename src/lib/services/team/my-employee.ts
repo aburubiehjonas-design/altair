@@ -1,6 +1,6 @@
 /** Fiche salarié du compte connecté. À part des autres services pour que chacun puisse la lire sans dépendance circulaire. */
 import { cache } from "react";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 
@@ -32,6 +32,31 @@ export async function myEmployee(ctx: AccessContext, dbx: DB = defaultDb) {
   return dbx === defaultDb
     ? readOnce(ctx.organizationId, ctx.userId, scope)
     : read(ctx.organizationId, ctx.userId, scope, dbx);
+}
+
+/**
+ * Semaines déjà reçues par ce salarié, restaurant par restaurant (« restaurant|lundi »). Publiée pour la cuisine seulement, une
+ * semaine disparaissait de son espace le jour où son avenant le passait en salle (tour 157).
+ */
+export async function weeksTold(
+  me: { id: string; organizationId: string },
+  from: string,
+  to: string,
+  dbx: DB = defaultDb,
+): Promise<{ has: (establishmentId: string, monday: string) => boolean }> {
+  const N = schema.planningNotices;
+  const rows = await dbx
+    .select({ est: N.establishmentId, monday: N.weekStart })
+    .from(N)
+    .where(
+      and(
+        eq(N.organizationId, me.organizationId),
+        eq(N.employeeId, me.id),
+        gte(N.weekStart, from),
+        lte(N.weekStart, to),
+      ),
+    );
+  return { has: (est, monday) => rows.some((r) => r.est === est && r.monday === monday) };
 }
 
 /** Dates des contrats d'un salarié, pour savoir si un jour demandé tombe après la fin (`contractEndedBefore`). */

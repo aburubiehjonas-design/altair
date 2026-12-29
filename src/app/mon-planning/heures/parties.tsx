@@ -94,9 +94,31 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
           <dt>Jours travaillés</dt>
           <dd className="num whitespace-nowrap font-semibold">{m.workedDays}</dd>
         </div>
+        {m.night > 0 && (
+          <div className="flex justify-between gap-3 py-1.5" data-my-night>
+            <dt>
+              Dont heures de nuit <span className="whitespace-nowrap text-xs text-muted">(22 h à 7 h)</span>
+            </dt>
+            <dd className="num whitespace-nowrap font-semibold">{fmtHours(m.night)}</dd>
+          </div>
+        )}
+        {m.holidays.map((h, i) => (
+          <div key={i} className="flex justify-between gap-3 py-1.5" data-my-holiday>
+            <dt>
+              Dont férié : {h.label}{" "}
+              <span className="whitespace-nowrap text-xs text-muted">
+                {shortDate(h.date)}
+                {h.eve && ", après minuit"}
+              </span>
+            </dt>
+            <dd className="num whitespace-nowrap font-semibold">{fmtHours(h.minutes)}</dd>
+          </div>
+        ))}
         {m.contractMonth !== null && (
-          <div className="flex justify-between py-1.5">
-            <dt>Contrat ({String(Number(m.weeklyHours)).replace(".", ",")} h/sem.)</dt>
+          <div className="flex justify-between gap-3 py-1.5">
+            <dt>
+              Contrat ({m.weeklyHours.map((h) => `${String(Number(h)).replace(".", ",")} h`).join(", puis ")}/sem.)
+            </dt>
             <dd className="num whitespace-nowrap font-semibold">{fmtHours(m.contractMonth)}</dd>
           </div>
         )}
@@ -128,6 +150,12 @@ export function MonMois({ m, today, current, past }: { m: Mois; today: string; c
         </p>
       )}
       <SemaineParSemaine weeks={m.weeks} today={today} />
+      {m.pay.minutes > 0 && m.pay.minutes !== m.total && (
+        <p className="mt-2 text-xs text-muted" data-my-pay-weeks>
+          La paie compte des semaines entières : pour {m.label.split(" ")[0]}, du {shortDate(m.pay.from)} au{" "}
+          {shortDate(m.pay.to)}, soit <strong className="num font-semibold text-fg">{fmtHours(m.pay.minutes)}</strong>.
+        </p>
+      )}
     </section>
   );
 }

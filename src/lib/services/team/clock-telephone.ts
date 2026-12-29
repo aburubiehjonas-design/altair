@@ -1,11 +1,11 @@
 import { rangerParNom } from "@/lib/format/ordre";
 import { randomBytes } from "node:crypto";
-import { eq, and, or, exists, isNotNull, not, sql, inArray, isNull, asc } from "drizzle-orm";
+import { eq, and, or, exists, not, sql, inArray, isNull, asc } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { punchDayCandidates, type ClockKind, longBreakSince, stateAfter, phoneNext, parisHHMM } from "@/lib/team/clock";
-import { awayAtStart, expectedShift } from "@/lib/services/team/expected-shifts";
+import { awayAtStart, expectedShift, publishedToEmployee } from "@/lib/services/team/expected-shifts";
 import { forgottenArrival } from "@/lib/team/emargement";
 import { mondayOf } from "@/lib/team/planning";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
@@ -231,8 +231,7 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
           eq(S.establishmentId, establishmentId),
           eq(S.employeeId, employeeId),
           eq(S.date, day),
-          isNotNull(W.publishedAt),
-          sql`(${W.publishedTeams} is null or ${S.team} = any(${W.publishedTeams}))`,
+          publishedToEmployee(),
           expectedShift(),
           not(awayAtStart()),
         ),

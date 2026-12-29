@@ -12,7 +12,7 @@ import { organisationOuverte } from "@/lib/services/core/access";
 import { aLieu } from "@/lib/format/lieu";
 import { and, asc, eq, gte, inArray, isNull, ne, not } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { awayAtStart, expectedShift } from "@/lib/services/team/expected-shifts";
+import { awayAtStart, expectedShift, publishedToEmployee } from "@/lib/services/team/expected-shifts";
 import { parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
 import { kioskStatus, missedClockDue } from "@/lib/team/emargement";
 import { mondayOf } from "@/lib/team/planning";
@@ -37,15 +37,16 @@ export async function runMissedClockAlerts(
       org: S.organizationId,
       est: S.establishmentId,
       employeeId: S.employeeId,
-      team: S.team,
       start: S.startTime,
       end: S.endTime,
     })
     .from(S)
     .innerJoin(schema.organizations, eq(schema.organizations.id, S.organizationId))
+    .innerJoin(W, and(eq(W.establishmentId, S.establishmentId), eq(W.weekStart, mondayOf(day))))
     .where(
       and(
         eq(S.date, day),
+        publishedToEmployee(),
         eq(schema.organizations.isDemo, false),
         organisationOuverte(S.organizationId), // C16-167 : le rappel serait noté comme envoyé
         isNull(S.missedClockAlertAt),
@@ -68,14 +69,7 @@ export async function runMissedClockAlerts(
         .where(and(inArray(CE.establishmentId, ests), gte(CE.at, since)))
     ).map((r) => r.e),
   );
-  const monday = mondayOf(day);
-  const weeks = await dbx
-    .select({ e: W.establishmentId, at: W.publishedAt, teams: W.publishedTeams })
-    .from(W)
-    .where(and(inArray(W.establishmentId, ests), eq(W.weekStart, monday)));
-  const published = (est: string, team: string) =>
-    weeks.some((w) => w.e === est && w.at && (!w.teams || w.teams.includes(team)));
-  const candidates = due.filter((s) => using.has(s.est) && published(s.est, s.team));
+  const candidates = due.filter((s) => using.has(s.est));
   if (!candidates.length) return { sent: 0, establishments: 0 };
   // Dernier pointage non annulé de chacun ce jour-là.
   const last = new Map<string, { kind: ClockKind; at: Date }>();
