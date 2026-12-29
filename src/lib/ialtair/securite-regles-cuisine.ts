@@ -79,12 +79,7 @@ export const REGLES_CUISINE: readonly RegleDite[] = [
     },
   },
   {
-    si: [
-      mots(LE_REGISTRE),
-      mots(
-        "qui (?:\\w+ ){0,3}(?:acces|voir|voit|lire|lit|consulter|consulte|ouvrir|remplir|remplit|tenir|tient)|acces",
-      ),
-    ],
+    si: [mots(LE_REGISTRE), mots("qui (?:\\w+ ){0,3}(?:acces|voir|voit|lire|lit|consulter|consulte|ouvrir)|acces")],
     sauf: mots("personnel|combien|caisse"),
     dit: {
       titre: "Qui peut ouvrir le registre de sécurité",
