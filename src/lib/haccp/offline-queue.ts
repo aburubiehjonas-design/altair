@@ -83,17 +83,28 @@ export function impossibleTemperature(raw: string): boolean {
 }
 
 /**
+ * Au dixième, comme `parseTemperature` et `parsePercent` : le serveur juge la valeur qu'il garde. « 4,04 » (gardé 4,0) réclamait
+ * une action corrective, et « 9,96 » (gardé 10,0) s'annonçait sous 10 °C avant d'être refusé (tour 204). Deux décimales au plus
+ * en entrée : le calcul se fait en centièmes entiers.
+ */
+function auDixieme(n: number): number {
+  const centiemes = Math.round(Math.abs(n) * 100);
+  const v = Math.round(centiemes / 10) / 10;
+  return n < 0 && v > 0 ? -v : v;
+}
+
+/**
  * Température en cours de frappe, pour l'aide à l'écran seulement (le serveur recalcule la conformité en Decimal) : l'unité
  * tapée est acceptée comme au serveur (« 190 °C »). NaN si la valeur est illisible ou impossible : l'écran le dit au lieu de
  * réclamer une action corrective pour une faute de frappe (tour 20).
  */
 export function temperatureTapee(raw: string): number {
   const v = raw.trim().replace(/\s*°\s*C?$/i, "");
-  return impossibleTemperature(v) ? NaN : Number(typedNumber(v, ""));
+  return impossibleTemperature(v) ? NaN : auDixieme(Number(typedNumber(v, "")));
 }
 
 /** Même règle pour un taux (« 26 % ») : NaN s'il est illisible ou au-dessus de 100. */
 export function tauxTape(raw: string): number {
   const v = chiffresLatins(raw.trim()).replace(/\s*%$/, "").replace(",", ".");
-  return /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100 ? Number(v) : NaN;
+  return /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100 ? auDixieme(Number(v)) : NaN;
 }

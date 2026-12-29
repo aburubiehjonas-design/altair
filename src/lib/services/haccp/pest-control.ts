@@ -4,6 +4,7 @@
  * une activité constatée ou un passage en retard ouvre une action corrective HACCP et prévient les responsables.
  * Rien ici n'est une obligation réglementaire chiffrée : la fréquence est celle du contrat (« à valider par un professionnel », K-060).
  */
+import { phraseTapee } from "@/lib/haccp/phrase-tapee";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
@@ -465,8 +466,8 @@ async function openForActivity(
     title: `Nuisibles : ${activityLabel(v.activity).toLowerCase()} constatée le ${v.visitOn.split("-").reverse().join("/")}`,
     detail: [
       v.pests.length ? `Nuisibles : ${v.pests.map(pestLabel).join(", ")}.` : null,
-      v.findings ? `Constat : ${v.findings}` : null,
-      v.recommendations ? `Recommandations : ${v.recommendations}` : null,
+      v.findings ? `Constat : ${phraseTapee(v.findings)}` : null,
+      v.recommendations ? `Recommandations : ${phraseTapee(v.recommendations)}` : null,
     ]
       .filter(Boolean)
       .join(" "),
