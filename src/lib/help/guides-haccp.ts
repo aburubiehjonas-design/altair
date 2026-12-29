@@ -354,7 +354,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Pour un contrôle, notez la température et les composés polaires lus sur le testeur.",
       "Touchez « Enregistrer ».",
     ],
-    tip: "À 25 % de composés polaires, l'huile doit être changée.",
+    tip: "Au-delà de 25 % de composés polaires, l'huile doit être changée.",
     href: "/haccp/huiles",
     open: "Huiles de friture",
     needs: ["haccp.view", "haccp.record"],

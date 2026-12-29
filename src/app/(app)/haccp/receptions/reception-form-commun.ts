@@ -1,5 +1,5 @@
 /** Ce que reçoit la réception HACCP, ses catégories et la lecture des températures tapées. */
-import { impossibleTemperature } from "@/lib/haccp/offline-queue";
+import { temperatureTapee } from "@/lib/haccp/offline-queue";
 import { Ellipsis, Milk, Package, Snowflake } from "lucide-react";
 import { signedTemperature } from "@/components/haccp/temperature-input";
 
@@ -78,8 +78,8 @@ export const EXTRA_CHIPS = [
 
 /** Aide à la saisie uniquement (affichage, boutons + et −) : la conformité officielle est recalculée par le serveur en Decimal. */
 export const tenths = (t: Temp): number | null => {
-  const s = signedTemperature(t.neg, t.digits);
-  return s && !impossibleTemperature(s) ? Math.round(Number(s.replace(",", ".")) * 10) : null;
+  const v = temperatureTapee(signedTemperature(t.neg, t.digits));
+  return Number.isNaN(v) ? null : Math.round(v * 10);
 };
 /** « 9999 » ou « 1.2.3 » : ni « Conforme » ni « Trop chaud », une faute de frappe à corriger (tour 20). */
 export const illisible = (t: Temp) => !!t.digits && tenths(t) === null;
