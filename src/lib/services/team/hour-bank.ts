@@ -316,17 +316,16 @@ async function computeHourBank(
   const year = String(hourBankYear(asOf)),
     yearStart = hourBankYearStart(Number(year)),
     yearEnd = addDays(hourBankYearStart(Number(year) + 1), -1);
-  const emps = (
-    await dbx
-      .select()
-      .from(schema.employees)
-      .where(
-        and(
-          eq(schema.employees.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, establishmentId),
-        ),
-      )
-  ).filter((e) => !opts.employeeId || e.id === opts.employeeId);
+  const emps = await dbx
+    .select()
+    .from(schema.employees)
+    .where(
+      and(
+        eq(schema.employees.organizationId, ctx.organizationId),
+        eq(schema.employees.establishmentId, establishmentId),
+        opts.employeeId ? eq(schema.employees.id, opts.employeeId) : undefined,
+      ),
+    );
   const ids = emps.map((e) => e.id);
   if (!ids.length) return [];
   const [contracts, worked, absences, adjustments] = await allFor(dbx, [

@@ -109,11 +109,14 @@ export async function oldReviewsState(ctx: AccessContext, establishmentId: strin
   const counts = await dbx
     .select({ status: P.status, n: sql<number>`count(*)::int` })
     .from(P)
+    .innerJoin(V, eq(V.id, P.reviewId))
     .where(
       and(
         eq(P.organizationId, ctx.organizationId),
         eq(P.establishmentId, e.id),
         isNotNull(P.requestedBy),
+        // Correction d'une réponse déjà en ligne : ce n'est pas un ancien avis sans réponse (C04-430).
+        or(eq(P.status, "published"), isNull(V.replyText)),
         // Échec définitif : plus rien n'est « en cours d'envoi », l'avis est déjà compté sans réponse.
         or(ne(P.status, "failed"), isNotNull(P.nextAttemptAt)),
       ),

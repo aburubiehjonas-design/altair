@@ -3197,7 +3197,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Touchez « Publier toutes les réponses prêtes », puis confirmez : elles partent sur Google.",
       "Les avis à relire ne partent pas : ouvrez-les un par un.",
     ],
-    tip: "Votre fiche Google doit être reliée.",
+    tip: "Votre fiche Google doit être reliée. Une erreur ? « Arrêter l'envoi » retient les réponses pas encore parties.",
     href: "/reputation/anciens-avis",
     open: "Anciens avis sans réponse",
     needs: ["reviews.view", "reviews.manage"],

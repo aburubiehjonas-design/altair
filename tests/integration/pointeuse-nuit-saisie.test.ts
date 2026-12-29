@@ -191,9 +191,12 @@ describe("report automatique du matin (tour 22)", () => {
     // Une autre personne complétée le même jour ne touche pas aux heures de Zoé.
     expect(await tard([A.userId])).toEqual({ applied: 0, skipped: [] });
     expect((await lu(id)).validatedAt).toBeNull();
+    const autre = (await makeTenant("Caisse")).userId;
     // Responsable qui ne gère pas le planning : le report garde les droits de la personne qui l'a activé.
     const caisse = { ...A.ctx, role: "staff", permissions: new Set(["clock.manage"]) } as unknown as typeof A.ctx;
-    expect(await tard([zoe], caisse)).toEqual({ applied: 1, skipped: [] });
+    expect(await tard([zoe], { ...caisse, userId: autre })).toEqual({ applied: 1, skipped: [] });
+    const [trace] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "clock.apply_late"));
+    expect(trace).toMatchObject({ userId: autre, entityId: est }); // qui a complété, pas qui a activé le report
     expect(await lu(id)).toMatchObject({ actualStart: "11:00", actualEnd: "15:10" });
     expect(await tard([zoe])).toEqual({ applied: 0, skipped: [] });
   });

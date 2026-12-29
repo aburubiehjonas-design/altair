@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLatest } from "@/lib/react/use-latest";
+import { serviceDay } from "@/lib/team/clock";
+import type { KioskCard } from "@/lib/services/team/emargement";
 import { kioskCards, withQueued } from "@/lib/team/borne";
 import { type Board, type Flow } from "./borne-commun";
 import { useSynchroBorne } from "./borne-synchro";
@@ -42,15 +44,23 @@ export function ShiftKiosk({
   const b = useSynchroBorne({ establishmentId, initial, version, device, flowOpen });
   const p = usePointageBorne(b, gesteEtat);
   const { board, queue, now } = b;
-  const { cards, stale } = useMemo(() => {
+  // L'horloge avance chaque seconde ; les cartes ne changent qu'avec le tableau, la file ou le jour de service (tour 210).
+  const today = now && serviceDay(now);
+  const { stale, planned, others, notArrived } = useMemo(() => {
     // Rendu serveur : heure inconnue, le tableau vient d'être lu. Ensuite, un tableau d'un autre jour perd ses horaires.
-    return now
-      ? kioskCards(board.cards, board.day, queue, now)
+    const { cards, stale } = today
+      ? kioskCards(board.cards, board.day, queue, today)
       : { cards: withQueued(board.cards, queue), stale: false };
-  }, [board, queue, now]);
-  const planned = cards.filter((c) => c.planned.length);
-  const others = cards.filter((c) => !c.planned.length);
-  const notArrived = planned.filter(missing);
+    const planned = cards.filter((c) => c.planned.length);
+    return {
+      stale,
+      planned,
+      others: cards.filter((c) => !c.planned.length),
+      notArrived: planned.filter(missing),
+    };
+  }, [board, queue, today]);
+  const ouvrirRef = useLatest(p.ouvrir);
+  const ouvrir = useCallback((c: KioskCard) => ouvrirRef.current(c), [ouvrirRef]);
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:h-[calc(100dvh-7rem)] lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
       <ColonneGauche
@@ -60,7 +70,7 @@ export function ShiftKiosk({
         notArrived={notArrived}
         planned={planned}
       />
-      <ShiftsDuJour planned={planned} others={others} notArrived={notArrived} missing={missing} ouvrir={p.ouvrir} />
+      <ShiftsDuJour planned={planned} others={others} notArrived={notArrived} missing={missing} ouvrir={ouvrir} />
       <ResultatPointage p={p} />
       <FenetrePointage p={p} now={now} photoMode={board.photoMode} />
     </div>

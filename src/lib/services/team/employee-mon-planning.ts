@@ -19,7 +19,11 @@ import { requireMe, isoDate, COLLEAGUE_ABSENT, todayParis } from "@/lib/services
  * Planning publié de l'établissement du salarié pour la semaine de `anyDate` : tous les shifts et absences, noms et équipes,
  * sans taux ni coût. Rien n'est montré tant que la semaine n'est pas publiée.
  */
-export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
+export const publishedWeek = (ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) =>
+  readWeek(ctx, anyDate, dbx, false);
+
+/** `mineOnly` : ses propres services et absences. « Mon planning » relisait ceux de toute l'équipe à chaque ouverture (C10-179). */
+async function readWeek(ctx: AccessContext, anyDate: string, dbx: DB, mineOnly: boolean) {
   const me = await requireMe(ctx, dbx);
   const monday = mondayOf(isoDate.parse(anyDate)),
     sunday = addDays(monday, 6),
@@ -78,24 +82,26 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
         and(
           eq(schema.employees.organizationId, ctx.organizationId),
           // Un collègue prêté par un autre restaurant travaille ici cette semaine : il est au planning de l'équipe.
-          or(
-            eq(schema.employees.establishmentId, me.establishmentId),
-            inArray(
-              schema.employees.id,
-              dbx
-                .select({ id: schema.shifts.employeeId })
-                .from(schema.shifts)
-                .where(
-                  and(
-                    eq(schema.shifts.organizationId, ctx.organizationId),
-                    eq(schema.shifts.establishmentId, me.establishmentId),
-                    isNotNull(schema.shifts.employeeId),
-                    gte(schema.shifts.date, monday),
-                    lte(schema.shifts.date, sunday),
-                  ),
+          mineOnly
+            ? eq(schema.employees.id, me.id)
+            : or(
+                eq(schema.employees.establishmentId, me.establishmentId),
+                inArray(
+                  schema.employees.id,
+                  dbx
+                    .select({ id: schema.shifts.employeeId })
+                    .from(schema.shifts)
+                    .where(
+                      and(
+                        eq(schema.shifts.organizationId, ctx.organizationId),
+                        eq(schema.shifts.establishmentId, me.establishmentId),
+                        isNotNull(schema.shifts.employeeId),
+                        gte(schema.shifts.date, monday),
+                        lte(schema.shifts.date, sunday),
+                      ),
+                    ),
                 ),
-            ),
-          ),
+              ),
         ),
       )
       .orderBy(asc(schema.employees.team), asc(ordreNom(schema.employees.firstName))),
@@ -106,6 +112,7 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
         and(
           eq(schema.shifts.organizationId, ctx.organizationId),
           eq(schema.shifts.establishmentId, me.establishmentId),
+          mineOnly ? eq(schema.shifts.employeeId, me.id) : undefined,
           // Un congé accepté : le service resté au planning du responsable n'est plus à faire (C02-050).
           expectedShift(),
           gte(schema.shifts.date, monday),
@@ -386,7 +393,7 @@ async function myNotes(
  * pour la semaine publiée de `anyDate`. Aucun nom de collègue n'en sort.
  */
 export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
-  const w = await publishedWeek(ctx, anyDate, dbx);
+  const w = await readWeek(ctx, anyDate, dbx, true);
   const mine = w.people.find((p) => p.isMe);
   // Audit RH v0.632 : shifts « en prêt » dans un autre restaurant de la même société, montrés dès que ce restaurant a
   // publié la semaine (sans eux, le salarié prêté ne voyait pas où il travaillait).
