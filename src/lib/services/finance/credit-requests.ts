@@ -11,6 +11,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money, D } from "@/lib/finance";
 import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
+import { tenirFournisseurUnchecked } from "@/lib/services/purchasing/produits-tenus";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -211,6 +212,9 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
     const number = `DA-${year}-${String(max + 1 + attempt).padStart(4, "0")}`;
     try {
       return await dbx.transaction(async (tx) => {
+        // Tenu et relu (C12-374) : supprimé à l'instant, il donnait « Erreur technique ».
+        if (data.supplierId && !(await tenirFournisseurUnchecked(tx, ctx.organizationId, data.supplierId, true)))
+          throw new CreditRequestError("Fournisseur introuvable.", { code: "introuvable" });
         const nouvelle = {
           organizationId: ctx.organizationId,
           establishmentId: data.establishmentId,
