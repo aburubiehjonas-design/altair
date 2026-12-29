@@ -22,7 +22,7 @@ export function FicheProduit({
   openAllergens,
 }: {
   item: Article;
-  /** Déjà utilisé : son unité ne change plus. */ used: boolean;
+  /** Déjà utilisé : changer son unité demande une confirmation. */ used: boolean;
   suppliers: { id: string; name: string }[];
   vocab: { families: string[]; zones: string[] };
   canDelete: boolean;
