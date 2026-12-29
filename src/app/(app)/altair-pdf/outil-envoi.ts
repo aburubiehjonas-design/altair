@@ -1,5 +1,6 @@
 /** AltaïrPDF : envoi des fichiers d'un outil, gardés pour relancer, renvoyés s'ils ont expiré. */
 import { useCallback, useRef } from "react";
+import { PDF_MAX_TOTAL_BYTES, frBytes } from "@/lib/pdf-engine/limits";
 import { STOPPED, sendFile } from "./sending";
 import { type Picked, UPLOAD_CUT } from "./outil-commun";
 
@@ -30,6 +31,10 @@ export function useEnvoi({
         setError(message);
         return null;
       };
+      // Dit tout de suite, pas après avoir tout envoyé (C12-348) : le serveur refuserait de toute façon.
+      const poids = files.reduce((s, f) => s + f.file.size, 0);
+      if (poids > PDF_MAX_TOTAL_BYTES)
+        return failed(`${frBytes(poids)} au total, ${frBytes(PDF_MAX_TOTAL_BYTES)} au plus : retirez des fichiers.`);
       for (const [n, p] of next.entries()) {
         if (p.uploadId && !again) {
           ids.push(p.uploadId);

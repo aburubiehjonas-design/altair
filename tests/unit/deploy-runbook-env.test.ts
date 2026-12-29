@@ -67,6 +67,7 @@ describe("déploiement : variables d'exploitation transmises à l'application", 
     "ALTAIR_DB_STATEMENT_TIMEOUT_MS",
     "ALTAIR_PLUSIEURS_SERVEURS",
     "ALTAIR_DOSSIER_PARTAGE",
+    "ALTAIR_DOSSIER_PASSAGE",
   ])("%s", (name) => {
     // ALTAIR_SCHEDULER peut passer par ALTAIR_APP_SCHEDULER (conteneur worker, ARC-25, v0.623).
     expect(appBlock).toMatch(new RegExp(`\\n\\s+${name}: \\$\\{(ALTAIR_APP_SCHEDULER:-\\$\\{)?${name}:-`));
