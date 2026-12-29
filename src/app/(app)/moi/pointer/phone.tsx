@@ -1,8 +1,8 @@
 "use client";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin } from "lucide-react";
-import { CLOCK_KINDS, CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
+import { CLOCK_KINDS, CLOCK_KIND_LABEL, nextAfterKept, serviceDay, type ClockKind } from "@/lib/team/clock";
 import { offlinePunchBlocked } from "@/lib/team/geofence";
 import { usePageGardee } from "@/lib/pwa/use-page-gardee";
 import { useStored } from "@/lib/react/use-stored";
@@ -38,6 +38,17 @@ const SESSION =
 /** ALTAIR a répondu mais n'a pas pu enregistrer (panne, pas un refus). */
 class Panne extends Error {}
 
+/** Appli laissée ouverte la nuit : la journée de service se relit au réveil de l'écran et chaque minute. */
+const chaqueMinute = (onChange: () => void) => {
+  const t = setInterval(onChange, 60_000);
+  document.addEventListener("visibilitychange", onChange);
+  return () => {
+    clearInterval(t);
+    document.removeEventListener("visibilitychange", onChange);
+  };
+};
+const journeeEnCours = () => serviceDay(new Date());
+
 /** Boutons de pointage depuis le téléphone, avec contrôle de la zone quand l'établissement en a posé une. */
 export function PhonePunch({
   userId,
@@ -61,13 +72,14 @@ export function PhonePunch({
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   // RH-08 (v0.542) : signature au doigt à chaque pointage, comme à la borne.
   const [signature, setSignature] = useState("");
+  const today = useSyncExternalStore(chaqueMinute, journeeEnCours, () => "");
   const kept = useStored(keptKey(userId));
   const queue = kept ? pourSociete(readKept(userId), orgId) : [];
   // Un pointage gardé compte déjà : après une arrivée sans réseau, la suite est la pause ou le départ, pas une 2e arrivée.
   const lastKept = queue.filter((x) => x.establishmentId === establishmentId).at(-1);
   // Copie ouverte sans réseau : un pointage fait depuis (borne, hier soir) n'y est pas. Le salarié choisit, le responsable valide.
   const unsure = usePageGardee(preparedAt) && !lastKept;
-  const choices = lastKept ? allowedNext(lastKept.kind) : unsure ? CLOCK_KINDS : next;
+  const choices = lastKept ? nextAfterKept(lastKept, today) : unsure ? CLOCK_KINDS : next;
   const flush = useCallback(async () => {
     const r = await envoyerGardes(userId, orgId);
     if (r.envoyes) setResult({ ok: true, message: ENVOYE });

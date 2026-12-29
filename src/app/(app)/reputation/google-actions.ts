@@ -53,12 +53,11 @@ export async function setLocationAction(_p: FormState, f: FormData): Promise<For
   try {
     const r = await setEstablishmentLocation(s.ctx, str(f, "establishmentId"), loc || null);
     refresh();
-    return {
-      status: "success",
-      message: loc
-        ? `Établissement Google relié.${r.reviewsDeleted ? ` ${r.reviewsDeleted} avis de l'ancienne fiche retirés.` : ""}`
-        : "Établissement Google délié.",
-    };
+    // Retirer la fiche emporte aussi ses avis : seul le changement de fiche le disait.
+    const avis = r.reviewsDeleted
+      ? ` ${pluriel(r.reviewsDeleted, "avis de l'ancienne fiche retiré", "avis de l'ancienne fiche retirés")}.`
+      : "";
+    return { status: "success", message: `Établissement Google ${loc ? "relié" : "délié"}.${avis}` };
   } catch (e) {
     return fail(e);
   }

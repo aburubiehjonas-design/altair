@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -244,6 +244,40 @@ describe("deux personnes sur le plan (tour 48)", () => {
       const relu = (await haccpPms(A.ctx, e3)).fingerprint;
       expect((await validatePms(A.ctx, e3, "Gérante Test", { vu: relu })).version).toBe(1);
       expect((await haccpPms(A.ctx, e3)).validation?.upToDate).toBe(true);
+    } finally {
+      pmsState.complete = false;
+    }
+  });
+
+  it("C12-370 : deux fiches du même nom ne font pas passer un plan signé « à revalider »", async () => {
+    pmsState.complete = true;
+    try {
+      const M = schema.coolingMethods,
+        I = schema.purchaseItems,
+        commun = { organizationId: A.org.id, name: "Jumeau du plan", createdBy: A.userId };
+      for (const [method, unit] of [
+        ["cellule", "kg"],
+        ["bain_glace", "pièce"],
+      ] as const) {
+        await db.insert(M).values({ ...commun, establishmentId: e3, method });
+        await db.insert(I).values({ ...commun, unit, category: "food", openedShelfLifeDays: unit === "kg" ? 2 : 5 });
+      }
+      await validatePms(A.ctx, e3, "Gérante Test");
+      // La base choisit elle-même entre lire la table ou l'index : les deux chemins sont essayés.
+      const aJour = () =>
+        db.transaction(async (tx) => {
+          const plan = async () => (await haccpPms(A.ctx, e3, undefined, tx as unknown as typeof db)).validation;
+          const index = await plan();
+          await tx.execute(sql`SET LOCAL enable_indexscan = off`);
+          await tx.execute(sql`SET LOCAL enable_bitmapscan = off`);
+          return index?.upToDate && (await plan())?.upToDate;
+        });
+      expect(await aJour()).toBe(true);
+      // Une fiche réenregistrée sans rien changer va se ranger derrière sa jumelle dans la base.
+      await db.update(M).set({ name: commun.name }).where(eq(M.method, "cellule"));
+      expect(await aJour()).toBe(true);
+      await db.update(I).set({ name: commun.name }).where(eq(I.unit, "kg"));
+      expect(await aJour()).toBe(true);
     } finally {
       pmsState.complete = false;
     }

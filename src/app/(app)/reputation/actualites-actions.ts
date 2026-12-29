@@ -187,11 +187,15 @@ export async function cancelGooglePostAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await cancelGooglePost(s.ctx, str(f, "id"));
+    const { peutEtre } = await cancelGooglePost(s.ctx, str(f, "id"));
+    return done(
+      peutEtre
+        ? "Actualité annulée : plus aucun essai ne partira. Vérifiez sur votre fiche Google : un essai précédent a pu y arriver."
+        : "Actualité annulée : rien ne sera publié.",
+    );
   } catch (e) {
     return fail(e);
   }
-  return done("Actualité annulée : rien ne sera publié.");
 }
 
 export async function restoreGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {

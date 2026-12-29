@@ -35,6 +35,7 @@ import {
 import { xhsWarnings, prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu-auto";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { cancelGooglePost } from "@/lib/services/marketing/google-posts";
 import { awaitedPhotoWarning, photosAwaited } from "@/lib/services/marketing/photo-prevue";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
@@ -221,6 +222,30 @@ describe("préparer, publier, suivre", () => {
     expect((await photosAwaited(B.ctx, [pic])).size).toBe(0);
     expect((await photosAwaited(A.ctx, [])).size).toBe(0);
     await expect(photosAwaited(as("viewer"), [pic])).rejects.toThrow(PermissionDeniedError);
+    // Actualité Google en échec : comptée si un nouvel essai est prévu, il partira avec la photo (C04-424).
+    const G = schema.googlePosts;
+    const [actu] = await db
+      .insert(G)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "manuel",
+        generator: "humain",
+        summary: "Actualité en échec.",
+        photoMediaId: pic,
+        status: "echec",
+        attempts: 1,
+        scheduledFor: at,
+        nextAttemptAt: at,
+        publicToken: "jeton-actu-echec",
+      })
+      .returning({ id: G.id });
+    expect((await photosAwaited(A.ctx, [pic])).get(pic)).toBe(3);
+    expect(await cancelGooglePost(A.ctx, actu!.id, NOW)).toEqual({ peutEtre: true });
+    expect((await photosAwaited(A.ctx, [pic])).get(pic)).toBe(2);
+    await db.update(G).set({ status: "echec" }).where(eq(G.id, actu!.id));
+    expect((await photosAwaited(A.ctx, [pic])).get(pic)).toBe(2);
+    expect(await cancelGooglePost(A.ctx, actu!.id, NOW)).toEqual({ peutEtre: false });
     await cancelXhsPost(A.ctx, id, NOW);
     await db.delete(schema.socialPosts);
     expect((await photosAwaited(A.ctx, [pic])).size).toBe(0);

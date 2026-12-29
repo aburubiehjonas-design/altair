@@ -22,6 +22,7 @@ export interface Deadline {
   /** Société et établissement concernés (affichage). */
   companyId: string;
   companyName: string;
+  establishmentId?: string;
   establishmentName?: string;
 }
 
@@ -105,6 +106,7 @@ export function buildDeadlines(
       for (const p of vatPeriods(e.vatRegime, e.vatDueDay, from, to)) {
         deadlines.push({
           ...base,
+          establishmentId: e.id,
           establishmentName: e.name,
           date: p.dueDate,
           kind: "tva",
@@ -463,4 +465,15 @@ export function deadlinesToIcs(deadlines: readonly Deadline[], stamp: Date): str
   lines.push("END:VCALENDAR");
   // Lignes de 75 octets au plus (pliage simple sur les caractères, suffisant pour les clients courants).
   return lines.map((l) => (l.length <= 74 ? l : l.match(/.{1,73}/gu)!.join("\r\n "))).join("\r\n") + "\r\n";
+}
+
+/** Échéances des restaurants choisis : les leurs, et celles de leur société (C12-369). */
+export function deadlinesOf<T extends { companyId: string; establishmentId?: string }>(
+  companies: readonly CalendarCompany[],
+  establishmentIds: readonly string[],
+  rows: readonly T[],
+): T[] {
+  const ids = new Set(establishmentIds);
+  const mine = new Set(companies.filter((c) => c.establishments.some((e) => ids.has(e.id))).map((c) => c.id));
+  return rows.filter((r) => (r.establishmentId ? ids.has(r.establishmentId) : mine.has(r.companyId)));
 }

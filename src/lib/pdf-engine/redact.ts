@@ -462,6 +462,33 @@ async function allStrings(dir: string, path: string): Promise<string> {
   return out.join("\n");
 }
 
+/** Écart entre deux mots, en lettres changées, ajoutées ou perdues ; `most` + 1 au-delà. Règle pure. */
+function lettersApart(a: string, b: string, most: number): number {
+  if (Math.abs(a.length - b.length) > most) return most + 1;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next.push(Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + Number(a[i - 1] !== b[j - 1])));
+    row = next;
+  }
+  return Math.min(most + 1, row[b.length]!);
+}
+
+/**
+ * Noms qu'un mot lu sans aucune certitude peut cacher : jusqu'à deux lettres changées, ajoutées ou perdues (une seule pour un nom
+ * de cinq lettres). « Aefèvne » est « Lefèvre » écrit à la main. Règle pure.
+ */
+export function guessHits(word: string, terms: string[]): string[] {
+  const read = ocrForm(squash(word, "mots"));
+  if (read.length < 3 || read.length > 40) return [];
+  return terms.filter((term) => {
+    const t = squash(term, "mots");
+    const most = t.length >= 6 ? 2 : 1;
+    return t.length >= 5 && t.length <= 40 && /^\p{L}+$/u.test(t) && lettersApart(ocrForm(t), read, most) <= most;
+  });
+}
+
 async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
   const targets: Target[] = [];
   const bb = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", p.viewPath, "-"], {
@@ -537,6 +564,8 @@ const SURE = 80;
 const PITCH = 22;
 /** Confiance en dessous de laquelle un mot à une lettre près est tenu pour le mot cherché, mal lu. */
 const MISREAD = 90;
+/** Part de la page au-delà de laquelle un mot deviné n'est pas un mot, mais une tache ou une photo. */
+const MOST_GUESSED = 0.05;
 /** Autant de vrais mots lus avec certitude : l'image est à l'endroit, inutile de chercher son sens. */
 const UPRIGHT_WORDS = 5;
 
@@ -559,6 +588,9 @@ async function readBoxes(
   const alike = new Set<string>();
   const all: Box[] = [];
   const known: Box[] = [];
+  /** Mots lus sans certitude qui ressemblent à un nom cherché, et places lues avec certitude : ce mot-là n'est alors pas le nom. */
+  const guesses: { box: Box; text: string }[] = [];
+  const certain: Box[] = [];
   /** Mots devinés sans certitude : à désigner si aucune autre lecture ne fait mieux au même endroit. */
   const weak: Box[] = [];
   let sure = 0;
@@ -585,6 +617,20 @@ async function readBoxes(
         boxes.push(place(words[h]!));
       }
     if (!doubts) return;
+    certain.push(...words.filter((w) => w.conf >= MISREAD && /\p{L}{4}/u.test(w.text)).map(place));
+    for (const w of words) {
+      const close = w.conf < GUESSED ? guessHits(w.text, terms) : [];
+      if (!close.length) continue;
+      // « Pont » pour « Dupont » : le cadre s'étend sur les lettres que la lecture a perdues, d'un côté ou de l'autre.
+      const signs = [...w.text].length;
+      const lost = Math.max(0, ...close.map((t) => [...t].length - signs)) + 0.5;
+      const { x, y, w: wide, h } = w.box;
+      const [dx, dy] = [(lost * wide) / signs, 0.2 * h];
+      guesses.push({
+        box: place({ ...w, box: { x: x - dx, y: y - dy, w: wide + 2 * dx, h: h + 2 * dy } }),
+        text: w.text,
+      });
+    }
     const read = doubts.read.get(page) ?? new Set<string>();
     doubts.read.set(page, read);
     for (const w of words) if (w.conf >= GUESSED) for (const n of normalizedWords(w.text)) read.add(n);
@@ -630,6 +676,12 @@ async function readBoxes(
   for await (const v of variants(clear.at(-1) ?? image, thorough ? [] : [...known]))
     await read(v.path, "11", "fra", v.back);
   if (doubts) {
+    for (const g of guesses) {
+      const wide = (g.box.x1 - g.box.x0) * (g.box.y1 - g.box.y0) > MOST_GUESSED;
+      if (wide || !uncovered([g.box], [...certain, ...boxes.filter((b) => !b.near)]).length) continue;
+      boxes.push({ ...g.box, near: true });
+      doubts.hidden.set(g.text, (doubts.hidden.get(g.text) ?? new Set()).add(page));
+    }
     const lines = await unreadIn(clear.at(-1) ?? image, all);
     doubts.dim.set(page, [...lines, ...uncovered(weak, [...all, ...boxes])]);
   }
@@ -810,7 +862,10 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
         const left = await readBoxes(dir, check, t.page, terms, seen, thorough, doubts);
         if (!left.length) break;
         // Une trace d'encre peut toujours ressembler au mot : seul un mot vraiment lu empêche la livraison.
-        if (pass === 3 && left.every((b) => b.near)) break;
+        if (pass === 3 && left.every((b) => b.near)) {
+          done.push(...left);
+          break;
+        }
         if (pass === 3)
           throw new PdfEngineError(
             `Page ${t.page} : un mot reste lisible après masquage. Aucun fichier n'a été produit.`,
@@ -903,7 +958,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
     res.checks.push({
       label: "Écriture peu lisible, masquée par prudence",
       status: "attention",
-      detail: `${named([...doubts.hidden])} : lu ainsi, à une lettre près du mot cherché.`,
+      detail: `${named([...doubts.hidden])} : lu ainsi, à une ou deux lettres près du mot cherché.`,
     });
   if (alikeNote) res.checks.push({ label: "Mot ressemblant, laissé visible", status: "attention", detail: alikeNote });
   if (toRead.length)

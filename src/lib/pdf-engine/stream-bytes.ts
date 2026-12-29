@@ -28,6 +28,8 @@ export function streamBytes(s: PDFRawStream, max = CONTENT_MAX_BYTES): Uint8Arra
   const parms = s.dict.lookup(PDFName.of("DecodeParms"));
   let bytes = s.contents;
   for (const [i, filter] of filtersOf(s).entries()) {
+    // Morceau vide dit « compressé » : rien à lire. Le refuser ferait perdre les images et les champs de toute la page.
+    if (!bytes.length) return bytes;
     if (filter === PDFName.of("FlateDecode")) {
       try {
         bytes = inflateSync(bytes, { maxOutputLength: max });
