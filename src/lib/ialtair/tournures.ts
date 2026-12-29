@@ -2474,6 +2474,58 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
     "il manque un produit a la livraison",
   ],
+  // Tour 179 : les achats et les fournisseurs.
+  [
+    /^(?:est ce que )?le prix ((?:du |de la |de l |des )[a-z]+(?: [a-z]+)?) a (?:bouge|change|evolue)(?: (?:recemment|depuis|dernierement))?$/,
+    (m) => `evolution du prix ${m[1]}`,
+  ],
+  [
+    /^(?:combien (?:de |d )|quelle (?:est la )?part (?:de |d |des )(?:mes )?|(?:le )?poids (?:de |des )(?:mes )?)achats (?:par rapport au|sur le|dans le|sur mon|dans mon) (?:ca|chiffre d affaires)(?: (ce mois ci|le mois dernier|cette annee|l an dernier))?$/,
+    (m) => `quel est mon cout matiere ${m[1] ?? "ce mois ci"}`,
+  ],
+  [
+    /^(?:je peux |on peut |peux tu me dire )?(?:je dois )?(?:re)?negocier avec (?:qui|quels? fournisseurs?)(?: d abord| en premier)?$|^avec (?:qui|quels? fournisseurs?) (?:je (?:peux|dois) )?(?:re)?negocier$/,
+    "mes plus gros fournisseurs",
+  ],
+  [
+    /^(?:quelle (?:est la )?part (?:de la |de l |des |du |de )(boissons?|viande|poisson|legumes|fruits|epicerie|vin|cafe) (?:dans|sur) (?:mes|les) achats|quelle part de(?: mes|s) achats (?:la |le |les |l )?(boissons?|viande|poisson|legumes|fruits|epicerie|vin|cafe) represente(?:nt)?)(?: (ce mois ci|le mois dernier|cette annee|l an dernier))?$/,
+    (m) => `achats de ${m[1] ?? m[2]} ${m[3] ?? "ce mois ci"}`,
+  ],
+  // Tour 178 : l'équipe et ses heures ; deux mois additionnés.
+  [
+    /^(?:(?:le )?total|(?:la )?somme|(?:le )?cumul) (?:du (?:ca|chiffre d affaires) )?(?:de |d )(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) et (?:de |d )?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$|^(?:le )?(?:ca|chiffre d affaires) (?:de |d )(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) et (?:de |d )?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:ensemble|cumules?|reunis|additionnes?|au total)$/,
+    (m) => `ca ${m[1] ?? m[3]} par rapport a ${m[2] ?? m[4]} ensemble`,
+  ],
+  [
+    /^(?:l equipe est|on est|la salle est) en feu (?:(?:on a )?battu (?:le |notre )?record|(?:nouveau )?record(?: battu| de (?:ventes|ca))?)$/,
+    "record de ventes",
+  ],
+  [
+    /^(?:qui|lesquels) (?:a |ont |est |sont )?(?:depassee?s?|au dessus de|au dela de) (?:les |ses |leurs )?(3\d|4[0-7]) ?h(?:eures?)?(?: (cette semaine|la semaine derniere|la semaine prochaine|ce mois ci|le mois dernier))?$/,
+    (m) => `qui a fait plus de ${m[1]} heures ${m[2] ?? "cette semaine"}`,
+  ],
+  [
+    /^(?:les |nombre d |moyenne d |(?:la )?moyenne des )heures? par (?:salarie|personne|employe|tete)(?: (cette semaine|la semaine derniere|la semaine prochaine|ce mois ci|le mois dernier))?$|^heures? par (?:salarie|personne|employe|tete)(?: (cette semaine|la semaine derniere|la semaine prochaine|ce mois ci|le mois dernier))?$/,
+    (m) => `combien d heures par personne ${m[1] ?? m[2] ?? "la semaine derniere"}`,
+  ],
+  [
+    /^(?:est ce que )?(?:qui|quelqu un|personne) (?:n a pas (?:eu )?(?:assez de|ses(?: (?:deux|2))?(?: jours de)?) repos|(?:travaille|bosse) (?:plus de )?(?:six|sept|6|7) jours (?:de suite|d affilee|sur (?:7|sept)|consecutifs))(?: (cette semaine|la semaine derniere|la semaine prochaine|ce mois ci|le mois dernier))?$|^(?:les )?repos (?:non|pas) respectes(?: (?:dans|sur) le planning)?(?: (cette semaine|la semaine derniere|la semaine prochaine|ce mois ci|le mois dernier))?$/,
+    (m) => `alertes du planning jours de repos ${m[1] ?? m[2] ?? "cette semaine"}`,
+  ],
+  // « Lou est malade demain » : une nouvelle à traiter, et non une absence déjà notée. Le prénom seul, sans « est-ce que ».
+  [
+    /^(?!(?:il|elle|on|ca|ce|c|qui|quelqu|personne|client|cliente|enfant|tout|rien|chef|serveur|serveuse|cuisinier|cuisiniere|commis|plongeur|barman|salarie|salariee) )([a-z]{3,}) (?:est|sera) (?:malade|en arret(?: maladie)?) (demain|ce soir|ce midi|aujourd hui|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?)(?: (?:qui (?:peut|pourrait) (?:(?:la|le|l) )?remplacer|je fais quoi|comment (?:je )?fais?))?$/,
+    (m) => `qui peut remplacer ${m[1]} ${m[2]}`,
+  ],
+  // « Yanis est absent demain ? » demande si l'absence est notée : il faut la suite pour chercher un remplaçant.
+  [
+    /^(?!(?:il|elle|on|ca|ce|c|qui|quelqu|personne|client|cliente|enfant|tout|rien|chef|serveur|serveuse|cuisinier|cuisiniere|commis|plongeur|barman|salarie|salariee) )([a-z]{3,}) (?:est|sera) (?:malade|absente?|en arret(?: maladie)?) (demain|ce soir|ce midi|aujourd hui|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?)(?: (?:qui (?:peut|pourrait) (?:(?:la|le|l) )?remplacer|je fais quoi|comment (?:je )?fais?))$/,
+    (m) => `qui peut remplacer ${m[1]} ${m[2]}`,
+  ],
+  [
+    /^combien (?:de |d )?(?:j ai (?:de |d )?|on a (?:de |d )?)?(?:personnes?|salaries?|employes?|gens|contrats?) (?:(?:j ai|on a|sont) )?(?:a |en )?temps (partiel|plein|complet)$/,
+    (m) => `qui est a temps ${m[1] === "complet" ? "plein" : m[1]}`,
+  ],
   // Tour 177 : comparer ses ventes.
   [
     /^(?:les |mes )((?:deux|trois|quatre|cinq|six|\d{1,2}) derniers (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s)$/,

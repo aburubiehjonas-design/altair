@@ -106,7 +106,7 @@ export const SUR_DEUX_PERIODES = new Set<IntentionId>([
   "paiements",
   "reservations",
 ]);
-export const COMPARE = /(?:par rapport|, contre) /;
+export const COMPARE = /(?:par rapport|, contre|Rien à comparer :) /;
 /** « Masse salariale d'octobre par rapport à l'an dernier » : octobre un an plus tôt, et non le mois d'avant. */
 export function unAnPlusTot(p: PeriodeLue, contre: string | null, today: string): PeriodeLue | null {
   if (!contre || p.period.from > today) return null;

@@ -59,6 +59,7 @@ const horaires = (d: Demande, ids: string[], qui: string[], from: string, to: st
 const REGLES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
   [/48/, /48 h/, "plus de 48 h dans la semaine"],
   [/11 ?h|quotidien/, /11 h/, "moins de 11 h de repos entre deux journées"],
+  [/jours? de repos/, /repos dans la semaine|repos de la semaine/i, "repos de la semaine trop court"],
   [/pauses?/, /pause/i, "une pause trop courte"],
   [/mineurs?/, /mineur|18 ans|16 ans/i, "un salarié mineur"],
 ];
