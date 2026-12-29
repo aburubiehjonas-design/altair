@@ -3,7 +3,7 @@ import { enClair } from "@/lib/ialtair/cuisine-dictee";
 import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
 import { usageDemande } from "@/lib/ialtair/usages";
 
-const clair = (q: string) => enClair(q, q) ?? q;
+const clair = (q: string) => enClair(q, true) ?? q;
 const froid = (q: string) => degreAnnonce(clair(q)) ?? temperatureConseillee(clair(q));
 
 /** Tour 142 : des produits laissés dehors, tièdes ou abîmés, qui donnaient un prix, les ventes ou un départ de salarié. */
@@ -60,7 +60,7 @@ describe("questions de cuisine, tour 142", () => {
     ["quel lot de creme on utilise", "le lot de la creme"],
   ])("%s, en clair", (question, attendu) => {
     expect(clair(question)).toBe(attendu);
-    expect(enClair(attendu, attendu) ?? attendu).toBe(attendu);
+    expect(enClair(attendu, true) ?? attendu).toBe(attendu);
   });
 
   it.each([

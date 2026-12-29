@@ -14,8 +14,8 @@ describe("registres HACCP, tour 143", () => {
     ["les receptions de ce matin", "combien de receptions controlees ce matin"],
     ["les receptions du fournisseur halles", "les receptions de halles"],
   ])("%s", (question, attendu) => {
-    expect(enClair(question, question)).toBe(attendu);
-    expect(enClair(attendu, attendu) ?? attendu).toBe(attendu);
+    expect(enClair(question, true)).toBe(attendu);
+    expect(enClair(attendu, true) ?? attendu).toBe(attendu);
   });
 
   it.each([

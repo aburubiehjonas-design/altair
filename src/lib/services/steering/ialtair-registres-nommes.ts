@@ -160,7 +160,7 @@ async function livraisons(d: Demande, nom: string | null, temperature: boolean):
   const famille = nom ? FAMILLES[nom.replace(/s$/, "")] : undefined;
   const xs = parProduit
     ? (await receptionLinesFor(tous)).flatMap((x) => {
-        const lines = x.lines.filter((l) => famille?.includes(l.category) || correspond(l.label, nom));
+        const lines = x.lines.filter((l) => famille?.some((c) => c === l.category) || correspond(l.label, nom));
         // Une autre marchandise du camion ne répond pas de celle-ci : seules les lignes nommées restent.
         return lines.length ? [{ ...x, lines, control: { ...x.control, truckTemperature: null } }] : [];
       })
