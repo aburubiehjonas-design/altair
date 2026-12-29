@@ -27,7 +27,8 @@ export const serveurMuet = (e: unknown): boolean =>
 export const serveurEnPanne = (e: unknown): boolean =>
   /^\d+(@|$)/.test(String((e as { digest?: unknown } | null)?.digest ?? ""));
 /** Le bon texte pour cette erreur : `texte` (« Pas de connexion… ») tel quel, ou sa version « ALTAIR n'a pas répondu ». */
-export const selonPanne = (e: unknown, texte: string) => (serveurMuet(e) ? versionMuette(texte) : texte);
+export const selonPanne = (e: unknown, texte: string) =>
+  serveurMuet(e) || serveurEnPanne(e) ? versionMuette(texte) : texte;
 
 /** Envoi perdu par une page sans message à elle (bouton seul) : même distinction entre le réseau et ALTAIR qui redémarre. */
 export const ENVOI_COUPURE = "Pas de connexion : l'envoi n'a pas abouti. Vérifiez le réseau, puis réessayez.";
@@ -72,6 +73,12 @@ export function estCoupureReseau(e: unknown): boolean {
 }
 
 /**
+ * L'envoi n'a pas abouti, réseau ou panne d'ALTAIR : la page garde tout et propose de réessayer. Une panne de la base ouvrait
+ * l'écran d'erreur, ou laissait une rafale de photos bloquée sur « Enregistrement… » (appli HACCP, tour 222).
+ */
+export const envoiPerdu = (e: unknown): boolean => estCoupureReseau(e) || serveurEnPanne(e);
+
+/**
  * React vide un formulaire après chaque envoi, même refusé (sauf avec `useKeptSubmit`) : le message disait « votre saisie est
  * gardée » sur des champs vides (tour 38). `KeepInput` remet les champs, sans second message.
  */
@@ -82,7 +89,8 @@ function garder<S>(etat: S): S {
 }
 
 /**
- * Enveloppe une action de formulaire : une coupure devient un message, toute autre erreur (et les redirections) passe.
+ * Enveloppe une action de formulaire : une coupure ou une panne d'ALTAIR devient un message ; un refus d'accès, une nouvelle
+ * version et les redirections passent.
  * `{ uneFois: true }` (création, envoi d'e-mail) : joint une clé d'envoi `CLE_ENVOI` que le serveur lit avec
  * `uneSeuleFois` (src/lib/web/une-seule-fois.ts). Même saisie renvoyée après une coupure, ou envoyée deux fois de suite
  * (double toucher sur un téléphone lent) : même clé, l'action ne s'exécute qu'une fois (audit du 23/12, chantier 5).
@@ -105,7 +113,7 @@ export const sansCoupure =
       if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(REPONSE_FORMULAIRE, { detail: r }));
       return r?.status === "error" ? garder(r) : r;
     } catch (e) {
-      if (estCoupureReseau(e)) {
+      if (envoiPerdu(e)) {
         if (cle) finEnvoi(cle, true);
         const message = (await fichierChange(f.values())) ?? selonPanne(e, MESSAGE_COUPURE);
         return garder({ ...s, status: "error", message });
@@ -196,9 +204,12 @@ export const GESTE_MUET = versionMuette(GESTE_COUPURE);
 /** L'envoi n'a pas atteint ALTAIR, réseau ou redémarrage : la page peut tout garder (mot de passe, photo, lignes cochées). */
 export const estMessageCoupure = (m: string | null | undefined) =>
   m === MESSAGE_COUPURE || m === MESSAGE_MUET || m === GESTE_COUPURE || m === GESTE_MUET;
+/** Bouton seul (« Fini », « Jeté ») : rien n'est gardé, il faut le retoucher. « Votre saisie est gardée » disait l'inverse. */
+export const messageBouton = (m: string | null) =>
+  m === MESSAGE_COUPURE ? ENVOI_COUPURE : m === MESSAGE_MUET ? ENVOI_MUET : m;
 export const gesteSansCoupure = <R extends { ok: boolean }>(envoi: Promise<R>) =>
   envoi.catch((e: unknown): { ok: false; message: string } => {
-    if (estCoupureReseau(e)) return { ok: false, message: selonPanne(e, GESTE_COUPURE) };
+    if (envoiPerdu(e)) return { ok: false, message: selonPanne(e, GESTE_COUPURE) };
     throw e;
   });
 
@@ -210,9 +221,14 @@ export const gesteSansCoupure = <R extends { ok: boolean }>(envoi: Promise<R>) =
  */
 export const envoiSansCoupure = <R>(envoi: Promise<R>, siCoupure: R, envoye?: FormData): Promise<R> =>
   envoi.catch(async (e: unknown) => {
-    if (!estCoupureReseau(e)) throw e;
+    if (!envoiPerdu(e)) throw e;
     const change = envoye ? await fichierChange(envoye.values()) : null;
-    if ((!change && !serveurMuet(e)) || !siCoupure || typeof siCoupure !== "object" || Array.isArray(siCoupure))
+    if (
+      (!change && !serveurMuet(e) && !serveurEnPanne(e)) ||
+      !siCoupure ||
+      typeof siCoupure !== "object" ||
+      Array.isArray(siCoupure)
+    )
       return siCoupure;
     return Object.fromEntries(
       Object.entries(siCoupure).map(([k, v]) => [
@@ -234,7 +250,7 @@ export const sansCoupureErreur =
     try {
       return await action(s, f);
     } catch (e) {
-      if (estCoupureReseau(e)) return { ...(garde ? garde(s, f) : s), error: selonPanne(e, MESSAGE_COUPURE) };
+      if (envoiPerdu(e)) return { ...(garde ? garde(s, f) : s), error: selonPanne(e, MESSAGE_COUPURE) };
       throw e;
     }
   };

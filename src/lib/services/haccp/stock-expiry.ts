@@ -17,6 +17,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { closeForSettledLotsTx } from "@/lib/services/haccp/haccp-corrective";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { inflowDaysUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
+import { uniteChangeeUnchecked } from "@/lib/services/purchasing/stock-commun";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { allocateFifo, lotsInCurrentUnitUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
@@ -89,6 +90,8 @@ export const expiryLotSchema = z.object({
   expiresOn: isoDate.refine((v) => !dlcTropLoin(v), DLC_TROP_LOIN),
   receivedOn: isoDate,
   quantity: qty,
+  /** Unité affichée à la saisie : une page restée ouverte pendant un passage en litres est refusée (C12-364). */
+  unit: z.string().max(40).optional(),
   lotNumber: lotNo,
 });
 export type ExpiryLotInput = z.input<typeof expiryLotSchema>;
@@ -131,12 +134,23 @@ export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, db
   await requireEstablishment(ctx, data.establishmentId, dbx);
   if (data.receivedOn > today()) throw new ExpiryError("La date de réception ne peut pas être dans le futur.");
   const [item] = await dbx
-    .select({ id: schema.purchaseItems.id, archivedAt: schema.purchaseItems.archivedAt })
+    .select({
+      id: schema.purchaseItems.id,
+      unit: schema.purchaseItems.unit,
+      archivedAt: schema.purchaseItems.archivedAt,
+    })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!item) throw new ExpiryError("Produit introuvable.", { code: "introuvable" });
   if (item.archivedAt) throw new ExpiryError("Ce produit est archivé : réactivez-le avant d'ajouter un lot.");
+  const shown = data.unit || item.unit;
   return dbx.transaction(async (tx) => {
+    const moved = await uniteChangeeUnchecked(tx, ctx.organizationId, new Map([[item.id, shown]]));
+    if (moved)
+      throw new ExpiryError(
+        `« ${moved.name} » se compte maintenant en ${moved.unit}, plus en ${shown} : rouvrez la page et saisissez ce lot de nouveau.`,
+        { code: "conflit" },
+      );
     const [row] = await tx
       .insert(schema.stockExpiryLots)
       .values({
