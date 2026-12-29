@@ -3,11 +3,13 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.27400.0 (29/12/2026) : aide, tours 238 à 240 : une trentaine de questions graves reçoivent une vraie réponse, nouveautés 0.3400 à 0.3417 expliquées.
-- [x] v0.26500.0 (29/12/2026) : aide, tours 235 à 237 : page Assistance plus simple, étapes d'installation séparées, travail du dimanche et détresse.
 - [x] **v0.3419.0** (29/12/2026) : Marketing, tours 160 à 162 : publicité Meta renouvelée sans perdre le compte choisi, compte Google d'avant proposé d'office et suites d'un changement dites (C04-420, C04-421).
 - [x] v0.3417.1 (29/12/2026) : au téléphone, plus de phrase, de trait ni de vide au-dessus de l'en-tête (demande de Jonas, C11-197).
 - [x] **v0.3411.0** (29/12/2026) : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
 - [x] v0.3420.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
+- [x] v0.3426.0 (29/12/2026) : aide, tours 235 à 237 : page Assistance plus simple, étapes d'installation séparées, travail du dimanche et détresse.
+- [x] v0.3428.0 : audit 360° chantier 11, tours 155 et 156 : v0.3255 comparée, taux de charges identique cité deux fois (C11-195), toucher précoce rejoué une seule fois sur appareil lent (C11-196), plus de trait en haut de la connexion au téléphone (C11-198).
+- [x] **v0.3411.0** (29/12/2026) : Marketing, tours 157 à 159 : toutes les recherches Google lues, mot de passe du Club refusé sans perdre le bon, chiffres gardés quand Google n'en rend aucun (C04-416 à C04-419).
 - [x] v0.3397.0 (29/12/2026) : aide, tours 226 à 228 : presque toutes les notifications d'ALTAIR sont expliquées, guides pour une tablette arrêtée et pour les anciens relevés, notes 0.3334 à 0.3383 comparées aux guides.
 - [x] **v0.3398.0** (29/12/2026) : Marketing, tours 154 à 156 : une réponse illisible de Meta n'efface plus rien, toutes les pages et tous les comptes proposés, lecture de la publicité en panne dite à l'accueil (C04-413 à C04-415).
 - [x] v0.3413.0 (29/12/2026) : aide, tours 229 à 231 : une question de tous les jours n'est plus prise pour une notification (CA17-21).
@@ -1157,6 +1159,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Audit 360°, chantier 08, tours 133 à 135 (v0.3104.0) : téléphone d'une demande de groupe, numéro de série, devis de réparation, prestataires HACCP et notes Xiaohongshu dans la recherche (C08-286 à C08-290).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
+- [x] Chantier appli Planning, tours 189 à 191 (v0.3424.0) : relevé signé et papiers envoyés par e-mail après un départ, passage à la nouvelle année.
 - [x] Chantier appli Planning, tours 186 à 188 (v0.3408.0) : départ d'un salarié (dernier soir, planning libéré, congés restants) et longues absences.
 - [x] Chantier appli Planning, tours 183 à 185 (v0.3391.0) : premiers jours d'un nouveau salarié, onglets visibles en très grand texte.
 - [x] Chantier appli Planning, tours 180 à 182 (v0.3378.0) : publication par équipe, changement du jour dit en trois minutes, semaine finie corrigée et signature à refaire.

@@ -63,7 +63,7 @@ describe("haut de l'écran dans les applications des stores", () => {
     expect(bandeau.split("data-annonce-erreurs")[1]!.split(">")[0]).toContain("hidden lg:pointer-fine:flex");
     expect(readFileSync("src/app/(app)/layout.tsx", "utf8")).toMatch(/const annonceErreurs =\s+!storeApp &&/);
     expect(readFileSync("src/app/globals.css", "utf8")).toContain(
-      "@media (max-width: 1023.98px) { header.brand-stripe::before { display: none; } }",
+      "@media (max-width: 1023.98px) { .brand-stripe::before { display: none; } }",
     );
   });
 });

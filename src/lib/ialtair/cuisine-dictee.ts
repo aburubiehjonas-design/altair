@@ -7,6 +7,150 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 141 (C01-533)
+  [
+    /^(?:quel est (?:le )?|c est quoi le |combien de )?temps (?:de contact|de pause|d action) (?:du|pour le|d un) (?:desinfectant|produit(?: desinfectant)?)$|^comment (?:je |on |bien )?desinfect\w+ (?:la |une |les |le |un )?(?:planches?|couteaux?|plans? de travail|surfaces?)$|^nettoyer (?:puis|ou|et) desinfecter$/,
+    () => "comment utiliser un desinfectant",
+  ],
+  [
+    /^(?:les )?couteaux? de couleurs?$|^(?:la )?couleur des (?:couteaux?|planches?)$/,
+    () => "quelle planche pour le poisson",
+  ],
+  [
+    /^(?:est ce que )?(?:je|on) (?:peux|peut|dois|doit) (?:valider|signer) (?:le |mon |notre )?(?:pms|plan de maitrise(?: sanitaire)?)$/,
+    () => "comment valider le pms",
+  ],
+  [/^(?:une )?etiquettes? pour (?:la |le |les |l )[a-z]+(?: [a-z]+){0,2}$/, () => "comment imprimer une etiquette"],
+  [
+    /^(?:la |l )(?:date|etiquette|dlc) (?:de |du |des )?(?:la |le |les |l )?(?:[a-z]+ ){0,3}(?:est |s est )?(?:effacee?|illisible|decollee?|partie|mouillee)$/,
+    () => "la date de l etiquette est effacee",
+  ],
+  [
+    /^(?:on |je )?(?:stocke|range|met|mets) (?:les )?(?:cartons?|bouteilles?(?: d eau)?|packs?(?: d eau)?) (?:ou|par terre|au sol)$|^les (?:bouteilles?|packs?|sacs?|caisses?)(?: d eau| de boissons?| de farine)? (?:par terre|au sol)$/,
+    () => "les cartons par terre",
+  ],
+  [
+    /^(?:on a |j ai )(?:eu )?(?:un |le )?controle(?: (?:d )?(?:hygiene|sanitaire))? (?:ce matin|hier|aujourd hui|cette semaine)(?: (?:je|on) fais? quoi)?$/,
+    () => "que faire apres un controle d hygiene",
+  ],
+  [
+    /^(?:c est quoi |quelle est )la temperature (?:de |d |du |pour )(?:la |une |un )?(?:salade composee|sandwichs?|quiche froide|plat prepare|entree froide)$/,
+    () => "quelle temperature pour un plat prepare",
+  ],
+  // Tour 140 (C01-531) : « Aucun produit sous son minimum » ou les avis clients répondaient à une alerte sanitaire.
+  [
+    /^(?:j ai|on a|il (?:me |nous )?reste) (?:du |de la |des |de l |un |une )(?!(?:clients?|clientes?|employee?s?|salariee?s?|serveu\w+|cuisini\w+|fournisseurs?|livreurs?|candidat\w*|extras?|apprentie?s?|plongeu\w+|collegues?|chefs?|equipier\w*|personnes?|gens|messieurs|monsieur|dames?|numeros?) )([a-z]+(?: [a-z]+){0,2}) rappelee?s?$/,
+    () => "que faire d un lot rappele",
+  ],
+  [
+    /^(?:verifie|regarde|controle)(?: moi)? (?:les |s il y a (?:des |un )?)rappels?(?: (?:de )?produits?)?$/,
+    () => "les produits rappeles",
+  ],
+  [
+    /^(?:on a eu |j ai eu |c etait )?(?:quelle|quel) (?:note|resultat|niveau) (?:au|du|a notre|a mon|pour le) (?:dernier )?controle(?: sanitaire| d hygiene)?$/,
+    () => "quel est notre niveau alim confiance",
+  ],
+  [
+    /^(?:qu est ce que je|je|on|que) (?:dis|dit|reponds|repond|montre)(?: quoi)? (?:au|a l|a un) (?:controleur|inspecteur)$/,
+    () => "le controleur arrive je fais quoi",
+  ],
+  [
+    /^(?:resume|resumer|bilan|resume moi)(?: de)? (?:la |cette )(semaine|journee) (?:en |d |de |du )?(?:hygiene|haccp)$/,
+    (m) => (m[1] === "semaine" ? "le bilan haccp de cette semaine" : "le bilan haccp d aujourd hui"),
+  ],
+  [
+    /^(?:date du |quand est le |c est quand le )?dernier(?:e)? etalonnage (?:du |des |de nos )thermometres?$/,
+    () => "quels thermometres sont a verifier",
+  ],
+  [
+    /^(?:combien de fois|quand) (?:le |la |les )(?:frigos?|congelateurs?|chambres? froides?|vitrines?)(?: [a-z]+){0,2} (?:a|ont|est|sont) (?:depasse|ete trop chaude?s?|ete hors limites?)$/,
+    () => "quel frigo a eu le plus de releves hors limites ce mois ci",
+  ],
+  [
+    /^combien (?:on a|a t on|j ai) jete (?:de |des )?produits? perimee?s? ((?:cette|ce|la|le|hier|aujourd)(?: [a-z]+){0,2})$/,
+    (m) => `qu est ce qu on a jete ${m[1]}`,
+  ],
+  [
+    /^quand (?:refaire|renouveler|repasser) (?:la |les )?formations? (?:a l |d )?hygiene$/,
+    () => "qui est forme a l hygiene",
+  ],
+  // Tour 139 (C01-527)
+  [
+    /^(?:on fait |il faut faire |faire )(?:les |des |une )analyses? (?:du labo(?:ratoire)? )?(?:tous les combien|combien de fois(?: par an)?|quand)$|^(?:les )?analyses? (?:du labo(?:ratoire)? )?(?:c est )?tous les combien$/,
+    () => "quand est la prochaine analyse",
+  ],
+  [
+    /^(?:le |les )?(?:resultats?|analyses?) (?:du |de |d )?(?:labo(?:ratoire)?|analyses?) (?:est|sont) (?:mauvais\w*|pas bons?|pas bonnes?|non conformes?|positifs?|positives?)$|^(?:le )?labo(?:ratoire)? (?:a )?dit (?:que c est )?(?:non conforme|pas bon|pas conforme|mauvais)$/,
+    () => "que faire apres un resultat non conforme",
+  ],
+  [
+    /^combien de temps (?:un plat|les plats|la nourriture|on (?:peut )?gard\w+ (?:un plat|les plats)) (?:reste(?:nt)? |peut rester |peuvent rester )?(?:au )?chauds?(?: (?:au|sur le|dans le) buffet)?$/,
+    () => "maintien au chaud temperature",
+  ],
+  [
+    /^(?:je|on) (?:remets?|rechauffe|remonte) (?:au chaud |les plats |un plat )?a combien(?: de degres?)?$/,
+    () => "comment rechauffer un plat",
+  ],
+  [
+    /^(?:on a |j ai )oublie (?:de |d )(?:noter|enregistrer|controler) (?:une|la) (?:livraison|reception)$/,
+    () => "comment noter une livraison",
+  ],
+  [
+    /^(?:(?:l |le |la )?(?:internet|wi ?fi|reseau|box) (?:ne |n )?(?:marche|fonctionne|est) (?:pas|plus|coupe|en panne) )?(?:et )?(?:je|on) (?:peux|peut) (?:faire|noter|continuer) (?:l hygiene|le haccp|les releves|les controles)(?: (?:sans (?:internet|wi ?fi|reseau)|hors ligne))$|^(?:l |le |la )?(?:internet|wi ?fi|reseau|box) (?:ne |n )?(?:marche|fonctionne|est) (?:pas|plus|coupe|en panne) (?:et )?(?:je|on) (?:peux|peut) (?:faire|noter|continuer) (?:l hygiene|le haccp|les releves|les controles)$/,
+    () => "comment faire un releve sans reseau",
+  ],
+  [
+    /^(?:montre|affiche|donne)(?: (?:moi|nous))? (?:les |mes |nos )(?:releves|temperatures)$/,
+    () => "quelle temperature ce matin",
+  ],
+  [
+    /^combien de (?:releves|temperatures) (?:est ce qu )?(?:on a|a t on|j ai|ont ete) (?:faite?s?|pris\w*|notee?s?|relevee?s?) ((?:hier|aujourd|ce|cette|le|la|en)(?: [a-z0-9]+){0,3})$/,
+    (m) => `les releves ${m[1]}`,
+  ],
+  [
+    /^(?:je|on|il|elle) (?:tousse|eternue|ai la creve|a la creve|suis malade|est malade)(?: et)? (?:je|on|il|elle) (?:peux|peut) (?:travailler|cuisiner|venir)$/,
+    () => "un cuisinier malade peut il travailler",
+  ],
+  [
+    /^(?:comment )?(?:supprimer|enlever|retirer|effacer) (?:un|le|ce|mon) (?:frigo|congelateur|chambre froide)$/,
+    () => "comment retirer un frigo",
+  ],
+  [
+    /^(?:on peut |je peux |peut on )(?:relever les temperatures|faire (?:l hygiene|les releves|le haccp)) (?:sans (?:la )?tablette|sur (?:mon|le|un) telephone)$/,
+    () => "comment relever les temperatures",
+  ],
+  [/^(?:un |une )?client(?:e|s|es)? (?:est |arrive |vient )?avec (?:un |son )chien$/, () => "on peut refuser un chien"],
+  [
+    /^quelle temperature (?:pour )?(?:l eau (?:de|du) (?:la )?(?:vaisselle|lave vaisselle)|(?:laver|lavage) (?:de )?la vaisselle)$/,
+    () => "temperature du lave vaisselle",
+  ],
+  // « Poisson » est une catégorie de réception, pas le nom d'un article : le fournisseur est dans la liste des réceptions.
+  [
+    /^(?:(?:le |la |les )(poisson|viande|volaille|fruits de mer|charcuterie|surgeles?|cremerie) (?:vient|viennent|provient|proviennent) (?:de quel fournisseur|de chez qui|d ou)|d ou (?:vient|viennent) (?:le |la |les )(poisson|viande|volaille|fruits de mer|charcuterie|surgeles?|cremerie))$/,
+    (m) => `les receptions de ${m[1] ?? m[2]}`,
+  ],
+  [
+    /^(?:le |la |les )(poisson|viande|volaille|charcuterie|surgeles?) (?:de |d )(ce matin|hier|aujourd hui) (?:est |sont |a ete |ont ete )(?:bien )?(?:tracee?s?|enregistree?s?|controlee?s?|notee?s?)$/,
+    (m) => `les receptions de ${m[1]} ${m[2]}`,
+  ],
+  [
+    /^(?:quelles? (?:sont |etaient )?)?les temperatures les plus (hautes|basses|elevees|froides|chaudes)(?: (?:de )?((?:ce|cette|hier|aujourd|la|le)(?: [a-z]+){0,2}))?$/,
+    (m) => `la temperature la plus ${/^[bf]/.test(m[1]!) ? "basse" : "haute"}${m[2] ? ` ${m[2]}` : ""}`,
+  ],
+  // La journée HACCP finit à 4 h : la nuit passée est notée sur la veille.
+  [
+    /^(?:les |quels )?(?:releves|temperatures) (?:de |pendant )?(?:cette nuit|la nuit derniere)$/,
+    () => "les releves d hier",
+  ],
+  // Le plan porte le poste et la date due ; le nom de la personne reste dans l'historique.
+  [
+    /^c est (?:a|au tour de) qui de (?:nettoyer|laver) (?:le |la |les |l )(?!hottes?$|mains?$|vaisselle$|friteuses?$)([a-z]{3,}(?: [a-z]+)?)$|^(?:le )?nettoyage (?:de |du |des )(?:la |l )?(plonge|cuisine|salle|reserve|bar|chambre froide)$/,
+    (m) => `le nettoyage de la ${m[1] ?? m[2]} est fait`,
+  ],
+  [
+    /^(?:c est )?(?:affiche |range |ou est )?(?:ou |quel est )?(?:est )?(?:affiche )?(?:le |notre )?plan de nettoyage(?: (?:est|se trouve))?(?: (?:affiche |range )?ou)?$/,
+    () => "quels nettoyages restent a faire",
+  ],
   // Tour 138 (C01-526)
   [
     /^(?:est ce qu |on met |il faut mettre |faut il mettre )?(?:les )?oeufs (?:(?:vont|se gardent|se rangent|se mettent) )?(?:au|dans le) (?:frigo|refrigerateur|frais)(?: ou (?:pas|non|dehors|a temperature ambiante))?$/,

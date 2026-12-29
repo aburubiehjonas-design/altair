@@ -22,11 +22,15 @@ export type GridStore<C> = {
   /**
    * Entre dans la sélection ou en sort : la barre change d'abord, les shifts à l'image suivante (audit 360°, chantier 10,
    * tour 22). Tout ensemble, le bouton restait muet 0,3 s sur un petit téléphone. Seul le dernier geste compte.
+   * Entre-temps, un shift pas encore redessiné lit `bar` au moment du toucher : il se coche, il ne s'ouvre pas.
    */
   select: (on: boolean) => void;
   /** Autre établissement affiché : rien de ce qui était coché, copié ou ouvert ne vaut encore (C12-250). */
   leave: () => void;
 };
+
+/** Lecteurs prévenus d'un coup en entrant dans la sélection : une douzaine d'écrans de shifts, trois lecteurs chacun. */
+const LOT = 400;
 
 const nextFrame = (f: () => void) => void requestAnimationFrame(() => setTimeout(f, 0));
 
@@ -55,7 +59,15 @@ export function createGridStore<C>(later: (f: () => void) => void = nextFrame): 
     select: (on) => {
       set(on ? { bar: true, typing: null } : { bar: false, selected: new Set() });
       later(() => {
-        if (state.bar === on && state.selecting !== on) set({ selecting: on });
+        if (state.bar !== on || state.selecting === on) return;
+        state = { ...state, selecting: on };
+        // Grande équipe : 500 shifts refaits d'un coup figeaient l'écran 0,6 s. Le haut d'abord, la suite image par image.
+        const waiting = [...readers];
+        const next = () => {
+          for (const f of waiting.splice(0, LOT)) if (readers.has(f)) f();
+          if (waiting.length) later(next);
+        };
+        next();
       });
     },
     leave: () => {

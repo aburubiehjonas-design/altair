@@ -135,6 +135,47 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 181.
+  {
+    si: [/^preter un salarie a mon autre restaurant$/],
+    dit: {
+      titre: "Un salarié dans votre autre restaurant",
+      texte:
+        "Si les deux restaurants sont à la même société, regardez d'abord le lieu de travail écrit dans son contrat, puis posez son horaire dans le planning de l'autre adresse. Ses heures s'ajoutent : vérifiez son total et ses repos. Si ce sont deux sociétés, il faut son accord et une convention écrite entre elles, sans bénéfice. Demandez-la à votre cabinet de paie avant.",
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 180.
+  {
+    si: [/^un client change de plat$/],
+    dit: {
+      titre: "Un client change d'avis",
+      texte:
+        "Si la cuisine n'a pas commencé, changez la commande et prévenez-la tout de suite. Si le plat est déjà lancé, dites-le simplement : vous pouvez proposer le changement contre un petit délai, ou garder le plat prévu. Le plat déjà servi et sans défaut reste dû, sauf si vous préférez faire un geste. Corrigez la commande en caisse avant l'addition.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^une reservation manque dans altair$/],
+    dit: {
+      titre: "Une réservation qui manque dans ALTAIR",
+      texte:
+        "Notez-la tout de suite dans Réservations, avec le nom, l'heure, le nombre de couverts et son origine. Vérifiez ces détails sur le site où le client a réservé, et regardez qu'aucune autre table n'a pris sa place. Si c'est complet, appelez le client avant qu'il se déplace.",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^faire payer une table qui ne vient pas$/],
+    dit: {
+      titre: "Faire payer une table qui ne vient pas",
+      texte:
+        "Seulement si le client l'a accepté en réservant : le montant par personne, le délai pour annuler et, s'il y en a une, l'empreinte de sa carte. Sans cet accord écrit, ne prélevez rien : appelez-le, il a pu avoir un empêchement. Pour la suite, demandez un acompte ou une empreinte de carte aux grandes tables, et rappelez la veille. Notez la table « non venue » dans Réservations pour suivre leur nombre.",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
   // Tour 177.
   {
     si: [/^les jours meilleurs que l an dernier$/],
@@ -1861,6 +1902,119 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Demandez-lui pourquoi, puis regardez son contrat. À temps partiel, il peut refuser si vous le prévenez trop tard, si l'horaire ne va pas avec un autre emploi, des études ou sa famille, ou si le contrat ne prévoit pas ce changement. À temps plein, un petit changement est en général possible, mais pas un passage du jour à la nuit sans son accord. Cherchez d'abord un volontaire. Ne sanctionnez pas sans demander conseil à votre cabinet de paie.",
       page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 139 (C01-529).
+  {
+    si: [/^que faire apres un resultat non conforme$/],
+    dit: {
+      titre: "Une analyse du laboratoire non conforme",
+      texte:
+        "Mettez de côté ce qui reste du produit et du même lot, marqué « ne pas servir ». Lisez le rapport : le microbe trouvé dit souvent la cause, comme des mains mal lavées, du froid perdu ou un matériel mal nettoyé. Corrigez, nettoyez, puis demandez un nouveau prélèvement. Salmonelle ou listeria : appelez le laboratoire et la DDPP sans attendre. Écrivez ce que vous avez fait dans l'écart, il reste ouvert jusque-là.",
+      page: { href: "/haccp/laboratoire", label: "Voir les analyses" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:ma|sa|mes|leurs?|une|la|des|les) montres?|(?:porter|garder|avoir) (?:une |sa |la )?montre|alliances?|vernis|faux ongles|ongles",
+      ),
+      mots("peux|peut|peuvent|droit|interdi\\w*|autoris\\w*|permis\\w*|garder|cuisine|cuisinier\\w*|hygiene|haccp"),
+    ],
+    sauf: mots("combien|perdu\\w*|trouvee?s?|oubliee?s?|vole\\w*|montres? moi|clients?|clientes?"),
+    dit: {
+      titre: "Montre, alliance et vernis en cuisine",
+      texte:
+        "En cuisine, on retire la montre et les bijoux : ils retiennent les saletés, empêchent de bien se laver les poignets et peuvent tomber dans un plat. Une alliance lisse est tolérée. Les ongles sont courts, propres et sans vernis. En salle, c'est à vous de fixer la règle.",
+      source: {
+        label: "Académie de Strasbourg, hygiène et comportement du personnel",
+        url: "https://pedagogie.ac-strasbourg.fr/fileadmin/pedagogie/ecogestionpro/filieres_et_ressources/hotellerie_restauration/PMS_-_PRP/guide_PMS/1._BONNES_PRATIQUES_D_HYGIE__NE/1.7_HYGIENE_ET_COMPORTEMENT_DU_PERSONNEL.pdf",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("torchons?|chiffons?|lavettes?|eponges?|serpillieres?"),
+      mots(
+        "quand|chang\\w*|autoris\\w*|interdi\\w*|droit|peut|laver?|cuisine|hygiene|propres?|sales?|essuy\\w*|frequence",
+      ),
+    ],
+    sauf: mots("combien|prix|coute\\w*|acheter|command\\w*|feu|brule\\w*|flamme|location|louer|blanchisserie|stock"),
+    dit: {
+      titre: "Torchons, éponges et chiffons",
+      texte:
+        "Un tissu humide garde les microbes et les porte d'un poste à l'autre. Préférez le papier à usage unique pour les mains, les plans de travail et les ustensiles. Les éponges, serpillières et chiffons réutilisables sont à éviter, sauf si vous avez une méthode qui garantit leur propreté : lavés à la machine, séchés, rangés à l'abri. Changez-les dès qu'ils sont sales ou mouillés, et jamais du cru au prêt à manger.",
+      source: {
+        label: "Académie de Strasbourg, plan de nettoyage et de désinfection",
+        url: "https://pedagogie.ac-strasbourg.fr/fileadmin/pedagogie/ecogestionpro/filieres_et_ressources/hotellerie_restauration/PMS_-_PRP/guide_PMS/1._BONNES_PRATIQUES_D_HYGIE__NE/1.2_PLAN_DE_NETTOYAGE_ET_DE_DESINFECTION.pdf",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("sacs? (?:de |a )?(?:la )?poubelles?|poubelles?"),
+      mots("fuit|fuient|coule|coulent|perce\\w*|dechire\\w*|eclate\\w*"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un sac poubelle percé",
+      texte:
+        "Mettez-le dans un deuxième sac et sortez-le tout de suite au local à poubelles, sans traverser les plats prêts. Lavez puis désinfectez le sol et la poubelle, car le jus attire les nuisibles. Lavez-vous les mains avant de reprendre. Si cela arrive souvent, prenez des sacs plus épais et égouttez les déchets mouillés.",
+      page: { href: "/haccp/nettoyage", label: "Ouvrir le nettoyage" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("camion\\w*|camionnette|vehicule"),
+      mots(
+        "(?:pas|plus|jamais) (?:\\w+ )?(?:froid|refrigere|frais|frigorifique)|sans (?:froid|frigo|groupe froid)|trop chaud|chaud|sale|degueu\\w*",
+      ),
+    ],
+    sauf: mots("combien|food truck|notre camion|mon camion|louer|acheter"),
+    dit: {
+      titre: "Un camion de livraison sale ou pas froid",
+      texte:
+        "Mesurez la température des produits avant de signer. Au plus : 2 °C pour la viande hachée et le poisson, 4 °C pour la viande et la volaille, −18 °C pour le surgelé. Au-dessus, ou si le camion est sale, refusez les produits fragiles et écrivez pourquoi sur le bon de livraison, avec une photo. Notez le refus dans la réception, puis prévenez le fournisseur.",
+      page: { href: "/haccp/receptions", label: "Contrôler la livraison" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("personnel|equipe|salaries?|cuisiniers?|employes?|on|je"),
+      mots(
+        "(?:peut|peuvent|peux|droit de|autorise a|a le droit de) (?:\\w+ )?(?:manger|dejeuner|diner|grignoter|boire)",
+      ),
+      mots("(?:en|dans la|dans une) cuisine|au poste|sur le poste|plan de travail"),
+    ],
+    sauf: mots("combien|clients?|clientes?|alcool|biere|vin|repas gratuit"),
+    dit: {
+      titre: "Manger dans la cuisine",
+      texte:
+        "Non, pas là où l'on prépare : miettes, salive et mains sales peuvent toucher les plats. Le Code du travail interdit aussi de laisser l'équipe prendre ses repas dans les locaux de travail. Prévoyez une table à l'écart, en salle avant le service par exemple. Goûter une sauce reste permis, avec une cuillère propre à chaque fois. On se lave les mains avant de reprendre.",
+      source: {
+        label: "Académie de Strasbourg, hygiène et comportement du personnel",
+        url: "https://pedagogie.ac-strasbourg.fr/fileadmin/pedagogie/ecogestionpro/filieres_et_ressources/hotellerie_restauration/PMS_-_PRP/guide_PMS/1._BONNES_PRATIQUES_D_HYGIE__NE/1.7_HYGIENE_ET_COMPORTEMENT_DU_PERSONNEL.pdf",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("nettoy\\w*|laver?|lavage|desinfect\\w*"),
+      mots("machines? a (?:glaces?|chantilly|granita|granite)(?: italiennes?)?|siphons? a chantilly|turbine a glace"),
+    ],
+    sauf: mots("quand|frequence|combien|fait|reste\\w*|qui|panne"),
+    dit: {
+      titre: "Nettoyer une machine à glace ou à chantilly",
+      texte:
+        "Videz le reste du mélange et jetez-le. Rincez à l'eau froide, démontez les pièces indiquées par la notice, lavez-les avec un détergent, rincez, désinfectez avec un produit pour contact alimentaire, laissez agir le temps écrit, puis rincez et laissez sécher à l'air. Le lait et la crème nourrissent vite les microbes : suivez au moins le rythme de la notice, et ajoutez la machine à votre plan de nettoyage.",
+      page: { href: "/haccp/nettoyage", label: "Ouvrir le nettoyage" },
       certitude: "partielle",
     },
   },
@@ -6961,7 +7115,7 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("oeufs?|coquilles?"), mots("casse\\w*|fele\\w*|fendue?s?|abimee?s?|sales?")],
+    si: [mots("oeufs?|coquilles?"), mots("casse\\w*|fele\\w*|fendue?s?|abimee?s?|sales?|tombee?s?|tomber")],
     sauf: mots("combien|noix|jacques|moules|huitres?|recettes?|blancs?|neige|vend\\w*"),
     dit: {
       titre: "Un œuf cassé ou fêlé",

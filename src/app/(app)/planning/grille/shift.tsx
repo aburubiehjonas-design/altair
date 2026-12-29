@@ -55,7 +55,8 @@ export function ShiftCard({
         onMouseEnter={() => !picking && (hover.shift = shift.id)}
         onMouseLeave={() => hover.shift === shift.id && (hover.shift = null)}
         onClick={(e) => {
-          if (picking) {
+          // Lu au moment du toucher : pendant l'entrée en sélection, cette carte n'est peut-être pas encore redessinée.
+          if (g.canManage && g.live.get().bar) {
             if (!(e.target instanceof HTMLInputElement)) g.toggle(shift.id);
             return;
           }

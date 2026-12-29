@@ -1,14 +1,15 @@
 "use client";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
 import type { EmargementRow } from "@/lib/services/team/emargement";
 import { Coche, Controle, Emarge, Planifie, Reel, Statut, Voir } from "./emargement-cellules";
 import { dur } from "./emargement-commun";
 import { DetailShift } from "./emargement-detail";
-import { useEmargement, type Emargement } from "./emargement-etat";
+import { memeLigne, useEmargement, type Emargement } from "./emargement-etat";
 
 type Liste = { rows: EmargementRow[]; e: Emargement; onOpen: (key: string) => void };
+type Ligne = { r: EmargementRow; e: Emargement; onOpen: (key: string) => void };
 
 /** Cartes : la barre suit la liste ; dès qu'un shift est coché, elle reste au bas de l'écran. */
 function BarreValidation({ e, canValidate }: { e: Emargement; canValidate: boolean }) {
@@ -43,9 +44,48 @@ function BarreValidation({ e, canValidate }: { e: Emargement; canValidate: boole
   );
 }
 
+const Carte = memo(function Carte({ r, e, onOpen }: Ligne) {
+  const { editable, minutesOf } = e;
+  const minutes = minutesOf(r);
+  return (
+    <li data-emargement-card className="rounded-2xl border border-border bg-surface p-3.5 text-sm shadow-xs">
+      <div className="flex items-start gap-3">
+        {editable(r) && <Coche r={r} e={e} />}
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-fg [overflow-wrap:anywhere]">{r.employee.name}</p>
+          <p className="text-xs text-muted [overflow-wrap:anywhere]">{r.employee.team}</p>
+        </div>
+        <Statut r={r} />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="min-w-0">
+          <p className="text-xs text-muted">Planifié</p>
+          <Planifie r={r} />
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs text-muted">Émargé</p>
+          <Emarge r={r} />
+        </div>
+      </div>
+      {(editable(r) || r.status === "valide") && (
+        <div className="mt-3 border-t border-border pt-3">
+          <p className="mb-1 text-xs text-muted">
+            Réel{minutes !== null && minutes !== undefined ? ` · ${dur(minutes)}` : ""}
+          </p>
+          <Reel r={r} e={e} />
+        </div>
+      )}
+      <div className="mt-3 flex items-end justify-between gap-2">
+        {r.clocked.in || r.clocked.out ? <Controle r={r} /> : <span />}
+        <Voir r={r} onOpen={onOpen} />
+      </div>
+    </li>
+  );
+}, memeLigne);
+
 /** Téléphone et tablette (v0.894) : une carte par shift. Avant, les heures réelles étaient hors de l'écran. */
 function Cartes({ rows, e, onOpen }: Liste) {
-  const { selectable, allOn, noBulk, toggleAll, editable, minutesOf } = e;
+  const { selectable, allOn, noBulk, toggleAll } = e;
   return (
     <div className="@5xl:hidden">
       {selectable.length > 1 && (
@@ -61,54 +101,51 @@ function Cartes({ rows, e, onOpen }: Liste) {
         </label>
       )}
       <ul className="grid items-start gap-2 @2xl:grid-cols-2 @2xl:gap-3">
-        {rows.map((r) => {
-          const minutes = minutesOf(r);
-          return (
-            <li
-              key={r.key}
-              data-emargement-card
-              className="rounded-2xl border border-border bg-surface p-3.5 text-sm shadow-xs"
-            >
-              <div className="flex items-start gap-3">
-                {editable(r) && <Coche r={r} e={e} />}
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-fg [overflow-wrap:anywhere]">{r.employee.name}</p>
-                  <p className="text-xs text-muted [overflow-wrap:anywhere]">{r.employee.team}</p>
-                </div>
-                <Statut r={r} />
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs text-muted">Planifié</p>
-                  <Planifie r={r} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs text-muted">Émargé</p>
-                  <Emarge r={r} />
-                </div>
-              </div>
-              {(editable(r) || r.status === "valide") && (
-                <div className="mt-3 border-t border-border pt-3">
-                  <p className="mb-1 text-xs text-muted">
-                    Réel{minutes !== null && minutes !== undefined ? ` · ${dur(minutes)}` : ""}
-                  </p>
-                  <Reel r={r} e={e} />
-                </div>
-              )}
-              <div className="mt-3 flex items-end justify-between gap-2">
-                {r.clocked.in || r.clocked.out ? <Controle r={r} /> : <span />}
-                <Voir r={r} onOpen={onOpen} />
-              </div>
-            </li>
-          );
-        })}
+        {rows.map((r) => (
+          <Carte key={r.key} r={r} e={e} onOpen={onOpen} />
+        ))}
       </ul>
     </div>
   );
 }
 
+const LigneTableau = memo(function LigneTableau({ r, e, onOpen }: Ligne) {
+  const { editable, minutesOf } = e;
+  const minutes = minutesOf(r);
+  return (
+    <tr className="align-top">
+      <td className="px-3 py-3">{editable(r) && <Coche r={r} e={e} />}</td>
+      <td className="px-3 py-3">
+        <p className="font-medium text-fg">{r.employee.name}</p>
+        <p className="text-xs text-muted">{r.employee.team}</p>
+      </td>
+      <td className="whitespace-nowrap px-3 py-3">
+        <Planifie r={r} />
+      </td>
+      <td className="whitespace-nowrap px-3 py-3">
+        <Emarge r={r} />
+      </td>
+      <td className="px-3 py-3">
+        <Controle r={r} />
+      </td>
+      <td className="px-3 py-3">
+        <Reel r={r} e={e} />
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 font-medium">
+        {minutes !== null && minutes !== undefined ? dur(minutes) : "—"}
+      </td>
+      <td className="px-3 py-3">
+        <Statut r={r} />
+      </td>
+      <td className="px-3 py-3">
+        <Voir r={r} onOpen={onOpen} />
+      </td>
+    </tr>
+  );
+}, memeLigne);
+
 function Tableau({ rows, e, onOpen }: Liste) {
-  const { allOn, noBulk, toggleAll, editable, minutesOf } = e;
+  const { allOn, noBulk, toggleAll } = e;
   return (
     <div className="hidden min-w-0 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs @5xl:block">
       <table className="w-full min-w-[1000px] text-sm">
@@ -139,39 +176,9 @@ function Tableau({ rows, e, onOpen }: Liste) {
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {rows.map((r) => {
-            const minutes = minutesOf(r);
-            return (
-              <tr key={r.key} className="align-top">
-                <td className="px-3 py-3">{editable(r) && <Coche r={r} e={e} />}</td>
-                <td className="px-3 py-3">
-                  <p className="font-medium text-fg">{r.employee.name}</p>
-                  <p className="text-xs text-muted">{r.employee.team}</p>
-                </td>
-                <td className="whitespace-nowrap px-3 py-3">
-                  <Planifie r={r} />
-                </td>
-                <td className="whitespace-nowrap px-3 py-3">
-                  <Emarge r={r} />
-                </td>
-                <td className="px-3 py-3">
-                  <Controle r={r} />
-                </td>
-                <td className="px-3 py-3">
-                  <Reel r={r} e={e} />
-                </td>
-                <td className="whitespace-nowrap px-3 py-3 font-medium">
-                  {minutes !== null && minutes !== undefined ? dur(minutes) : "—"}
-                </td>
-                <td className="px-3 py-3">
-                  <Statut r={r} />
-                </td>
-                <td className="px-3 py-3">
-                  <Voir r={r} onOpen={onOpen} />
-                </td>
-              </tr>
-            );
-          })}
+          {rows.map((r) => (
+            <LigneTableau key={r.key} r={r} e={e} onOpen={onOpen} />
+          ))}
         </tbody>
       </table>
     </div>

@@ -67,7 +67,14 @@ export const nextAttempt = (attempts: number, now: Date) =>
  */
 const KINDS_ACCES_ARRETE: string[] = [SUSPENSION_KIND, ...categoryOf("securite").kinds];
 /** Types d'e-mails qu'on ne renvoie pas à la main : code expiré entre-temps, essai, ou lien effacé de la file. */
-const NOT_RESENDABLE: string[] = ["signature_code", "test", "campagne_test", SUSPENSION_KIND, ...ALWAYS_SCRUBBED];
+const NOT_RESENDABLE: string[] = [
+  "signature_code",
+  "document_dossier",
+  "test",
+  "campagne_test",
+  SUSPENSION_KIND,
+  ...ALWAYS_SCRUBBED,
+];
 
 /**
  * Un client qui se désabonne (ou dont l'accord est retiré) après la mise en file ne reçoit plus la newsletter encore en attente :
@@ -263,7 +270,7 @@ function composer(
             },
           ]
         : att?.content
-          ? [{ filename: att.fileName, content: Buffer.from(att.content), contentType: att.mime }]
+          ? [{ filename: att.fileName, content: openFileData(att.content), contentType: att.mime }]
           : undefined,
   };
 }
