@@ -3,6 +3,7 @@
  * Mouvement figé : sortie de A, entrée dans B, même date, valorisé au coût de sortie de la méthode de l'organisation dans A.
  * Annulable avec un motif, jamais modifié. Le responsable doit avoir accès aux DEUX établissements pour créer ou annuler.
  */
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { rangerParNom } from "@/lib/format/ordre";
 import { unitWhenSaved } from "@/lib/services/purchasing/purchases-commun";
 import { aLieu, deLieu } from "@/lib/format/lieu";
@@ -101,6 +102,7 @@ export const transferSchema = z.object({
           .string()
           .trim()
           .transform((v) => typedNumber(v, ""))
+          .refine(pasTropGrand, tropGrand("Quantité"))
           .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 2,5)"),
         unit: z.string().trim().min(1, "Unité obligatoire"),
       }),

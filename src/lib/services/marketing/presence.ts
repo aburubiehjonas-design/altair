@@ -8,6 +8,7 @@
  *   (une seule par semaine ; jamais pour une organisation de démonstration).
  * Droits : `marketing.view` (voir), `marketing.manage` (copier). Chaque écriture est auditée.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -175,6 +176,8 @@ const JOURS_DE_LA_SEMAINE: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2 };
 const PRESENCE_LUE = "presenceLue";
 /** Lecture en échec ce lundi : heure du prochain essai (le planificateur repasse tous les quarts d'heure). */
 const retryAfter = new Map<string, number>();
+/** Dernière erreur des restaurants qui attendent leur nouvel essai. */
+const enPanne = new Map<string, unknown>();
 const RETRY_MS = 3_600_000;
 
 /**
@@ -210,9 +213,15 @@ export async function runPresenceAlerts(
     );
   let notified = 0,
     checked = 0;
+  const suite = chacun("présence en ligne du lundi");
   for (const r of rows) {
     const est = r.establishmentId!;
-    if (now.getTime() < (retryAfter.get(est) ?? 0)) continue;
+    if (now.getTime() < (retryAfter.get(est) ?? 0)) {
+      // Toujours en panne : redit à chaque passe, sinon la supervision croirait le problème réglé avant le nouvel essai.
+      const e = enPanne.get(est);
+      if (e) suite.rater(`établissement ${est}, nouvel essai plus tard`, e);
+      continue;
+    }
     const href = `/referencement/presence?e=${est}`;
     const listings = and(
       eq(IC.organizationId, r.organizationId),
@@ -234,6 +243,7 @@ export async function runPresenceAlerts(
       checked++;
       retryAfter.set(est, now.getTime() + RETRY_MS);
       const p = await getPresence(ctx, est, t.day, null, dbx, metaFetcher);
+      enPanne.delete(est);
       const s = alertSummary(p.issues);
       // Google ou Facebook n'a pas répondu et rien à dire : l'établissement est relu une heure plus tard.
       if (!s && p.issues.some((x) => x.code.endsWith(".lecture"))) continue;
@@ -251,8 +261,10 @@ export async function runPresenceAlerts(
       });
       if (s) notified++;
     } catch (e) {
-      console.error("[présence] alerte du lundi", est, e);
+      enPanne.set(est, e);
+      suite.rater(`établissement ${est}`, e);
     }
   }
+  suite.conclure();
   return { notified, checked };
 }

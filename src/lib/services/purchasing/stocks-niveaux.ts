@@ -67,8 +67,13 @@ export async function saveStockSettings(
   for (const r of rows) {
     const min = qty("Stock minimum").safeParse(r.minStock),
       target = qty("Stock cible").safeParse(r.targetStock);
-    if (!isUuid(r.itemId) || !min.success || !target.success)
-      throw await faute(r.itemId, `${!min.success ? "stock minimum" : "stock cible"} invalide (ex. 2,5).`);
+    if (!isUuid(r.itemId) || !min.success || !target.success) {
+      const texte = (min.error ?? target.error)?.issues[0]?.message ?? "Seuil invalide";
+      throw await faute(
+        r.itemId,
+        texte.charAt(0).toLowerCase() + texte.slice(1) + (texte.endsWith("invalide") ? " (ex. 2,5)." : ""),
+      );
+    }
     if (min.data && target.data && new D(target.data).lt(min.data))
       throw await faute(r.itemId, "le stock cible doit être au moins égal au stock minimum.");
     let overstockDays: number | null | undefined;

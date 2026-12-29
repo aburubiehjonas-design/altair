@@ -117,10 +117,10 @@ function choose(
   x: UsualShift,
   date: string,
   employees: AutoEmployee[],
-  { planOf, minutesOf, canTake }: StaffPlan,
+  { planOf, minutesOf, isFree, breaksOwnRules }: StaffPlan,
   habit: Map<string, number>,
 ): AutoEmployee | null {
-  const candidates = employees.filter((e) => e.team === x.p.team && canTake(e, date, x.p));
+  const candidates = employees.filter((e) => e.team === x.p.team && isFree(e, date, x.p));
   const score = (e: AutoEmployee) => {
     const same = x.employees.get(e.id) ?? 0;
     const any = habit.get(`${e.id}|${pKey(x.p)}`) ?? 0;
@@ -136,7 +136,8 @@ function choose(
     for (let k = 0; k < sa.length; k++) if (sa[k] !== sb[k]) return sb[k]! - sa[k]!;
     return a.name.localeCompare(b.name);
   });
-  return candidates[0] ?? null;
+  // Du meilleur au moins bon : les règles propres à chacun ne se vérifient que jusqu'au premier qui les respecte (C10-166).
+  return candidates.find((e) => !breaksOwnRules(e, date, x.p)) ?? null;
 }
 
 /** Pourquoi cette personne, dit à l'écran (le shift est déjà compté dans son planning). */

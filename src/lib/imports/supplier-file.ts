@@ -383,7 +383,9 @@ function readDelivery(
 export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
   const hi = table.findIndex((r) => r.some((c) => SUPPLIER_NAMES.has(normalizeLabel(c))));
   if (hi < 0)
-    throw new PriceListError("Colonne « Nom » du fournisseur introuvable dans le fichier.", { code: "introuvable" });
+    throw new PriceListError("En-tête introuvable : le fichier doit contenir une colonne « Nom » ou « Fournisseur ».", {
+      code: "introuvable",
+    });
   const h = headerIndex(table[hi]!);
   const at = Object.fromEntries(Object.entries(SUPPLIER_COLUMNS).map(([k, names]) => [k, h(...names)])) as Record<
     keyof typeof SUPPLIER_COLUMNS,

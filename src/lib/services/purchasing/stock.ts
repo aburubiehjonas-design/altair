@@ -203,6 +203,20 @@ export async function getInventory(ctx: AccessContext, id: string, dbx: DB = def
   return { inv, establishmentName: est?.name ?? "", lines };
 }
 
+/** Refus d'une quantité comptée : le produit est nommé, « Ligne 12 » ne se retrouvait pas dans une feuille de 300 produits. */
+async function quantiteRefusee(ctx: AccessContext, itemId: string, ligne: number, motif: string | undefined, dbx: DB) {
+  const [it] = isUuid(itemId)
+    ? await dbx
+        .select({ name: schema.purchaseItems.name })
+        .from(schema.purchaseItems)
+        .where(and(eq(schema.purchaseItems.id, itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)))
+    : [];
+  const texte = motif ?? "quantité invalide (ex. 2,5)";
+  return new StockError(
+    `${it ? `« ${it.name} »` : `Ligne ${ligne}`} : ${texte.charAt(0).toLowerCase()}${texte.slice(1)}`,
+  );
+}
+
 /**
  * Enregistre les quantités comptées d'un brouillon (quantité vide = article non compté). Par défaut, remplace toutes les
  * lignes. `merge` (v0.393, comptage zone par zone à plusieurs) : seuls les articles envoyés changent, les comptages des
@@ -222,11 +236,13 @@ export async function saveInventoryCounts(
   if (inv.status !== "draft") throw new StockError("Inventaire déjà validé : il ne peut plus être modifié.");
   if (opts.merge && counts.some((c) => !isUuid(c.itemId))) throw new StockError("Article inconnu dans cet inventaire.");
   const filled = counts.filter((c) => c.quantity.trim() !== "");
-  const parsed = filled.map((c, i) => {
+  const parsed: { itemId: string; quantity: string; unit?: string }[] = [];
+  for (const [i, c] of filled.entries()) {
     const q = qtyStr.safeParse(c.quantity);
-    if (!q.success || !isUuid(c.itemId)) throw new StockError(`Ligne ${i + 1} : quantité invalide (ex. 2,5).`);
-    return { itemId: c.itemId, quantity: q.data, unit: c.unit };
-  });
+    if (!q.success || !isUuid(c.itemId))
+      throw await quantiteRefusee(ctx, c.itemId, i + 1, q.error?.issues[0]?.message, dbx);
+    parsed.push({ itemId: c.itemId, quantity: q.data, unit: c.unit });
+  }
   if (new Set(parsed.map((p) => p.itemId)).size !== parsed.length)
     throw new StockError("Un article apparaît deux fois.");
   const items = parsed.length

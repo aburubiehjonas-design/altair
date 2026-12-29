@@ -3,6 +3,7 @@
  * préparée en brouillon les jours choisis au prix du jour (offre, dernier prix, catalogue). Jamais envoyée toute seule :
  * le brouillon attend la relecture de la personne qui commande (rien ne part chez le fournisseur sans elle).
  */
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { ordreNom } from "@/lib/db/contient";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
@@ -37,6 +38,7 @@ const qty = z
   .string()
   .trim()
   .transform((v) => typedNumber(v, ""))
+  .refine(pasTropGrand, tropGrand("Quantité"))
   .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité illisible (ex. 2,5).");
 
 export const orderTemplateSchema = z.object({

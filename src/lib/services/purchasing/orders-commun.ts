@@ -1,3 +1,4 @@
+import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -39,6 +40,7 @@ export const num = (label: string, scale: number) =>
     .string()
     .trim()
     .transform((v) => typedNumber(v))
+    .refine(pasTropGrand, tropGrand(label))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`);
 
 type Supplier = typeof schema.suppliers.$inferSelect;

@@ -5,7 +5,7 @@
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
-import { BEFORE_ACTING, beforeActing, MY_BEFORE_ACTING } from "./avant";
+import { BEFORE_ACTING, beforeActing, emptyMeaning, MY_BEFORE_ACTING } from "./avant";
 import { MY_NOTICES, NOTICES, noticeAsked } from "./avis-recus";
 import { MY_STATES, STATES, statesAsked, type StatesAsked } from "./etats";
 import { offerShown } from "@/lib/billing/switch";
@@ -4118,7 +4118,25 @@ export const salarieHelp = (teamOpen: boolean): { guides: readonly HelpGuide[]; 
 export const heardQuestion = (q: string) => aLOreille(enToutesLettres(q), isWord);
 export const answerLang = (text: string) => (text.startsWith("ALTAIR is ") ? "en" : undefined);
 /** Demande qu'ALTAIR ne couvre pas (« pourboire ») : la recherche générale le dit aussi, au lieu de « Aucun résultat ». */
-export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR)?.text ?? null;
+export const missingAnswer = (q: string): string | null =>
+  missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR)?.text ??
+  emptyMeaning(q)?.text ??
+  labelMeaning(q) ??
+  beforeActing(enToutesLettres(q), BEFORE_ACTING)?.text ??
+  null;
+
+/** Une étiquette ou une notification nommée dans la recherche rapide : la même réponse que l'aide, en une phrase (tour 223). */
+function labelMeaning(q: string): string | null {
+  if (/ bouton /.test(` ${searchKey(q)} `)) return null;
+  const asked = noticeAsked(q, NOTICES) ?? statesAsked(enToutesLettres(q), STATES);
+  const [first, second] = asked?.list ?? [];
+  if (!asked || !first) return null;
+  // « En attente », sans dire où : le lexique répond.
+  if (!asked.placed && GLOSSARY.some((t) => answerKey(t.term) === searchKey(asked.label))) return null;
+  return second
+    ? `« ${asked.label} » change de sens selon la page. Dites aussi où vous le voyez, par exemple « ${first.where} ».`
+    : `« ${asked.label} » (${first.where}) : ${first.text}`;
+}
 /** Clé d'un mot des réponses, calculée une fois : elle était refaite pour toutes les réponses à chaque question. */
 const ANSWER_KEYS = new Map<string, string>();
 const answerKey = (w: string) => {
@@ -4173,6 +4191,12 @@ export function searchHelp(
   limit = 8,
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
+  const empty = emptyMeaning(
+    written,
+    guides.every((g) => g.area === "salarie"),
+  );
+  if (empty)
+    return { guides: guides.filter((g) => g.slug === empty.guide), terms: [], missing: empty.text, unknown: [] };
   const button = buttonHits(written, guides, limit, answers);
   // « Que veut dire À vérifier » : une étiquette, même si un guide cite aussi ce mot. « Le bouton … » reste un bouton.
   const state = button?.button?.sure ? null : stateHits(written, guides, limit, answers);

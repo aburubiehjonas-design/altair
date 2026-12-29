@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
-import { foundText, ownGuide, searchHelp, heardQuestion, type HelpGuide } from "@/lib/help";
+import { foundText, ownGuide, searchHelp, heardQuestion, type HelpGuide, type HelpHits } from "@/lib/help";
 import { buttonHere } from "@/lib/help/boutons";
 import { menuPages, pageAnswer, type PageAsked } from "@/lib/help/page-demandee";
 import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
@@ -133,6 +133,10 @@ function trouver(demande: string, guides: HelpGuide[], from: string | null, cate
   return { hits, asked, direct: !!hits.missing || !!hits.button || !!hits.states || asked.length > 0 };
 }
 
+/** La réponse est donnée, mais aucun de ses gestes n'est permis à ce compte : le dire, au lieu de la laisser sans suite (tour 223). */
+const answeredAlone = (hits: HelpHits, asked: readonly PageAsked[]) =>
+  !hits.guides.length && !asked.length && (!!hits.missing || !!hits.states);
+
 /**
  * Centre d'aide (refait le 23/12/2026, audit 360° chantier 17) : une question en haut, les gestes de la page d'où l'on vient,
  * les guides de chaque module, le lexique, puis une vraie personne. Seuls les guides que ce compte peut suivre sont montrés.
@@ -149,7 +153,8 @@ export default async function AidePage({
   const guides = await guidesOf(s);
   // « Where is my payslip » : lue dans la langue de la personne, puis cherchée en français (tour 204).
   const lue = autreLangue(q);
-  const demande = lue?.fr ?? q;
+  // Langue reconnue, question non comprise : la chercher en français donnait des guides au hasard (tour 225).
+  const demande = lue ? (lue.fr ?? "") : q;
   // Appli HACCP, tour 133 : dans une appli des stores, un autre module sans guide s'ouvrait sur une rubrique vide.
   const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   const categories = (await menuCategories(s)).filter((c) => !app || storeAppAllows(app, c.href));
@@ -159,7 +164,10 @@ export default async function AidePage({
   const other = hits && !direct ? await otherModuleGuide(s, demande, guides) : null;
   const away = hits && !direct ? await elsewhereGuide(s, demande, guides) : null;
   const own = hits && !hits.button && !hits.states && !asked.length ? ownGuide(demande, await myOwnGuides(s)) : null;
-  const locked = !hits || own || other || away || direct ? null : await lockedGuide(s, demande, guides);
+  const locked =
+    !hits || own || other || away || (direct && !answeredAlone(hits, asked))
+      ? null
+      : await lockedGuide(s, demande, guides);
   // La règle demandée, sauf quand l'aide a déjà sa réponse ou qu'une consigne d'urgence passe d'abord (tour 147).
   const heard = hits && !direct && !danger ? heardQuestion(demande) : null;
   const rule =

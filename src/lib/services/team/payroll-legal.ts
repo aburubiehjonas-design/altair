@@ -4,6 +4,7 @@
  * semaine courte peut suffire à dépasser la moyenne quand une semaine de congé sort du calcul (CA02-93). L'appelant a vérifié les droits et choisi les restaurants.
  */
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { LectureParPortee } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
 import { allFor } from "@/lib/db/concurrency";
 import { schema, type DB } from "@/lib/db/pool";
@@ -171,6 +172,12 @@ async function doneBefore<T>(
   );
 }
 
+/**
+ * Journées faites avant le mois, gardées par salarié : onze à quatorze semaines relues à chaque ouverture, pour un passé qui
+ * ne change presque plus (C10-167). Un service, un pointage, une absence, la fiche ou un contrat modifié fait relire la personne.
+ */
+const PAST_DAYS = new LectureParPortee<readonly PastDay[]>(["shifts", "clock_events", "planning_absences"], 3000, true);
+
 /** Limites dépassées de chaque salarié ; `from` : premier lundi du mois de paie. */
 export async function payrollLegalOvers(
   organizationId: string,
@@ -185,7 +192,18 @@ export async function payrollLegalOvers(
   const long = working.filter((p) => p.done.some((d) => hasHourLimits(d.regime)));
   // 11 semaines d'avant pour la moyenne ; 14 pour l'habitude d'un temps partiel, lues seulement s'il y en a un.
   const back = long.some((p) => p.partTime.size) ? PART_TIME_WINDOW_WEEKS - 1 : 11;
-  const past = await doneBefore(organizationId, sites, long, addDays(from, -7 * back), eve, doneMinutes, dbx);
+  const since = addDays(from, -7 * back);
+  const past = await PAST_DAYS.lire(
+    dbx,
+    organizationId,
+    `${since}|${eve}|${[...sites].sort().join()}`,
+    long.map((p) => p.id),
+    (some) => {
+      const stale = new Set(some);
+      const who = long.filter((p) => stale.has(p.id));
+      return doneBefore(organizationId, sites, who, since, eve, doneMinutes, dbx);
+    },
+  );
   return new Map(
     working.map((p) => {
       const overs = legalOvers(p.team, p.birthDate, p.done, eves.get(p.id)?.[0] ?? null, p.partTime);

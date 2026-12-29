@@ -179,7 +179,7 @@ const PLACES: readonly Place[] = [
     about: /stock|produit/,
     from: "src/app/(app)/stocks/tableau.tsx",
     states: [
-      ["Rupture", "Le stock compté ou calculé est à zéro."],
+      ["Rupture", "Le stock compté ou calculé est à zéro.", "regler-les-seuils-de-stock"],
       ["Sous le minimum", "Il en reste, mais moins que le seuil que vous avez fixé.", "regler-les-seuils-de-stock"],
     ],
   },
@@ -290,7 +290,7 @@ const PLACES: readonly Place[] = [
   },
   {
     where: "Papiers du restaurant",
-    about: /papier|dossier|controle|piece|document|kbis|assurance|bail|licence|permis/,
+    about: /papier|dossier|controle|piece|document|kbi|assurance|bail|licence|permi/,
     from: "src/lib/administratif/catalogue.ts",
     states: [
       [
@@ -376,13 +376,152 @@ const PLACES: readonly Place[] = [
       ["Donnée prévisionnelle", "C'est une prévision, pas un résultat."],
     ],
   },
+  {
+    where: "Relevé d'hygiène",
+    about: /releve|temperature|haccp|frigo|registre|nettoyage|huile|etiquette|refroid/,
+    from: "src/app/(app)/haccp/historique/page.tsx",
+    states: [
+      [
+        "Annulé",
+        "Quelqu'un l'a annulé en écrivant pourquoi. Il ne compte plus, mais il reste lisible : un registre d'hygiène ne s'efface pas.",
+        "annuler-un-releve-faux",
+      ],
+    ],
+  },
+  {
+    where: "Relevé d'hygiène",
+    about: /releve|temperature|haccp|frigo|registre|nettoyage|hygiene/,
+    from: "src/lib/haccp/rules.ts",
+    states: [
+      ["À jour", "Le dernier relevé est récent. Rien à faire."],
+      ["En retard", "Le dernier relevé commence à dater. Faites-en un nouveau.", "relever-les-temperatures"],
+      ["Très en retard", "Il manque plusieurs jours. Faites un relevé dès maintenant.", "relever-les-temperatures"],
+    ],
+  },
+  {
+    where: "Lien donné au contrôleur",
+    about: /lien|controleur|inspecteur|acce/,
+    from: "src/app/(app)/haccp/controleur/page.tsx",
+    states: [
+      ["Actif", "Le contrôleur peut l'ouvrir en ce moment.", "donner-un-acces-au-controleur"],
+      ["Expiré", "Sa durée est passée : il ne s'ouvre plus. Créez-en un autre.", "donner-un-acces-au-controleur"],
+      ["Coupé", "Quelqu'un de chez vous l'a arrêté avant la fin.", "donner-un-acces-au-controleur"],
+      [
+        "Ne s'ouvre plus",
+        "La personne qui l'a créé n'a plus accès à ce restaurant. Créez-en un autre.",
+        "donner-un-acces-au-controleur",
+      ],
+    ],
+  },
+  {
+    where: "Paiement d'une facture",
+    about: /facture|paiement|pennylane/,
+    from: "src/app/(app)/finance/factures/[id]/facture-cartes.tsx",
+    states: [
+      ["Payée", "La facture est réglée en entier. Rien à faire."],
+      ["Payée en partie", "Une partie est réglée, il reste une somme à payer.", "voir-les-factures-a-payer"],
+      ["Paiement inconnu", "ALTAIR ne sait pas si elle est payée. Regardez votre banque, puis marquez-la."],
+    ],
+  },
+  {
+    where: "Paiement d'une facture",
+    about: /facture|paiement|pennylane|virement/,
+    from: "src/lib/services/finance/payables.ts",
+    states: [
+      ["Erreur de paiement", "Le virement lancé dans Pennylane n'est pas passé. Ouvrez Pennylane pour voir pourquoi."],
+      ["Paiement programmé", "Le virement est prévu dans Pennylane. Ne la payez pas une seconde fois."],
+      ["Paiement en cours", "Le virement est lancé dans Pennylane. Ne la payez pas une seconde fois."],
+      ["Virement émis", "Le virement est parti de Pennylane. Ne la payez pas une seconde fois."],
+      ["Paiement trouvé", "Pennylane a trouvé le paiement dans votre banque. Rien à payer."],
+      ["Payée hors Pennylane", "Quelqu'un l'a notée payée à la main : le virement n'est pas passé par Pennylane."],
+    ],
+  },
+  {
+    where: "Inventaire",
+    about: /inventaire|stock|comptage/,
+    from: "src/app/(app)/stocks/inventaires/[id]/page.tsx",
+    states: [
+      [
+        "Validé",
+        "Le comptage est fini : vos quantités en stock ont été corrigées avec.",
+        "corriger-un-inventaire-valide",
+      ],
+    ],
+  },
+  {
+    where: "Heures d'un salarié",
+    about: /heure|pointage|salarie|service|shift|emargement/,
+    from: "src/lib/team/emargement.ts",
+    states: [
+      ["Validé", "Un responsable a confirmé ces heures : elles comptent pour la paie."],
+      ["En cours", "Il a pointé son arrivée, pas encore son départ."],
+      ["En pause", "Il a pointé le début de sa pause, pas encore son retour."],
+      ["Terminé", "Il a pointé son départ."],
+    ],
+  },
+  {
+    where: "Signature d'un document",
+    about: /signature|sign|document|contrat/,
+    from: "src/lib/services/team/signatures.ts",
+    states: [
+      ["Refusé", "Le salarié a choisi de ne pas signer. Parlez-lui, puis renvoyez le document si besoin."],
+      ["Annulé", "Quelqu'un de chez vous a retiré la demande : le salarié ne peut plus signer ce papier."],
+    ],
+  },
+  {
+    where: "Demande d'avoir",
+    about: /avoir/,
+    from: "src/lib/services/finance/credit-requests-commun.ts",
+    states: [["Refusée", "Le fournisseur a dit non : la facture reste due en entier."]],
+  },
+  {
+    where: "Réservation",
+    about: /reservation|table|client/,
+    from: "src/lib/reservations/rules.ts",
+    states: [
+      ["Non venue", "Le client avait réservé et n'est pas venu.", "corriger-une-venue-mal-notee"],
+      [
+        "Annulée",
+        "La table est libérée : elle peut être donnée à quelqu'un d'autre.",
+        "changer-ou-annuler-une-reservation",
+      ],
+    ],
+  },
+  {
+    where: "Commande fournisseur",
+    about: /commande|bon|fournisseur/,
+    from: "src/lib/services/purchasing/orders-commun.ts",
+    states: [
+      [
+        "Annulée",
+        "Elle ne compte plus dans ALTAIR. Le fournisseur, lui, n'est pas prévenu tout seul.",
+        "annuler-une-commande",
+      ],
+    ],
+  },
+  {
+    where: "Instagram et Facebook",
+    about: /publication|post|instagram|facebook/,
+    from: "src/lib/social/rules.ts",
+    states: [["Annulée", "Elle ne partira pas. Vous pouvez la remettre.", "remettre-une-publication-annulee"]],
+  },
+  {
+    where: "Registre de sécurité",
+    about: /securite|registre|verification|extincteur|controle/,
+    from: "src/app/(app)/administratif/securite/page.tsx",
+    states: [
+      ["À refaire", "La date de la prochaine vérification est passée.", "tenir-le-registre-de-securite"],
+      ["Jamais noté", "Aucune vérification n'est écrite dans ALTAIR.", "tenir-le-registre-de-securite"],
+      ["Sans échéance", "Ce contrôle n'a pas de date à respecter. Rien à prévoir."],
+    ],
+  },
 ];
 
 /** Mon espace : ce que le salarié voit sur ses propres demandes. */
 const MY_PLACES: readonly Place[] = [
   {
     where: "Votre demande d'absence",
-    about: /demande|conge|absence|repos/,
+    about: /demande|conge|absence|repo/,
     from: "src/lib/services/team/employee-demandes.ts",
     states: [
       ["Acceptée", "Votre responsable a dit oui.", "voir-mon-planning"],
@@ -395,6 +534,15 @@ const MY_PLACES: readonly Place[] = [
     ],
   },
   {
+    where: "Votre demande d'acompte",
+    about: /acompte|avance/,
+    from: "src/app/mon-planning/acompte/page.tsx",
+    states: [
+      ["Accepté", "Votre responsable a dit oui.", "demander-un-acompte"],
+      ["Refusé", "Votre responsable a dit non. Demandez-lui pourquoi.", "demander-un-acompte"],
+    ],
+  },
+  {
     where: "Votre justificatif de transport",
     about: /transport|navigo|titre|justificatif|papier/,
     from: "src/app/mon-planning/transport/page.tsx",
@@ -402,7 +550,13 @@ const MY_PLACES: readonly Place[] = [
   },
 ];
 
-type Known = StateMeaning & { key: string; about: RegExp };
+type Known = StateMeaning & { key: string; forms: readonly string[]; about: RegExp };
+/** « Payé » ou « Payée » : la personne recopie de mémoire, l'accord ne compte pas (tour 222). */
+const formsOf = (label: string): string[] => {
+  const key = searchKey(label);
+  if (!/^\S+ée?$/.test(label)) return [key];
+  return key.endsWith("ee") ? [key, key.slice(0, -1)] : [key, `${key}e`];
+};
 const flat = (places: readonly Place[]): Known[] =>
   places.flatMap((p) =>
     p.states.map(([label, text, guide]) => ({
@@ -413,6 +567,7 @@ const flat = (places: readonly Place[]): Known[] =>
       from: p.from,
       about: p.about,
       key: searchKey(label),
+      forms: formsOf(label),
     })),
   );
 export const STATES = flat(PLACES);
@@ -429,26 +584,38 @@ const ENDS = /^ ?(?:pourquoi|depuis .*|dans altair|que faire|quoi faire|je fais 
 const TALK =
   /^(?:|ca|cela|c|est|quoi|qu|que|ce|qui|veu[tl]?|veulent|dire|signifie\w*|pourquoi|il|y|a|on|m|me|le|la|les|l|un|une|de|du|des|d|en|sur|dan|statut|etat|badge|etiquette|pastille|mention|mot|marquee?|ecrite?|affichee?|indique|rouge|orange|vert|gris|bleu|jaune|et|ou|toujours|encore|reste|altair|exactement)$/;
 /** « Mon salarié est en retard » parle d'une personne, pas d'une étiquette. */
-const ORDINARY = new Set(["en retard"]);
+const ORDINARY = new Set(["en retard", "en pause", "en cour"]);
 
 /** Ce que veut dire l'état nommé dans la question, un sens par endroit ; `null` si la phrase demande autre chose. */
 export function statesAsked(written: string, states: readonly Known[] = STATES): StatesAsked | null {
   const asked = ` ${searchKey(written)} `;
   if (/^ comment /.test(asked)) return null;
   const named = states
-    .filter((s) => asked.includes(` ${s.key} `))
-    .map((s) => {
-      const at = asked.indexOf(` ${s.key} `);
+    .flatMap((s) => {
+      const key = s.forms.find((f) => asked.includes(` ${f} `));
+      return key ? [{ s, key }] : [];
+    })
+    .map(({ s, key }) => {
+      const at = asked.indexOf(` ${key} `);
       const before = asked.slice(0, at + 1);
-      const after = asked.slice(at + s.key.length + 1);
+      const after = asked.slice(at + key.length + 1);
       return { s, before, after, placed: s.about.test(`${before}${after}`) };
     })
     // Le lieu d'abord ; puis le nom le plus long : « En attente de signature » contient « En attente ».
     .sort((a, b) => Number(b.placed) - Number(a.placed) || b.s.key.length - a.s.key.length);
-  const first = named[0];
+  // « Payée hors Pennylane » contient « Payée » et le nom d'un lieu : l'étiquette entière compte seule.
+  const inside = (short: string, long: string) => short !== long && ` ${long} `.includes(` ${short} `);
+  const whole = named.filter(
+    (n) => !named.some((m) => inside(n.s.key, m.s.key) && !n.s.about.test(asked.replace(m.s.key, ""))),
+  );
+  const first = whole[0];
   if (!first) return null;
   const { before, after, placed } = first;
+  // « Alors que je l'ai payée », « j'ai validé » : ce que la personne a fait, pas ce qui est écrit.
+  if (/ (?:ai|a|avon|ont|avez) $/.test(before)) return null;
   const means = MEANING.test(asked);
+  // « Quels produits sont en rupture » demande une liste (CA17-18).
+  if (!means && /^ (?:quel\w*|combien|qui|lesquel\w*|ou) /.test(asked)) return null;
   // « Il y a écrit pas venu alors qu'il était là » : le mot est cité, la suite raconte.
   const quoted = / (?:ecrite?|marquee?|affichee?|indique) $/.test(before) && !ORDINARY.has(first.s.key);
   if (placed || quoted ? !means && !(IS.test(before) && ENDS.test(after.trimEnd())) : !means) return null;
@@ -458,6 +625,6 @@ export function statesAsked(written: string, states: readonly Known[] = STATES):
   return {
     label: first.s.label,
     placed,
-    list: named.filter((n) => n.s.key === first.s.key && n.placed === placed).map((n) => n.s),
+    list: whole.filter((n) => n.placed === placed && n.s.forms.some((f) => first.s.forms.includes(f))).map((n) => n.s),
   };
 }

@@ -60,6 +60,29 @@ describe("valeurs d'un export HACCP", () => {
     expect(["0", "1", "C", "C - Conforme", "Pas conforme"].map(parseConform)).toEqual([false, true, true, true, false]);
   });
 
+  it("une ligne annulée garde son motif sans compter comme un écart (C07-248)", () => {
+    const lire = (annule: string, motif: string) =>
+      parseHaccpHistory(
+        "releves.csv",
+        [
+          {
+            name: "",
+            rows: [
+              ["Date et heure", "Équipement", "Température (°C)", "Conforme", "Annulé le", "Motif d'annulation"],
+              ["07/11/2026 08:42", "Frigo", "30,0", "non", annule, motif],
+            ],
+          },
+        ],
+        null,
+        NOW,
+      ).rows[0]!;
+    const annulee = lire("07/11/2026 08:50", "faute de frappe");
+    expect(annulee.conform).toBeNull();
+    expect(annulee.detail).toContain("Annulé le : 07/11/2026 08:50");
+    expect(annulee.comment).toBe("faute de frappe");
+    expect(lire("", "").conform).toBe(false);
+  });
+
   it("une colonne « Non conforme » ou « Refusé » se lit à l'envers (C01-298)", () => {
     const lire = (head: string[], cells: string[]) => {
       const rows = [
