@@ -88,8 +88,8 @@ const NOTED = [
     `${NOT_SEEN}\\babsence (?:de |d'|du |des )(?:plans?|consignes?|signalisations?|extincteurs?|liaisons?|protections?|registre|eclairages?|blocs?|detecteurs?|ventilation|affichages?|mise a la terre|coupe.feu|differentiel)\\b`,
   ),
   /(?<!\b(?:recherche|detection|controle|mesure|test|verification|protection|signalisation|aucun|sans|pas|en cas|si)\b[^.;\n]{0,20})\bdefauts? (?:de |d')(?:isolement|isolation|terre|etancheite|fonctionnement|serrage|fixation|raccordement|continuite|protection)\b/,
-  // « Tarif HS : 45 € » : des heures supplémentaires, pas une panne ; « extincteur n° 2 HS » en est une (C06-442).
-  /(?<!\b(?:tarifs?|taux|heures?|majorations?) )\bhs\b(?! factur| ?:? ?\d+(?:[.,]\d+)? ?(?:€|eur))|\bhors (?:service|d'usage)\b|\bmanquante?s?\b|\binaccessibles?\b|\bnon accessibles?\b|\bperimee?s?\b/,
+  // « Tarif HS : 45 € » : des heures supplémentaires, pas une panne ; « extincteur n° 2 HS » en est une (C06-442, C06-448).
+  /(?<!\b(?:tarifs?|taux|heures?|majorations?|d'(?:oe|œ)uvre) )\bhs\b(?! factur| ?:? ?\d+(?:[.,]\d+)? ?(?:€|eur)| ?[:=] ?\d+(?:[.,]\d+)? ?h(?:eures?)?\b)|\bhors (?:service|d'usage)\b|\bmanquante?s?\b|\binaccessibles?\b|\bnon accessibles?\b|\bperimee?s?\b/,
 ];
 
 /** « non_conforme », « reserves », ou `null` si rien de tel n'est écrit. */
