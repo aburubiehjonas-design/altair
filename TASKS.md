@@ -605,8 +605,8 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 137 et 138 (v0.3299) : comptes débranchés, expirés ou rebranchés sur un autre : publications, avis de paiement, biens, coefficient de charges, caisse, états affichés (C07-209 à C07-217).
 - [x] Audit 360°, chantier 07, Réglages, tours 139 et 140 (v0.3305) : aucun envoi ancien ou en masse après un réglage rallumé, un import ou une reconnexion : avis Google, avis de paiement, newsletter (C07-218 à C07-222).
 - [x] Audit 360°, chantier 07, Réglages, tours 141 et 142 (v0.3318) : un restaurant supprimé n'envoie plus rien (newsletter, bons en attente d'un nouvel essai, demandes de prix), rappel HACCP réglé quand tout est retiré (C07-223 à C07-226).
-- [x] Audit 360°, chantier 07, Réglages, tours 143 et 144 (v0.23200) : nouveau restaurant réglé comme un autre en un geste : nettoyage, listes, heures HACCP, refroidissement, horaires types (C07-227).
-- [x] Audit 360°, chantier 07, Réglages, tours 145 et 146 (v0.23200) : une alerte n'ouvre plus une page refusée (C07-228), réponse à une commande envoyée seulement à qui travaille encore là (C07-229), outre-mer à l'heure de Paris dit sur la fiche (C07-230, K-23200).
+- [x] Audit 360°, chantier 07, Réglages, tours 143 et 144 (v0.3329) : nouveau restaurant réglé comme un autre en un geste : nettoyage, listes, heures HACCP, refroidissement, horaires types (C07-227).
+- [x] Audit 360°, chantier 07, Réglages, tours 145 et 146 (v0.3329) : une alerte n'ouvre plus une page refusée (C07-228), réponse à une commande envoyée seulement à qui travaille encore là (C07-229), outre-mer à l'heure de Paris dit sur la fiche (C07-230, K-23200).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
