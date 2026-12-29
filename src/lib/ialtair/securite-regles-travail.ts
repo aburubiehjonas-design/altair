@@ -122,7 +122,7 @@ export const REGLES_TRAVAIL: readonly RegleDite[] = [
       mots(
         "detecteurs? (?:de |d )?(?:fumees?|gaz|incendie|monoxyde)|couvertures? anti ?feu|sprinklers?|extinction automatique",
       ),
-      mots("obligatoires?|obligation|faut|besoin|restaurants?|sprinklers?|c est quoi"),
+      mots("obligatoires?|obligation|faut|dois|doit|devons|besoin|restaurants?|sprinklers?|c est quoi"),
     ],
     sauf: mots(`${CHIFFRE}|sonne|bipe|pannes?|pile`),
     dit: {

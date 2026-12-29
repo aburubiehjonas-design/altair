@@ -17,6 +17,7 @@ import {
   isDstWeekendDay,
   parisOffsetMin,
   parisWall,
+  parisWallEnd,
   span,
   toMinutes,
   workedMinutes,
@@ -1040,10 +1041,8 @@ export const grossCost = (minutes: number, rate: D) => rate.times(minutes).div(6
 /** Début et fin réels (instants UTC) d'un shift daté, heure de Paris ; une fin avant le début = le lendemain (v0.632). */
 export function shiftInstants(day: string, startTime: string, endTime: string): { start: Date; end: Date } {
   const { end } = span({ startTime, endTime });
-  return {
-    start: new Date(parisWall(day, startTime, 0)),
-    end: new Date(parisWall(day, endTime, end >= 1440 ? 1 : 0)),
-  };
+  const start = parisWall(day, startTime, 0);
+  return { start: new Date(start), end: new Date(parisWallEnd(day, endTime, end >= 1440 ? 1 : 0, start)) };
 }
 /**
  * Jours du intervalle [from, to] (AAAA-MM-JJ) où un shift peut chevaucher un changement d'heure de Paris : la veille et le

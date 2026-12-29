@@ -43,6 +43,7 @@ import { listSalesTotals } from "@/lib/services/finance/sales";
 import { getOrganization } from "@/lib/services/account/structure";
 import { addDays } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { fermeturesPassees } from "@/lib/services/haccp/reglages-passes";
 import { openFromSettings } from "@/lib/haccp/opening";
 import { DomainError } from "@/lib/errors";
 
@@ -387,11 +388,14 @@ export async function enteredClosuresUnchecked(
   ]);
   const days = new Map(booked.map((c) => [`${c.establishmentId}|${c.date}`, c]));
   const out = [...days.values()].map((c) => ({ establishmentId: c.establishmentId, date: String(c.date) }));
+  // Jour de repos changé depuis : une semaine passée garde le sien (C07-271).
+  const reposDu = repos ? await fermeturesPassees(dbx, [ctx.organizationId], establishmentIds, period.from) : null;
   for (const st of settings) {
-    const weekly = repos ? st.closed : null;
-    if (!st.closures.length && !weekly?.length) continue;
     for (let d = period.from; d <= period.to; d = addDays(d, 1))
-      if (!days.has(`${st.establishmentId}|${d}`) && openFromSettings({ ...st, closed: weekly }, d) === false)
+      if (
+        !days.has(`${st.establishmentId}|${d}`) &&
+        openFromSettings({ ...st, closed: reposDu?.(st.establishmentId, d, st.closed) ?? null }, d) === false
+      )
         out.push({ establishmentId: st.establishmentId, date: d });
   }
   return out;

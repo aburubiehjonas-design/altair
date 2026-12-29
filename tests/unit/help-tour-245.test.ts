@@ -62,6 +62,14 @@ describe("tour 246 : mots enfin reconnus, et restes de la relecture de la PR 300
   });
 });
 
+describe("tour 247 : l'arrêt maladie envoyé par un salarié", () => {
+  it.each(["un salarié m'a envoyé son arrêt maladie", "mettre l'arrêt de lou au planning"])("« %s »", (q) =>
+    expect(searchHelp(q, ALL, 3).guides[0]?.slug).toBe("poser-un-arret-recu"),
+  );
+  it("mon salarié est malade : l'absence se note au planning", () =>
+    expect(searchHelp("noter un arrêt maladie", ALL, 3).guides[0]?.slug).toBe("poser-une-absence"));
+});
+
 describe("tour 247 : un responsable qui a lui aussi un patron", () => {
   it.each([
     ["mon patron me paye pas", /par écrit/],

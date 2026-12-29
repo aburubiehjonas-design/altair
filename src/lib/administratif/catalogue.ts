@@ -668,6 +668,10 @@ export const PERIOD_CHOICES = [
   { n: 12, label: "12 mois" },
 ] as const;
 export const DEFAULT_PERIOD = 3;
+/** Pièces sans marque « monthly » dont le contenu suit pourtant la période : relevés HACCP et dossiers des salariés. */
+const DATED = new Set(["rel", "rup", "dpae", "contrats", "heures", "med", "titres"]);
+/** La commission de sécurité ne demande rien de mensuel : choisir « 3 mois » n'y changeait rien (C06-461). */
+export const periodMatters = (codes: readonly string[]) => codes.some((c) => DATED.has(c) || !!pieceByCode(c)?.monthly);
 
 const DOC_CODE = /^doc:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const MAX_PIECES = 60;

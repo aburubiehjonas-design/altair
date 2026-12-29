@@ -9,7 +9,7 @@ import { payrollMonth } from "@/lib/services/team/payroll";
 import { createShift } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { createEmployee } from "@/lib/services/team/team";
-import { bankCoversYear, restOnMonth } from "@/lib/services/team/rest-settings";
+import { bankCoversYear, valeurDuMois } from "@/lib/services/team/rest-settings";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -124,7 +124,7 @@ it("bande d'heures : année en cours selon le réglage du jour, année finie sel
 
 it("réglage d'avant le premier changement noté au journal", () => {
   const c = [{ month: "2026-11", before: true, after: false }];
-  expect(restOnMonth(c, "2026-10", false)).toBe(true);
-  expect(restOnMonth(c, "2026-11", false)).toBe(false);
-  expect(restOnMonth([], "2026-10", true)).toBe(true);
+  expect(valeurDuMois(c, "2026-10", false)).toBe(true);
+  expect(valeurDuMois(c, "2026-11", false)).toBe(false);
+  expect(valeurDuMois([], "2026-10", true)).toBe(true);
 });

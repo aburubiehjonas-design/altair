@@ -353,26 +353,26 @@ describe("compteurs de congés payés", () => {
         (x) => ({ ...x, t: `${x.d} ${x.k}` }),
       );
     // Congé maternité : 16 semaines, 112 jours.
-    expect((await pose("2029-09-06", "conge_maternite", "2029-12-26")).posted).toBe(112);
-    await expect(pose("2029-09-06", "conge_maternite", "2030-12-26")).rejects.toThrow("Un an au maximum");
-    await expect(pose("2029-06-01", "conge_paye", "2029-08-30")).rejects.toThrow("62 jours au maximum");
+    expect((await pose("2028-09-06", "conge_maternite", "2028-12-26")).posted).toBe(112);
+    await expect(pose("2028-09-06", "conge_maternite", "2029-12-26")).rejects.toThrow("Un an au maximum");
+    await expect(pose("2028-06-01", "conge_paye", "2028-08-30")).rejects.toThrow("62 jours au maximum");
     // Un jour d'un autre motif coupe la suite ; un arrêt repris plus loin n'en fait pas partie.
-    await pose("2029-12-20", "conge_paye");
-    const lus = await absenceSuites(A.ctx, ines, "2029-12-01");
-    const first = (await jours()).find((x) => x.d === "2029-12-01")!;
-    expect([...lus]).toEqual([[first.id, { until: "2029-12-19", days: 19 }]]);
-    expect((await absenceSuites(A.ctx, ines, "2029-12-20")).size).toBe(0);
-    await expect(absenceSuites({ ...A.ctx, role: "staff" }, ines, "2029-12-01")).rejects.toThrow(PermissionDeniedError);
-    expect((await absenceSuites(B.ctx, ines, "2029-12-01")).size).toBe(0);
-    await expect(removeAbsenceUntil(B.ctx, first.id, "2029-12-19")).rejects.toThrow("introuvable");
-    expect(await removeAbsenceUntil(A.ctx, first.id, "2029-12-20")).toEqual({ removed: 19 });
-    const reste = (await jours()).filter((x) => x.d >= "2029-11-30").map((x) => x.t);
-    expect(reste[0]).toBe("2029-11-30 conge_maternite");
-    expect(reste[1]).toBe("2029-12-20 conge_paye");
-    expect(reste[2]).toBe("2029-12-21 conge_maternite");
+    await pose("2028-12-20", "conge_paye");
+    const lus = await absenceSuites(A.ctx, ines, "2028-12-01");
+    const first = (await jours()).find((x) => x.d === "2028-12-01")!;
+    expect([...lus]).toEqual([[first.id, { until: "2028-12-19", days: 19 }]]);
+    expect((await absenceSuites(A.ctx, ines, "2028-12-20")).size).toBe(0);
+    await expect(absenceSuites({ ...A.ctx, role: "staff" }, ines, "2028-12-01")).rejects.toThrow(PermissionDeniedError);
+    expect((await absenceSuites(B.ctx, ines, "2028-12-01")).size).toBe(0);
+    await expect(removeAbsenceUntil(B.ctx, first.id, "2028-12-19")).rejects.toThrow("introuvable");
+    expect(await removeAbsenceUntil(A.ctx, first.id, "2028-12-20")).toEqual({ removed: 19 });
+    const reste = (await jours()).filter((x) => x.d >= "2028-11-30").map((x) => x.t);
+    expect(reste[0]).toBe("2028-11-30 conge_maternite");
+    expect(reste[1]).toBe("2028-12-20 conge_paye");
+    expect(reste[2]).toBe("2028-12-21 conge_maternite");
     expect(reste).toHaveLength(8);
     // Déjà retirée depuis un autre écran.
-    await expect(removeAbsenceUntil(A.ctx, first.id, "2029-12-19")).rejects.toThrow("introuvable");
+    await expect(removeAbsenceUntil(A.ctx, first.id, "2028-12-19")).rejects.toThrow("introuvable");
   });
 
   it("un congé accepté garde l'arrêt maladie et le férié déjà posés (C02-074)", async () => {

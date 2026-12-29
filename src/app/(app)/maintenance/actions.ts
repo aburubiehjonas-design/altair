@@ -254,7 +254,7 @@ export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<F
       await fileOf(f, "document"),
     );
     const twin = await invoiceElsewhere(ctx, r.id);
-    return `Facture rattachée (${[r.amountHt && `${euros(r.amountHt)} HT`, r.amountTtc && `${euros(r.amountTtc)} TTC`].filter(Boolean).join(", ")}).${oldInvoice(r.invoiceDate)}${twin ? ` Attention, la facture n° ${twin.number} est déjà comptée pour « ${twin.equipmentName} »${twin.issueTitle ? ` (${twin.issueTitle})` : ""}. Si c'est la même, détachez l'une des deux.` : ""}`;
+    return `Facture rattachée (${[r.amountHt && `${euros(r.amountHt)} HT`, r.amountTtc && `${euros(r.amountTtc)} TTC`].filter(Boolean).join(", ")}).${r.dateMissing ? " Date de la facture introuvable : celle d'aujourd'hui est notée. Si elle est fausse, détachez la facture et indiquez sa date." : oldInvoice(r.invoiceDate)}${twin ? ` Attention, la facture n° ${twin.number} est déjà comptée pour « ${twin.equipmentName} »${twin.issueTitle ? ` (${twin.issueTitle})` : ""}. Si c'est la même, détachez l'une des deux.` : ""}`;
   });
 }
 export async function detachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {

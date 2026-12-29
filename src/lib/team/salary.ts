@@ -33,3 +33,20 @@ export function hourlyFromMonthly(monthly: string, weeklyHours: string): string 
   if (!h || !/^\d{1,7}(\.\d{1,2})?$/.test(monthly)) return null;
   return new D(monthly).div(h).toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(4);
 }
+
+type PayTerms = { monthlyGross: string | null; hourlyRateGross: string | null; weeklyHours: string | null };
+/** Salaire brut d'un mois entier au contrat ; `null` quand le contrat ne le dit pas (extra sans durée, dirigeant non payé). */
+export const contractMonthlyGross = (c: PayTerms): string | null =>
+  c.monthlyGross ?? (c.hourlyRateGross && c.weeklyHours ? monthlyFromHourly(c.hourlyRateGross, c.weeklyHours) : null);
+
+/**
+ * Acomptes d'un mois plus élevés que le salaire brut du contrat (C02-309) : « 3000 » tapé pour « 300 » partait en paie sans un
+ * mot, et le bulletin devenait négatif. Renvoie ce salaire, à montrer à côté du montant ; `null` si rien à signaler ou inconnu.
+ */
+export function payExceededBy(advances: string, contracts: readonly PayTerms[]): string | null {
+  const pays = contracts.map(contractMonthlyGross);
+  if (!pays.length || pays.some((p) => p === null)) return null;
+  // Contrat changé dans le mois : le plus élevé des deux, l'alerte ne doit pas se déclencher à tort.
+  const best = D.max(...pays.map((p) => new D(p!)));
+  return best.gt(0) && new D(advances).gt(best) ? best.toFixed(2) : null;
+}

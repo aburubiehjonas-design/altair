@@ -2,12 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { addManualEvent, approveEvent, cancelEvent, validatedHoursNotice } from "@/lib/services/team/clock-corrections";
-import { applyToPlanning, approveDay } from "@/lib/services/team/clock-validation";
+import { applyLate, applyToPlanning, approveDay } from "@/lib/services/team/clock-validation";
 import { setPhotoMode } from "@/lib/services/team/clock-preuves";
 import { setQrEnabled } from "@/lib/services/team/clock-qr";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/team/emargement";
 import { CLOCK_KIND_LABEL, parisDate, parisHHMM, type ClockKind } from "@/lib/team/clock";
 import type { FormState } from "@/components/ui/action-form";
+import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asText } from "@/lib/web/action-args";
 import {
@@ -25,13 +26,18 @@ import {
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 /** Départ de 6 h ajouté à une soirée : le responsable doit voir qu'il compte pour le lendemain matin (tour 17). */
 const nextMorning = (r: { at: Date; day: string }) => (parisDate(r.at) > r.day ? " le lendemain matin" : "");
+type Ctx = Awaited<ReturnType<typeof requirePage>>["ctx"];
+/** Le pointage est déjà enregistré : un report en panne se note au journal, jamais « rien n'a été enregistré ». */
+const reportTard = (ctx: Ctx, v: Parameters<typeof applyLate>[1]) =>
+  applyLate(ctx, v).catch(logged("pointeuse-report-tard", null));
+/** Report du matin déjà passé (tour 26) : les heures complétées depuis partent au planning, et le responsable le lit. */
+async function lateNotice(ctx: Ctx, e: { establishmentId: string; day: string; employeeId: string }): Promise<string> {
+  const r = await reportTard(ctx, { ...e, employeeIds: [e.employeeId] });
+  return r?.applied ? " Ses heures sont reportées dans le planning." : "";
+}
 type Perm = "clock.kiosk" | "clock.manage";
 
-async function run(
-  perm: Perm,
-  tag: string,
-  fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
-): Promise<FormState> {
+async function run(perm: Perm, tag: string, fn: (ctx: Ctx) => Promise<string>): Promise<FormState> {
   const s = await requirePage(perm);
   let message: string;
   try {
@@ -56,21 +62,21 @@ export async function manualEventAction(_p: FormState, f: FormData): Promise<For
       reason: str(f, "reason"),
       dst: str(f, "dst") === "ete" || str(f, "dst") === "hiver" ? (str(f, "dst") as "ete" | "hiver") : undefined,
     });
-    return `Pointage ajouté : ${CLOCK_KIND_LABEL[r.kind as ClockKind].toLowerCase()} à ${parisHHMM(r.at)}${nextMorning(r)}.${await validatedHoursNotice(ctx, r)}`;
+    return `Pointage ajouté : ${CLOCK_KIND_LABEL[r.kind as ClockKind].toLowerCase()} à ${parisHHMM(r.at)}${nextMorning(r)}.${(await lateNotice(ctx, r)) || (await validatedHoursNotice(ctx, r))}`;
   });
 }
 export async function cancelEventAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("clock.manage", "cancel", async (ctx) => {
     const e = await cancelEvent(ctx, str(f, "id"), str(f, "reason"));
-    return `Pointage annulé (reste visible avec le motif).${await validatedHoursNotice(ctx, e)}`;
+    return `Pointage annulé (reste visible avec le motif).${(await lateNotice(ctx, e)) || (await validatedHoursNotice(ctx, e))}`;
   });
 }
 export async function approveEventAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("clock.manage", "approve", async (ctx) => {
     const e = await approveEvent(ctx, str(f, "id"));
-    return `Pointage validé.${await validatedHoursNotice(ctx, e)}`;
+    return `Pointage validé.${(await lateNotice(ctx, e)) || (await validatedHoursNotice(ctx, e))}`;
   });
 }
 export async function approveDayAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -78,10 +84,22 @@ export async function approveDayAction(_p: FormState, f: FormData): Promise<Form
   return run("clock.manage", "approve_day", async (ctx) => {
     const r = await approveDay(ctx, str(f, "establishmentId"), str(f, "day"));
     const names = r.alreadyValidated;
+    const late = await reportTard(ctx, {
+      establishmentId: str(f, "establishmentId"),
+      day: str(f, "day"),
+      employeeIds: r.employeeIds,
+    });
+    const planning = !late
+      ? ""
+      : `${late.applied ? ` ${pluriel(late.applied, "shift validé")} avec les heures pointées.` : ""}${
+          late.skipped.length
+            ? ` À valider à la main : ${late.skipped.slice(0, 5).join(" ; ")}${late.skipped.length > 5 ? "…" : ""}.`
+            : ""
+        }`;
     const aside = r.leftAside
       ? ` ${pluriel(r.leftAside, "pointage")} en double ${r.leftAside > 1 ? "restent" : "reste"} à valider ou annuler à la main.`
       : "";
-    return `${pluriel(r.approved, "pointage accepté")}.${aside}${
+    return `${pluriel(r.approved, "pointage accepté")}.${planning}${aside}${
       names.length
         ? ` Heures déjà validées, non changées : ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` et ${names.length - 5} de plus` : ""}. Rouvrez leur shift dans Émargement pour les reprendre.`
         : ""

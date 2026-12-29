@@ -373,6 +373,11 @@ PostgreSQL rend les lignes dans l'ordre qui l'arrange : un index ajouté, une li
 - Un `GROUP BY` ou un `SELECT DISTINCT` ne trie pas.
 - Après une migration qui ajoute ou retire un index : `scripts/essais-ordre-inverse.sh` rejoue les essais d'intégration avec ces
   lectures rendues à l'envers. Pour un seul écran : `aLEnvers` (`tests/aides/ordre-inverse.ts`).
+- Une écriture limitée à un restaurant : son geste va dans `tests/integration/un-seul-restaurant.test.ts` (le voisin est une
+  copie exacte et doit rester intact). `scripts/essais-restaurant-fantome.sh` rejoue les essais à côté d'un restaurant fantôme et
+  relève ce qui y change.
+- `drizzle(pool)` n'ouvre pas de vraie transaction : chaque requête part sur une connexion libre. Dans un essai, `db`, ou
+  `surUneConnexion` (`tests/aides/second-restaurant.ts`) pour contourner les lectures gardées en mémoire.
 
 ## 36. Une migration passe pendant que le site tourne (C12-351 à C12-353)
 

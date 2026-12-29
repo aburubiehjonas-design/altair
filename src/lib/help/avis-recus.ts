@@ -402,6 +402,20 @@ const MANAGER: readonly Notice[] = [
     courant: true,
   },
   {
+    titles: ["À remplacer"],
+    label: "Salarié prêté absent",
+    text: "Ce salarié d'un autre restaurant devait travailler chez vous. Son responsable a posé une absence. Confiez ses services à quelqu'un d'autre au planning.",
+    from: `${S}team/absence-ailleurs.ts`,
+    courant: true,
+  },
+  {
+    titles: ["De nouveau disponible"],
+    label: "Salarié prêté de nouveau disponible",
+    text: "Son responsable a retiré l'absence. Ses services chez vous comptent à nouveau. Si vous avez trouvé quelqu'un d'autre, retirez l'un des deux au planning.",
+    from: `${S}team/absence-ailleurs.ts`,
+    courant: true,
+  },
+  {
     titles: ["Signature refusée par"],
     label: "Signature refusée",
     text: "Le salarié a refusé de signer ce document. Parlez-en avec lui, corrigez le document si besoin, puis renvoyez-le.",

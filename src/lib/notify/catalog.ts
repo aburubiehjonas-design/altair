@@ -76,7 +76,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "absences",
     label: "Congés, absences et acomptes",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation, ou à vous si elle n'en a pas et qu'aucun téléphone n'est relié) et un seul rappel si elle reste sans réponse, réponse à votre demande, absence acceptée puis retirée ou remise, absence d'une semaine passée corrigée, solde de congés corrigé, demande d'acompte et sa réponse, document déposé, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée. Un acompte, un document ou une correction à traiter arrive par e-mail tant qu'aucun téléphone n'est relié.",
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation, ou à vous si elle n'en a pas et qu'aucun téléphone n'est relié) et un seul rappel si elle reste sans réponse, réponse à votre demande, absence acceptée puis retirée ou remise, absence d'une semaine passée corrigée, solde de congés corrigé, demande d'acompte et sa réponse, document déposé, salarié prêté par un autre restaurant absent ou de nouveau disponible, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée. Un acompte, un document ou une correction à traiter arrive par e-mail tant qu'aucun téléphone n'est relié.",
     kinds: [
       "absence_demande",
       "absence_reponse",
@@ -87,6 +87,8 @@ export const CATEGORIES: readonly Category[] = [
       "fiche_completee",
       "fiche_correction",
       "document_salarie",
+      "pret_absent",
+      "pret_disponible",
       "acompte_demande",
       "acompte_reponse",
     ],
@@ -233,7 +235,8 @@ export const CATEGORIES: readonly Category[] = [
       "page_reservation_coupee",
     ],
     modules: ["reservations-google", "groupes"],
-    needs: ["reservations.manage", "reservations.settings"],
+    // `quotes.manage` : les demandes de groupe vont à qui fait les devis, même sans gérer les tables (C07-275).
+    needs: ["reservations.manage", "reservations.settings", "quotes.manage"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
   {

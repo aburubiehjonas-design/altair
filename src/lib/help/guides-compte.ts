@@ -135,6 +135,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez « Nouvel établissement ».",
       "Indiquez son nom, son adresse et sa société.",
       "Touchez « Créer l'établissement ».",
+      "Touchez « Reprendre les réglages d'un autre restaurant » pour ne pas tout ressaisir.",
       "Pour passer d'un restaurant à l'autre, utilisez le bouton en haut de l'écran.",
     ],
     tip: "Pas encore de société ? Créez-la d'abord avec « Nouvelle société », juste en dessous.",
@@ -1109,8 +1110,9 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Appelez d'abord votre responsable, pour qu'il vous remplace.",
       "Descendez jusqu'à « Envoyer un document » et laissez « Arrêt maladie, justificatif médical ».",
+      "Écrivez les dates du papier dans « Arrêté du » et « Au (inclus) ».",
       "Prenez l'arrêt en photo, puis touchez « Envoyer ».",
-      "Votre responsable est prévenu et le papier arrive sur votre fiche.",
+      "Votre responsable est prévenu. Dans la liste, vous voyez s'il l'a ouvert et mis au planning.",
     ],
     tip: "L'envoi à la Sécurité sociale reste à faire de votre côté, si votre médecin ne l'a pas fait.",
     href: "/mon-planning/documents",
