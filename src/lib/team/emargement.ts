@@ -11,6 +11,7 @@ import {
   farFromPlan,
   instantMinutes,
   morningOf,
+  nightMinute,
   parisDate,
   parisHHMM,
   plannedRange,
@@ -269,7 +270,9 @@ export function emargementStatus(input: {
   if ((day === today || morning) && !sessions.length && instantMinutes(now, day) < plannedRange(shift).end) {
     return instantMinutes(now, day) > plannedRange(shift).start + LATE_TOLERANCE_MINUTES ? "en_retard" : "a_venir";
   }
-  return "a_traiter";
+  // Service de nuit qui finit après 5 h : attendu jusqu'à la fin prévue, comme dans la Pointeuse.
+  const night = sessions.length ? null : nightMinute([shift], day, now);
+  return night !== null && night < plannedRange(shift).end ? "en_retard" : "a_traiter";
 }
 
 /** Initiales pour l'avatar (« Léa Martin » → « LM »). */

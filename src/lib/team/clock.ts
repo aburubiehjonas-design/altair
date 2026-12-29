@@ -403,10 +403,25 @@ export interface PlanGaps {
   nowMinutes: number;
 }
 
+/**
+ * Service de nuit prévu au-delà de 5 h (21 h à 7 h) : au matin, minute de ce service en cours, comptée depuis la veille.
+ * La journée tourne à 5 h : dès 5 h 01, la personne attendue passait « Pas pointé » avec deux heures encore à faire (tour 21).
+ * null : `day` n'est pas la veille, ou aucun service de ce jour ne dépasse 5 h.
+ */
+export function nightMinute(shifts: PlannedShift[], day: string, now: Date): number | null {
+  const cal = parisDate(now);
+  // Exactement un jour d'écart entre les deux dates.
+  if (Date.parse(cal) - Date.parse(day) !== 86_400_000) return null;
+  const last = Math.max(...shifts.map((x) => plannedRange(x).end));
+  return last > (24 + SERVICE_DAY_CUTOFF_HOUR) * 60 ? clockMinutes(parisHHMM(now)) + 1440 : null;
+}
+
 export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: Date, day: string): PlanGaps {
   // Avant 5 h, la journée du matin même a déjà commencé pour qui ouvre à 4 h 30.
   const started = serviceDay(now) === day || morningOf(now, day);
-  const nowMinutes = started ? instantMinutes(now, day) : day < serviceDay(now) ? Infinity : -Infinity;
+  const nowMinutes = started
+    ? instantMinutes(now, day)
+    : (nightMinute(shifts, day, now) ?? (day < serviceDay(now) ? Infinity : -Infinity));
   const worked = workedMinutes(sessions);
   const openSession = sessions.some((x) => x.end === null);
   if (!shifts.length) {
