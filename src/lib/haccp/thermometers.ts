@@ -6,7 +6,6 @@
  * Ce n'est pas un étalonnage métrologique (laboratoire accrédité) : c'est le contrôle de routine demandé par le plan de
  * maîtrise sanitaire pour prouver que les relevés sont justes.
  */
-import { D } from "@/lib/finance/decimal";
 
 /** Valeur de référence du bain d'eau glacée (°C). */
 export const THERMO_REFERENCE = "0";
@@ -36,12 +35,6 @@ export const THERMO_ACTIONS = [
 export type ThermoAction = (typeof THERMO_ACTIONS)[number]["code"];
 export const thermoActionLabel = (c: string | null | undefined) =>
   c ? (THERMO_ACTIONS.find((a) => a.code === c)?.label ?? c) : null;
-
-/** Écart à 0 °C (1 décimale) et conformité. `measured` est déjà validé par parseTemperature (« -0.4 »). */
-export function thermoCheck(measured: string): { deviation: string; conform: boolean } {
-  const dev = new D(measured).minus(THERMO_REFERENCE).toDecimalPlaces(1);
-  return { deviation: dev.toFixed(1), conform: dev.abs().lte(THERMO_TOLERANCE) };
-}
 
 export type ThermoStatus = "a_jour" | "bientot" | "a_verifier" | "non_fiable";
 

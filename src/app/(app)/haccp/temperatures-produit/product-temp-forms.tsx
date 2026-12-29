@@ -1,7 +1,7 @@
 "use client";
 import { useEnvoiGardee } from "@/components/ui/action-gardee";
 import { heureServeur, useHeureServeur } from "@/lib/haccp/heure-serveur";
-import { avisDepartRemise } from "@/lib/haccp/cooling-text";
+import { avisDepartRemise } from "@/lib/haccp/cooling-avis";
 import { dureeEcoulee, dureeMinutes, minutesEntamees } from "@/lib/haccp/service-time";
 import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";

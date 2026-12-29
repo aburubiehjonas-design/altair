@@ -55,10 +55,11 @@ const ecrans = globSync("src/{app/(app)/haccp,components/haccp,components/shell}
   .filter((f) => /^"use client"/.test(readFileSync(f, "utf8")));
 
 describe("poids des écrans HACCP (appli HACCP, tour 233)", () => {
-  // Importer `@/lib/finance/decimal` ou `@/lib/team/heure-paris`, pas le tout.
+  // Le serveur juge les valeurs : un écran prend `cooling-avis`, `usages-dates` ou `heure-paris`, pas le calcul (tour 236).
   it.each([
     ["tout le calcul financier", "lib/finance/index.ts"],
     ["les règles de la pointeuse", "lib/team/clock.ts"],
+    ["le calcul décimal", "lib/finance/decimal.ts"],
   ])("aucun écran ne télécharge %s", (_, cible) => {
     expect(ecrans.length).toBeGreaterThan(40);
     const lourds = ecrans.flatMap((e) => chemin(e, join(resolve("src"), cible))?.join(" → ") ?? []);

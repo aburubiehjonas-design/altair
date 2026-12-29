@@ -8,6 +8,8 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D } from "@/lib/finance/decimal";
 import { toMinutes } from "./now";
 
+export * from "./usages-dates";
+
 export type EquipmentKind =
   | "refrigerateur"
   | "chambre_positive"
@@ -235,9 +237,6 @@ export const FRESHNESS_LABEL: Record<Freshness, string> = {
   missing: "Donnée manquante",
 };
 
-/** Une date de livraison est conforme si la DLC n'est pas dépassée à la réception. */
-export const dlcExpired = (dlc: string, onDate: string) => dlc < onDate;
-
 /* ──────────────── Nettoyage, listes de contrôle, huiles (étape 2) ──────────────── */
 
 export type CleaningFrequency = "service" | "jour" | "semaine" | "mois";
@@ -346,15 +345,6 @@ export function oilConform(
 
 /* ──────────────── Traçabilité et températures produit (étape 3) ──────────────── */
 
-export const TRACE_USAGES = [
-  { code: "reception", label: "Réception" },
-  { code: "ouverture", label: "Ouverture / entame" },
-  { code: "production", label: "Utilisé en production" },
-  { code: "decongelation", label: "Mis à décongeler" },
-] as const;
-export type TraceUsage = (typeof TRACE_USAGES)[number]["code"];
-export const traceUsageLabel = (c: string) => TRACE_USAGES.find((u) => u.code === c)?.label ?? c;
-
 /**
  * Températures produit (arrêté du 21 décembre 2009, annexe IV) :
  * refroidissement de +63 °C à moins de +10 °C en moins de 2 heures ; remise en température à +63 °C au moins en moins d'une heure ;
@@ -406,8 +396,3 @@ export function checklistDue(dueBy: string | null, doneToday: boolean, nowHHMM: 
   if (doneToday) return "faite";
   return dueBy && toMinutes(nowHHMM) >= toMinutes(dueBy) ? "en_retard" : "a_faire";
 }
-
-/** Faute d'année (« 2062 » ou « 2006 » pour « 2026 ») : une DLC ou une DDM saisie est à moins de dix ans du jour (tour 20). */
-export const DLC_TROP_LOIN = "Date à plus de 10 ans d'aujourd'hui : vérifiez l'année.";
-export const dlcTropLoin = (day: string, now: Date = new Date()) =>
-  Math.abs(Number(day.slice(0, 4)) - now.getUTCFullYear()) > 10;

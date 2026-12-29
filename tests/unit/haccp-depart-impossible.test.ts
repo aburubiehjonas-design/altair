@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avisDepartRefroidissement, avisDepartRemise } from "@/lib/haccp/cooling-text";
+import { avisDepartRefroidissement, avisDepartRemise } from "@/lib/haccp/cooling-avis";
 
 /** Tour 199 : l'écran disait « le chrono part quand même » pour un départ que l'enregistrement refuse (C01-498). */
 describe("température de départ, dite pendant la saisie", () => {
