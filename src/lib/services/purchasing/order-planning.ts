@@ -149,7 +149,8 @@ export async function orderPlan(
           eq(O.status, "draft"),
           gte(O.expectedDate, today),
         ),
-      ),
+      )
+      .orderBy(O.expectedDate, O.createdAt, O.id),
   ]);
   let byItem: Map<string, D> | null = null;
   try {

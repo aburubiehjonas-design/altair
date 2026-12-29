@@ -552,6 +552,8 @@ async function alreadySubmittedResults(ctx: AccessContext, orderIds: string[], d
     .from(O)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
     .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.id, orderIds)));
+  // Même ordre qu'au premier envoi : l'écran nomme les fournisseurs dans cet ordre.
+  rows.sort((a, b) => orderIds.indexOf(a.id) - orderIds.indexOf(b.id));
   return rows.map((r) => ({
     orderId: r.id,
     supplierId: r.supplierId,

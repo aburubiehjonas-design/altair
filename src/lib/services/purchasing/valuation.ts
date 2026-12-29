@@ -3,7 +3,7 @@
  */
 import { pushTo } from "@/lib/cache/memo";
 import { parAffichage } from "@/lib/cache/par-affichage";
-import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
@@ -96,7 +96,9 @@ export async function stockLotsUnchecked(
           ? inArray(schema.purchaseInvoiceLines.itemId, itemIds)
           : sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
       ),
-    );
+    )
+    // Deux achats du même jour à des prix différents : le dernier saisi est la couche la plus récente (C12-345).
+    .orderBy(desc(schema.purchaseInvoiceLines.createdAt), desc(schema.purchaseInvoiceLines.id));
   for (const r of inv) if (r.itemId) push(r.itemId, { date: r.date, quantity: r.quantity, unitPrice: r.price });
   const rec = await dbx
     .select({
@@ -125,7 +127,8 @@ export async function stockLotsUnchecked(
           : undefined,
         itemIds ? inArray(schema.purchaseOrderLines.itemId, itemIds) : undefined,
       ),
-    );
+    )
+    .orderBy(desc(schema.purchaseOrderLines.createdAt), desc(schema.purchaseOrderLines.id));
   for (const r of rec)
     if (r.quantity && r.date) push(r.itemId, { date: r.date, quantity: r.quantity, unitPrice: r.price });
   // Entrées par transfert depuis un autre établissement (FIN-STOCK-008) : couche au coût du transfert. Les sorties n'en créent pas.
