@@ -2,6 +2,7 @@ import { pasTropGrand, tropGrand } from "@/lib/format/nombre-trop-grand";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { jourParis } from "@/lib/format/date-heure";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { D, Money } from "@/lib/finance";
@@ -37,7 +38,7 @@ export type CreditReason = (typeof CREDIT_REASONS)[number]["code"];
 export const creditReasonLabel = (code: string) => CREDIT_REASONS.find((r) => r.code === code)?.label ?? code;
 
 export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-export const parisDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+export const parisDate = (d: Date) => jourParis(d);
 export const today = () => parisDate(new Date());
 export const num = (label: string, scale: number) =>
   z

@@ -511,6 +511,25 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "Jusqu'à fin 2028, les pourboires ne paient ni impôt ni cotisations pour une personne au contact des clients qui gagne moins de 1,6 fois le SMIC. Au-dessus, ils sont imposés. Une question sur la fiche de paie ? Demandez au comptable.",
   },
   {
+    words: [],
+    when: (asked) =>
+      / factur\w* electronique /.test(asked) &&
+      / (?:modifi|corrig|fusion|tourn|pivot|numerot|chang|reuni)\w* /.test(asked),
+    text: "Un PDF de facture électronique contient des données cachées, lues par le logiciel de votre client. Tourner ou numéroter les pages les garde. Changer un montant ne les change pas, et réunir des PDF les perd : refaites plutôt la facture.",
+    guide: "modifier-un-pdf",
+  },
+  {
+    // Notes 0.3360 et 0.3374 : la journée de travail va jusqu'à 5 h, un service commencé dès 3 h compte à son jour.
+    words: [],
+    when: (asked) =>
+      / (?:service|horaire|shift|planning) /.test(asked) &&
+      / (?:nuit|matin|minuit|[2-7] ?h) /.test(asked) &&
+      / (?:fini\w*|commence\w*|ouvr\w*|ferme\w*|quel jour|a [345] ?h) /.test(asked) &&
+      !/ (?:midi|mise en place|repo|prime|paie|paye\w*|majore\w*) /.test(asked),
+    text: "Un service de nuit se note le soir où il commence, même s'il finit à 6 h. Un service qui commence dès 3 h du matin se note à son jour. Entre minuit et 3 h, notez-le la veille. Le planning vous prévient si le jour est mauvais.",
+    guide: "faire-le-planning",
+  },
+  {
     words: [
       "facture électronique obligatoire",
       "factures électroniques",
@@ -518,7 +537,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "recevoir les factures électroniques",
       "plateforme agréée",
     ],
-    unless: ["contester", "contestation", "vérifier"],
+    unless: ["contester", "contestation", "vérifier", "modifier", "corriger", "fusion", "fusionner", "tourner"],
     text: "Depuis septembre 2026, votre restaurant doit pouvoir en recevoir de ses fournisseurs, par une plateforme agréée par l'État. En envoyer aux entreprises devient obligatoire en septembre 2027 pour une petite entreprise. Pennylane en est une, ALTAIR non : voyez avec votre comptable.",
     guide: "relier-pennylane",
     gerant: true,
@@ -2153,6 +2172,42 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
+  // Tour 227 : le salarié suit ses heures, d'après les notes 0.3346, 0.3365 et 0.3378.
+  {
+    words: [],
+    when: (asked) =>
+      / (?:moin d heure|heure (?:(?:ont|sont) )?(?:ete )?(?:en moin|reduite|baisse\w*|enlevee|retiree|coupee)|(?:enleve|retire|vole|mange|reduit)\w* (?:de |me |mes |de mes )?heure)/.test(
+        asked,
+      ) &&
+      / (?:valide\w*|responsable|patron|chef|pointe\w*|pointage|pourquoi|ete|a|ont|m) /.test(asked) &&
+      !/ (?:veu\w*|voudrai\w*|contrat|planning|demander|faire) /.test(asked),
+    text: "Votre responsable valide les heures qui partent en paie. Dans Mes heures, regardez ce jour : un départ oublié ou une pause peut l'expliquer. Toujours faux ? Montrez-lui la page avant la fin du mois.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:note|mi|marque|compte|constate)\w* .*absent/.test(asked) &&
+      / (?:etai|j ai travaille|suis venu\w*|sui venu\w*|la) /.test(asked),
+    text: "Dites-le tout de suite à votre responsable, avec votre heure d'arrivée et de départ : il peut corriger ce jour. Tant que l'absence est notée, ces heures ne sont pas comptées pour la paie. Un collègue présent peut confirmer.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:borne|pointeuse|telephone|page|bouton) .*(?:depart|partir|pause)/.test(asked) &&
+      / (?:arrive|commence|reprend\w*|debut\w*) /.test(asked),
+    text: "Votre dernier départ n'a pas été pointé, alors ALTAIR croit que vous êtes encore là. Touchez « Arrivée » si le bouton est proposé, puis dites l'heure oubliée dans Mes heures. Il manque ? Prévenez votre responsable.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / horaire .*(?:change|modifie|pas pareil)/.test(asked) &&
+      !/ (?:veu\w*|peu\w*|comment|demander|contrat) /.test(asked),
+    text: "Mon planning montre toujours les derniers horaires publiés : fiez-vous à lui, pas à une ancienne photo. Un changement pour aujourd'hui vous est annoncé en quelques minutes, si vos notifications sont activées.",
+    guide: "voir-mon-planning",
+  },
   {
     words: ["smic augmente", "smic en janvier", "nouveau smic", "augmentation du smic"],
     text: "Le SMIC a augmenté le 1er décembre 2026, et aucune autre hausse n'est prévue pour janvier 2027. Le taux de l'heure est écrit sur votre fiche de paie : comparez-le avec le montant officiel. Il est plus bas ? Montrez-le à votre responsable.",
@@ -3342,7 +3397,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     // Tour 148 : le pointage qui ne s'est pas fait. Le guide seul ne disait pas quoi faire.
     words: ["pointé trop tard"],
     when: (asked) => / oublie (?:de |d )?(?:pointer|badger|depointer|debadger|repointer)/.test(asked),
-    text: "Départ oublié ? Dans « Mes heures », sous le jour, touchez « Dire mon heure de départ » : votre responsable l'ajoute. Pour une arrivée, dites-lui l'heure exacte.",
+    text: "Départ oublié ? Dans « Mes heures », sous le jour, touchez « Dire mon heure de départ » : votre responsable l'ajoute. Vous reprenez le soir ? Touchez d'abord « Arrivée ». Pour une arrivée oubliée, dites-lui l'heure exacte.",
     guide: "prevenir-dun-retard",
   },
   {
@@ -3694,8 +3749,13 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     guide: "lire-laffichage-du-restaurant",
   },
   {
-    words: ["acompte a été annulé", "acompte annulé", "versement annulé", "versement a été annulé"],
-    text: "Votre responsable a annulé ce versement : l'argent n'arrivera pas. Demandez-lui pourquoi, puis refaites une demande si besoin.",
+    words: ["versement a été annulé", "versement est annulé"],
+    text: "Votre responsable avait noté le versement par erreur. Votre acompte reste accepté : vous ne l'avez simplement pas encore reçu. Demandez-lui quand il arrivera.",
+    guide: "demander-un-acompte",
+  },
+  {
+    words: ["acompte a été annulé", "acompte est annulé"],
+    text: "Votre responsable a annulé cet acompte : l'argent n'arrivera pas, et rien ne sera retiré de votre paie. Demandez-lui pourquoi, puis refaites une demande si besoin.",
     guide: "demander-un-acompte",
   },
   {
@@ -4125,10 +4185,18 @@ export const missingAnswer = (q: string): string | null =>
   beforeActing(enToutesLettres(q), BEFORE_ACTING)?.text ??
   null;
 
+/** « Que veut dire Non fiable, dans Thermomètres » nomme une étiquette de cette page ; un titre recopié, une notification. */
+function noticeOrState(written: string, mine: boolean) {
+  const notice = noticeAsked(written, mine ? MY_NOTICES : NOTICES);
+  const state = statesAsked(enToutesLettres(written), mine ? MY_STATES : STATES);
+  const pasted = /notif|alerte|mail|re[cç]u/i.test(written) || (written.includes(":") && !/veut dire/i.test(written));
+  return notice?.everyday && state?.placed && !pasted ? state : (notice ?? state);
+}
+
 /** Une étiquette ou une notification nommée dans la recherche rapide : la même réponse que l'aide, en une phrase (tour 223). */
 function labelMeaning(q: string): string | null {
   if (/ bouton /.test(` ${searchKey(q)} `)) return null;
-  const asked = noticeAsked(q, NOTICES) ?? statesAsked(enToutesLettres(q), STATES);
+  const asked = noticeOrState(q, false);
   const [first, second] = asked?.list ?? [];
   if (!asked || !first) return null;
   // « En attente », sans dire où : le lexique répond.
@@ -4240,9 +4308,7 @@ function stateHits(
 ): HelpHits | null {
   const mine = guides.every((g) => g.area === "salarie");
   // Le titre d'une notification d'abord : « Écart à valider » contient l'étiquette « Écart » (tour 216).
-  const states =
-    noticeAsked(written, mine ? MY_NOTICES : NOTICES) ??
-    statesAsked(enToutesLettres(written), mine ? MY_STATES : STATES);
+  const states = noticeOrState(written, mine);
   if (!states) return null;
   const label = searchKey(states.label);
   // « En attente », sans dire où : le lexique répond pour tous les écrans.

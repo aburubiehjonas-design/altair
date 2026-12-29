@@ -1,3 +1,4 @@
+import { jourParis } from "@/lib/format/date-heure";
 import { createHash } from "node:crypto";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { anyUuid } from "@/lib/db/uuid-list";
@@ -394,7 +395,7 @@ export async function lastPricesUnchecked(
   return out;
 }
 
-const parisDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const parisDate = (d: Date) => jourParis(d);
 
 /**
  * Prix catalogue en vigueur à `asOf` d'après l'historique (catalog_price_changes) : dernier changement daté au plus tard ce jour.

@@ -7,6 +7,7 @@
  * Réseau : API publique sans clé (data.economie.gouv.fr). Jamais appelée pendant les tests sans lecture simulée fournie.
  */
 import { phraseTapee } from "@/lib/haccp/phrase-tapee";
+import { groupBy, pushTo } from "@/lib/cache/memo";
 import { appelExterne } from "@/lib/http/appel-externe";
 import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
@@ -20,7 +21,7 @@ import {
   STRENGTH_LABEL,
   STRENGTH_RANK,
   strengthOfTitle,
-  matchRecall,
+  croisementDe,
   memeProduit,
   normalizeGtin,
   parseRecall,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/haccp/recalls";
 import { HaccpError } from "@/lib/haccp/errors";
 import { lireGs1 } from "@/lib/stock/gs1";
+import { souffleur } from "@/lib/web/souffleur";
 import { pluriel } from "@/lib/format/pluriel";
 import { lotPattern } from "@/lib/haccp/lot-number";
 import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective-commun";
@@ -262,29 +264,31 @@ export async function matchRecallsForAll(
           organisationOuverte(schema.establishments.organizationId),
     );
   let opened = 0;
+  // Beaucoup de fiches et d'étiquettes : la main est rendue aux pages en cours de route.
+  const souffler = souffleur(3);
   if (!recent.length) return { opened, checked: 0 };
   const croiser = async (e: (typeof ests)[number]) => {
     const products = await establishmentProducts(dbx, e.org, e.id, now);
     if (!products.length) return;
+    const croisement = croisementDe(products);
+    // Écarts déjà ouverts ici, lus une fois : une lecture par rappel concerné, à chaque passe (C10-168).
+    const ecarts = groupBy(
+      await dbx
+        .select({ sourceId: CA.sourceId, closedAt: CA.closedAt, title: CA.title, detail: CA.detail })
+        .from(CA)
+        .where(and(eq(CA.organizationId, e.org), eq(CA.establishmentId, e.id), eq(CA.source, "rappel_produit"))),
+      (a) => a.sourceId ?? "",
+    );
     for (const r of recent) {
-      const m = matchRecall(r, products);
+      await souffler();
+      const m = croisement(r);
       if (!m) continue;
       const base = `rappel:${r.id}:${e.id}`;
       // Une fiche mise à jour peut revenir sous un autre identifiant : même numéro et même libellé, même rappel.
       const versions = recent
         .filter((x) => x.id === r.id || (r.ficheNumber && x.ficheNumber === r.ficheNumber && x.label === r.label))
         .map((x) => x.id);
-      const known = await dbx
-        .select({ closedAt: CA.closedAt, title: CA.title, detail: CA.detail })
-        .from(CA)
-        .where(
-          and(
-            eq(CA.organizationId, e.org),
-            eq(CA.establishmentId, e.id),
-            eq(CA.source, "rappel_produit"),
-            inArray(CA.sourceId, versions),
-          ),
-        );
+      const known = versions.flatMap((id) => ecarts.get(id) ?? []);
       const allClosed = known.length > 0 && known.every((k) => k.closedAt);
       const lastClosed = allClosed ? new Date(Math.max(...known.map((k) => k.closedAt!.getTime()))) : null;
       const back = lastClosed ? recalledLotsSince(r, products, lastClosed) : [];
@@ -307,6 +311,8 @@ export async function matchRecallsForAll(
           : surer
             ? "La fiche ou vos produits ont changé : le rappel vous concerne plus sûrement qu'au premier écart."
             : null;
+      const title = `Rappel produit (${STRENGTH_LABEL[m.strength].toLowerCase()}) : ${r.label}${r.brand ? ` · ${r.brand}` : ""}`,
+        detail = [why, detailOf(r, m)].filter(Boolean).join(" ");
       const dedupKey = known.length ? `${base}#${known.length + 1}` : base;
       await dbx.transaction(async (tx) => {
         await openCorrectiveActionTx(tx, {
@@ -315,8 +321,8 @@ export async function matchRecallsForAll(
           source: "rappel_produit",
           sourceId: r.id,
           dedupKey,
-          title: `Rappel produit (${STRENGTH_LABEL[m.strength].toLowerCase()}) : ${r.label}${r.brand ? ` · ${r.brand}` : ""}`,
-          detail: [why, detailOf(r, m)].filter(Boolean).join(" "),
+          title,
+          detail,
           detectedAt: now,
         });
         const who = await membersWith(tx, e.org, "haccp.manage", e.id);
@@ -327,6 +333,12 @@ export async function matchRecallsForAll(
           body: `${r.label}${r.brand ? ` (${r.brand})` : ""} · publié le ${fmtDay(r.publishedAt)}`,
           href: `/haccp/rappels?e=${e.id}`,
         });
+      });
+      pushTo(ecarts, r.id, {
+        sourceId: r.id,
+        closedAt: null,
+        title: title.slice(0, 200),
+        detail: detail.slice(0, 2000),
       });
       opened++;
     }
