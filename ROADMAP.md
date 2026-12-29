@@ -433,7 +433,6 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.3349.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 205 à 207. Trousse et défibrillateur sans date rappelés (C06-405), extincteur de plus de dix ans (C06-406), trousse à compléter après un accident (C06-407).
 - v0.3399.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 222 à 224. Résultat d'un rapport de contrôle : registre imprimé (C06-422), dépôt (C06-423), registre (C06-424).
 - v0.3405.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 225 à 228. Équipes et document unique : noms proches (C06-425), équipe ouverte avec quelqu'un de la maison (C06-426), majuscules (C06-427). Lecture des défauts d'un rapport (C06-428).
-- v0.25500.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 222 à 224. Résultat d'un rapport de contrôle : registre imprimé (C06-422), dépôt (C06-423), registre (C06-424).
 - v0.3384.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 220 et 221. Déménagement vu quand les rues se ressemblent (C06-420), révision d'extincteur à venir pas comptée comme faite (C06-421).
 - v0.3379.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 217 à 219. Contrôle rare rappelé au-delà de 1 000 lignes (C06-417), lectures refaites supprimées (C06-418), changement d'équipe suivi (C06-419).
 - v0.3371.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 214 à 216. Dépanneur retiré de l'annuaire signalé (C06-414), plus proposé à l'ajout (C06-415), équipements à revoir nommés au retrait (C06-416).
