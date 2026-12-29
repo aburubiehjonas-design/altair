@@ -8,6 +8,7 @@ import { safePagePath } from "@/lib/feedback/rules";
 import { foundText, ownGuide, searchHelp, heardQuestion } from "@/lib/help";
 import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
 import { knownRule } from "@/lib/help/regle-connue";
+import { HELP_QUESTION_MAX } from "@/lib/help/question-max";
 import { enToutesLettres } from "@/lib/help/sms";
 import { autreLangue } from "@/lib/search/autre-langue";
 import { guidesAfter, helpEmergency, lifeAtRisk } from "@/lib/help/urgence";
@@ -126,7 +127,7 @@ export default async function AidePage({
 }) {
   const s = await requirePage();
   const sp = await searchParams;
-  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
+  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, HELP_QUESTION_MAX);
   const from = safePagePath(typeof sp.depuis === "string" ? sp.depuis : null);
   const guides = await guidesOf(s);
   // « Where is my payslip » : lue dans la langue de la personne, puis cherchée en français (tour 204).

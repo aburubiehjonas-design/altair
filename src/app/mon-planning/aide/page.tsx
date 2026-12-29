@@ -13,6 +13,7 @@ import {
 } from "@/lib/help";
 import { redMessage } from "@/lib/help/message-rouge";
 import { themesOf } from "@/lib/help/themes";
+import { HELP_QUESTION_MAX } from "@/lib/help/question-max";
 import { guidesAfter, helpEmergency } from "@/lib/help/urgence";
 import { autreLangue } from "@/lib/search/autre-langue";
 import { AutreLangue } from "@/components/help/autre-langue";
@@ -137,7 +138,7 @@ export default async function MyHelpPage({
   const s = await requirePage("self.view");
   const help = salarieHelp(!isPlanningOnly(s.ctx));
   const sp = await searchParams;
-  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
+  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, HELP_QUESTION_MAX);
   // Audit 360° (tour 6) : la recherche manquait ici, il fallait lire tous les titres.
   const danger = helpEmergency(q);
   // Une urgence : la consigne et les numéros, puis seulement ce qu'il faut faire ensuite (tour 132).
