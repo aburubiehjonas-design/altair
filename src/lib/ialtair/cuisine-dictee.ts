@@ -7,6 +7,23 @@ const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const PASSE = "(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine derniere)";
 const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // Tour 142 (C01-535)
+  [
+    /^(?:(?:je |on )?(?:peux|peut)(?: on| je)? )?(?:antidater|remplir|saisir|noter|faire|rattraper|completer) (?:un |les |le |mes |des )releves? (?:d hier|d avant hier|en retard|oublies?|de la veille|apres coup|manquants?)$|^(?:(?:je |on )?(?:peux|peut)(?: on)? )?antidater (?:un |les |le |mes |des )releves?$/,
+    () => "comment rattraper un releve oublie",
+  ],
+  [
+    /^(?:la |ma |le |mon )(?:sonde|thermometre) (?:est |a )(?:tombee?|ete lavee?|pris (?:un choc|l eau))(?: (?:par terre|dans l eau|au sol))?$/,
+    () => "comment verifier qu un thermometre est juste",
+  ],
+  [
+    /^quand (?:est ce qu |a t )?on a (?:nettoye|lave|desinfecte|fait) (?:la |le |les |l )(machine a (?:glace|glacons|chantilly))$/,
+    (m) => `quand a ete nettoyee la ${m[1]}`,
+  ],
+  [
+    /^(?:c est )?(?:quel|le) lot (?:de |du |d )([a-z]+) (?:qu )?on utilise(?: en ce moment)?$/,
+    (m) => `le lot de la ${m[1]}`,
+  ],
   // Tour 142 (C01-534)
   [
     /^(?:j ai|on a) (?:sorti|laisse) (?:le |la |les |du |de la )(beurre|creme|lait|viande|poisson|poulet|jambon|fromage|mayonnaise|steaks?|saumon)(?: dehors)? (?:ce matin|ce midi|hier|hier soir|cette nuit|il y a \d+ ?(?:h|heures?))$/,

@@ -1937,6 +1937,50 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("etiquett\\w*|imprimante (?:a |d |des )?etiquettes?"),
+      mots(
+        "en panne|(?:s imprime|imprime|marche|fonctionne|sort|sortent|s impriment)(?:nt)? (?:pas|plus)|bloquee?|(?:imprimee?s?|sort|sortent) (?:blanches?|vides?|floues?|de travers)|plus de (?:papier|rouleau|ruban)",
+      ),
+    ],
+    sauf: mots("combien|caisse|tickets?|prix|commander|achet\\w*"),
+    dit: {
+      titre: "L'étiquette ne s'imprime pas",
+      texte:
+        "Ne rangez rien sans étiquette : écrivez-la à la main, lisible, avec le nom du produit, la date de préparation ou d'ouverture, la date limite et le prénom. Puis regardez l'imprimante : allumée, rouleau dans le bon sens, capot fermé, reliée au même réseau que la tablette. Éteignez-la et rallumez-la, puis relancez l'impression depuis la page Étiquettes. C'est un usage du métier.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vaisselle|assiettes?|verres?|couverts|bacs?|ustensiles?"),
+      mots("mouillee?s?|humides?|pas (?:sec|secs|seche|seches)|secher|sechent|seche"),
+    ],
+    sauf: mots("combien|prix|coute\\w*|acheter|command\\w*|sol|client\\w*"),
+    dit: {
+      titre: "Une vaisselle encore mouillée",
+      texte:
+        "Laissez-la sécher à l'air, sur un égouttoir propre, sans l'empiler : l'eau enfermée entre deux bacs garde les microbes. Si vous devez l'essuyer, prenez du papier à usage unique, pas un torchon. Si tout sort mouillé du lave-vaisselle, vérifiez la température de rinçage et le niveau du produit de rinçage. C'est un usage du métier.",
+      page: { href: "/haccp/nettoyage", label: "Voir le nettoyage" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("analyses?(?: (?:de |du |d un )?(?:laboratoire|labo|microbiologiques?))?|laboratoire|labo"),
+      mots("combien (?:coute\\w*|ca coute)|prix|tarifs?|cout|cher|chere"),
+    ],
+    sauf: mots("sang|marge|ventes?|financiere?|menu|carte|concurren\\w*|achats?|charges?"),
+    dit: {
+      titre: "Le prix d'une analyse",
+      texte:
+        "Je ne connais pas ce prix : il dépend du laboratoire, du nombre de prélèvements et des microbes recherchés. Demandez un devis à deux laboratoires accrédités, avec le déplacement compris. Notez ensuite chaque résultat dans la page Laboratoire. La facture payée se retrouve dans vos charges.",
+      page: { href: "/haccp/laboratoire", label: "Voir les analyses" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("torchons?|chiffons?|lavettes?|eponges?|serpillieres?"),
       mots(
         "quand|chang\\w*|autoris\\w*|interdi\\w*|droit|peut|laver?|cuisine|hygiene|propres?|sales?|essuy\\w*|frequence",
@@ -9585,7 +9629,9 @@ const USAGES: readonly RegleDite[] = [
       mots("glacons?|glace pilee|machine a (?:glacons?|glace)"),
       mots("sales?|nettoy\\w*|lav\\w*|desinfect\\w*|detartr\\w*|hygiene|noire?s?|moisi\\w*|gout|odeur|propres?"),
     ],
-    sauf: mots("prix|combien (?:coute|de)|panne|vendu\\w*|achet\\w*|loue\\w*|(?:qui|on) a|hier|italiennes?"),
+    sauf: mots(
+      "prix|combien (?:coute|de)|panne|vendu\\w*|achet\\w*|loue\\w*|(?:qui|on|quand) a|hier|est fait|dernier|italiennes?",
+    ),
     dit: {
       titre: "Des glaçons propres",
       texte:

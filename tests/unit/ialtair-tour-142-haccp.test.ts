@@ -38,4 +38,25 @@ describe("questions de cuisine, tour 142", () => {
       expect(froid(q)?.titre).not.toBe("Un plat hors du froid");
     }
   });
+
+  it.each([
+    ["on peut remplir les releves d hier", "comment rattraper un releve oublie"],
+    ["antidater un releve", "comment rattraper un releve oublie"],
+    ["saisir un releve en retard", "comment rattraper un releve oublie"],
+    ["la sonde est tombee par terre", "comment verifier qu un thermometre est juste"],
+    ["quand on a nettoye la machine a glace", "quand a ete nettoyee la machine a glace"],
+    ["quel lot de creme on utilise", "le lot de la creme"],
+  ])("%s, en clair", (question, attendu) => {
+    expect(clair(question)).toBe(attendu);
+    expect(enClair(attendu, attendu) ?? attendu).toBe(attendu);
+  });
+
+  it.each([
+    ["l etiquette ne s imprime pas", "L'étiquette ne s'imprime pas"],
+    ["imprimante etiquettes en panne", "L'étiquette ne s'imprime pas"],
+    ["la vaisselle est encore mouillee", "Une vaisselle encore mouillée"],
+    ["combien coute une analyse", "Le prix d'une analyse"],
+  ])("%s", (question, titre) => {
+    expect(usageDemande(question)?.titre).toBe(titre);
+  });
 });

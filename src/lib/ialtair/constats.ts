@@ -1227,7 +1227,7 @@ const CONSTATS: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "combien|terminal|tpe|carte bleue|ventes?|importee?s?|connect\\w*|livreurs?|livreuses?|livraison|fournisseurs?",
+      "combien|etiquettes?|terminal|tpe|carte bleue|ventes?|importee?s?|connect\\w*|livreurs?|livreuses?|livraison|fournisseurs?",
     ),
     dit: {
       titre: "La caisse ou son imprimante est en panne",
