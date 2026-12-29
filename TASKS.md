@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.24100.0 : aide, tours 210 à 212 (à quoi sert un bouton ou une page nommés dans la question).
 - [x] v0.3337.0 : aide, tours 204 à 206 (urgences et questions de l'équipe comprises en sept autres langues).
 - [x] v0.3342.0 : aide, tours 207 à 209 (questions longues ou doubles, urgences sans réseau).
 - [x] v0.3323.0 : aide, tours 198 à 200 (conseils des guides comparés au code, règles de 2026).
