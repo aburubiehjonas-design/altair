@@ -112,4 +112,10 @@ describe("IA.LTAIR, tour 181", () => {
   ])("%s", async (q, titres) => {
     expect((await poser(q)).map((b) => b.titre)).toEqual(titres);
   });
+  it("garde l'appareil et le degré annoncés quand on demande quoi faire", async () => {
+    const [b] = await poser("mon frigo est à 9 degrés", "c'est grave ?");
+    expect(plat(b!.texte)).toContain("À 9 °C, c'est hors limite");
+    const [c] = await poser("le congélateur est trop chaud", "je fais quoi ?");
+    expect(plat(c!.texte)).toContain("Congélateur : −18 °C au plus");
+  });
 });
