@@ -16,6 +16,8 @@ import {
   deviceLabel,
   dueAfterRepair,
   CONTROL_CHOICES,
+  EXTINGUISHER_YEARS,
+  oldExtinguisher,
   resultLabel,
   safetyTrainingLabel,
 } from "@/lib/admin/safety";
@@ -332,6 +334,13 @@ function DevicesCard({
                 {[d.detail, d.installedOn && `installé le ${fr(d.installedOn)}`].filter(Boolean).join(" · ") ||
                   "Sans précision"}
               </p>
+              {oldExtinguisher(d, today) && (
+                <p className="mt-1 break-words text-xs text-warning" data-device-old>
+                  Plus de {EXTINGUISHER_YEARS} ans : une révision en atelier est prévue au plus tous les{" "}
+                  {EXTINGUISHER_YEARS} ans. Une fois faite, écrivez « révisé en {today.slice(0, 4)} » dans la précision,
+                  ou la nouvelle date s&apos;il est remplacé.
+                </p>
+              )}
               {manage && <DeviceEdit d={d} today={today} />}
             </li>
           ))}
