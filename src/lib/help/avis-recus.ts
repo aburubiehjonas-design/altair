@@ -29,6 +29,13 @@ export const MY_NOTICES: readonly Notice[] = [
     from: `${S}team/missed-clock.ts`,
   },
   {
+    titles: ["Aujourd'hui, votre service commence à", "Demain, votre service commence à"],
+    label: "Votre service commence à…",
+    code: ["Aujourd'hui", "Demain", ", votre service commence à "],
+    text: "Le rappel que vous avez demandé dans vos réglages de notifications, avec vos horaires du jour. Pour ne plus le recevoir, décochez « Me rappeler mes services ».",
+    from: `${S}team/rappel-service.ts`,
+  },
+  {
     titles: ["Votre départ du … n'est pas pointé", "Départ du … non pointé"],
     label: "Départ non pointé",
     text: "Vous avez pointé votre arrivée, mais pas votre départ. Dites l'heure dans Mes heures : votre responsable corrigera.",
@@ -351,6 +358,13 @@ const MANAGER: readonly Notice[] = [
     guide: "corriger-un-pointage",
     from: `${S}team/missed-clock.ts`,
     courant: true,
+  },
+  {
+    titles: ["Encore pointé après"],
+    label: "Moins de 18 ans encore pointé le soir",
+    text: "Avant 18 ans, le travail s'arrête à 22 h (20 h avant 16 ans). Dites-lui d'arrêter et de pointer son départ. S'il est déjà parti, ajoutez l'heure de son départ.",
+    guide: "corriger-un-pointage",
+    from: `${S}team/mineur-tard.ts`,
   },
   {
     titles: ["indique … son départ", "indique … sa reprise après la pause"],

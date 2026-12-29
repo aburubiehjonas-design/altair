@@ -90,3 +90,17 @@ describe("tour 247 : un responsable qui a lui aussi un patron", () => {
   it("« mon chef boit au travail » reste une question de gérant", () =>
     expect(gerant("mon chef boit au travail")).not.toMatch(/autre responsable/));
 });
+
+describe("tour 247 : nouveautés 0.3462", () => {
+  it("malade pendant ses congés, des deux côtés", () => {
+    expect(gerant("un salarié est tombé malade pendant ses congés")).toMatch(/reviennent à son solde/);
+    expect(salarie("je suis tombé malade pendant mes vacances")).toMatch(/reviennent à votre solde/);
+    expect(salarie("mon patron m'appelle pendant mes vacances")).toMatch(/pas obligé/);
+  });
+  it("étudiant étranger et rappel avant service", () => {
+    expect(salarie("combien d'heures un étudiant étranger peut faire")).toMatch(/964 heures/);
+    expect(searchHelp("je veux un rappel avant mon service", SALARIE_GUIDES, 3).guides[0]?.slug).toBe(
+      "recevoir-un-rappel-avant-mon-service",
+    );
+  });
+});

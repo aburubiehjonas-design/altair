@@ -17,6 +17,19 @@ export const PAYS_BY_TRANSFER =
 /** Nouveautés 0.3400 à 0.3417 : questions simples, rangées ici pour ne pas alourdir `index.ts` (tour 240). */
 const NOUVEAUTES: readonly Answer[] = [
   {
+    // Écran « Demandes » et pose de l'arrêt (0.3462) : les jours de congés payés recouverts reviennent au solde.
+    words: [],
+    when: (asked) =>
+      STAFF.test(asked) &&
+      / (?:malade|arret maladie|arret) .*(?:pendant|en|dan|sur) (?:se |ses |son |plein )?(?:conge|vacance)s? /.test(
+        asked,
+      ),
+    unless: ["rechute"],
+    gerant: true,
+    text: "Il vous envoie son arrêt ? Posez-le au planning : les jours de congés payés qu'il recouvre reviennent à son solde. Il les reprendra plus tard, à des dates choisies ensemble. Prévenez votre cabinet de paie.",
+    guide: "poser-un-arret-recu",
+  },
+  {
     // L1242-13 : un CDD se remet dans les deux jours ouvrables ; sans écrit, il devient un CDI (L1242-12).
     words: [],
     when: (asked) =>

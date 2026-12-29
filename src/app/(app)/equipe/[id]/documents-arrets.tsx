@@ -2,6 +2,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Label, Select } from "@/components/ui/primitives";
 import { plannedText } from "@/lib/team/absence-overlap";
 import { SICK_NOTE_KINDS, sickDatesText } from "@/lib/team/arrets";
+import { fmtDays } from "@/lib/team/leave";
 import { absenceLabel } from "@/lib/team/planning";
 import { postSickNoteAction } from "../space-actions";
 import type { DonneesDocuments } from "./documents-donnees";
@@ -34,6 +35,12 @@ export function ArretsAPoser({ v }: { v: DonneesDocuments }) {
               ? `Services à confier à quelqu'un d'autre : ${plannedText(n.shifts)}.`
               : "Aucun service prévu ces jours-là."}
           </p>
+          {n.leaveBack !== "0" && (
+            <p className="mb-3 text-sm text-fg" data-arret-conges>
+              {fmtDays(n.leaveBack)} de congés payés posés pendant cet arrêt : l&apos;arrêt les remplace, ils reviennent
+              à son solde.
+            </p>
+          )}
           <ActionForm
             action={postSickNoteAction}
             hidden={{ employeeId: v.e.id, fileId: n.fileId }}

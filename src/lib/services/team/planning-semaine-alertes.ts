@@ -12,6 +12,9 @@ import { employeeWorkPermits, currentWorkPermit } from "@/lib/team/work-permits"
 import type { LecturesSemaine, indisponibilites, semainesAvant } from "@/lib/services/team/planning-semaine-lectures";
 import type { LigneSalarie } from "@/lib/services/team/planning-semaine-salaries";
 
+/** Contrats où un salarié a souvent moins de 18 ans. */
+const YOUNG_CONTRACTS = ["apprentissage", "professionnalisation", "stage"];
+
 /**
  * Audit RH v0.631 (P1-2) : date à contrôler pour le titre de travail. null = rien à contrôler (aucun titre saisi, ou titre
  * sans fin comme la carte de résident) ; "" = titre attendu mais pas encore reçu ; sinon la fin de validité.
@@ -80,6 +83,15 @@ export function alertesSemaine(
             message: `Temps partiel : horaire du ${s.date.split("-").reverse().slice(0, 2).join("/")} changé ${left === 0 ? "le jour même" : `${pluriel(left, "jour")} avant`}, délai de prévenance de 7 jours (3 avec son accord écrit)`,
           });
       }
+    // Sans date de naissance, les règles d'avant 18 ans ne sont pas vérifiées : à dire là où l'âge est souvent en jeu (tour 210).
+    if (!r.employee.birthDate && r.shifts.length && YOUNG_CONTRACTS.includes(r.contract?.kind ?? ""))
+      alerts.push({
+        employeeId: r.employee.id,
+        date: null,
+        level: "warning",
+        message:
+          "Date de naissance absente de sa fiche : les règles des moins de 18 ans (nuit, durée, repos) ne sont pas vérifiées",
+      });
     for (const s of r.shifts)
       if (!r.contractByDay[s.date])
         alerts.push({

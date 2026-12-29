@@ -2263,6 +2263,25 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   ...MES_GRAVES,
+  // Nouveautés 0.3462 (tour 247) : l'écran « Absences » rend les jours une fois l'arrêt posé.
+  {
+    words: [],
+    when: (asked) =>
+      / (?:malade|arret maladie|blesse|blessee) .*(?:pendant|en|dan|sur) (?:me |mes |plein )?(?:conge|vacance)s? /.test(
+        asked,
+      ) || / (?:pendant|en|dan) (?:mes |plein )?(?:conge|vacance)s? .*(?:malade|arret maladie) /.test(asked),
+    text: "Voyez un médecin et envoyez l'arrêt depuis « Documents », avec ses dates. Une fois l'arrêt posé au planning, les jours de congés payés qu'il recouvre reviennent à votre solde.",
+    guide: "envoyer-mon-arret-maladie",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:etudiant|etudiante|titre de sejour|964|visa) /.test(asked) &&
+      / (?:heure|combien|travailler|964) /.test(asked),
+    unless: ["renouveler", "expire", "périmé"],
+    text: "Avec un titre étudiant, 964 heures par an en général, tous employeurs compris. « Mes heures » montre celles faites ici depuis le début de l'année de votre titre. Vous approchez ? Parlez-en à votre responsable.",
+    guide: "voir-mes-heures",
+  },
   // Tour 236 : la détresse passe avant tout, et ne renvoie jamais au seul responsable.
   {
     words: [],
@@ -3897,7 +3916,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     // Service-Public F2216 (tour 150). Le soir a sa propre réponse, juste après.
     words: ["je suis mineur", "je suis mineure"],
     when: (asked) =>
-      / 1[4-7] ans? /.test(asked) && / (?:combien|heure|semaine|dimanche|repos?|pause|droit) /.test(asked),
+      / 1[4-7] ans? /.test(asked) && / (?:combien|heure|semaine|dimanche|repos?|pause|droit|regle) /.test(asked),
     unless: ["nuit", "minuit", "soir", "tard", "finir", "finis", "alcool"],
     text: "À 16 ou 17 ans : 8 heures par jour et 35 heures par semaine au plus, 30 minutes de pause après 4 h 30, 12 heures de repos entre deux journées et deux jours de repos de suite. Votre planning dépasse ? Dites-le à votre responsable.",
     guide: "voir-mon-planning",

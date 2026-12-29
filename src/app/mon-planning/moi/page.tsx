@@ -11,7 +11,7 @@ import { logged } from "@/lib/fallback";
 import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { SettingsPage } from "@/components/ui/settings-list";
 import { NotLinked } from "@/components/team/my-space/not-linked";
-import { MonContrat, MonIdentite, MaSante } from "./fiche-contrat";
+import { AvantDixHuitAns, MonContrat, MonIdentite, MaSante } from "./fiche-contrat";
 import { MesCoordonnees } from "./fiche-coordonnees";
 import { card } from "./fiche-commun";
 import { AideEtIdees, Connexion, MonTravail } from "./reglages-moi";
@@ -73,6 +73,7 @@ export default async function MyProfilePage() {
           </h2>
           <div className="space-y-4">
             <MonContrat p={p} />
+            <AvantDixHuitAns p={p} />
             <MonIdentite p={p} />
             <MesCoordonnees e={e} />
             <MaSante e={e} />
