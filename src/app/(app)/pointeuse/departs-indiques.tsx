@@ -1,5 +1,6 @@
 import type { AccessContext } from "@/lib/auth/permissions";
 import type { dayBoard } from "@/lib/services/team/clock-tableaux";
+import { fitsMissingOut } from "@/lib/services/team/clock-commun";
 import { toldOutsOfDay, type ToldKind } from "@/lib/services/team/tell-missing-out";
 import { MISSING_OUT, missesBreakEnd } from "@/lib/team/clock";
 import { ActionForm } from "@/components/ui/action-form";
@@ -49,7 +50,11 @@ export async function DepartsIndiques({
         kind,
       );
       return missing
-        .filter((r) => told.has(r.employee.id))
+        .filter((r) => {
+          const time = told.get(r.employee.id);
+          // Heure du midi déjà ajoutée : elle ne répond pas à un départ oublié le soir.
+          return !!time && (kind === "break_end" || fitsMissingOut(day, time, r.sessions));
+        })
         .map((r) => ({ kind, employee: r.employee, time: told.get(r.employee.id)! }));
     }),
   );

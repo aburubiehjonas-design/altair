@@ -1,4 +1,5 @@
 /** Départ oublié (tour 105) : quel service attend encore son départ, et quand le dire au salarié. */
+import { phoneNext, type ClockEventLite, type ClockKind } from "@/lib/team/clock";
 import { shiftInstants } from "@/lib/team/planning";
 
 const HOUR = 3_600_000;
@@ -29,4 +30,48 @@ export function missedOutShift<T extends { date: string; startTime: string; endT
   if (list.some((x) => x !== mine && x.start <= now && now.getTime() - x.end.getTime() < MISSED_OUT_AFTER_MS))
     return null;
   return { shift: mine.shift, sameEvening: late <= MISSED_OUT_EVENING_MS };
+}
+
+type DatedShift = { date: string; startTime: string; endTime: string };
+/** L'arrivée du service suivant est proposée d'une heure avant son début à deux heures après. */
+const RESTART_BEFORE_MS = HOUR,
+  RESTART_AFTER_MS = 2 * HOUR;
+
+/**
+ * Période encore ouverte alors que son service est fini (tour 177). `restart` : début du service suivant d'une coupure, quand
+ * c'est son heure. Avant, qui oubliait son départ de 15 h ne trouvait à 18 h 30 que « Départ » : touché, il ajoutait trois
+ * heures et demie au service du midi.
+ */
+export function openAfterEnd(
+  shifts: readonly DatedShift[],
+  lastAt: Date,
+  now: Date,
+): { end: string; restart: string | null } | null {
+  const list = shifts
+    .map((s) => ({ s, ...shiftInstants(s.date, s.startTime, s.endTime) }))
+    .sort((a, b) => a.end.getTime() - b.end.getTime());
+  const mine = list.find((x) => x.end > lastAt);
+  if (!mine) return null;
+  const t = now.getTime();
+  const next = list.find(
+    (x) =>
+      x.start.getTime() - mine.end.getTime() >= HOUR &&
+      t >= x.start.getTime() - RESTART_BEFORE_MS &&
+      t <= Math.min(x.end.getTime(), x.start.getTime() + RESTART_AFTER_MS),
+  );
+  const end = mine.s.endTime.slice(0, 5);
+  if (next) return { end, restart: next.s.startTime.slice(0, 5) };
+  return missedOutShift(shifts, lastAt, now) ? { end, restart: null } : null;
+}
+
+/** Ce que proposent la borne, le téléphone et le QR code, et le départ qui semble oublié. */
+export function punchChoices(
+  last: ClockEventLite | null,
+  day: string,
+  now: Date,
+  shifts: readonly DatedShift[],
+): { next: ClockKind[]; eve: boolean; overdue: { end: string; restart: string | null } | null } {
+  const { next, eve } = phoneNext(last?.kind ?? null, day, now);
+  const overdue = last && last.kind !== "out" && !eve ? openAfterEnd(shifts, last.at, now) : null;
+  return { next: overdue?.restart ? [...next, "in"] : next, eve, overdue };
 }

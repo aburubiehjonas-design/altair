@@ -18,7 +18,6 @@ import {
   buildSessions,
   parisHHMM,
   serviceDay,
-  phoneNext,
   punchDayCandidates,
   resolvePunchDay,
   type ClockKind,
@@ -41,6 +40,7 @@ import {
   type KioskStatus,
   type PlannedShift,
 } from "@/lib/team/emargement";
+import { punchChoices } from "@/lib/team/missed-out";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { readPhotoMode } from "@/lib/services/team/clock-preuves";
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning-validation";
@@ -71,6 +71,8 @@ export type KioskCard = {
   next: ClockKind[];
   /** Départ d'hier jamais pointé (appli Planning, tour 129) : l'arrivée du jour est proposée aussi. */
   eve: boolean;
+  /** Service fini sans départ pointé (tour 177) ; `restart` : le service suivant commence, son arrivée est proposée. Absent d'une copie d'avant. */
+  overdue?: { end: string; restart: string | null } | null;
   /** Début de la pause en cours (ISO), sinon null : une longue pause est rappelée avant le départ (tour 131). */
   breakSince: string | null;
   /** Début d'un service commencé depuis une heure sans arrivée pointée, sinon null (tour 133). */
@@ -188,7 +190,7 @@ export async function kioskBoard(
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
       }),
-      ...phoneNext((last?.kind ?? null) as ClockKind | null, myDay, now),
+      ...punchChoices(last ? { kind: last.kind as ClockKind, at: last.at } : null, myDay, now, mine),
       forgottenIn: forgottenArrival({
         shifts: mine.map((s) => awaited(s, away)),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
@@ -242,6 +244,7 @@ export type EmargementPunch = {
 };
 export type EmargementRow = {
   key: string;
+  day: string;
   shiftId: string | null;
   employee: { id: string; name: string; team: string };
   planned: { start: string; end: string; breakMinutes: number } | null;
@@ -254,6 +257,7 @@ export type EmargementRow = {
     breakClocked: boolean;
     /** Fin de pause oubliée : la pause proposée va jusqu'au départ, à vérifier. */
     breakUnended?: boolean;
+    farFromPlan?: string;
     source: "valide" | "pointage" | "prevu";
   } | null;
   duration: number | null;
@@ -394,6 +398,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
           ? { ...suggestion, source: "pointage" }
           : null;
       return {
+        day: d,
         key: s?.id ?? `sans-shift-${p.id}`,
         shiftId: s?.id ?? null,
         employee,
@@ -406,7 +411,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
         },
         punches: evs.map((e) => punchOf(e, null)),
         real,
-        duration: real ? realDuration(real.start, real.end, real.breakMinutes) : null,
+        duration: real ? realDuration(real.start, real.end, real.breakMinutes, d) : null,
         noShow: !!s?.noShow,
         meals: s?.meals ?? 0,
         mealTaken: valid.some((e) => e.kind === "out" && e.mealTaken === true),

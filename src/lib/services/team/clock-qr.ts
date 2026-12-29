@@ -4,7 +4,8 @@ import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { type ClockKind, longBreakSince, stateAfter, phoneNext, parisHHMM } from "@/lib/team/clock";
+import { type ClockKind, longBreakSince, stateAfter, parisHHMM } from "@/lib/team/clock";
+import { punchChoices } from "@/lib/team/missed-out";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -15,6 +16,7 @@ import {
   ClockError,
   myEmployeeFor,
   dayEvents,
+  dayShiftsOf,
   punchDay,
   kindSchema,
   record,
@@ -164,7 +166,12 @@ export async function qrPunchInfo(
     establishmentName,
     firstName: e.firstName,
     state: stateAfter(last),
-    ...phoneNext(last, day, now),
+    ...punchChoices(
+      last && lastEvent ? { kind: last, at: lastEvent.at } : null,
+      day,
+      now,
+      await dayShiftsOf(ctx, establishmentId, e.id, day, dbx, true),
+    ),
     since: lastEvent ? parisHHMM(lastEvent.at) : null,
     longBreak: last && lastEvent ? longBreakSince({ kind: last, at: lastEvent.at }, now) : null,
   };
