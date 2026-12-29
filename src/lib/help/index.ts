@@ -3,6 +3,7 @@
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
 import { asEmployee, GRAVES, MES_GRAVES, PAYS_BY_TRANSFER } from "./questions-graves";
+import { MES_QUOTIDIENNES, QUOTIDIENNES } from "./questions-du-quotidien";
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
@@ -457,6 +458,7 @@ function toldToForge(asked: string): boolean {
 }
 const NOT_IN_ALTAIR: readonly Answer[] = [
   ...GRAVES,
+  ...QUOTIDIENNES,
   // Tour 236 : restes du contre-audit de la demande 2961.
   {
     words: [],
@@ -1446,7 +1448,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: (asked) =>
       / (?:trouve|trouvee|tombe sur|avait|avec) (?:\w+ )?(?:un |une |du |des |bout de |morceau de |eclat de )*(?:cheveu|verre|plastique|insecte|metal|vis|caillou|mouche|cafard|ongle|pansement|agrafe) /.test(
         asked,
-      ),
+      ) &&
+      (!/ (?:cafard|mouche|insecte) /.test(asked) || / (?:client\w*|plat|assiette|salade|soupe|dessert) /.test(asked)),
     unless: ["trop de sel", "recette", "fiche", "avis", "allergène", "combien"],
     text: "Excusez-vous, reprenez l'assiette et changez le plat. Il s'est coupé, l'a avalé ou va mal ? Appelez le 15. Gardez ce qui a été trouvé et l'étiquette du produit. Cherchez d'où ça vient, et arrêtez de servir ce plat en attendant.",
     guide: "traiter-une-action-corrective",
@@ -2264,6 +2267,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   ...MES_GRAVES,
+  ...MES_QUOTIDIENNES,
   // Nouveautés 0.3462 (tour 247) : l'écran « Absences » rend les jours une fois l'arrêt posé.
   {
     words: [],
@@ -3131,6 +3135,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "je peux m'asseoir",
       "je peux boire",
     ],
+    unless: ["verre", "vin", "bière", "alcool", "coup", "apéro", "cocktail"],
     text: "Buvez de l'eau et prenez votre pause : votre employeur doit fournir de l'eau fraîche et un siège près de votre poste. Dites que vous êtes fatigué avant de couper ou de porter du chaud. La tête tourne, vous vous sentez partir ? Asseyez-vous et appelez à l'aide.",
   },
   {
@@ -3750,7 +3755,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     // F1643.
-    words: ["période d'essai", "periode d'essai"],
+    words: ["période d'essai", "periode d'essai", "pendant l'essai", "pendant mon essai"],
     text: "Pendant l'essai, vous pouvez partir sans donner de raison. Prévenez par écrit 48 heures avant, ou 24 heures si vous êtes là depuis moins de 8 jours. La date de fin de l'essai est dans votre contrat.",
     guide: "voir-mon-contrat",
   },
@@ -3795,6 +3800,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     unless: [
       "salaire en retard",
       "salaire est en retard",
+      "salaire est arrivé en retard",
+      "salaire arrive en retard",
+      "payé en retard",
       "paie en retard",
       "paie est en retard",
       "paye en retard",
