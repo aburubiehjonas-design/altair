@@ -1,6 +1,6 @@
 # Feuille de route
 
-**29/12/2026 (v0.26710.0)** : HACCP, tours 142 et 143 : réceptions par famille, fournisseur et mois, produit laissé dehors, refroidissement raté, étiquette non imprimée et suites de questions dans IA.LTAIR (C01-534 à C01-540).
+**29/12/2026 (v0.3448.0)** : HACCP, tours 142 et 143 : réceptions par famille, fournisseur et mois, produit laissé dehors, refroidissement raté, étiquette non imprimée et suites de questions dans IA.LTAIR (C01-534 à C01-540).
 
 **29/12/2026 (v0.3431.0)** : Marketing, tours 163 à 165 : annulation qui dit ce qui reste en ligne, limite du jour de Gmail commune à l'envoi et au renvoi, photo attendue par une actualité à réessayer (C04-422 à C04-424).
 
