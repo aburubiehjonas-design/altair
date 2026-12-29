@@ -96,7 +96,29 @@ export function birthDateError(v: string | null | undefined, today: string): str
   return `Date de naissance : la personne aurait ${age} an${age > 1 ? "s" : ""}. Vérifiez l'année.`;
 }
 
+/** « 2062 » pour « 2026 » : plus de `years` ans après `from`. */
+const beyond = (v: string, from: string, years: number) => v > `${Number(from.slice(0, 4)) + years}${from.slice(4)}`;
+const fr = (d: string) => d.split("-").reverse().join("/");
+
+/**
+ * Année d'un contrat tapée de travers (C02-304) : daté de 2062, le salarié n'était prévu nulle part et rien ne le disait ; sorti
+ * en 2062, il restait dans la paie. `from` : début du contrat, une durée de plus de cinq ans n'existe pour aucun contrat à terme.
+ */
+export function contractYearErrors(
+  v: { startDate?: string | null; endDate?: string | null },
+  today: string,
+): { field: "startDate" | "endDate"; message: string }[] {
+  if (v.startDate && beyond(v.startDate, today, 2))
+    return [{ field: "startDate", message: `Le ${fr(v.startDate)} est dans plus de deux ans : vérifiez l'année.` }];
+  if (!v.endDate) return [];
+  if (!beyond(v.endDate, v.startDate || today, 5)) return [];
+  const after = v.startDate ? "le début du contrat" : "aujourd'hui";
+  return [{ field: "endDate", message: `Le ${fr(v.endDate)} est plus de cinq ans après ${after} : vérifiez l'année.` }];
+}
+
 type FicheContact = {
+  medicalVisitDate?: string | null;
+  medicalVisitNextDue?: string | null;
   birthDate?: string | null;
   phone?: string | null;
   postalCode?: string | null;
@@ -123,6 +145,21 @@ export function ficheContactErrors(
     out.push({
       field: "phone",
       message: "Téléphone incomplet : 10 chiffres, ou le numéro étranger avec son indicatif (ex. +32…).",
+    });
+  // Une « dernière visite » de l'an prochain repoussait la suivante de cinq ans, sans alerte (C02-304).
+  if (v.medicalVisitDate && v.medicalVisitDate !== before.medicalVisitDate && v.medicalVisitDate > today)
+    out.push({
+      field: "medicalVisitDate",
+      message: "Dernière visite médicale : cette date n'est pas encore passée. Vérifiez l'année.",
+    });
+  if (
+    v.medicalVisitNextDue &&
+    v.medicalVisitNextDue !== before.medicalVisitNextDue &&
+    beyond(v.medicalVisitNextDue, today, 6)
+  )
+    out.push({
+      field: "medicalVisitNextDue",
+      message: `Prochaine visite médicale : le ${fr(v.medicalVisitNextDue)} est trop loin. Vérifiez l'année.`,
     });
   const postal = v.postalCode && v.postalCode !== before.postalCode ? postalCodeError(v.postalCode) : null;
   if (postal) out.push({ field: "postalCode", message: postal });

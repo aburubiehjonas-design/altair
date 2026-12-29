@@ -335,7 +335,7 @@ describe("fiches de poste", () => {
     expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual(all);
   });
   it("à l'embauche, la fiche part avec le contrat, une seule fois", async () => {
-    const id = await hire("Alex", "Serveur", "alex@exemple.test", "2031-01-01");
+    const id = await hire("Alex", "Serveur", "alex@exemple.test", `${new Date().getFullYear() + 1}-01-01`);
     expect(await sendSheetWithContract(A.ctx, id)).toBe("Serveur");
     expect(await sendSheetWithContract(A.ctx, id)).toBeNull();
     expect(await sendSheetWithContract(A.ctx, chef).catch((e) => e)).toBeInstanceOf(SignatureError);
