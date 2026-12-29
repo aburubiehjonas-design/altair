@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.28300.0 (29/12/2026) : aide, tours 241 à 244 : coups et gestes déplacés des deux côtés, mots de tous les jours, nouveautés 0.3418 à 0.3438.
+v0.3456.0 (29/12/2026) : aide, tours 241 à 244 : coups et gestes déplacés des deux côtés, mots de tous les jours, nouveautés 0.3418 à 0.3438.
 
 **29/12/2026 (v0.3441.0)** : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).
 
