@@ -247,7 +247,12 @@ function resteAuMemeMoment({ avant, rel, l, ditBrut }: Echange, aPeriode: boolea
 }
 
 /** « Le CA de samedi et de dimanche » : la première période, et la seconde. */
-function deuxiemePeriode({ principal, contre }: Comparees, relative: string | null, today: string) {
+function deuxiemePeriode({ principal: dite, contre }: Comparees, relative: string | null, today: string) {
+  // « Couverts en juin et juillet ensemble » : le mot de la fin ne cache pas la seconde période.
+  const principal = dite.replace(
+    /(?<= et .+) (?:ensemble|cumules?|reunis|confondus|additionnes|au total|en tout)$/,
+    "",
+  );
   // « Le CA de samedi et de dimanche » : une réponse pour chacune des deux périodes.
   const paire =
     contre || relative || deuxSortesDeJours(principal) || /(?<= |^)entre(?= )/.test(principal)

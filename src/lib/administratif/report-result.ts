@@ -8,7 +8,7 @@ import { plain } from "./read-document";
 
 const DEFECT = "(?:non.?conformites?|observations?|anomalies?|reserves?|defauts?|ecarts?|remarques?)";
 /** État d'un appareil : un défaut même quand le mot n'est pas écrit. */
-const BROKEN = "(?:hors service|hors d'usage|manquante?s?|inaccessibles?|non accessibles?|perimee?s?|fuites?)";
+const BROKEN = "(?:hors service|hs|hors d'usage|manquante?s?|inaccessibles?|non accessibles?|perimee?s?|fuites?)";
 const ANY = `(?:${DEFECT}|${BROKEN})`;
 const FIXED = "(?:levee?s?|corrigee?s?|reparee?s?|soldee?s?)";
 /** « Aucune anomalie constatée », « observations : néant » : le contraire d'un défaut. */
@@ -34,6 +34,7 @@ const RULE = [
 const FORM = [
   /\bconformes?\b[^a-z0-9]{0,12}(?:ou )?[^a-z0-9]{0,6}(?:nc ?[:=] ?)?non.?conformes?\b/g,
   /\bnc ?[:=-] ?non.?conformes?\b/g,
+  /\bhs ?[:=-] ?hors (?:service|d'usage)\b/g,
   /\bsous (?:toute )?reserves? (?:de|du|des|d'|que|qu')/g,
 ];
 const BOX = "([☐□☒☑✓✔✗✘]|\\[ ?x? ?\\]|\\( ?x? ?\\))";
@@ -50,7 +51,12 @@ function boxFailed(text: string): boolean {
     if (first ? ticked(first) : last || b ? ticked(a) : false) return true;
   return false;
 }
+/** Début d'une consigne ou d'une négation : ce qui suit n'est pas un constat. */
+const NOT_SEEN = "(?<!\\b(?:si|lorsque?|quand|aucune?|sans|pas|en cas|risque)\\b[^.;\\n]{0,30})";
 const FAILED = [
+  new RegExp(
+    `${NOT_SEEN}\\b(?:installation|appareil|equipement|situation|materiel)s? (?:[a-z]+ )?dangereu(?:x|ses?)\\b`,
+  ),
   /\b(?:est|sont|jugee?s?|declaree?s?|resultat|conclusion|avis|installations?|equipements?|materiels?|hotte|conduits?|etat)(?: :)? (?:[a-z]+ )?non.?conformes?\b/,
   /\b(?:ne |n' ?)(?:sont|est|soit) (?:donc )?pas conformes?\b/,
   /\bavis (?:[a-z]+ )?defavorable\b/,
@@ -68,7 +74,17 @@ const NOTED = [
   new RegExp(`\\b${DEFECT} (?:[a-z]+ )?n' ?(?:ont|a|est|sont) (?:toujours |encore )?pas (?:ete |encore )*${FIXED}\\b`),
   // « À réviser en 2030 » est une date prévue, pas un défaut.
   /\bextincteurs?\b[^.;\n]{0,30}\ba (?:remplacer|reformer|recharger|reviser(?! (?:en|avant|le|pour)\b))/,
-  /\bhors (?:service|d'usage)\b|\bmanquante?s?\b|\binaccessibles?\b|\bnon accessibles?\b|\bperimee?s?\b/,
+  // CA06, contre-audit des tours 225 à 228 : sept constats courants restaient sans proposition (C06-433).
+  new RegExp(`\\b${DEFECT} (?:toujours |encore )?non (?:encore )?${FIXED}\\b`),
+  new RegExp(
+    `${NOT_SEEN}\\bn(?:e |')(?:s'|se )?(?:allume|allument|fonctionne|fonctionnent|ouvre|ouvrent|ferme|ferment|declenche|declenchent|demarre|demarrent) (?:pas|plus)\\b`,
+  ),
+  new RegExp(`${NOT_SEEN}\\b(?:n'est|ne sont) (?:pas|plus) (?:fonctionnel(?:le)?s?|operationnel(?:le)?s?|en etat)\\b`),
+  new RegExp(
+    `${NOT_SEEN}\\babsence (?:de |d'|du |des )(?:plans?|consignes?|signalisations?|extincteurs?|liaisons?|protections?|registre|eclairages?|blocs?|detecteurs?|ventilation|affichages?|mise a la terre|coupe.feu|differentiel)\\b`,
+  ),
+  /(?<!\b(?:recherche|detection|controle|mesure|test|verification|protection|signalisation|aucun|sans|pas|en cas|si)\b[^.;\n]{0,20})\bdefauts? (?:de |d')(?:isolement|isolation|terre|etancheite|fonctionnement|serrage|fixation|raccordement|continuite|protection)\b/,
+  /\bhs\b|\bhors (?:service|d'usage)\b|\bmanquante?s?\b|\binaccessibles?\b|\bnon accessibles?\b|\bperimee?s?\b/,
 ];
 
 /** « non_conforme », « reserves », ou `null` si rien de tel n'est écrit. */

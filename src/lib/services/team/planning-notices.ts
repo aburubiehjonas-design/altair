@@ -8,6 +8,7 @@
  * que la boîte de l'organisation est reliée). Pas de SMS, pas de messagerie entre membres. Seules les semaines publiées pour
  * son équipe et pas encore terminées sont suivies.
  */
+import { weekAway } from "@/lib/team/long-leave";
 import { aLieu } from "@/lib/format/lieu";
 import { jourParis } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -227,6 +228,8 @@ export async function sendWeekNotice(
     place?: string | null;
     /** Il avait signé ces horaires : sa signature ne vaut plus (tour 182). */
     unsigned?: boolean;
+    /** Arrêt, maternité… toute la semaine : la cloche suffit (tour 188). */
+    away?: boolean;
   },
 ): Promise<NoticeMail> {
   if (!e.email && !e.userId) return null;
@@ -256,7 +259,7 @@ export async function sendWeekNotice(
   if (e.userId && (await opensMySpace(dbx, organizationId, e.id))) {
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
-      bellOnly: past ? [e.userId] : [],
+      bellOnly: past || o.away ? [e.userId] : [],
       title: weekTitle(o.changed ? "modifié" : "publié", o.monday, o.place),
       body: o.changedDays.length
         ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${changesLabel(o.changedDays, o.lines)}. ${planned}${o.unsigned ? " Vous aviez signé ces horaires : relisez-les et signez à nouveau." : ""}`
@@ -268,6 +271,8 @@ export async function sendWeekNotice(
     // E-mail coupé par la personne : on n'écrit pas à l'adresse de la fiche à sa place.
     return r.email ? "parti" : null;
   }
+  // Sans accès, l'e-mail ne part que si ses horaires ont changé : pas un par semaine d'arrêt pour « aucune heure prévue ».
+  if (o.away && !o.changed) return null;
   return mailToFile(dbx, organizationId, e, o.cfg, nightOk, (cfg) => mail(null, cfg.senderName));
 }
 
@@ -279,6 +284,7 @@ export function employeeWeek(monday: string, e: Employee, shifts: Shift[], absen
     lines: weekLines(monday, mine, off),
     minutes: mine.reduce((t, x) => t + workedMinutes(x), 0),
     empty: !mine.length && !off.length,
+    away: weekAway(monday, mine, off),
   };
 }
 
@@ -633,6 +639,7 @@ async function tellWeek(tx: Tx, w: FollowedWeek, o: { today: string; soon: strin
       changedDays: prev ? news : [],
       cfg,
       place,
+      away: cur.away,
       unsigned: await signatureLost(tx, w.organizationId, e.id, days),
     });
     if (mailed === "manque") missed.push(`${e.firstName} ${e.lastName}`.trim());

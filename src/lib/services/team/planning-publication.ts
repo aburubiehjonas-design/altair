@@ -475,6 +475,7 @@ async function notifyWeek(
       changedDays: news,
       cfg,
       place,
+      away: cur.away,
     });
   });
 }

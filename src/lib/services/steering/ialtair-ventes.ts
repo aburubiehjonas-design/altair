@@ -342,6 +342,30 @@ function ecartEtRecord(v: Ventes, avant: Ventes, avantDit: string, comparable: b
   return points;
 }
 
+/** « Et les deux ensemble ? » : la somme de deux périodes, sauf si elles ont des jours en commun. */
+async function caEnsemble(d: Demande, p: PeriodeLue, autre: PeriodeLue) {
+  const [une, deux] = await Promise.all([ventes(d, p.period), ventes(d, autre.period)]);
+  const manque = absent(une.ca) ? p : absent(deux.ca) ? autre : null;
+  const commun = p.period.from <= autre.period.to && autre.period.from <= p.period.to;
+  const total = manque || commun ? null : Money.of(une.ca.value!).add(Money.of(deux.ca.value!));
+  const [a, b] = [avecDates(minuscule(p.dit), p.period), avecDates(minuscule(autre.dit), autre.period)];
+  return blocChiffres("ca", d, p, {
+    titre: "Chiffre d'affaires : deux périodes ensemble",
+    texte: total
+      ? `${formatEUR(total)} HT pour les deux ensemble. ${majuscule(a)} : ${valeur(une.ca)}. ${majuscule(b)} : ${valeur(deux.ca)}.`
+      : commun
+        ? `Je n'additionne pas ces deux périodes : elles ont des jours en commun, et ces ventes compteraient deux fois.`
+        : `Je ne peux pas faire la somme : aucune vente trouvée pour ${manque === p ? a : b}.`,
+    chiffres: [],
+    certitude: !total
+      ? "absente"
+      : p.enCours || autre.enCours || une.jours < 0.6 * une.attendus || deux.jours < 0.6 * deux.attendus
+        ? "partielle"
+        : "sure",
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+}
+
 export const ca: Reponseur = async (d) => {
   const sortes = deuxSortesDeJours(d.texte);
   if (sortes) return sortesComparees(d, sortes, "ca");
@@ -349,6 +373,7 @@ export const ca: Reponseur = async (d) => {
   if (habituels) return caHabituel(d, habituels);
   const p = periodeDe(d, "ca");
   if (aVenir(d, p)) return prevision(d);
+  if (d.contre && /(?<= |^)ensemble(?= |$)/.test(d.texte)) return caEnsemble(d, p, d.contre);
   const c = references(d, p);
   const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
   const dit = p.period.from === p.period.to ? p.dit : periodeTexte(p.period);

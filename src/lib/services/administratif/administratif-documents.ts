@@ -155,6 +155,13 @@ async function renew(
   return { id, duplicate: duplicate ?? (again ? { id, title: d.title } : null), noticeEnded, category: d.category };
 }
 
+/** Résultat choisi au dépôt. Le fichier est déjà rangé : un résultat refusé ne le fait pas perdre, l'écran dit qu'il reste à noter. */
+async function notedResult(ctx: AccessContext, documentId: string, input: DepositInput, dbx: DB) {
+  if (!input.result) return undefined;
+  if (!input.issuedOn) return null;
+  return noteDepositResult(ctx, documentId, input.issuedOn, input.result, dbx).catch(logged("registre-resultat", null));
+}
+
 type Deposited = {
   id: string;
   duplicate: DuplicateInfo;
@@ -190,7 +197,7 @@ export async function depositPiece(
     );
     // Contrôle rangé en document libre : son rappel s'éteint aussi dès le dépôt (C06-345).
     await noteControl(ctx, est.id, category, dbx);
-    return done;
+    return { ...done, noted: category === "controle" ? await notedResult(ctx, done.id, input, dbx) : undefined };
   }
   const def = pieceByCode(input.piece);
   if (!def) throw new DocError("Choisissez le document.");
@@ -231,16 +238,7 @@ export async function depositPiece(
     return { ...added, noticeEnded: false };
   });
   await noteControl(ctx, est.id, checklistSlot(def.slots[0]!)?.category ?? "", dbx);
-  // Le fichier est rangé : un résultat refusé ne le fait pas perdre, l'écran dit qu'il reste à noter.
-  const noted =
-    input.result && isSafetyReport(def.slots)
-      ? dates.issuedOn
-        ? await noteDepositResult(ctx, done.id, dates.issuedOn, input.result, dbx).catch(
-            logged("registre-resultat", null),
-          )
-        : null
-      : undefined;
-  return { ...done, noted };
+  return { ...done, noted: isSafetyReport(def.slots) ? await notedResult(ctx, done.id, input, dbx) : undefined };
 }
 
 /**

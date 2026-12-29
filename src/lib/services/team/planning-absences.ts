@@ -4,7 +4,8 @@ import { allFor } from "@/lib/db/concurrency";
 import { and, eq, inArray, asc, or, isNull, gte, lte } from "drizzle-orm";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { isActiveOn } from "@/lib/team/hr";
+import { contractEndedBefore, isActiveOn } from "@/lib/team/hr";
+import { contractDates } from "@/lib/services/team/my-employee";
 import {
   ABSENCE_KINDS,
   maxAbsenceDays,
@@ -54,6 +55,18 @@ const replacedParts = (rows: PostedAbsence[], part: string): PostedAbsence[] =>
   rows.map((x) => (x.part === "journee" ? { ...x, part } : x));
 
 /**
+ * Après la fin du dernier contrat, pas d'absence, comme pas de shift (tour 187) : une demande de congé acceptée après coup se posait
+ * hors contrat, et diminuait les congés à payer au départ.
+ */
+async function assertUnderContract(ctx: AccessContext, employeeId: string, last: string, dbx: DB) {
+  const ended = contractEndedBefore(await contractDates(ctx.organizationId, employeeId, dbx), last);
+  if (ended)
+    throw new PlanningError(
+      `Contrat terminé le ${ended.split("-").reverse().join("/")} : pas d'absence après cette date. Choisissez des jours d'avant, ou saisissez d'abord un nouveau contrat sur la fiche.`,
+    );
+}
+
+/**
  * Pose un repos ou une absence sur une ou plusieurs journées (du `date` au `until` inclus). Une saisie directe remplace
  * l'existant sur ces jours (`replaced` dit ce qui a disparu) ; une demi-journée ne remplace que sa moitié d'une absence
  * d'un autre motif (malade l'après-midi d'un congé : le matin reste en congé, C02-277). Avec `keepExisting` (demande acceptée, C02-074), un arrêt
@@ -78,6 +91,7 @@ export async function setAbsence(
   if (until < from) throw new PlanningError("La fin précède le début.");
   if (!ABSENCE_KINDS.some((k) => k.code === input.kind)) throw new PlanningError("Type d'absence obligatoire.");
   await openAbsencePeriod(dbx, ctx, e.id, e.establishmentId, { from, to: until });
+  await assertUnderContract(ctx, e.id, until, dbx);
   const part = input.part && ["journee", "matin", "apres_midi"].includes(input.part) ? input.part : "journee";
   const days: string[] = [];
   const max = maxAbsenceDays(input.kind);
@@ -434,6 +448,15 @@ export async function moveAbsences(
   const dates = [...rows.map((r) => r.a.date), ...moves.map((m) => m.date)].sort();
   for (const id of new Set([from.a.employeeId, employeeId]))
     await openAbsencePeriod(dbx, ctx, id, from.est, { from: dates[0]!, to: dates[dates.length - 1]! });
+  await assertUnderContract(
+    ctx,
+    employeeId,
+    moves
+      .map((m) => m.date)
+      .sort()
+      .at(-1)!,
+    dbx,
+  );
   return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `absences:${employeeId}`);
     if (!to.copy) await tx.delete(schema.planningAbsences).where(inArray(schema.planningAbsences.id, list));

@@ -305,7 +305,17 @@ export async function noteResultAction(_p: FormState, f: FormData): Promise<Form
     result === "conforme"
       ? "Résultat noté."
       : "Résultat noté. Les défauts sont rappelés jusqu'au prochain contrôle conforme.",
-    (ctx) => noteReportResult(ctx, str(f, "id"), { result, observations: str(f, "observations") }),
+    async (ctx) => {
+      const id = str(f, "id");
+      // Deux personnes lisent le même rapport : la seconde effaçait la première sans un mot (C06-429).
+      const other = await changedByOther(
+        ctx,
+        { entityType: "register_entry", entityId: id, action: "register.complete", label: "ce résultat" },
+        f,
+      );
+      if (other) throw new DomainError(other);
+      return noteReportResult(ctx, id, { result, observations: str(f, "observations") });
+    },
   );
 }
 

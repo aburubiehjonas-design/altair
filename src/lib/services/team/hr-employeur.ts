@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { type Block } from "@/lib/documents/pdf";
-import { codePostalSerre, contactInputError } from "@/lib/contact";
+import { codePostalSerre } from "@/lib/contact";
 import { apeField, siretField } from "@/lib/structure/identifiers-champs";
 import { changerMentionsRestaurant, estChampRestaurant } from "@/lib/team/mentions-restaurant";
 import { mentionInvraisemblable } from "@/lib/team/mentions-controle";
@@ -122,9 +122,12 @@ export async function updateEmployer(
           }
         : merged,
     );
-    const invraisemblable =
-      mentionInvraisemblable(v, { ...employer }) ??
-      contactInputError({ postalCode: v.postalCode }, { postalCode: establishment.postalCode });
+    // Code tronqué : la déclaration d'embauche et les jours fériés du département en dépendent (C02-302).
+    if (v.postalCode && v.postalCode !== establishment.postalCode && !/^\d{5}$/.test(v.postalCode))
+      throw new z.ZodError([
+        { code: "custom", path: ["postalCode"], message: "Code postal : 5 chiffres.", input: undefined },
+      ]);
+    const invraisemblable = mentionInvraisemblable(v, { ...employer });
     if (invraisemblable) throw new HrDocumentError(invraisemblable);
     const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
     // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.

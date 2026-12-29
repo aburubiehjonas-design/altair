@@ -176,7 +176,9 @@ async function calculerSujet(
   face: PeriodeLue | null,
 ): Promise<Bloc[]> {
   const { rel, l } = e;
-  const { principal, sites } = p;
+  const { principal, sites, garde } = p;
+  // Le fournisseur ou le produit de la question d'avant vaut aussi pour l'autre période.
+  const enEntier = [principal, garde].filter(Boolean).join(" ");
   // « La masse salariale par restaurant » : une réponse pour chacun, et non le total en silence.
   const aClasser = QUEL_SITE.test(l.texte) || / par restaurant depense le plus(?= |$)/.test(l.texte);
   const separes =
@@ -198,6 +200,8 @@ async function calculerSujet(
           TROP_BEAU,
         )
       : reponses.flat();
+  // « Et les deux ensemble ? » : une somme, et non une comparaison.
+  if (id === "ca" && face && /(?<= |^)ensemble(?= |$)/.test(l.texte)) return lus;
   // Sept jours face à un mois entier : l'écart ne dit rien, et ne doit pas passer pour sûr.
   if (face && lus[0]?.certitude === "sure") {
     const [n, m] = [nbJours(demande.periode!.period), nbJours(face.period)];
@@ -214,8 +218,8 @@ async function calculerSujet(
       lus.push(
         ...(await repondreSujet(id, {
           ...demande,
-          texte: principal,
-          ecrit: principal,
+          texte: enEntier,
+          ecrit: enEntier,
           periode: { ...face, entiere: id === "reservations" ? face.entiere : face.period, enCours: false },
           contre: null,
         })),

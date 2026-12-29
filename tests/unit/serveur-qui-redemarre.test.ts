@@ -20,7 +20,7 @@ const coupure = () => new TypeError("Failed to fetch");
 describe("ALTAIR qui redémarre n'est pas une coupure de réseau (chantier 11, tour 38)", () => {
   it("ne demande jamais de vérifier le réseau", () => {
     for (const m of [MESSAGE_MUET, GESTE_MUET, ENVOI_MUET]) {
-      expect(m).toMatch(/^ALTAIR n'a pas répondu : .+ Réessayez dans une minute\.$/);
+      expect(m).toMatch(/^ALTAIR n'a pas répondu : .+ (Réessayez|Sinon, réessayez) dans une minute\.$/);
       expect(m).not.toMatch(/réseau|connexion/i);
     }
     const texte = "Pas de connexion : 2 photos non envoyées. Vérifiez le réseau, puis réessayez.";

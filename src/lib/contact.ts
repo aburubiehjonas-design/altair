@@ -46,6 +46,17 @@ export const codePostalSerre = <T extends string | null | undefined>(v: T): T =>
   (v && /^\s*\d{2}[\s.]\d{3}\s*$/.test(v) ? v.replace(/[\s.]/g, "") : v) as T;
 
 /**
+ * Code postal d'un salarié : l'erreur, ou `null` (C02-302). Quatre chiffres seuls sont le plus souvent un code français avec un
+ * chiffre oublié ; un code belge, suisse ou luxembourgeois s'écrit avec la lettre de son pays (B-1050, CH-1200, L-1009).
+ */
+export function postalCodeError(v: string): string | null {
+  const code = v.trim();
+  if (/^\d{4}$/.test(code))
+    return "Code postal : 5 chiffres en France. Pour un code étranger à 4 chiffres, mettez la lettre du pays devant (ex. B-1050, CH-1200).";
+  return isPostalCodePlausible(code) ? null : "Code postal : vérifiez-le (ex. 75011).";
+}
+
+/**
  * Coordonnées tapées par le salarié : la première erreur, ou `null`. Une ancienne valeur laissée telle quelle ne bloque pas
  * l'enregistrement des autres champs.
  */
@@ -57,8 +68,8 @@ export function contactInputError(
     !!x && normalizePhoneLikeDb(x) !== normalizePhoneLikeDb(old) && !isPhoneComplete(x);
   if (phoneWrong(v.phone, before.phone))
     return "Téléphone incomplet : 10 chiffres, ou le numéro étranger avec son indicatif (ex. +32…).";
-  if (v.postalCode && v.postalCode !== before.postalCode && !isPostalCodePlausible(v.postalCode))
-    return "Code postal : vérifiez-le (ex. 75011).";
+  const postal = v.postalCode && v.postalCode !== before.postalCode ? postalCodeError(v.postalCode) : null;
+  if (postal) return postal;
   if (phoneWrong(v.emergencyPhone, before.emergencyPhone))
     return "Téléphone de la personne à prévenir incomplet : 10 chiffres, ou l'indicatif du pays (ex. +32…).";
   // Le téléphone remplit parfois ce champ tout seul avec le numéro de son propriétaire.
@@ -69,6 +80,36 @@ export function contactInputError(
   )
     return "Personne à prévenir : c'est votre propre numéro. Indiquez celui de la personne à appeler.";
   return null;
+}
+
+type FicheContact = { phone?: string | null; postalCode?: string | null; emergencyPhone?: string | null };
+/** Un numéro complet dans la case, même suivi d'un second ou d'un prénom : le bouton « appeler » compose le bon. */
+const isCallable = (v: string) => isPhoneComplete(v) || isPhoneComplete(telHref(v).slice(4));
+
+/**
+ * Coordonnées d'un salarié tapées par le responsable (C02-302) : une erreur par case fautive. « 7501 » ou « 0612 » s'enregistraient
+ * sans un mot. Une ancienne valeur laissée telle quelle ne bloque pas les autres champs.
+ */
+export function ficheContactErrors(
+  v: FicheContact,
+  before: FicheContact = {},
+): { field: keyof FicheContact; message: string }[] {
+  const wrong = (k: "phone" | "emergencyPhone") =>
+    !!v[k] && normalizePhoneLikeDb(v[k]) !== normalizePhoneLikeDb(before[k]) && !isCallable(v[k]);
+  const out: { field: keyof FicheContact; message: string }[] = [];
+  if (wrong("phone"))
+    out.push({
+      field: "phone",
+      message: "Téléphone incomplet : 10 chiffres, ou le numéro étranger avec son indicatif (ex. +32…).",
+    });
+  const postal = v.postalCode && v.postalCode !== before.postalCode ? postalCodeError(v.postalCode) : null;
+  if (postal) out.push({ field: "postalCode", message: postal });
+  if (wrong("emergencyPhone"))
+    out.push({
+      field: "emergencyPhone",
+      message: "Téléphone de la personne à prévenir incomplet : 10 chiffres, ou l'indicatif du pays (ex. +32…).",
+    });
+  return out;
 }
 
 export function normalizeEmailLikeDb(v: string | null | undefined): string | null {
