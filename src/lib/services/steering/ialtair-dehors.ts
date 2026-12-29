@@ -1,5 +1,5 @@
 /** Réponses d'IA.LTAIR sur ce qui vient de l'extérieur : météo, événements du quartier, dates de l'État, contrôle sanitaire. */
-import type { DeadlineKind } from "@/lib/admin/calendar";
+import { deadlinesOf, type DeadlineKind } from "@/lib/admin/calendar";
 import { Money, formatEUR, toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
@@ -10,7 +10,6 @@ import { adminCalendar } from "@/lib/services/finance/admin-calendar";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { hygieneInspectionsFor, nearbyEventsFor } from "@/lib/services/steering/public-data";
 import { weatherForEstablishment } from "@/lib/services/steering/weather";
-import { listEstablishments } from "@/lib/services/account/structure";
 import { WEATHER_LABELS, degrees, rainLabel, type DayWeather } from "@/lib/weather/parse";
 import { LIGNES_MAX, SITES_MAX, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import type { DemandeVue } from "@/lib/services/steering/ialtair-synthese";
@@ -204,27 +203,17 @@ const GENRES: readonly [mots: RegExp, kind: DeadlineKind, dit: string][] = [
 ];
 /** « Quand payer la TVA ? », « quand tombe l'URSSAF ? » : les dates calculées avec les réglages de la société. */
 export async function echeances(d: DemandeVue): Promise<Bloc> {
-  const { deadlines, missing } = await adminCalendar(d.ctx, d.today, 12);
-  const societes = new Set(
-    (await listEstablishments(d.ctx)).filter((r) => d.ids.includes(r.e.id)).map((r) => r.e.companyId),
-  );
-  const noms = new Set(d.sites.map((s) => s.name));
+  const { companies, deadlines, missing } = await adminCalendar(d.ctx, d.today, 12);
   const voulus = GENRES.filter(([re]) => re.test(d.texte));
   const genres = new Set(voulus.map(([, k]) => k));
-  const lignes = deadlines.filter(
+  const lignes = deadlinesOf(companies, d.ids, deadlines).filter(
     (x) =>
-      societes.has(x.companyId) &&
-      (!x.establishmentName || noms.has(x.establishmentName)) &&
       (!genres.size || genres.has(x.kind)) &&
       (!d.periode || (x.date >= d.periode.entiere.from && x.date <= d.periode.entiere.to)),
   );
   // Un réglage absent n'est signalé que s'il empêche de répondre à la question posée.
-  const manque = missing.filter(
-    (m) =>
-      societes.has(m.companyId) &&
-      (m.establishmentId
-        ? d.ids.includes(m.establishmentId) && (!genres.size || genres.has("tva"))
-        : !genres.size || genres.has("impot_societes")),
+  const manque = deadlinesOf(companies, d.ids, missing).filter(
+    (m) => !genres.size || genres.has(m.establishmentId ? "tva" : "impot_societes"),
   );
   const premier = lignes[0];
   const montant = /(?<= |^)combien(?= |$)/.test(d.texte)
