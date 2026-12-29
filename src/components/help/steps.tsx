@@ -1,5 +1,6 @@
 import { Lightbulb } from "lucide-react";
 import type { GlossaryTerm, HelpGuide } from "@/lib/help/types";
+import { insecable } from "@/lib/format/espaces";
 
 /** « Enregistrer » dans une étape devient une pastille qui ressemble au bouton à chercher sur l'écran. */
 export function StepText({ text }: { text: string }) {
@@ -9,7 +10,7 @@ export function StepText({ text }: { text: string }) {
         {part.slice(1, -1).trim()}
       </strong>
     ) : (
-      part
+      insecable(part)
     ),
   );
 }
@@ -54,10 +55,10 @@ export function GuideSteps({ guide }: { guide: Pick<HelpGuide, "steps" | "tip"> 
 export function TermText({ term }: { term: Pick<GlossaryTerm, "text" | "formula"> }) {
   return (
     <>
-      <p className="text-sm leading-relaxed text-fg">{term.text}</p>
+      <p className="text-sm leading-relaxed text-fg">{insecable(term.text)}</p>
       {term.formula && (
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
-          <span className="font-semibold">Calcul :</span> {term.formula}
+          <span className="font-semibold">Calcul :</span> {insecable(term.formula)}
         </p>
       )}
     </>

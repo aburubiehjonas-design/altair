@@ -33,8 +33,17 @@ const EACH_ACCESS =
 const NO_TRIAL =
   "Il n'y a pas de mode d'essai : ce que vous enregistrez compte vraiment. Mais vous pouvez préparer sans risque. Un planning non publié et un brouillon restent chez vous, et une newsletter s'essaie avec « M'envoyer un test ».";
 
+/** « Supprimer un shift d'un serveur », « le retirer du planning de demain » : un horaire part, pas la personne (CA17-19). */
+const OFF_PLANNING =
+  / (?:supprim|efface|enleve|retire|vire)\w* (?:(?:(?!salarie|employe|serveu|cuisin|equipe|collegue)\S+ ){0,2}(?:shift|horaire|service|creneau) |(?:\S+ ){1,3}(?:du|de la) (?:planning|semaine) )/;
+
 /** Dans l'ordre : la plus précise d'abord. */
 export const BEFORE_ACTING: readonly Before[] = [
+  {
+    asks: [OFF_PLANNING, either(STAFF, / (?:planning|shift|horaire) /)],
+    text: "Seul cet horaire part : le salarié reste dans l'équipe, avec ses papiers. Touchez l'horaire dans le planning, puis « Supprimer ». S'il quitte vraiment le restaurant, enregistrez plutôt son départ.",
+    guide: "supprimer-des-shifts-en-masse",
+  },
   {
     asks: [DROP, STAFF, / (?:planning|horaire|shift|service) /],
     text: "Ses services déjà prévus après son dernier jour ne partent pas tout seuls. En enregistrant son départ, ALTAIR vous les montre : touchez « Ouvrir cette semaine » et donnez-les à quelqu'un d'autre.",
@@ -64,6 +73,11 @@ export const BEFORE_ACTING: readonly Before[] = [
     asks: [DROP, / (?:frigo|congelateur|chambre froide|equipement) /, either(LOSE, NEXT)],
     text: "Ses anciens relevés restent dans les registres. Il revient en service ? Touchez « Retirés », puis « Réactiver ».",
     guide: "retirer-un-frigo",
+  },
+  {
+    asks: [/ (?:planning|horaire) (?:de|du|des) (?:(?:se|le|l|autre) )*(?:autre|collegue|equipe) /, STAFF, SEE],
+    text: "Oui, une fois la semaine publiée. Dans Mon espace, « L'équipe » montre à chacun les horaires de toute l'équipe. Il ne voit ni les salaires, ni les papiers des autres.",
+    guide: "publier-le-planning",
   },
   { asks: [/ planning /, STAFF, either(SEE, TOLD)], text: PLANNING_SEEN, guide: "publier-le-planning" },
   {
@@ -285,4 +299,27 @@ export function beforeActing(written: string, list: readonly Before[] = BEFORE_A
   const asked = ` ${searchKey(written)} `;
   if (/ (?:comment|ou trouver|ou est) /.test(asked) || !BEFORE.test(asked)) return null;
   return list.find((b) => b.asks.every((r) => r.test(asked))) ?? null;
+}
+
+/** Mots d'une question qui montre l'écran du doigt : aucun ne dit de quoi on parle. */
+const POINTING =
+  /^(?:|ca|cela|c|est|ce|cet|cette|ci|la|le|il|elle|on|que|qu|quoi|pourquoi|veu[tl]?|veulent|dire|signifie|comprend|comprendre|je|j|ai|ne|n|pas|et|mais|bonjour|svp|exactement|truc|machin|chose|mot|terme|message|notification|notif|mail|email|e|alerte|recu|rouge|affiche|ecrit)$/;
+const MEANS = / (?:(?:veu[tl]?|veulent) dire|signifie|c est quoi|comprend pas c\w*|pourquoi (?:j ai recu|je recoi)) /;
+
+/** « Ça veut dire quoi ? », « que veut dire ce message ? » : rien à chercher, l'aide demande le mot au lieu de deviner (tour 222). */
+export function emptyMeaning(written: string, mine = false): { text: string; guide?: string } | null {
+  const asked = ` ${searchKey(written)} `;
+  if (asked.length > 90 || !MEANS.test(asked) || !asked.split(" ").every((w) => POINTING.test(w))) return null;
+  if (/ (?:notification|notif|mail|email|alerte) /.test(asked))
+    return {
+      text: "Recopiez son titre ici, tel qu'il est écrit : l'aide vous dira pourquoi vous l'avez reçu et quoi faire.",
+    };
+  if (/ (?:message|rouge|affiche) /.test(asked))
+    return {
+      text: "Recopiez ici la phrase affichée, mot pour mot : l'aide vous dira ce qu'elle veut dire et quoi faire.",
+      guide: "comprendre-un-message-derreur",
+    };
+  return {
+    text: `Écrivez aussi le mot que vous voyez à l'écran. Par exemple : « que veut dire ${mine ? "en vérification" : "sans commande sur ma facture"} ».`,
+  };
 }
