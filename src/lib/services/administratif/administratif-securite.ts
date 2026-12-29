@@ -32,6 +32,7 @@ import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/l
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
 import { fireLinesGone, lastAiderLeft, orphanActions } from "./administratif-partis";
 import { workChangeText } from "@/lib/services/compliance/duerp-changements";
+import { rescueCare, type RescueCare } from "./administratif-secours";
 import { worksToNote } from "./administratif-fermetures";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
@@ -284,6 +285,44 @@ async function departurePoints(
   return out;
 }
 
+/** Trousse, défibrillateur et extincteurs à regarder (C06-405 à C06-407). */
+function rescuePoints(c: RescueCare, establishmentId: string): SafetyReminder[] {
+  const base = { late: false, date: null };
+  const out: SafetyReminder[] = c.undated.map((u) => ({
+    ...base,
+    key: `sans-date-${u.topic}`,
+    label:
+      u.topic === "trousse_secours"
+        ? "Trousse de secours : contenu à vérifier"
+        : "Défibrillateur : électrodes et batterie à vérifier",
+    detail: u.last ? `dernier contrôle le ${fr(u.last)}, sans prochaine date` : "aucun contrôle noté depuis un an",
+    href: noteHref(establishmentId, u.topic),
+    action: "Noter",
+  }));
+  if (c.used && !c.undated.some((u) => u.topic === "trousse_secours"))
+    out.push({
+      ...base,
+      key: "trousse-entamee",
+      label: "Trousse de secours à compléter après un accident",
+      detail: `accident noté au registre le ${fr(c.used)}, trousse pas revue depuis`,
+      href: noteHref(establishmentId, "trousse_secours"),
+      action: "Noter",
+    });
+  if (c.extinguishers.length)
+    out.push({
+      ...base,
+      key: "extincteurs-age",
+      label:
+        c.extinguishers.length > 1
+          ? `${c.extinguishers.length} extincteurs de plus de 10 ans : révision à vérifier`
+          : "Extincteur de plus de 10 ans : révision à vérifier",
+      detail: cutText(c.extinguishers.map((x) => x.location).join(", "), 110),
+      href: `/administratif/securite?e=${establishmentId}#moyens`,
+      action: "Voir",
+    });
+  return out;
+}
+
 async function remindersOf(
   organizationId: string,
   establishmentId: string,
@@ -291,19 +330,22 @@ async function remindersOf(
   o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number; now?: Date },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked, due, stops, trainings, noted, site, works, gone] = await Promise.all([
-    loadDocs({ organizationId }, establishmentId, dbx),
-    o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
-    o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
-    o.register ? devicesNeverChecked(organizationId, establishmentId, today, dbx) : [],
-    o.register ? handoversDue(organizationId, establishmentId, today, dbx, o.planDays) : null,
-    o.rh && o.register ? stopsToDeclare(organizationId, establishmentId, o.now ?? new Date(), today, dbx) : [],
-    o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
-    notedControls(organizationId, establishmentId, today, dbx),
-    siteAnswers(organizationId, establishmentId, dbx),
-    o.register ? worksToNote(organizationId, establishmentId, today, dbx) : null,
-    o.register ? departurePoints(organizationId, establishmentId, today, o.rh, dbx) : [],
-  ]);
+  const [docs, register, duerp, unchecked, due, stops, trainings, noted, site, works, gone, rescue] = await Promise.all(
+    [
+      loadDocs({ organizationId }, establishmentId, dbx),
+      o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
+      o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
+      o.register ? devicesNeverChecked(organizationId, establishmentId, today, dbx) : [],
+      o.register ? handoversDue(organizationId, establishmentId, today, dbx, o.planDays) : null,
+      o.rh && o.register ? stopsToDeclare(organizationId, establishmentId, o.now ?? new Date(), today, dbx) : [],
+      o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
+      notedControls(organizationId, establishmentId, today, dbx),
+      siteAnswers(organizationId, establishmentId, dbx),
+      o.register ? worksToNote(organizationId, establishmentId, today, dbx) : null,
+      o.register ? departurePoints(organizationId, establishmentId, today, o.rh, dbx) : [],
+      o.register ? rescueCare(organizationId, establishmentId, today, dbx) : null,
+    ],
+  );
   const out = oldControls(
     docs.filter(o.readable),
     establishmentId,
@@ -340,6 +382,7 @@ async function remindersOf(
       action: "Noter",
     });
   out.push(...gone);
+  if (rescue) out.push(...rescuePoints(rescue, establishmentId));
   // Aucun nom ici : la cloche se lit sur l'écran verrouillé d'un téléphone.
   for (const [key, dates, one, many] of [
     [

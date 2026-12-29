@@ -31,6 +31,7 @@ describe("repères des rappels de sécurité et d'entretien", () => {
         "interventions",
         "deposer",
         "formations",
+        "moyens",
         "affiche-incendie",
       ]),
     );
