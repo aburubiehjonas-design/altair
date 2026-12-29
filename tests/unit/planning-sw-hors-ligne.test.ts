@@ -159,4 +159,29 @@ describe("service worker : planning du salarié sans réseau", () => {
     await p.keep();
     expect(p.store.size).toBe(0);
   });
+
+  it.each(["coupé", "muet"] as const)(
+    "l'aide, réseau %s : les urgences et leurs numéros (chantier 17, tour 209)",
+    async (etat) => {
+      const p = phone();
+      await p.keep();
+      p.net.state = etat;
+      for (const [path, planning] of [
+        ["/mon-planning/aide?q=je%20me%20suis%20br%C3%BBl%C3%A9", true],
+        ["/aide", false],
+      ] as const) {
+        const r = await p.open(path);
+        expect(r.status).toBe(200);
+        for (const n of ["15", "17", "18", "112"]) expect(r.text).toContain(`href="tel:${n}"`);
+        expect(r.text).toContain("Sous l'eau du robinet");
+        expect(r.text.includes("Voir mon planning gardé")).toBe(planning);
+      }
+    },
+  );
+
+  it("l'aide avec du réseau s'ouvre normalement, et n'est pas gardée", async () => {
+    const p = phone();
+    expect((await p.open("/aide")).text).toContain("Lou /aide");
+    expect([...p.store.keys()].some((k) => k.includes("aide"))).toBe(false);
+  });
 });

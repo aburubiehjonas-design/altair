@@ -288,6 +288,23 @@ async function planningCopy(c, url) {
   if (main && made >= Date.parse(`${parisMonday()}T00:00:00Z`)) return main;
   return (await c.match(weekUrl(parisMonday()))) || main;
 }
+/* Aide demandée sans réseau (tour 209) : au sous-sol, une brûlure ou un feu n'attend pas le Wi-Fi. Un appel n'a pas besoin
+ * d'Internet : les numéros à toucher et les premiers gestes, les mêmes que dans `src/lib/ialtair/urgences.ts`. */
+const URGENCES = [
+  ["Feu", "Jamais d'eau sur l'huile. Si le feu n'est pas petit, faites sortir tout le monde, fermez les portes et appelez le 18."],
+  ["Odeur de gaz", "Aucune flamme, aucun interrupteur, aucun téléphone à l'intérieur. Ouvrez, sortez tous, puis appelez le 18 de dehors."],
+  ["Brûlure", "Sous l'eau du robinet tempérée, jusqu'à ce que la douleur passe. Rien d'autre sur la peau."],
+  ["Coupure", "Appuyez fort avec un linge propre, sans relâcher. Ça coule beaucoup : appelez le 15."],
+  ["Une personne s'étouffe", "Elle ne peut plus parler ni tousser : 5 claques dans le dos, puis 5 pressions au-dessus du nombril. Recommencez, et faites appeler le 15."],
+  ["Une personne ne répond plus", "Appelez le 15 et mettez le haut-parleur. Elle ne respire pas : massage cardiaque, guidé par les secours."],
+];
+/** Wi-Fi affiché mais sans internet : une urgence ne se lit pas après une minute d'attente. */
+const AIDE_WAIT_MS = 10000;
+const aideSansReseau = (planning) =>
+  new Response(
+    `<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,viewport-fit=cover"><title>Aide sans réseau</title><style>body{font-family:system-ui,sans-serif;background:#f7f8fb;color:#101b33;margin:0;padding:max(24px,env(safe-area-inset-top)) 16px 32px;box-sizing:border-box}main{max-width:32rem;margin:0 auto}h1{font-size:1.4rem;margin:0 0 8px}h2{font-size:1.05rem;margin:24px 0 8px}p{line-height:1.5;color:#3d485c;margin:0 0 12px}dl{margin:0;background:#fff;border:1px solid #dfe3ec;border-radius:16px;padding:4px 16px}dt{font-weight:600;margin-top:12px}dd{margin:2px 0 12px;line-height:1.5;color:#3d485c}.n{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}a{display:block;text-align:center;line-height:48px;border-radius:12px;background:#fff;color:#101b33;border:1px solid #8a94a8;text-decoration:none;font-weight:600;margin-top:8px}.n a{background:#a93208;border-color:#a93208;color:#fff;margin:0}</style><main data-aide-sans-reseau><h1>L'aide a besoin de réseau</h1><p>Elle s'ouvrira dès son retour. Quelqu'un est en danger ? Un appel marche sans Internet.</p><h2>Appeler les secours</h2><div class=n><a href="tel:15">15, Samu</a><a href="tel:18">18, pompiers</a><a href="tel:17">17, police</a><a href="tel:112">112, partout</a></div><p>Pas de barre sur le téléphone ? Montez ou sortez, ou prenez le téléphone fixe.</p><h2>Les premiers gestes</h2><dl>${URGENCES.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl>${planning ? '<a href="/mon-planning">Voir mon planning gardé</a>' : ""}<a href="">Réessayer</a></main><script>addEventListener("online",()=>location.reload())</script></html>`,
+    { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
+  );
 const planningNotice = (title, text, back) =>
   new Response(
     `<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,viewport-fit=cover"><title>${title}</title><style>body{font-family:system-ui,sans-serif;background:#f7f8fb;color:#101b33;margin:0;display:grid;min-height:100dvh;place-items:center;padding:24px;box-sizing:border-box}main{max-width:26rem;background:#fff;border:1px solid #dfe3ec;border-radius:16px;padding:24px}h1{font-size:1.2rem;margin:0 0 8px}p{line-height:1.5;color:#4a5568;margin:0 0 16px}a{display:block;text-align:center;line-height:48px;border-radius:12px;background:#0f3a78;color:#fff;text-decoration:none;font-weight:600}a+a{margin-top:8px;background:#fff;color:#101b33;border:1px solid #cfd5e1}</style><main><h1>${title}</h1><p>${text}</p>${back ? '<a href="/mon-planning">Voir mon planning gardé</a>' : ""}<a href="">Réessayer</a></main><script>addEventListener("online",()=>location.reload())</script></html>`,
@@ -308,10 +325,10 @@ async function planningPage(event, url) {
   // La réponse tardive met quand même la copie à jour.
   event.waitUntil(network.catch(() => {}));
   try {
-    if (!copy) return await network;
+    if (!copy && url.pathname !== "/mon-planning/aide") return await network;
     return await Promise.race([
       network,
-      new Promise((_, ko) => setTimeout(() => ko(new Error("trop long")), PLANNING_WAIT_MS)),
+      new Promise((_, ko) => setTimeout(() => ko(new Error("trop long")), copy ? PLANNING_WAIT_MS : AIDE_WAIT_MS)),
     ]);
   } catch {
     if (copy) {
@@ -323,6 +340,7 @@ async function planningPage(event, url) {
       return planningNotice("Hors connexion", "Ouvrez une fois Mon planning avec du réseau : il restera lisible ensuite, même sans connexion.", false);
     if (url.pathname === "/mon-planning")
       return planningNotice("Semaine non gardée", "Sans réseau, seules cette semaine et la suivante sont gardées sur ce téléphone.", true);
+    if (url.pathname === "/mon-planning/aide") return aideSansReseau(!!kept);
     if (url.pathname.startsWith("/mon-planning/"))
       return planningNotice("Hors connexion", "Cette page a besoin de réseau.", !!kept);
     return Response.error();
@@ -388,6 +406,12 @@ self.addEventListener("fetch", (event) => {
   // Mon planning (appli PLANNING) : réseau d'abord ; sans réseau ou sans réponse, la dernière copie gardée.
   if (req.mode === "navigate" && (PLANNING_START.has(url.pathname) || url.pathname.startsWith("/mon-planning/"))) {
     event.respondWith(planningPage(event, url));
+    return;
+  }
+  // L'aide du gérant : jamais gardée, mais sans réseau les urgences s'affichent (tour 209).
+  if (req.mode === "navigate" && url.pathname === "/aide") {
+    const attente = new Promise((_, ko) => setTimeout(() => ko(new Error("trop long")), AIDE_WAIT_MS));
+    event.respondWith(Promise.race([fetch(req), attente]).catch(() => aideSansReseau(false)));
     return;
   }
   // Pages d'arrivée des autres modules et inventaire : réseau d'abord ; hors connexion, la dernière copie.

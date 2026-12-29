@@ -505,7 +505,7 @@ export const versLeFrancais = (q: string): string | null => enFrancais(q) ?? aut
 
 /** La question comprise dans une autre langue que le français, ou null. */
 export function autreLangue(q: string): Comprise | null {
-  const asked = ` ${lettres(q.slice(0, 200))
+  const asked = ` ${lettres(q.slice(0, 300))
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
     .trim()} `;
   if (asked.length < 4) return null;
