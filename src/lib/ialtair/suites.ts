@@ -3736,6 +3736,135 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)objectif(?= |$)/,
     question: "est ce que je vais atteindre mon objectif",
   },
+  // Tour 175.
+  {
+    mots: seule("(?:et )?(?:c est |est ce )?(?:un )?(?:bon |juste )prix|(?:et )?(?:je |on )(?:accepte|vends|refuse)"),
+    dite: /^une offre de rachat du restaurant$/,
+    question: "une offre de rachat du restaurant",
+  },
+  {
+    mots: seule("(?:et )?(?:combien|quel budget)(?: (?:je |on )?(?:mets|met|depense))?(?: par (?:mois|semaine))?"),
+    dite: /^faire de la publicite$/,
+    question: "faire de la publicite",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:fais|fait) quoi (?:ce mois la|pendant ce mois)"),
+    dite: /(?<= |^)mois (?:le moins rentable|le plus faible)(?= |$)/,
+    question: "un mois faible",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:mais )?comment (?:je |j |on )?(?:le |la |les |l )?(?:reduis|reduit|reduire|baisse|baisser|diminue|diminuer)",
+    ),
+    dite: /^charges hors salaires$/,
+    question: "arreter de perdre de l argent",
+  },
+  {
+    mots: seule("(?:et )?celles? (?:des |de la |de l |du |de )([a-z]{3,}(?: [a-z]{3,})?)"),
+    dite: /(?<= |^)part (?:des?|du|de la) .*(?:ca|chiffre|ventes)(?= |$)/,
+    question: (m) => `part des ${m[1]} dans le ca`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:en |au bout de |dans )combien de temps (?:c est |est ce |ca devient |je serai )?(?:rentable|rembourse|amorti)|(?:et )?(?:c est|ca devient) rentable (?:quand|en combien de temps)",
+    ),
+    dite: /(?<= |^)(?:renov\w*|travaux|refaire|acheter|investir) .*\d ?(?:€|euros?)/,
+    question: (_, derniere) =>
+      `combien de temps pour rentabiliser un investissement de ${/(\d[\d ]*?) ?(?:€|euros?)/.exec(derniere)![1]} euros`,
+  },
+  {
+    mots: seule(
+      "(?:et )?qui (?:gere|s occupe de tout|tient le restaurant|me remplace)(?: (?:pendant ce temps|a ma place|pendant mes vacances))?",
+    ),
+    dite: /(?<= |^)(?:vacances|conges?)(?= |$)/,
+    question: "je pars en vacances qui gere",
+  },
+  {
+    mots: seule("(?:et )?(?:si )?(?:je |on )(?:le )?(?:vends|vend)|(?:et )?pour (?:le )?vendre"),
+    dite: /(?<= |^)(?:vaut|valeur|prix) .*(?:restaurant|resto|fonds)(?= |$)/,
+    question: "par ou commencer pour vendre le restaurant",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:l |les )?(?:amortis|amortit|amorti)(?: ca)? (?:comment|sur combien (?:de temps|d annees))|(?:et )?l amortissement",
+    ),
+    dite: /(?<= |^)(?:renov\w*|travaux|refaire|repeindre)(?= |$)/,
+    question: "amortir des travaux",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:mais )?comment (?:je |j |on )?(?:arrete|arreter|corrige|corriger|evite|eviter|regle|regler)(?: (?:ca|cela))?|(?:et )?(?:je |on )(?:arrete|corrige|regle) ca comment",
+    ),
+    dite: /(?<= |^)(?:perds?|perte|rentabilite|gaspille)(?= |$)/,
+    question: "arreter de perdre de l argent",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:peux|peut) (?:demander|avoir) (?:un delai|du temps|un echeancier|un etalement)|(?:et )?(?:je |on )(?:fais|fait) (?:quoi|comment)",
+    ),
+    dite: /(?<= |^)(?:charges sociales|cotisations|urssaf)(?= |$)/,
+    question: "demander un delai a l urssaf",
+  },
+  // Tour 174.
+  {
+    mots: seule(
+      "(?:et )?(?:pour |a )?(?:l |mon )?assur(?:ance|eur)|(?:et )?(?:je |on )(?:previens|appelle|declare)(?: a)? l assur(?:ance|eur)(?: quand| comment)?",
+    ),
+    dite: /(?<= |^)(?:feu|incendie|brule|flammes?)(?= |$)/,
+    question: "prevenir l assurance apres un feu",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:peut|peux|pourra) )?(?:rouvr(?:ir|e)|reprendre le service|reouvrir)(?: quand)?|(?:et )?quand (?:est ce qu )?(?:je |on )(?:peut |peux )?(?:rouvre|rouvrir|reouvrir)",
+    ),
+    dite: /(?<= |^)(?:feu|incendie|brule|flammes?)(?= |$)/,
+    question: "rouvrir apres un incendie",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:fais|fait) (?:comment|quoi)(?: (?:ce soir|ce midi|demain|maintenant|pour le service))?",
+    ),
+    dite: /^un salarie quitte son poste en plein service$/,
+    question: "un salarie quitte son poste en plein service",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:dois |doit )?(?:le |la )?(?:paie|paye|payer)(?: quand meme| (?:sa|cette) journee| ses heures)*",
+    ),
+    dite: /^un salarie quitte son poste en plein service$/,
+    question: "payer un salarie parti en plein service",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?(?:les |mes )?(?:tickets?|notes?|additions?|factures?)|(?:et )?apres (?:je |on )(?:saisis|rentre|note) tout",
+    ),
+    dite: /(?<= |^)caisse(?= ).*(?<= )(?:pannes?|marche|plante\w*|bloque\w*|hs|morte?)(?= |$)/,
+    question: "saisir les tickets apres une panne de caisse",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:sers|sert|mange|mets|fais|fait) (?:dans quoi|la vaisselle comment|comment)"),
+    dite: /(?<= |^)(?:lave vaisselle|plonge)(?= |$)/,
+    question: "servir sans lave vaisselle",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:mets|met|propose|sers|sert|fais|fait) quoi (?:a la place|d autre)"),
+    dite: /(?<= |^)(?:plus de|finie?s?|rupture|livraison|manque|epuisee?s?|place d un produit)(?= |$)/,
+    question: "quel plat a la place d un produit fini",
+  },
+  {
+    mots: seule(
+      "(?:et )?combien (?:vont|de personnes vont|de salaries vont) (?:manquer|etre absents|etre en retard|venir)|(?:et )?(?:mon |l )equipe(?: va venir)?|(?:et )?qui (?:va )?(?:manquer|manquera|venir)",
+    ),
+    dite: /(?<= |^)greves?(?= |$)/,
+    question: "l equipe pendant une greve",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:la carte(?: bancaire)?|carte bancaire|le terminal|le tpe) (?:marche|passe|fonctionne)(?: encore| quand meme)?|(?:et )?(?:la |les )?(?:cartes?(?: bancaires?)?|paiements?)",
+    ),
+    dite: /(?<= |^)(?:internet|wifi|box|reseau)(?= |$)/,
+    question: "la carte bancaire sans internet",
+  },
   // Tour 172.
   {
     mots: seule(
