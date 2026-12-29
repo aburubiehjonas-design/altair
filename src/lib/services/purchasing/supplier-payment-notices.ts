@@ -13,7 +13,7 @@
  * Garde-fous : interrupteur général éteint par défaut ; à l'activation (et pour chaque nouvel établissement), tout ce qui
  * est déjà payé est rangé « avant l'activation », sans e-mail ; une seule ligne par facture (index unique), donc jamais
  * deux e-mails pour la même facture ; plusieurs factures du même fournisseur vues ensemble partent dans un seul e-mail ;
- * interrupteur par fournisseur ; aucune facture de plus de 180 jours. L'e-mail passe par la file d'envoi (`email_outbox`),
+ * interrupteur par fournisseur ; aucune facture de plus de 180 jours, aucun paiement de plus de 31 jours. L'e-mail passe par la file d'envoi (`email_outbox`),
  * depuis la boîte du restaurant ou, sans elle, la boîte d'envoi d'ALTAIR (« <Restaurant> via ALTAIR »).
  * En tests et en développement (ALTAIR_MAIL_TRANSPORT=log), aucun e-mail ne part réellement.
  */
@@ -29,6 +29,7 @@ import { enqueueMailId, teamMailConfig, type MailConfig } from "@/lib/services/c
 import { untilMorning } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
+import { LECTURE_ANCIENNE_JOURS } from "@/lib/services/purchasing/avis-paiement-reprise";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class PaymentNoticeError extends DomainError {}
@@ -36,13 +37,15 @@ export class PaymentNoticeError extends DomainError {}
 export const PAYMENT_NOTICE_KIND = "avis_paiement";
 /** Facture plus ancienne : jamais d'avis (pièce ancienne lue tard, par exemple à la connexion de Pennylane). */
 export const MAX_INVOICE_AGE_DAYS = 180;
+/** Payée depuis plus longtemps : l'avis n'apprendrait plus rien au fournisseur (C07-221). */
+export const MAX_PAID_AGE_DAYS = 31;
 /** Virements relus pour retrouver un paiement fait depuis la banque. */
 export const BANK_LOOKBACK_DAYS = 60;
 
 export type NoticeStatus = "en_file" | "historique" | "sans_email" | "fournisseur_inconnu" | "desactive" | "sans_boite";
 export const NOTICE_STATUS_LABELS: Record<NoticeStatus, string> = {
   en_file: "E-mail envoyé",
-  historique: "Payée avant l'activation",
+  historique: "Paiement ancien, sans avis",
   sans_email: "Pas d'adresse e-mail",
   fournisseur_inconnu: "Fournisseur absent d'ALTAIR",
   desactive: "Fournisseur exclu",
@@ -530,10 +533,12 @@ async function findPaid(
 
 /**
  * Restaurants dont Pennylane vient d'être relié et dont les factures fournisseurs n'ont pas encore été lues en entier
- * (C07-211) : rangées à moitié, les suivantes passeraient pour des paiements du jour.
+ * (C07-211) : rangées à moitié, les suivantes passeraient pour des paiements du jour. De même quand Pennylane n'a plus
+ * répondu depuis plus d'une semaine : la lecture qui reprend range d'abord ce qui a été payé entre-temps (C07-220).
  */
-async function premiereLectureEnCours(organizationId: string, dbx: DB): Promise<Set<string | null>> {
+async function premiereLectureEnCours(organizationId: string, now: Date, dbx: DB): Promise<Set<string | null>> {
   const IC = schema.integrationConnections;
+  const ancienne = new Date(now.getTime() - LECTURE_ANCIENNE_JOURS * 86_400_000).toISOString();
   const rows = await dbx
     .select({ e: IC.establishmentId })
     .from(IC)
@@ -543,7 +548,8 @@ async function premiereLectureEnCours(organizationId: string, dbx: DB): Promise<
         eq(IC.provider, "pennylane"),
         isNotNull(IC.secretEnc),
         sql`(${IC.publicConfig}->'lastSync'->'supplier_invoice' is null
-          or ${IC.publicConfig}->'lastSync'->'supplier_invoice'->>'error' is not null and ${IC.publicConfig}->>'fullSyncAt' is null)`,
+          or ${IC.publicConfig}->'lastSync'->'supplier_invoice'->>'error' is not null and ${IC.publicConfig}->>'fullSyncAt' is null
+          or coalesce((${IC.publicConfig}->>'supplierReadAt')::timestamptz, ${IC.lastSyncAt}) < ${ancienne}::timestamptz)`,
       ),
     );
   return new Set(rows.map((r) => r.e));
@@ -590,7 +596,7 @@ export async function runPaymentNoticesFor(
   const baseline = new Set(settings.baselineEstablishments);
   // Un restaurant en échec n'empêche pas les suivants de prévenir leurs fournisseurs (C12-102).
   const suite = chacun("avis de paiement");
-  const enLecture = await premiereLectureEnCours(organizationId, dbx);
+  const enLecture = await premiereLectureEnCours(organizationId, now, dbx);
   for (const est of ests) {
     if (enLecture.has(est.id)) continue;
     const r = await dbx
@@ -662,6 +668,11 @@ export async function runPaymentNoticesFor(
             continue;
           }
           if (f.invoiceDate && f.invoiceDate < addDays(today, -MAX_INVOICE_AGE_DAYS)) {
+            settled.push(row(f, { status: "historique", supplierId: sup?.id }));
+            continue;
+          }
+          // Relevé ancien importé, ou facture notée payée après coup : l'avis arriverait des semaines trop tard (C07-221).
+          if (f.paidOn < addDays(today, -MAX_PAID_AGE_DAYS)) {
             settled.push(row(f, { status: "historique", supplierId: sup?.id }));
             continue;
           }
