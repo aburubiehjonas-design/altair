@@ -83,7 +83,8 @@ export function MyAppTabs({
             const active = isActive(path, t);
             const I = t.icon;
             return (
-              <li key={t.href} className="min-w-11 flex-auto">
+              // En pixels : en rem, un texte agrandi de moitié poussait « Moi » hors de l'écran, sans moyen d'y aller (tour 185).
+              <li key={t.href} className="min-w-[44px] flex-auto">
                 <Link
                   href={t.href}
                   aria-current={active ? "page" : undefined}

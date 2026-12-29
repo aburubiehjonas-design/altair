@@ -30,6 +30,7 @@ export async function addExpiryLotAction(_p: FormState, f: FormData): Promise<Fo
         expiresOn: str(f, "expiresOn"),
         receivedOn: str(f, "receivedOn"),
         quantity: str(f, "quantity"),
+        unit: str(f, "unit") || undefined,
         lotNumber: str(f, "lotNumber"),
       });
     } catch (e) {
