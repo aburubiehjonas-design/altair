@@ -33,7 +33,9 @@ const reportTard = (ctx: Ctx, v: Parameters<typeof applyLate>[1]) =>
 /** Report du matin déjà passé (tour 26) : les heures complétées depuis partent au planning, et le responsable le lit. */
 async function lateNotice(ctx: Ctx, e: { establishmentId: string; day: string; employeeId: string }): Promise<string> {
   const r = await reportTard(ctx, { ...e, employeeIds: [e.employeeId] });
-  return r?.applied ? " Ses heures sont reportées dans le planning." : "";
+  return r?.applied
+    ? " Ses heures sont reportées dans le planning. Pour les changer encore (une pause oubliée, par exemple), rouvrez son shift dans Émargement."
+    : "";
 }
 type Perm = "clock.kiosk" | "clock.manage";
 

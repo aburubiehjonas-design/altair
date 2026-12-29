@@ -564,6 +564,7 @@ const EXACT: Record<string, string> = {
   "clock.approve": "Pointage validé",
   "clock.cancel": "Pointage annulé",
   "clock.apply_planning": "Heures du planning reprises",
+  "clock.apply_late": "Heures complétées après coup reprises au planning",
   "planning.clear_after_exit": "Planning libéré après un départ",
   "clock.auto_apply_skipped": "Reprise automatique des heures non faite",
   "clock.phone_refused": "Pointage par téléphone refusé",
