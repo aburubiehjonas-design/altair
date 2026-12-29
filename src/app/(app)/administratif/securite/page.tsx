@@ -618,7 +618,11 @@ function ArrivalNote({ list, children }: { list: readonly Arrival[]; children: R
         first={5}
         rows={list.map((p) => (
           <li key={p.id} className="break-words py-1.5">
-            <span className="font-medium">{p.name}</span> <span className="text-muted">· arrivée le {fr(p.on)}</span>
+            <span className="font-medium">{p.name}</span>{" "}
+            <span className="text-muted">
+              · arrivée le {fr(p.on)}
+              {p.moved && ", depuis un autre de vos restaurants"}
+            </span>
           </li>
         ))}
       />
@@ -730,7 +734,7 @@ function TrainingsCard({
         Formations à la sécurité ({rows.filter((r) => !r.cancelled && !r.replaced && !r.leftOn).length})
       </CardTitle>
       <ArrivalNote list={missing}>
-        Chaque personne embauchée reçoit une formation à la sécurité de son poste. Rien n&apos;est noté pour :
+        Chaque personne qui arrive reçoit une formation à la sécurité de son poste. Rien n&apos;est noté pour :
       </ArrivalNote>
       {rows.length ? (
         <PastFold

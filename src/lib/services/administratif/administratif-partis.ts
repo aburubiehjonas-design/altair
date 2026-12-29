@@ -3,18 +3,55 @@
  * actions de prévention, secouristes. Ces champs acceptent un nom ou un poste : seul un nom reconnu sans doute est signalé.
  * L'appelant a vérifié les droits.
  */
-import { and, desc, eq, gte, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { cleNom } from "@/lib/format/sans-accent";
+import { employeeTransfers } from "@/lib/services/team/employee-homes";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { currentFirstAiders, departedEmployees } from "./administratif-formations";
 
 const E = schema.employees;
 
+/**
+ * Salariés mutés d'ici vers un autre restaurant du même compte, avec leur premier jour là-bas (C06-411, C06-412). Leur fiche
+ * reste active : la sécurité d'ici les croyait toujours présents. Encore prévu ici au planning, un salarié n'est pas parti.
+ */
+export async function movedAway(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const S = schema.shifts;
+  const out = new Map(
+    (await employeeTransfers(organizationId, dbx))
+      .filter((t) => t.from === establishmentId && t.date <= today)
+      .map((t) => [t.employeeId, t.date] as const),
+  );
+  if (!out.size) return out;
+  const ids = [...out.keys()];
+  const [homes, planned] = await Promise.all([
+    dbx
+      .select({ id: E.id })
+      .from(E)
+      .where(and(eq(E.organizationId, organizationId), eq(E.establishmentId, establishmentId), inArray(E.id, ids))),
+    dbx
+      .selectDistinct({ id: S.employeeId })
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, organizationId),
+          eq(S.establishmentId, establishmentId),
+          inArray(S.employeeId, ids),
+          gte(S.date, today),
+        ),
+      ),
+  ]);
+  for (const x of [...homes, ...planned]) out.delete(x.id!);
+  return out;
+}
+
 /** Pour chaque texte, la personne partie qu'il cite. Un homonyme encore dans l'équipe suffit à ne rien dire. */
 export async function goneIn(
   organizationId: string,
+  /** Restaurant où le texte est écrit : une personne mutée ailleurs n'y est plus. */
+  establishmentId: string,
   texts: readonly (string | null | undefined)[],
   today: string,
   dbx: DB,
@@ -38,7 +75,8 @@ export async function goneIn(
     today,
     dbx,
   );
-  const here = people.filter((p) => !p.archivedAt && !left.has(p.id));
+  const moved = await movedAway(organizationId, establishmentId, today, dbx);
+  const here = people.filter((p) => !p.archivedAt && !left.has(p.id) && !moved.has(p.id));
   for (const t of wanted) {
     const gone = candidates.find((p) => {
       if (here.includes(p)) return false;
@@ -66,6 +104,7 @@ export async function fireLinesGone(organizationId: string, establishmentId: str
     .where(and(eq(P.organizationId, organizationId), eq(P.establishmentId, establishmentId), eq(P.code, "incendie")));
   const gone = await goneIn(
     organizationId,
+    establishmentId,
     FIRE_ROLES.map((r) => row?.values[r.key]),
     today,
     dbx,
@@ -94,6 +133,7 @@ export async function orphanActions(organizationId: string, establishmentId: str
     .orderBy(R.actionDue, R.createdAt, R.id);
   const gone = await goneIn(
     organizationId,
+    establishmentId,
     rows.map((r) => r.owner),
     today,
     dbx,
@@ -116,6 +156,7 @@ export async function lastAiderLeft(
 ): Promise<string | null> {
   const T = schema.employeeTrainings;
   const since = addDays(today, -AIDER_DAYS);
+  const moved = await movedAway(organizationId, establishmentId, today, dbx);
   const rows = await dbx
     .select({ id: E.id, archivedAt: E.archivedAt, until: T.validUntil })
     .from(T)
@@ -123,7 +164,7 @@ export async function lastAiderLeft(
     .where(
       and(
         eq(T.organizationId, organizationId),
-        eq(E.establishmentId, establishmentId),
+        or(eq(E.establishmentId, establishmentId), moved.size ? inArray(E.id, [...moved.keys()]) : undefined),
         eq(T.category, "sst"),
         eq(T.status, "realisee"),
         or(isNull(T.validUntil), gte(T.validUntil, since)),
@@ -138,10 +179,10 @@ export async function lastAiderLeft(
     dbx,
   );
   const days = rows.flatMap((r) => {
-    const on = left.get(r.id) ?? (r.archivedAt ? todayParis(r.archivedAt) : null);
+    const on = moved.get(r.id) ?? left.get(r.id) ?? (r.archivedAt ? todayParis(r.archivedAt) : null);
     return on && on >= since && (!r.until || r.until >= on) ? [on] : [];
   });
   // Encore dans l'équipe avec une formation expirée : c'est elle qui est à renouveler.
-  if (rows.some((r) => !r.archivedAt && !left.has(r.id))) return null;
+  if (rows.some((r) => !r.archivedAt && !left.has(r.id) && !moved.has(r.id))) return null;
   return days.sort().at(-1) ?? null;
 }

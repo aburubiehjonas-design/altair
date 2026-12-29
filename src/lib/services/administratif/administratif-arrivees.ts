@@ -5,8 +5,9 @@
  */
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
+import { employeeTransfers } from "@/lib/services/team/employee-homes";
 import { addDays } from "@/lib/team/planning";
-import { currentFirstAiderIds, departedEmployees, trainedEmployees } from "./administratif-formations";
+import { currentFirstAiderIds, departedEmployees, lastTrainings } from "./administratif-formations";
 import { returnedGear } from "./administratif-rendus";
 
 const E = schema.employees,
@@ -24,8 +25,10 @@ const AWAY_DAYS = 10;
 export interface Arrival {
   id: string;
   name: string;
-  /** Premier jour du premier contrat connu. */
+  /** Premier jour du premier contrat connu, ou premier jour ici après une mutation. */
   on: string;
+  /** Vient d'un autre restaurant du compte. */
+  moved: boolean;
 }
 export interface Arrivals {
   /** Aucune formation à la sécurité notée (Code du travail, L4141-2). */
@@ -57,11 +60,24 @@ export async function safetyArrivals(
   );
   // Triées par date : la première ligne d'une personne porte son premier contrat. Un CDD renouvelé n'est pas une arrivée.
   const seen = new Set<string>();
-  const team = rows.filter((r) => !left.has(r.id) && !seen.has(r.id) && seen.add(r.id));
+  // Muté ici : les issues et les machines ne sont pas les mêmes (C06-413). Revenu dans son premier restaurant, il les connaît.
+  const transfers = await employeeTransfers(organizationId, dbx);
+  const moved = new Map(
+    transfers
+      .filter((t) => t.to === establishmentId)
+      .filter((t) => !transfers.some((o) => o.employeeId === t.employeeId && o.from === establishmentId))
+      .map((t) => [t.employeeId, t.date] as const),
+  );
+  const team = rows
+    .filter((r) => !left.has(r.id) && !seen.has(r.id) && seen.add(r.id))
+    .map((r) => {
+      const on = moved.get(r.id);
+      return on && (!r.start || on > r.start) ? { ...r, start: on, moved: true } : { ...r, moved: false };
+    });
   const recent = team.filter((r) => r.start && r.start <= today && r.start >= addDays(today, -ARRIVAL_DAYS));
   if (!recent.length) return none;
   const [trained, gear] = await Promise.all([
-    trainedEmployees(organizationId, establishmentId, dbx),
+    lastTrainings(organizationId, establishmentId, dbx),
     dbx
       .select({ id: R.id, employeeId: R.employeeId })
       .from(R)
@@ -83,9 +99,14 @@ export async function safetyArrivals(
     dbx,
   );
   const equipped = new Set(gear.filter((g) => !back.has(g.id)).map((g) => g.employeeId));
-  const card = (r: (typeof team)[number]): Arrival => ({ id: r.id, name: `${r.first} ${r.last}`, on: r.start! });
+  const card = (r: (typeof team)[number]): Arrival => ({
+    id: r.id,
+    name: `${r.first} ${r.last}`,
+    on: r.start!,
+    moved: r.moved,
+  });
   return {
-    untrained: recent.filter((r) => !trained.has(r.id)).map(card),
+    untrained: recent.filter((r) => (trained.get(r.id) ?? "") < (r.moved ? r.start! : "0")).map(card),
     trainingsKept: trained.size > 0,
     unequipped: recent
       .filter((r) => {
