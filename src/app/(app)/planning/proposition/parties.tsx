@@ -122,6 +122,13 @@ const ligneJour = (d: Jour, i: number, source: string | null) => (
   </tr>
 );
 
+const Avertissements = ({ textes }: { textes: readonly string[] }) =>
+  textes.map((w) => (
+    <div key={w} className="mb-2">
+      <Alert tone="warning" title={w} />
+    </div>
+  ));
+
 /** Heures nécessaires, posées et proposées, jour par jour. */
 export function Besoin({ p, est }: { p: AutoPlanningProposal; est: string }) {
   // Même origine pour toute la semaine : dite une fois au-dessus du tableau, pas à chaque ligne.
@@ -134,11 +141,15 @@ export function Besoin({ p, est }: { p: AutoPlanningProposal; est: string }) {
       </CardTitle>
       {origin && <p className="text-sm text-muted">CA HT prévu : {origin}.</p>}
       <Productivite productivity={p.productivity} est={est} />
-      {p.warnings.map((w) => (
-        <div key={w} className="mb-2">
-          <Alert tone="warning" title={w} />
-        </div>
-      ))}
+      <Avertissements textes={p.warnings.slice(0, 6)} />
+      {p.warnings.length > 6 && (
+        <details className="mb-3">
+          <summary className="cursor-pointer py-2 text-sm font-semibold">
+            Voir {pluriel(p.warnings.length - 6, "autre avertissement")}
+          </summary>
+          <Avertissements textes={p.warnings.slice(6)} />
+        </details>
+      )}
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Planning proposé (défilement horizontal)">
         <table className={cn(tableClass, PHONE_CARDS_TROIS, "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5")}>
           <thead>

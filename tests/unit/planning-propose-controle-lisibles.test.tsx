@@ -6,7 +6,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/app/(app)/planning/proposition/actions", () => ({ applyAutoPlanningAction: async () => ({}) }));
 vi.mock("@/app/(app)/rh/controle/share-form", () => ({ RevokeRhShare: () => null }));
 
-import { ShiftsProposes } from "@/app/(app)/planning/proposition/parties";
+import { Besoin, ShiftsProposes } from "@/app/(app)/planning/proposition/parties";
 import { AFaire, ParSalarie, groupes } from "@/app/(app)/rh/controle/parties";
 import { PACK_PIECES, packGaps, type PieceStatus } from "@/lib/team/inspection-pack";
 import { weekDates } from "@/lib/team/planning";
@@ -111,4 +111,22 @@ it("contrôle URSSAF : au-delà de quinze noms, la suite se replie et aucun ne s
   expect(avant!.match(/Nom\d+x/g)).toHaveLength(12);
   expect(repli!.match(/Nom\d+x/g)).toHaveLength(38);
   expect(repli).toContain("Voir les 38 autres");
+});
+
+it("planning proposé : six avertissements visibles, les autres repliés, aucun perdu (C02-317)", () => {
+  const p = (n: number) => ({
+    monday: "2027-01-04",
+    source: {},
+    productivity: { value: "80", source: "parametre" as const },
+    shifts: [],
+    unassigned: 0,
+    warnings: Array.from({ length: n }, (_, i) => `Fictif ${i} : trop d'heures`),
+    days: [],
+  });
+  const huit = renderToStaticMarkup(<Besoin p={p(8)} est="e1" />);
+  const [avant, apres] = huit.split("<details");
+  expect(avant!.match(/Fictif \d/g)).toHaveLength(6);
+  expect(apres!.match(/Fictif \d/g)).toHaveLength(2);
+  expect(apres).toContain("Voir 2 autres avertissements");
+  expect(renderToStaticMarkup(<Besoin p={p(6)} est="e1" />)).not.toContain("<details");
 });
