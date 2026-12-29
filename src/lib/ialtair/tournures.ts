@@ -2488,13 +2488,17 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     "mes plus gros fournisseurs",
   ],
   [
-    /^(?:quelle (?:est la )?part (?:de la |de l |des |du |de )(boissons?|viande|poisson|legumes|fruits|epicerie|vin|cafe) (?:dans|sur) (?:mes|les) achats|quelle part de(?: mes|s) achats (?:la |le |les |l )?(boissons?|viande|poisson|legumes|fruits|epicerie|vin|cafe) represente(?:nt)?)(?: (ce mois ci|le mois dernier|cette annee|l an dernier))?$/,
+    /^(?:(?:quelle (?:est )?)?(?:la )?part (?:de la |de l |des |du |de )(boissons?|viande|poisson|legumes|fruits|epicerie|vin|cafe) (?:dans|sur) (?:mes|les) achats|quelle part de(?: mes|s) achats (?:la |le |les |l )?(boissons?|viande|poisson|legumes|fruits|epicerie|vin|cafe) represente(?:nt)?)(?: (ce mois ci|le mois dernier|cette annee|l an dernier))?$/,
     (m) => `achats de ${m[1] ?? m[2]} ${m[3] ?? "ce mois ci"}`,
   ],
   // Tour 178 : l'équipe et ses heures ; deux mois additionnés.
   [
-    /^(?:(?:le )?total|(?:la )?somme|(?:le )?cumul) (?:du (?:ca|chiffre d affaires) )?(?:de |d )(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) et (?:de |d )?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$|^(?:le )?(?:ca|chiffre d affaires) (?:de |d )(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) et (?:de |d )?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:ensemble|cumules?|reunis|additionnes?|au total)$/,
-    (m) => `ca ${m[1] ?? m[3]} par rapport a ${m[2] ?? m[4]} ensemble`,
+    /^(?:(?:le )?total|(?:la )?somme|(?:le )?cumul) (?:(?:du |de mon )(?:ca|chiffre d affaires) )?(?:de |d |en )((?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?) et (?:de |d |en )?((?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?)$/,
+    (m) => `ca ${m[1]} par rapport a ${m[2]} ensemble`,
+  ],
+  [
+    /^(?:quel(?:le)? (?:est |a ete )?)?(?:(?:le |mon |notre )?(?:ca|chiffre d affaires)|combien (?:j ai|on a|nous avons) (?:fait|vendu|encaisse)|(?:j ai|on a) (?:fait|vendu|encaisse) combien) (?:de |d |en |sur |pour )?((?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?) et (?:de |d |en )?((?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?) (?:ensemble|cumules?|reunis|confondus|additionnes?|au total|en tout)$/,
+    (m) => `ca ${m[1]} par rapport a ${m[2]} ensemble`,
   ],
   [
     /^(?:l equipe est|on est|la salle est) en feu (?:(?:on a )?battu (?:le |notre )?record|(?:nouveau )?record(?: battu| de (?:ventes|ca))?)$/,

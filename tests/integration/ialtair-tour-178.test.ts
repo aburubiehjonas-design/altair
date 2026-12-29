@@ -138,6 +138,23 @@ describe("IA.LTAIR, tours 178 et 179", () => {
     expect(JSON.stringify(b!.tableau)).toContain("Yanis");
     expect(JSON.stringify(b!.tableau)).not.toContain("Lou");
   });
+  it.each([
+    "j'ai avalé du liquide lave verre",
+    "le serveur a bu du liquide lave verres",
+    "un client a avalé une pastille lave-vaisselle",
+    "la serveuse a goûté du produit lave-verres",
+    "on a servi du produit lave-verre à un client",
+    "un client a bu un verre avec du produit dedans",
+  ])("lit l'urgence : %s", async (q) => {
+    expect((await poser(q))[0]!.titre).toBe("Un produit chimique avalé, respiré ou reçu");
+  });
+  it("donne les deux mois quand la somme n'est pas calculée", async () => {
+    const blocs = await poser("combien de couverts en octobre et novembre ensemble");
+    expect(blocs.map((b) => b.portee)).toEqual([
+      expect.stringContaining("octobre"),
+      expect.stringContaining("novembre"),
+    ]);
+  });
   it("garde le produit quand on demande son ancien prix", async () => {
     const [b] = await poser("Le prix du beurre a bougé ?", "il était à combien avant ?");
     expect(b!.texte).toContain("« beurre »");
@@ -156,6 +173,10 @@ describe("IA.LTAIR, tours 178 et 179", () => {
     [["Quel plat me coûte le plus cher à faire ?", "et le moins cher ?"], "Coût des plats"],
     [["Je peux négocier avec qui ?"], "Achats"],
     [["Quelle est la part des boissons dans mes achats ?"], "Achats « boissons »"],
+    [["la part des boissons dans mes achats ?"], "Achats « boissons »"],
+    [["quel CA en septembre et octobre ensemble"], "Chiffre d'affaires : deux périodes ensemble"],
+    [["combien j'ai fait en octobre et novembre réunis"], "Chiffre d'affaires : deux périodes ensemble"],
+    [["le serveur a bu un verre"], "Un salarié ivre ou drogué au travail"],
   ] as [string[], string][])("%j", async (questions, titre) => {
     expect((await poser(...questions))[0]!.titre).toBe(titre);
   });
