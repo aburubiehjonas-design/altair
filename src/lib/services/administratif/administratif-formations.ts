@@ -172,14 +172,32 @@ export async function trainingsDigest(organizationId: string, establishmentId: s
   return [...by.values()].map((g) => ({ category: g.category, label: g.label, people: g.people.size, last: g.last }));
 }
 
+const aidersOf = async (organizationId: string, establishmentId: string, today: string, dbx: DB) =>
+  (await counted(organizationId, establishmentId, today, dbx)).filter(
+    (r) => r.category === "sst" && (!r.validUntil || r.validUntil >= today),
+  );
+
+/** Les mêmes, par identifiant : pour savoir s'ils sont là (C06-409). */
+export const currentFirstAiderIds = async (organizationId: string, establishmentId: string, today: string, dbx: DB) => [
+  ...new Set((await aidersOf(organizationId, establishmentId, today, dbx)).map((r) => r.employeeId)),
+];
+
+/** Salariés qui ont au moins une formation à la sécurité notée et non annulée (C06-408). */
+export const trainedEmployees = async (organizationId: string, establishmentId: string, dbx: DB) =>
+  new Set(
+    (await rowsOf(organizationId, establishmentId, dbx))
+      .filter((r) => r.status === "realisee")
+      .map((r) => r.employeeId),
+  );
+
 /**
  * Secouristes à jour, pour l'affiche des numéros d'urgence (C06-201). Ce sont les seuls noms donnés hors du registre : l'affiche
  * est faite pour que l'équipe sache qui appeler. L'appelant a vérifié les droits.
  */
 export async function currentFirstAiders(organizationId: string, establishmentId: string, today: string, dbx: DB) {
-  const names = (await counted(organizationId, establishmentId, today, dbx))
-    .filter((r) => r.category === "sst" && (!r.validUntil || r.validUntil >= today))
-    .map((r) => `${r.firstName} ${r.lastName}`);
+  const names = (await aidersOf(organizationId, establishmentId, today, dbx)).map(
+    (r) => `${r.firstName} ${r.lastName}`,
+  );
   return [...new Set(names)].sort((a, b) => a.localeCompare(b, "fr"));
 }
 

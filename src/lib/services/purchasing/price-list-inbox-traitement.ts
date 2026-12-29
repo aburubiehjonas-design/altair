@@ -150,14 +150,18 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
         etat: { status: "illisible" | "sans_piece"; error?: string; fileName?: string | null },
         prevenir: boolean,
       ) => {
-        const [mail] = await dbx
-          .insert(M)
-          .values({ ...header(att, messageId), ...etat })
-          .onConflictDoNothing()
-          .returning({ id: M.id });
-        if (mail && prevenir)
-          for (const orgId of await openAccountsOf(inbox, dbx))
-            await withTenant(orgId, () => dbx.transaction((tx) => saveOutcome(mail.id, inbox, failed(orgId), msg, tx)));
+        // Pièce et alerte ensemble (C12-354) : arrêté entre les deux, le serveur gardait la pièce, ne la relisait plus, et personne
+        // n'apprenait que l'envoi du fournisseur n'avait servi à rien.
+        await dbx.transaction(async (tx) => {
+          const [mail] = await tx
+            .insert(M)
+            .values({ ...header(att, messageId), ...etat })
+            .onConflictDoNothing()
+            .returning({ id: M.id });
+          if (mail && prevenir)
+            for (const orgId of await openAccountsOf(inbox, tx as unknown as DB))
+              await saveOutcome(mail.id, inbox, failed(orgId), msg, tx);
+        });
       };
       const id = storedId(msg.messageId);
       if (!files.read.length) {

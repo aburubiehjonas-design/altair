@@ -23,7 +23,13 @@ import {
 } from "@/lib/team/planning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { loadShift, ShiftChangedError, sameVersion, openPeriod } from "@/lib/services/team/planning-shifts-commun";
+import {
+  loadShift,
+  assertEncoreVu,
+  ShiftChangedError,
+  sameVersion,
+  openPeriod,
+} from "@/lib/services/team/planning-shifts-commun";
 import { validationReason } from "@/lib/services/team/planning";
 import { PlanningError, todayParis, isoDate } from "@/lib/services/team/planning-commun";
 import { fullWeek, forViewer } from "@/lib/services/team/planning-semaine";
@@ -141,11 +147,18 @@ export async function validateShift(
  * la modification directe d'un shift validé (choix du 06/12). Les repas du shift sont gardés dans tous les cas. Mois clos : refusé
  * (loadShift → openPeriod, verrou RH compris). Toujours noté au journal (`shift.unvalidate`).
  */
-export async function unvalidateShift(ctx: AccessContext, id: string, reasonInput: string | null, dbx: DB = defaultDb) {
+export async function unvalidateShift(
+  ctx: AccessContext,
+  id: string,
+  reasonInput: string | null,
+  dbx: DB = defaultDb,
+  vu?: string | null,
+) {
   assertPermission(ctx, "team.manage");
   const reason = reasonInput === null ? null : validationReason(reasonInput);
   const before = await loadShift(ctx, id, dbx);
   if (!before.validatedAt) throw new PlanningError("Ce shift n'est pas validé.");
+  assertEncoreVu(vu, before);
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.shifts)

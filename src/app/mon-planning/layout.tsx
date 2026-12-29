@@ -81,7 +81,7 @@ async function EspacePrincipal({
         <KeepFolds />
         <KeepScroll />
         <DayWatch />
-        {self && <FreshSpace />}
+        {self && <FreshSpace copie={savedAt} />}
       </Suspense>
       {/* Connexion expirée ou réseau coupé pendant un envoi : la saisie revient dans son formulaire (tour 33). */}
       <RefusalNotice name={REFUSAL_COOKIE} value={(await cookies()).get(REFUSAL_COOKIE)?.value ?? null} />

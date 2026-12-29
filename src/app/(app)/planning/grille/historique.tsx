@@ -1,11 +1,12 @@
 "use client";
 /** « Annuler » et « Rétablir » : mémoire des changements, raccourcis du clavier, boutons de la barre. */
-import { type UndoEntry, changeSince } from "@/lib/team/grid-memory";
+import { type UndoEntry, changeSince, ownPart } from "@/lib/team/grid-memory";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { Redo2, Undo2 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import type { ShiftState } from "@/lib/services/team/planning-retablir";
 import { undoShiftsDnd } from "../actions";
+import { shiftVu } from "@/lib/team/planning";
 import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
 import { type Armed, type History, useGrid, HistoryCtx, hover } from "./etat";
 import { toast, useRun, pasteShift } from "./gestes";
@@ -79,6 +80,10 @@ export function useHistory(establishmentId: string, week: string, state: ShiftSt
   };
   const offer = (a: Armed) => {
     if (!a.entry || !a.message) return;
+    const e = a.own ? a.own(a.entry) : a.entry;
+    if (!e) return;
+    setUndoS((u) => [...u.slice(-49), e]);
+    setRedoS(() => []);
     toast({ ok: true, message: a.message, undo: () => apply(false) });
     if (armed.current === a) armed.current = null;
   };
@@ -88,13 +93,11 @@ export function useHistory(establishmentId: string, week: string, state: ShiftSt
     now.current = next;
     shown.current = screen;
     const a = armed.current;
-    if (!a || a.entry) return;
+    if (!a) return;
     const e = changeSince(a, screen, next, Date.now());
     if (e === "perime") armed.current = null;
     if (!e || e === "perime") return;
     a.entry = e;
-    setUndoS((u) => [...u.slice(-49), e]);
-    setRedoS(() => []);
     offer(a);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seule la nouvelle photo de la semaine déclenche la comparaison
   }, [state]);
@@ -107,17 +110,19 @@ export function useHistory(establishmentId: string, week: string, state: ShiftSt
         shown: shown.current,
         message: null,
         entry: null,
+        own: null,
         until: Number.POSITIVE_INFINITY,
       };
       return armed.current;
     },
-    expect: (message) => {
+    expect: (message, own) => {
       if (!enabled) return () => {};
       const a: Armed = {
         before: now.current,
         shown: shown.current,
         message,
         entry: null,
+        own,
         until: Date.now() + 15_000,
       };
       armed.current = a;
@@ -127,13 +132,22 @@ export function useHistory(establishmentId: string, week: string, state: ShiftSt
     },
     settle: (a, r) => {
       if (armed.current !== a && !a.entry) return;
+      // Refusé : ce que la page a changé vient d'un collègue, il n'y a rien à annuler.
       if (!r.ok) {
         if (armed.current === a) armed.current = null;
         return;
       }
+      if (r.ids) {
+        const mine = new Set(r.ids);
+        a.own = (e) => ownPart(e, (x) => mine.has(x.id));
+      }
       a.message = r.message;
       a.until = Date.now() + 5000;
       offer(a);
+    },
+    seen: (id) => {
+      const x = now.current.get(id);
+      return x ? shiftVu({ ...x, validated: !!x.validatedAt }) : "";
     },
     undo: () => apply(false),
     redo: () => apply(true),

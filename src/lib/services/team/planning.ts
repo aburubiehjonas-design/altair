@@ -14,6 +14,7 @@ import {
   resolveShift,
   markChanged,
   loadShift,
+  assertEncoreVu,
   ShiftChangedError,
   sameVersion,
 } from "@/lib/services/team/planning-shifts-commun";
@@ -77,7 +78,7 @@ export async function updateShift(
     },
     dbx,
   );
-  if (!shiftEncoreVu(vu, before)) {
+  if (!shiftEncoreVu(vu, { ...before, validated: !!before.validatedAt })) {
     // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
     const memes = (Object.keys(data) as (keyof typeof data)[]).every(
       (k) => (data[k] || null) === ((before as Record<string, unknown>)[k] || null),
@@ -145,11 +146,17 @@ export async function updateShift(
   });
 }
 
-export async function deleteShift(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/** `vu` : le shift tel que l'écran le montrait. Changé ou validé depuis par un collègue, il n'est pas supprimé (tour 171). */
+export async function deleteShift(ctx: AccessContext, id: string, dbx: DB = defaultDb, vu?: string | null) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
+  assertEncoreVu(vu, before);
   await dbx.transaction(async (tx) => {
-    await tx.delete(schema.shifts).where(eq(schema.shifts.id, id));
+    const gone = await tx
+      .delete(schema.shifts)
+      .where(and(eq(schema.shifts.id, id), sameVersion(before)))
+      .returning({ id: schema.shifts.id });
+    if (!gone.length) throw new ShiftChangedError(await loadShift(ctx, id, tx as unknown as DB));
     await markChanged(tx, ctx, before.establishmentId, before.date);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

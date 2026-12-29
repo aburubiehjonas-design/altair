@@ -251,6 +251,9 @@ const sameEverywhere = async (moved: boolean) => {
     const nights = [...(night.get(id)?.values() ?? [])].reduce((t, d) => t + d.nightMin, 0);
     const paidNights = pays.reduce((t, p) => t + (p.rows.find((r) => r.employee.id === id)?.nightMin ?? 0), 0);
     expect([e!.firstName, nights]).toEqual([e!.firstName, paidNights]);
+    // « Mes heures » dit les mêmes nuits et les mêmes repas pour les semaines de cette paie (tour 174).
+    const paidMeals = pays.reduce((t, p) => t + (p.rows.find((r) => r.employee.id === id)?.meals ?? 0), 0);
+    expect([e!.firstName, mine.pay.night, mine.pay.meals]).toEqual([e!.firstName, paidNights, paidMeals]);
     // Heures au-delà de 35 h depuis janvier (Fin de mois) : les semaines du mois, les mêmes que dans Mon espace (C02-292).
     if (!moved && Number(CONTRACTS[emps.indexOf(id) % CONTRACTS.length]) >= 35) {
       const beyond = mine.weeks.reduce((t, w) => t + Math.max(0, w.minutes - 35 * 60), 0);

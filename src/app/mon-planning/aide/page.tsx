@@ -18,6 +18,7 @@ import { HELP_QUESTION_MAX } from "@/lib/help/question-max";
 import { guidesAfter, helpEmergency } from "@/lib/help/urgence";
 import { autreLangue } from "@/lib/search/autre-langue";
 import { BoutonDemande } from "@/components/help/bouton";
+import { EtatDemande } from "@/components/help/etat";
 import { PageDemandee } from "@/components/help/page-demandee";
 import { AutreLangue } from "@/components/help/autre-langue";
 import { CallNumbers, EmergencyNotice } from "@/components/emergency-notice";
@@ -42,7 +43,7 @@ export async function generateMetadata({
 }
 
 /** La réponse est déjà dite : pas de message rouge à expliquer en plus. */
-const answered = (hits: HelpHits | null) => !!hits?.missing || !!hits?.button;
+const answered = (hits: HelpHits | null) => !!hits?.missing || !!hits?.button || !!hits?.states;
 
 /** La page ou le bouton que la question nomme (tours 210 et 211). */
 function Nomme({ asked, hits }: { asked: readonly PageAsked[]; hits: HelpHits | null }) {
@@ -58,6 +59,12 @@ function Nomme({ asked, hits }: { asked: readonly PageAsked[]; hits: HelpHits | 
         <section className="mb-6 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs">
           <h2 className="mb-2 text-body font-bold text-fg">« {hits.button.label} »</h2>
           <BoutonDemande button={hits.button} mine />
+        </section>
+      )}
+      {hits?.states && (
+        <section className="mb-6 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs">
+          <h2 className="mb-2 text-body font-bold text-fg">« {hits.states.label} »</h2>
+          <EtatDemande states={hits.states} />
         </section>
       )}
     </>
@@ -135,7 +142,7 @@ function SansReponse({
           !guides.length &&
           !maybe.length &&
           !hits.terms.length &&
-          !hits.missing &&
+          !answered(hits) &&
           `Rien trouvé pour « ${q} ». `}
         Pour vos horaires, vos heures ou votre paie, demandez à votre responsable. Pour un problème dans
         l&apos;application, écrivez à ALTAIR.

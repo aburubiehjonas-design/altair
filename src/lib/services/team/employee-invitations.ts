@@ -112,7 +112,11 @@ export async function acceptInvite(
       ip: meta.ip,
     });
   });
-  const session = await createVerifiedSession({ id: u.id, passwordHash }, meta, dbx);
+  const session = await createVerifiedSession({ id: u.id, passwordHash }, meta, dbx).catch((e: unknown) => {
+    // Lien déjà utilisé, mot de passe déjà gardé : recommencer serait refusé, il faut se connecter (C12-355).
+    console.error("[invitation] connexion après l'activation", e);
+    throw new SpaceError("Votre compte est activé. Connectez-vous avec le mot de passe que vous venez de choisir.");
+  });
   if (!session)
     throw new SpaceError("Votre mot de passe vient d'être changé ailleurs. Connectez-vous avec le nouveau.");
   return session;

@@ -3,11 +3,15 @@ import { PermissionDeniedError, canReadPayroll, hasPermission } from "@/lib/auth
 import { closingSnapshot, monthVariables } from "@/lib/services/finance/month-close";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { xlsxDoc } from "@/lib/reports/xlsx";
-import { visibleFields, type VariableRow } from "@/lib/team/month-close";
+import { hoursAndUpcoming, visibleFields, type VariableKey, type VariableRow } from "@/lib/team/month-close";
 import { requestIp } from "@/lib/web/request-ip";
 import { fileFailure } from "@/lib/http/file-failure";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** Colonnes d'un seul montant : de vrais nombres dans le fichier. Primes et transport disent aussi de quoi il s'agit. */
+const AMOUNTS = new Set<VariableKey>(["acompte", "saisie"]);
+const plainAmount = (v: string) => v.replace(/[\s€]/g, "");
 
 /**
  * Variables de paie du mois en Excel (?e=établissement&mois=AAAA-MM), une ligne par salarié : données du jour, ou
@@ -37,10 +41,21 @@ export async function GET(req: Request) {
     return fileFailure(e, "rh/fin-de-mois/variables", "Introuvable");
   }
   const fields = visibleFields(hasPermission(s.ctx, "team.sensitive"));
+  // Mois pas encore fini : « 148,45 (dont 23,50 à venir) » empêchait d'additionner les heures (tour 176).
+  const upcoming = rows.some((r) => hoursAndUpcoming(r.values.heures ?? "")[1]);
+  const cellsOf = (f: (typeof fields)[number], v: string) => {
+    if (f.key === "heures" && upcoming) return hoursAndUpcoming(v);
+    // « 1 250,00 € » restait un texte : la colonne ne s'additionnait pas dans Excel (tour 175).
+    return [AMOUNTS.has(f.key) ? plainAmount(v) : v];
+  };
+  const heads = fields.flatMap((f) =>
+    f.key === "heures" && upcoming ? [f.label, "Dont heures à venir (planning)"] : [f.label],
+  );
   const bytes = await xlsxDoc(
     `Variables ${month}`,
-    ["Salarié", "Équipe", ...fields.map((f) => f.label)],
-    rows.map((r) => [r.name, r.team, ...fields.map((f) => r.values[f.key] ?? "")]),
+    ["Salarié", "Équipe", ...heads],
+    rows.map((r) => [r.name, r.team, ...fields.flatMap((f) => cellsOf(f, r.values[f.key] ?? ""))]),
+    { moneyColumns: fields.filter((f) => AMOUNTS.has(f.key)).map((f) => f.label) },
   );
   const fileName = `altair-variables-paie-${month}${version ? `-v${version}` : ""}.xlsx`;
   await logGeneratedDownload(s.ctx, {

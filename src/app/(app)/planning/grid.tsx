@@ -75,7 +75,8 @@ export function PlanningGrid({
       history: {
         arm: () => latest.current.arm(),
         settle: (a, r) => latest.current.settle(a, r),
-        expect: (m) => latest.current.expect(m),
+        expect: (m, own) => latest.current.expect(m, own),
+        seen: (id) => latest.current.seen(id),
         undo: () => latest.current.undo(),
         redo: () => latest.current.redo(),
       },

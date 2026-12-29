@@ -3,6 +3,7 @@ import { deMois } from "@/lib/home/dates";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
+import { DomainError } from "@/lib/errors";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import {
   HourBankError,
@@ -32,6 +33,8 @@ async function run(
   try {
     message = await fn(s.ctx);
   } catch (e) {
+    // Changé entre-temps par quelqu'un d'autre : la page montre l'état d'aujourd'hui à côté du refus.
+    if (e instanceof DomainError && e.code === "conflit") for (const p of paths) revalidatePath(p);
     if (e instanceof ZodError)
       return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
     if (

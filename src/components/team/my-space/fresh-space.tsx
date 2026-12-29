@@ -2,10 +2,13 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { retourTardif } from "@/lib/home/fresh";
+import { usePageGardee } from "@/lib/pwa/use-page-gardee";
 import { signalApres } from "@/lib/web/demande-json";
 
 /** Le planning peut changer à tout moment : deux minutes hors de l'appli suffisent pour le relire. */
 const ABSENCE_MS = 2 * 60_000;
+/** Copie gardée affichée : nouvel essai toutes les 15 secondes, tant que l'écran est visible. */
+const COPIE_MS = 15_000;
 
 /**
  * Mon espace rouvert (appli Planning, tour 18) : l'appli reste en mémoire sur le téléphone, et montrait encore le planning
@@ -15,11 +18,18 @@ const ABSENCE_MS = 2 * 60_000;
  * Aussi dans l'appli Commande (tour 31). `sauf` : page à laisser telle quelle si elle contient ce sélecteur, parce qu'un
  * formulaire y garde des valeurs lues à l'ouverture : de nouvelles données autour d'anciennes quantités tromperaient.
  */
-export function FreshSpace({ sauf }: { sauf?: string }) {
+export function FreshSpace({
+  sauf,
+  copie,
+}: {
+  sauf?: string;
+  /** Heure de préparation de la page : si elle vient de la copie gardée, elle est relue dès que le réseau répond. */ copie?: string;
+}) {
   const router = useRouter();
   const page = `${usePathname()}?${useSearchParams()}`;
   const vu = useRef(0);
   const saisie = useRef(false);
+  const gardee = usePageGardee(copie ?? "") && copie !== undefined;
   useEffect(() => {
     vu.current = Date.now();
     saisie.current = false;
@@ -33,7 +43,7 @@ export function FreshSpace({ sauf }: { sauf?: string }) {
       !document.querySelector("dialog[open]") &&
       !(sauf && document.querySelector(sauf));
     const revenir = async () => {
-      if (enCours || !libre() || !retourTardif(vu.current, Date.now(), ABSENCE_MS)) return;
+      if (enCours || !libre() || !(gardee || retourTardif(vu.current, Date.now(), ABSENCE_MS))) return;
       enCours = true;
       try {
         // Wi-Fi sans internet : sans ce contrôle, Next remplacerait la page par un chargement complet.
@@ -55,6 +65,8 @@ export function FreshSpace({ sauf }: { sauf?: string }) {
       saisie.current = false;
     };
     const go = () => void revenir();
+    // Copie gardée à l'écran (tour 173) : sur un Wi-Fi sans internet, aucun signal n'annonce le retour du réseau.
+    const relire = gardee ? setInterval(go, COPIE_MS) : undefined;
     document.addEventListener("visibilitychange", go);
     window.addEventListener("online", go);
     document.addEventListener("input", taper, true);
@@ -65,12 +77,13 @@ export function FreshSpace({ sauf }: { sauf?: string }) {
     };
     window.addEventListener("pointerdown", tracer, true);
     return () => {
+      clearInterval(relire);
       document.removeEventListener("visibilitychange", go);
       window.removeEventListener("online", go);
       document.removeEventListener("input", taper, true);
       document.removeEventListener("submit", envoyer, true);
       window.removeEventListener("pointerdown", tracer, true);
     };
-  }, [router, sauf]);
+  }, [router, sauf, gardee]);
   return null;
 }

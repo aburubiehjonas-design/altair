@@ -4,7 +4,7 @@ import { z } from "zod";
 import { schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { contractEndedBefore } from "@/lib/team/hr";
-import { isShiftColor, span, mondayOf, type ShiftVu, shiftVu } from "@/lib/team/planning";
+import { isShiftColor, span, mondayOf, shiftEncoreVu, type ShiftVu, shiftVu } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen, assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { isUuid, isoDate, time, type Tx, PlanningError } from "@/lib/services/team/planning-commun";
@@ -206,13 +206,25 @@ export async function loadShift(ctx: AccessContext, id: string, dbx: DB, opts: {
  */
 export class ShiftChangedError extends PlanningError {
   readonly vu: string;
-  constructor(s: Required<ShiftVu> & { date: string; startTime: string; endTime: string }) {
+  constructor(
+    s: Required<Omit<ShiftVu, "validated">> & {
+      date: string;
+      startTime: string;
+      endTime: string;
+      validatedAt: Date | null;
+    },
+  ) {
     super(
-      `Ce shift vient d'être modifié (maintenant le ${s.date.slice(8, 10)}/${s.date.slice(5, 7)}, de ${s.startTime} à ${s.endTime}). Rien n'est enregistré : vérifiez, puis recommencez pour garder votre version.`,
+      `Ce shift vient d'être modifié (maintenant le ${s.date.slice(8, 10)}/${s.date.slice(5, 7)}, de ${s.startTime} à ${s.endTime}${s.validatedAt ? ", validé" : ""}). Rien n'est enregistré : vérifiez, puis recommencez pour garder votre version.`,
       { code: "conflit" },
     );
-    this.vu = shiftVu(s);
+    this.vu = shiftVu({ ...s, validated: !!s.validatedAt });
   }
+}
+
+/** Refuse le geste si le shift n'est plus celui que la personne avait sous les yeux, validation comprise (tour 171). */
+export function assertEncoreVu(vu: string | null | undefined, s: typeof schema.shifts.$inferSelect) {
+  if (!shiftEncoreVu(vu, { ...s, validated: !!s.validatedAt })) throw new ShiftChangedError(s);
 }
 
 /** Le shift n'a pas changé depuis sa lecture. Jamais modifié depuis sa création : la date est vide. */

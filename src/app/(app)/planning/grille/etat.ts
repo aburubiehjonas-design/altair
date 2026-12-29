@@ -51,14 +51,18 @@ type GridStore = Store<CellInfo>;
 /** Geste en attente de son effet : photo d'avant, message du serveur, puis changement retenu. */
 export type Armed = ArmedPhoto & {
   message: string | null;
+  /** Dernier changement vu sur la semaine, collègues compris ; `own` en garde la part de ce geste, une fois connue. */
   entry: UndoEntry | null;
+  own: ((e: UndoEntry) => UndoEntry | null) | null;
 };
 
 export type History = {
   arm: () => Armed | null;
   settle: (a: Armed, r: DndResult) => void;
   /** Fenêtre « Modifier le shift » : la réussite redirige sans rien rendre, le message est donc donné d'avance. */
-  expect: (message: string) => () => void;
+  expect: (message: string, own: NonNullable<Armed["own"]>) => () => void;
+  /** Le shift tel que la grille le montre (`shiftVu`), vide s'il n'est pas dans la semaine affichée. */
+  seen: (id: string) => string;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
