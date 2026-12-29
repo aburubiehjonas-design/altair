@@ -5,6 +5,7 @@ import { schema, type DB } from "@/lib/db/pool";
 import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { type Period } from "@/lib/finance";
+import { convertir } from "@/lib/web/souffleur";
 import { type DayClockEvent } from "@/lib/team/day-hours";
 
 /** Colonnes lues pour le calcul (test de charge 20 restaurants) : un an de pointages et de shifts sans les colonnes inutiles. */
@@ -47,7 +48,7 @@ async function clockEventsByDay(
     .where(where)
     .groupBy(c.establishmentId, c.employeeId, c.day)
     .orderBy(sql`min(${c.at})`);
-  return rows.map(({ packed, ...r }) => ({
+  return convertir(rows, ({ packed, ...r }) => ({
     ...r,
     events: packed.split(";").map((e) => {
       const [ms, kind, status] = e.split(",") as [string, string, string];

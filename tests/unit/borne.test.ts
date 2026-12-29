@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  REFUSED_KEPT,
+  addRefused,
   BATCH_CHARS,
   BATCH_ITEMS,
   agoText,
@@ -190,5 +192,26 @@ describe("Borne de pointage : règles de l'écran", () => {
   it("les bornes ouvertes avant la v0.894 gardent leurs actions sur les deux pages de la borne", () => {
     for (const f of ["src/app/tablette/page.tsx", "src/app/(app)/pointeuse/borne/page.tsx"])
       expect(readFileSync(f, "utf8")).toContain("compat={ANCIENNES_ACTIONS}");
+  });
+
+  it("longue coupure : aucun pointage refusé n'est oublié, dans l'ordre des heures et sans doublon (tour 25)", () => {
+    const refus = (n: number) => ({
+      establishmentId: "r1",
+      employeeId: `e${n % 20}`,
+      kind: "in" as const,
+      at: new Date(Date.UTC(2026, 11, 1, 8, n)).toISOString(),
+      name: `Salarié ${n % 20}`,
+      reason: "trop ancien",
+    });
+    const all = Array.from({ length: 130 }, (_, n) => refus(n));
+    const kept = addRefused(all.slice(60), all.slice(0, 70));
+    expect(kept).toEqual(all);
+    expect(addRefused(kept, all)).toHaveLength(130);
+    expect(
+      addRefused(
+        [],
+        Array.from({ length: REFUSED_KEPT + 5 }, (_, n) => refus(n)),
+      ),
+    ).toHaveLength(REFUSED_KEPT);
   });
 });

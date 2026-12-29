@@ -9,6 +9,7 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { deleteShift, updateShift } from "@/lib/services/team/planning";
 import { setAbsence } from "@/lib/services/team/planning-absences";
+import { REVIEW_GONE } from "@/lib/google/moderation";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Audit 360°, chantier 16, tour 9 : une alerte dont le problème est réglé n'est plus « non lue ». Données fictives. */
@@ -320,6 +321,97 @@ describe("alertes réglées", () => {
     await settleSolvedAlerts();
     expect((await unread()).sort()).toEqual(["g1", "s1"]);
     await db.delete(G);
+    await db.delete(S);
+  });
+
+  it("alertes groupées sur les avis : réglées quand plus aucun de ces avis n'attend (C04-425)", async () => {
+    const V = schema.reviews,
+      Q = schema.reviewPublications;
+    const avis = async (establishmentId: string, rating: number, v: Partial<typeof V.$inferInsert> = {}) =>
+      (
+        await db
+          .insert(V)
+          .values({
+            organizationId: org,
+            establishmentId,
+            source: "google",
+            rating,
+            text: "Avis fictif",
+            reviewedOn: day(-2),
+            fingerprint: crypto.randomUUID(),
+            createdBy: A.userId,
+            ...v,
+          })
+          .returning({ id: V.id })
+      )[0]!.id;
+    const envoi = (reviewId: string, status: string, lastError: string | null = null) =>
+      db.insert(Q).values({
+        organizationId: org,
+        establishmentId: est,
+        reviewId,
+        status,
+        lastError,
+        rating: 4,
+        text: "Merci",
+        scheduledFor: new Date(),
+        requestedBy: A.userId,
+      });
+    const vieux = { createdAt: new Date(Date.now() - 5 * 86_400_000) };
+    const retenu = await avis(est, 4, vieux);
+    await envoi(retenu, "blocked");
+    const annule = await avis(est, 4, vieux);
+    await envoi(annule, "cancelled");
+    const recu = await avis(est, 1);
+    // Ceux-là n'ont aucune de ces alertes : autre restaurant, autre note, ancien.
+    await avis(est2, 1);
+    await avis(est, 5);
+    await avis(est, 1, vieux);
+    const seul = await avis(est, 2, vieux);
+    const liste = `/reputation?e=${est}&f=a_repondre`;
+    await put("avis_alerte", liste, "Anciens avis : 1 réponse à relire");
+    await put("avis_alerte", liste, "Réponses aux avis annulées : la personne n'a plus accès");
+    await put("avis_alerte", liste, "2 avis 1 ★ importés : Bistrot du Port");
+    await put("avis_transmis", liste, "2 avis 1 ★ à prendre en charge : Bistrot du Port");
+    await put("avis_alerte", `/reputation/${seul}`, "un seul avis");
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(5);
+    const repondre = (id: string) =>
+      db.update(V).set({ replyText: "Merci", repliedAt: new Date() }).where(eq(V.id, id));
+    await repondre(retenu);
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(4);
+    await repondre(annule);
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(3);
+    await repondre(recu);
+    // Supprimé chez Google : plus personne ne peut y répondre.
+    await envoi(seul, "cancelled", REVIEW_GONE);
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+    await db.delete(Q);
+    await db.delete(V);
+  });
+
+  it("publications en échec : la liste d'un restaurant ne regarde que les siennes (C04-425)", async () => {
+    const S = schema.socialPosts;
+    const echec = (establishmentId: string) => ({
+      organizationId: org,
+      establishmentId,
+      source: "manuel",
+      networks: ["facebook"],
+      caption: "Plat fictif",
+      publicToken: `echec-${establishmentId}`,
+      scheduledAt: new Date(),
+      status: "echec",
+    });
+    await db.insert(S).values([echec(est), echec(est2)]);
+    await put("social_echec", `/facebook?e=${est}#en-echec`, "port");
+    await put("social_echec", `/facebook?e=${est2}#en-echec`, "parc");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["parc", "port"]);
+    await db.update(S).set({ status: "publie" }).where(eq(S.establishmentId, est));
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual(["parc"]);
     await db.delete(S);
   });
 

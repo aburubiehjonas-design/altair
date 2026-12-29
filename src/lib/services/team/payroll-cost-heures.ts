@@ -3,9 +3,11 @@ import { mealValueFor } from "@/lib/team/meal-value";
 import { D, type PayrollBonusInput, type PayrollDayInput } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import { mondayOf } from "@/lib/team/planning";
+import { convertir, parcourir } from "@/lib/web/souffleur";
 import type { LignesCoutPaie } from "@/lib/services/team/payroll-cost-lectures";
 
-export function heuresRetenues({
+/** Une année pour une grande équipe : les autres pages passent pendant le calcul (C10-175). */
+export async function heuresRetenues({
   shifts,
   weeks,
   events,
@@ -24,8 +26,8 @@ export function heuresRetenues({
     groups.set(k, g);
     return g;
   };
-  for (const x of shifts) group(x.establishmentId, x.employeeId!, x.date).shifts.push(x);
-  for (const e of events) group(e.establishmentId, e.employeeId, e.day).events.push(...e.events);
+  await parcourir(shifts, (x) => group(x.establishmentId, x.employeeId!, x.date).shifts.push(x));
+  await parcourir(events, (e) => group(e.establishmentId, e.employeeId, e.day).events.push(...e.events));
 
   // Semaine publiée pour une partie des équipes : le brouillon des autres n'est pas une masse salariale prévue (C02-107).
   const hoursOf = (g: { est: string; day: string; shifts: TeamShift[]; events: DayClockEvent[] }) => {
@@ -38,7 +40,7 @@ export function heuresRetenues({
     const kept = chooseDayMinutes(counted, g.events, { plannedFallback: "published", published: true });
     return { ...kept, partial: all.partial, draftMinutes: all.plannedMin - kept.plannedMin };
   };
-  const read = [...groups.values()].map((g) => ({ g, h: hoursOf(g) }));
+  const read = await convertir(groups.values(), (g) => ({ g, h: hoursOf(g) }));
   // FIN-PAYROLL-001 entre établissements : des heures validées ou pointées un jour dans un établissement priment sur le
   // planning (ni validé, ni pointé) du même salarié le même jour dans un autre (réaffectation sans déplacer le shift).
   // Une journée validée en partie garde toujours ses heures validées, et elles priment aussi (C12-178).
@@ -56,7 +58,9 @@ export function heuresRetenues({
     const k = `${emp}|${day}`;
     real.set(k, (real.get(k) ?? new Set()).add(est));
   };
-  for (const { g, h } of read) if (isReal(h) || validatedMinutes(g.shifts) > 0) markReal(g.est, g.emp, g.day);
+  await parcourir(read, ({ g, h }) => {
+    if (isReal(h) || validatedMinutes(g.shifts) > 0) markReal(g.est, g.emp, g.day);
+  });
   const elsewhere = new Map<string, { shifts: DayShift[]; events: DayClockEvent[] }>();
   for (const x of otherShifts) {
     const k = `${x.establishmentId}|${x.employeeId}|${x.date}`;
@@ -71,12 +75,12 @@ export function heuresRetenues({
     elsewhere.set(k, g);
   }
   const siblingDays: PayrollDayInput[] = [];
-  for (const [k, g] of elsewhere) {
+  await parcourir(elsewhere, ([k, g]) => {
     const h = chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: false });
     const [est, emp, day] = k.split("|") as [string, string, string];
     if (isReal(h) || validatedMinutes(g.shifts) > 0) markReal(est, emp, day);
     // Seuil des heures supplémentaires : seulement les journées entièrement réelles, comme la feuille de paie.
-    if (!isReal(h)) continue;
+    if (!isReal(h)) return;
     siblingDays.push({
       establishmentId: est,
       employeeId: emp,
@@ -87,8 +91,8 @@ export function heuresRetenues({
       rateMethod: null,
       contractWeeklyMinutes: null,
     });
-  }
-  const chosen = read.map(({ g, h }) => {
+  });
+  const chosen = await convertir(read, ({ g, h }) => {
     const sites = real.get(`${g.emp}|${g.day}`);
     const beaten = h.method === "planning" && !!sites && [...sites].some((est) => est !== g.est);
     if (!beaten) return { g, h, supersededMinutes: 0 };
