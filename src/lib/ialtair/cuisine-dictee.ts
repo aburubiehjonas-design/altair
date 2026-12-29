@@ -2,6 +2,7 @@
  * Les questions dictées ou tapées d'une main en cuisine (tour 139) : « ya quoi a jeter », « dlc creme », « combien decart ».
  * Chaque tournure est réécrite en question entière, que les registres HACCP savent lire. Rien d'autre n'est touché.
  */
+import { DATE_FINALE } from "@/lib/ialtair/registres-dates";
 const JOUR = "(aujourd hui|d aujourd hui|hier|d hier|ce matin|ce midi|ce soir|cette semaine)";
 const QUAND =
   "(aujourd hui|hier|avant hier|ce matin|ce midi|ce soir|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
@@ -213,6 +214,125 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   [
     /^(?:combien de |les )?(?:temperatures?|cuissons?|mesures?) a coeur (hier|aujourd hui|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|cette annee|l annee derniere)$/,
     (m) => `les controles de plats ${m[1]}`,
+  ],
+  // Tour 154 (C01-568, C01-569)
+  [
+    /^comment (?:changer|modifier|regler) (?:les |la |une )?plages? (?:de )?temperatures?$/,
+    () => "comment changer la temperature d un frigo",
+  ],
+  [
+    /^comment (?:mettre|noter|declarer|indiquer) (?:le |mon |notre )?(?:restaurant|resto|etablissement) (?:en |comme )?ferme$/,
+    () => "comment indiquer un jour de fermeture",
+  ],
+  [
+    /^(?:retirer|supprimer|enlever|archiver|debrancher) une? (sonde|thermometre|frigo|congelateur)$/,
+    (m) => `comment supprimer ${m[1] === "sonde" ? "une" : "un"} ${m[1]}`,
+  ],
+  [
+    /^(?:les |quels )?ecarts? (?:(?:qui )?(?:ne sont |n ont )?(?:jamais|pas(?: encore)?|non)(?: ete)?) (?:traitee?s?|clos|fermee?s?|regle?e?s?)$|^qui doit (?:traiter|regler|fermer|clore) les ecarts$/,
+    () => "quels ecarts restent a traiter",
+  ],
+  [
+    /^quand (?:est ce qu )?(?:on doit|je dois|il faut|faut il|doit on) (?:re)?verifier (?:les |le |mes |mon )thermometres?$/,
+    () => "quels thermometres sont a verifier",
+  ],
+  [
+    /^(?:est ce que )?(?:les )?(?:etiquettes?|produits?) perimee?s? (?:ont |a )(?:bien )?ete jetee?s?$/,
+    () => "quels produits sont a jeter",
+  ],
+  [
+    /^(?:a )?quelle heure (?:on |je )releve les (?:frigos|temperatures)(?: en general| d habitude)?$/,
+    () => "a quelle heure sont les releves",
+  ],
+  [
+    new RegExp(`^(?:le |mon )?dossier(?: haccp| d hygiene)?(${DATE_FINALE.source})`),
+    (m) => `telecharger le dossier haccp${m[1]}`,
+  ],
+  [
+    /^quel(?:le)?s? plats? (?:on a|a t on|ont ete|avons nous) (?:controlee?s?|mesuree?s?|sondee?s?|verifiee?s?) (?!a )(.+)$/,
+    (m) => `les controles de plats ${m[1]}`,
+  ],
+  [
+    /^(?:quand|quel jour) (?:est ce qu )?(?:on a|a t on|a ete|avons nous|ai je|j ai) valide (?:le |mon |notre )?(?:pms|plan de maitrise(?: sanitaire)?)$|^(?:le |mon |notre )?(?:pms|plan de maitrise sanitaire) a ete valide quand$/,
+    () => "le pms est valide",
+  ],
+  [/^(?:les |mes )?sondes? (?:sont|est|indiquent?|affichent?) (?:a )?combien$/, () => "les sondes marchent"],
+  [
+    /^(?:la )?(?:polarite|composes polaires) (?:de l |de la |de mon )?(?:huile|friteuse|friture)$/,
+    () => "les controles d huile",
+  ],
+  [
+    /^ou (?:est ce qu )?(?:je |on )?(?:note|noter|dois je noter|on note) (?:les |la |le )?(?:poubelles?|dechets)$/,
+    () => "comment noter un nettoyage",
+  ],
+  [
+    /^(?:quel est )?(?:le |mon |notre )?taux de (?:reussite|conformite) des controles$/,
+    () => "notre taux de conformite haccp du mois",
+  ],
+  [/^note (?:mon |notre |l )(?:hygiene|haccp)(?: sur (?:10|20|100))?$/, () => "on est pret pour un controle"],
+  // Tour 153 (C01-566) : « aucune panne signalée » alors que trois sondes ne disaient plus rien.
+  [
+    /^(?:(?:est ce qu )?(?:il )?y a (?:t il )?|on a )?(?:une |des |aucune )?(?:pannes?|problemes?|soucis?) (?:de |sur (?:une |les |la )|avec (?:une |les |la ))(?:sondes?|capteurs?)$/,
+    () => "les sondes marchent",
+  ],
+  [
+    /^(?:est ce que )?(?:les |la |une )sondes? (?:ont elles |a t elle |ont |a )(?:sonne|alerte|bipe)( .+)?$/,
+    (m) => `les ecarts sur les sondes ${/nuit|hier/.test(m[1] ?? "") ? "depuis hier" : "cette semaine"}`,
+  ],
+  [
+    /^(?:est ce que )?(?:le |notre )?refroidissement (?:de la |de l |du |des |de )(.+?) (?:est|etait|a ete) (?:il )?(?:bon|conforme|reussi|ok|correct)$/,
+    (m) => `la ${m[1]} a refroidi`,
+  ],
+  [/^(?:on a |il y a |j ai )?combien de retards?(?: haccp| en hygiene)?$/, () => "combien de controles en retard"],
+  [
+    /^(?:quelle est |quand est |c est quand )?la prochaine tournee(?: de releves?)?$/,
+    () => "a quelle heure sont les releves",
+  ],
+  [
+    /^quel(?:le)?s? taches? de nettoyage (?:pour |de |sur )(?:le |la |l |les )((?!soir|matin|midi|equipe|semaine)[a-z]{3,}(?: [a-z]+)?)$/,
+    (m) => `le nettoyage de la ${m[1]} est fait`,
+  ],
+  // Tour 153 (C01-564, C01-565)
+  [
+    new RegExp(
+      `^quels? (frigos?|appareils?|congelateurs?) (?:a|ont)(?: eu)? le plus d ecarts(${DATE_FINALE.source})?$`,
+    ),
+    (m) => `quel ${m[1]!.replace(/s$/, "")} a eu le plus de releves hors limites${m[2] ?? ""}`,
+  ],
+  [
+    /^quel(?:le)?s? (?:postes?|surfaces?|zones?) (?:ne sont pas|n ont pas ete|pas) (?:nettoye|lave|fait)e?s?(?: depuis .+)?$/,
+    () => "quels nettoyages sont en retard",
+  ],
+  [
+    /^(?:qui|quels? (?:salaries?|employes?)) (?:n a|n ont|a|ont) pas (?:fait |suivi |eu )?(?:sa |la |leur |de )?formations? (?:a l |en |d )?(hygiene|haccp)$/,
+    () => "qui doit repasser la formation hygiene",
+  ],
+  [
+    /^imprime(?:r|z|s)? (?:moi )?(?:les |le |mes )((?:registres? (?:de |des |du )?)?(?:releves|temperatures|nettoyages?)(?: .*)?)$/,
+    (m) => `exporte les ${m[1]}`,
+  ],
+  [
+    /^(?:quelle )?temperature (?:.* )?((?:frigo|congelateur|chambre froide|vitrine)(?: [a-z]+){0,3}?)(?: (hier|avant hier|ce matin|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))? (?:a |vers )\d{1,2} ?h(?:eures?)?(?: ?\d\d)?$/,
+    (m) => `les temperatures du ${m[1]} ${m[2] ?? "aujourd hui"}`,
+  ],
+  // Tour 152 (C01-563)
+  // Un relevé de banque ou d'heures, à une date, n'est pas un relevé de température.
+  [
+    new RegExp(`^(?:mon |le |les |mes )?releves? (bancaires?|de compte|de banque|d heures?)(${DATE_FINALE.source})`),
+    (m) => `les ${m[1]!.startsWith("d ") ? "heures travaillees" : "mouvements bancaires"}${m[2]}`,
+  ],
+  [new RegExp(`^(?:le |les )?menages?(${DATE_FINALE.source})`), (m) => `les nettoyages${m[1]}`],
+  [
+    /^quels? (?:est le )?jours? (?:(?:de la semaine )?(?:on|ou l on|ou on) (?:recoit|a|est livre) (?:de )?le plus (?:de |d )?(?:livraisons|receptions|marchandises)|avec le plus de (?:livraisons|receptions))$/,
+    () => "les receptions par jour de la semaine",
+  ],
+  [
+    /^quels? (?:produits?|marchandises?) (?:est|sont|on a|a ete|ont ete) (?:le |les )?(?:plus (?:souvent )?)?(?:refusee?s?)(?: le plus(?: souvent)?)?$/,
+    () => "quelles livraisons ont ete refusees",
+  ],
+  [
+    /^combien (?:de |d )(nettoyages|receptions|refroidissements|etiquettes|decongelations) (?:(?:on fait|faites|faits) )?par (jour|semaine|mois)$/,
+    (m) => `les ${m[1]} ${m[2] === "mois" ? "du mois dernier" : "de la semaine derniere"}`,
   ],
   // Tour 143 (C01-538)
   [
