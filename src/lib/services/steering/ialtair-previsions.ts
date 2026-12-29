@@ -70,16 +70,23 @@ async function objectifAnnuel(d: Demande, p: PeriodeLue): Promise<Bloc> {
   });
 }
 
-/** « Je vais atteindre mon objectif ? » : oui ou non d'abord, au rythme des jours déjà passés. */
-function verdictObjectif(texte: string, fait: string | null, jours: number, rythme: ReturnType<typeof monthPace>) {
-  if (!rythme || !jours || fait === null || /combien/.test(texte)) return "";
+/**
+ * « Je vais atteindre mon objectif ? » : oui ou non d'abord, du même avis que « en avance » ou « en retard » (C19-513).
+ * Ventes par jour du calendrier contre ventes par jour d'ouverture : un restaurant fermé deux jours lisait « Non » à tort.
+ */
+function verdictObjectif(
+  texte: string,
+  tenu: boolean | null,
+  atteint: boolean,
+  b: { current: boolean; elapsed: number },
+) {
+  if (!b.current || !b.elapsed || tenu === null || /combien/.test(texte)) return "";
   if (
     !/(?<= |^)(?:atteindre mon objectif|(?:vais|va|peux|peut) (?:l |y )(?:atteindre|arriver|tenir))(?= |$)/.test(texte)
   )
     return "";
-  return Money.of(fait).div(toDecimal(jours)).amount.gte(rythme.perDay.amount)
-    ? "Oui, si vos ventes gardent ce rythme. "
-    : "Non, pas à ce rythme. ";
+  if (atteint) return "Oui, il est déjà atteint. ";
+  return tenu ? "Oui, si vos ventes gardent ce rythme. " : "Non, pas à ce rythme. ";
 }
 
 export const objectif: Reponseur = async (d) => {
@@ -137,7 +144,7 @@ export const objectif: Reponseur = async (d) => {
       : "";
   const jusquA = b.current && b.elapsed ? " jusqu'à hier" : "";
   return blocChiffres("objectif", d, lue, {
-    texte: `${parMois}${verdictObjectif(d.texte, l.actual.value, b.elapsed, rythme)}${
+    texte: `${parMois}${verdictObjectif(d.texte, l.favourable, !absent(l.actual) && Money.of(l.actual.value!).amount.gte(cible.amount), b)}${
       // « J'y suis à combien de pour cent ? » : la part atteinte, dite en premier.
       !absent(l.actual) && /(?<= |^)(?:pourcent\w*|pour ?cent|%)(?= |$)/.test(d.texte)
         ? `${toDecimal(l.actual.value!).div(toDecimal(cible.toFixed())).times(100).toDecimalPlaces(1).toString().replace(".", ",")} % de l'objectif du mois${jusquA}. `
