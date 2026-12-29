@@ -9,7 +9,7 @@
  * Les pages sont compressées à côté de ce fil (tour 182, C10-164) : pdf-lib le faisait lui-même, dessus. Ce fichier sert aussi
  * dans le navigateur (photos d'un document déposé) : `CompressionStream` existe des deux côtés ; sans lui, pdf-lib s'en charge.
  */
-import { PDFContentStream, type PDFDocument, type SaveOptions } from "pdf-lib";
+import type { PDFDocument, SaveOptions } from "pdf-lib";
 
 const OBJETS_PAR_PAUSE = 23;
 /** Deux pages à la fois : les autres travaux du serveur gardent leur part, et la main est rendue entre deux. */
@@ -23,6 +23,8 @@ async function compresser(octets: Uint8Array): Promise<Uint8Array> {
 
 async function compresserLesPages(doc: PDFDocument) {
   if (typeof CompressionStream === "undefined") return;
+  // Chargé ici seulement : en tête de fichier, il alourdirait de 130 Ko l'écran qui dépose un document.
+  const { PDFContentStream } = await import("pdf-lib");
   const pages = doc.context
     .enumerateIndirectObjects()
     .flatMap(([, o]) => (o instanceof PDFContentStream ? [o] : []))
