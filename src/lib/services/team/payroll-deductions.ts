@@ -8,7 +8,7 @@
  */
 import { anneeInvraisemblable, anneePlausible } from "@/lib/team/date-plausible";
 import { deNom } from "@/lib/format/lieu";
-import { monthName } from "@/lib/team/transport";
+import { addMonths, monthName } from "@/lib/team/transport";
 import { toDecimal } from "@/lib/finance/decimal";
 import { deMois } from "@/lib/home/dates";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -23,6 +23,7 @@ import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { monthAfterContract } from "@/lib/team/hr";
+import { payExceededBy } from "@/lib/team/salary";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { assertPeriodOpen, closedMonthsIn, monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
@@ -611,6 +612,50 @@ async function grantedSameMonth(
   return out;
 }
 
+/** Mention à côté du montant, la même dans RH › Acomptes et dans la préparation de paie. */
+export const abovePayNote = (pay: string) =>
+  `Plus que son salaire brut du mois (${fmtAmount(pay).replaceAll(" ", "\u00a0")}) : vérifiez le montant`;
+
+/**
+ * Acomptes du mois plus élevés que le salaire brut du contrat, à revoir avant de les verser (C02-309). Clé : ligne de l'acompte,
+ * à verser ou récente ; valeur : le salaire dépassé.
+ */
+async function abovePay(ctx: AccessContext, lines: readonly (typeof schema.payrollDeductions.$inferSelect)[], dbx: DB) {
+  const out = new Map<string, string>();
+  const rows = lines.filter((r) => r.kind === "acompte");
+  // Versé : signalé encore sur le mois en cours et le précédent, tant que la paie peut être corrigée.
+  const recent = addMonths(jourParis().slice(0, 7), -1);
+  const open = rows.filter((r) => r.status !== "refuse" && (!r.paidOn || r.monthFrom >= recent));
+  if (!open.length) return out;
+  const C = schema.employeeContracts;
+  const contracts = await dbx
+    .select({
+      employeeId: C.employeeId,
+      startDate: C.startDate,
+      endDate: C.endDate,
+      monthlyGross: C.monthlyGross,
+      hourlyRateGross: C.hourlyRateGross,
+      weeklyHours: C.weeklyHours,
+    })
+    .from(C)
+    .where(
+      and(eq(C.organizationId, ctx.organizationId), inArray(C.employeeId, [...new Set(open.map((r) => r.employeeId))])),
+    );
+  for (const r of open) {
+    const { from, to } = monthBounds(r.monthFrom);
+    const total = rows
+      .filter((x) => x.employeeId === r.employeeId && x.monthFrom === r.monthFrom)
+      .filter((x) => x.id === r.id || x.status === "accepte")
+      .reduce((t, x) => t.plus(x.amount), toDecimal("0"));
+    const pay = payExceededBy(
+      total.toFixed(2),
+      contracts.filter((c) => c.employeeId === r.employeeId && c.startDate <= to && (!c.endDate || c.endDate >= from)),
+    );
+    if (pay) out.set(r.id, pay);
+  }
+  return out;
+}
+
 export type AdvanceFilter = "a_traiter" | "acceptes" | "verses" | "refuses" | "tous";
 /** Acomptes d'un établissement (onglet RH › Acomptes) : demandes, accordés, versés, refusés ; `month` filtre le mois concerné. */
 export async function listAdvances(
@@ -656,11 +701,16 @@ export async function listAdvances(
     waiting.map((r) => r.d),
     dbx,
   );
+  const over = await abovePay(
+    ctx,
+    rows.map((r) => r.d),
+    dbx,
+  );
   return {
     rows: rows
       .filter(keep)
       .sort((a, b) => rank(a) - rank(b))
-      .map((r) => ({ ...r, granted: granted.get(r.d.id) ?? null })),
+      .map((r) => ({ ...r, granted: granted.get(r.d.id) ?? null, abovePay: over.get(r.d.id) ?? null })),
     pending: waiting.length,
   };
 }
@@ -736,9 +786,14 @@ export async function listDeductions(
     waiting.map((r) => r.d),
     dbx,
   );
+  const over = await abovePay(
+    ctx,
+    rows.map((r) => r.d),
+    dbx,
+  );
   return {
-    pending: waiting.map((r) => ({ ...r, granted: granted.get(r.d.id) ?? null })),
-    active: rows.filter((r) => r.d.status === "accepte"),
+    pending: waiting.map((r) => ({ ...r, granted: granted.get(r.d.id) ?? null, abovePay: over.get(r.d.id) ?? null })),
+    active: rows.filter((r) => r.d.status === "accepte").map((r) => ({ ...r, abovePay: over.get(r.d.id) ?? null })),
   };
 }
 

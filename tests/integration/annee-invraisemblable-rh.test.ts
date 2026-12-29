@@ -8,7 +8,7 @@ import { addCoverage, addTransport, endCoverage, endTransport } from "@/lib/serv
 import { addHourBankCorrection } from "@/lib/services/team/hour-bank";
 import { addLeaveAdjustment } from "@/lib/services/team/leave";
 import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
-import { createDeduction, markAdvancePaid } from "@/lib/services/team/payroll-deductions";
+import { createDeduction, listAdvances, listDeductions, markAdvancePaid } from "@/lib/services/team/payroll-deductions";
 import { createShift } from "@/lib/services/team/planning";
 import { setAbsence } from "@/lib/services/team/planning-absences";
 import { planReview } from "@/lib/services/team/team-development";
@@ -85,4 +85,28 @@ it("refuse aussi une fin ou un versement en 2062", async () => {
     });
   await expect(saisie(`${an + 36}-12`)).rejects.toThrow(/Le mois 12\/\d+ est dans plus de 10 ans/);
   await saisie(`${an + 4}-12`);
+});
+
+it("acompte plus élevé que le salaire du mois : signalé dans RH et dans la paie, pas la saisie sur salaire (C02-309)", async () => {
+  const month = `${an}-11`;
+  const qui = { establishmentId: est, employeeId: lea, monthFrom: month };
+  const lus = async () => {
+    const rh = (await listAdvances(A.ctx, est, { month })).rows.map((r) => [r.d.amount, r.abovePay]);
+    const paie = (await listDeductions(A.ctx, est, month)).active
+      .filter((r) => r.d.monthFrom === month)
+      .map((r) => [r.d.kind, r.abovePay]);
+    return { rh, paie };
+  };
+  await createDeduction(A.ctx, { ...qui, kind: "acompte", amount: "300" });
+  await createDeduction(A.ctx, { ...qui, kind: "saisie", monthTo: month, amount: "5000", creditor: "Fictif" });
+  expect((await lus()).rh).toEqual([["300.0000", null]]);
+  // 13 €/h à 35 h : 1 971,67 € brut. Les deux acomptes du mois comptent ensemble.
+  await createDeduction(A.ctx, { ...qui, kind: "acompte", amount: "1700" });
+  const { rh, paie } = await lus();
+  expect(rh.map((r) => r[1])).toEqual(["1971.67", "1971.67"]);
+  expect(paie.sort()).toEqual([
+    ["acompte", "1971.67"],
+    ["acompte", "1971.67"],
+    ["saisie", null],
+  ]);
 });
