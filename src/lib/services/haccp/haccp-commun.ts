@@ -1,3 +1,4 @@
+import { jourParis } from "@/lib/format/date-heure";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { lotDuCode } from "@/lib/stock/gs1";
@@ -8,7 +9,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { HaccpError } from "@/lib/haccp/errors";
 
 export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-export const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+export const parisDay = (d: Date) => jourParis(d);
 export const optText = (max: number) =>
   z
     .string()

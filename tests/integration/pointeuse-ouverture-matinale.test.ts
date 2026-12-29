@@ -128,6 +128,31 @@ describe("service de 5 h, arrivée à 4 h 55 après un jour de repos", () => {
   });
 });
 
+describe("service de 3 h, arrivée à 2 h 52", () => {
+  it("pointée au téléphone après un jour de repos, elle reste ce matin et se reporte au planning", async () => {
+    await shift(D, "03:00", "10:00");
+    await setWeekPublished(A.ctx, est, D, true);
+    expect(await carte(at("02:50"))).toMatchObject({ status: "a_venir", planned: [{ start: "03:00", end: "10:00" }] });
+    await pointer("in", at("02:52"));
+    await pointer("out", at("10:00"));
+    expect((await jours()).map((x) => x.day)).toEqual([D, D]);
+    expect(await applyToPlanning(A.ctx, est, D, at("11:00"))).toEqual({ applied: 1, skipped: [] });
+  });
+
+  it("oubliée, le responsable l'ajoute ce matin ; sans service prévu, 2 h 52 reste la nuit de la veille", async () => {
+    const ajouter = (day: string) =>
+      addManualEvent(
+        A.ctx,
+        { establishmentId: est, employeeId: lea, kind: "in", day, time: "02:52", reason: "Oubli confirmé" },
+        at("14:00"),
+      );
+    expect((await ajouter(VEILLE)).at.toISOString()).toBe(at("02:52").toISOString());
+    await db.update(CE).set({ status: "annule", cancelReason: "essai suivant" }).where(ne(CE.status, "annule"));
+    await shift(D, "03:00", "10:00");
+    expect((await ajouter(D)).at.toISOString()).toBe(at("02:52").toISOString());
+  });
+});
+
 describe("planning d'une ouverture matinale", () => {
   it("absent l'après-midi : l'arrivée de 4 h 28 ne fait pas compter le service du soir", async () => {
     await shift(D, "04:30", "11:00");

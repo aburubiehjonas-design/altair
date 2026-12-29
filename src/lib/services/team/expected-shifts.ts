@@ -32,9 +32,9 @@ function fixed(condition: SQL): SQL {
 const leftBefore = (who: SQL, day: SQL) => sql`exists (select 1 from ${E} gone where gone.id = ${who}
   and gone.archived_at is not null
   and (select max(coalesce(k.end_date, '9999-12-31')) from ${K} k where k.employee_id = gone.id) < ${day})`;
-/** Demi-journée d'un pointage d'arrivée, à l'heure de Paris : matin de 5 h à 14 h (dès 3 h le jour même, ouverture), sinon après-midi et soir. */
+/** Demi-journée d'un pointage d'arrivée, à l'heure de Paris : matin de 5 h (avant, le jour même : ouverture) à 14 h, sinon après-midi et soir. */
 const clockHalf = sql`case when ((ck.at at time zone 'Europe/Paris')::time >= '05:00'
-    or ((ck.at at time zone 'Europe/Paris')::time >= '03:00' and (ck.at at time zone 'Europe/Paris')::date = ck.day))
+    or (ck.at at time zone 'Europe/Paris')::date = ck.day)
   and (ck.at at time zone 'Europe/Paris')::time < '14:00' then 'matin' else 'apres_midi' end`;
 
 /**
