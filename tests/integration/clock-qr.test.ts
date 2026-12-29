@@ -11,7 +11,8 @@ import {
   qrPunchInfo,
   setQrEnabled,
 } from "@/lib/services/team/clock-qr";
-import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { getPhotoMode } from "@/lib/services/team/clock-preuves";
+import { PermissionDeniedError, ROLE_PERMISSIONS, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -74,6 +75,14 @@ describe("pointage par QR code", () => {
     await expect(setQrEnabled(B.ctx, est, true)).rejects.toThrow();
     await setQrEnabled(A.ctx, est, true);
     expect(await getQrEnabled(A.ctx, est)).toBe(true);
+    // C07-243 : « Ouvrir la borne » retiré à un responsable, sa page de réglages tombait en erreur.
+    const sansBorne = new Set(ROLE_PERMISSIONS.director);
+    sansBorne.delete("clock.kiosk");
+    const reglage = { ...A.ctx, role: "director" as const, permissions: sansBorne };
+    expect(await getQrEnabled(reglage, est)).toBe(true);
+    expect(await getPhotoMode(reglage, est)).toBe(await getPhotoMode(A.ctx, est));
+    await expect(getPhotoMode(staff, est)).rejects.toThrow(PermissionDeniedError);
+    await expect(getQrEnabled(staff, est)).rejects.toThrow(PermissionDeniedError);
     const audit = await db
       .select()
       .from(schema.auditLog)

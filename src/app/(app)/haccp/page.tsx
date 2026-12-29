@@ -123,7 +123,12 @@ export default async function HaccpPage({
         <SanitaryAlertBanner alerts={sanitary} query={q} />
         <RecallBanner alerts={recalls} query={q} />
         {showStarter ? (
-          <StarterCard facts={starter} query={q} canManage={canManage} />
+          <StarterCard
+            facts={starter}
+            query={q}
+            canManage={canManage}
+            canRecord={hasPermission(s.ctx, "haccp.record")}
+          />
         ) : (
           <NowCard now={now} establishmentId={cur.id} canRecord={canRecord} />
         )}

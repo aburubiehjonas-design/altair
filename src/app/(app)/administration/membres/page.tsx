@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { grantableModuleLevelsFor, grantableRolesFor, listMembers } from "@/lib/services/account/members";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { normalizePacks } from "@/lib/modules/packs";
@@ -31,6 +32,7 @@ export default async function MembersPage({
         <MembersCard
           members={members}
           packs={normalizePacks(s.org.modulePacks)}
+          team={hasPermission(s.ctx, "team.view")}
           ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))}
           isOwner={s.ctx.role === "owner"}
           restricted={s.ctx.establishmentIds !== null}

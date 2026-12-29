@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { lienDeNotification } from "@/lib/auth/lien-ouvrable";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { NotificationList } from "@/components/notifications/list";
 
@@ -17,7 +18,7 @@ export default async function NotificationsPage({
       ctx={s.ctx}
       base="/notifications"
       settings="/notifications/preferences"
-      linkFor={(href) => (pathHidden(href.split(/[?#]/)[0]!, view) ? null : href)}
+      linkFor={(href) => (pathHidden(href.split(/[?#]/)[0]!, view) ? null : lienDeNotification(s.ctx, href))}
       search={await searchParams}
     />
   );

@@ -16,6 +16,11 @@ describe("audit Finance lot 3", () => {
       "/finance/factures",
       "/finance/a-payer",
     ]);
+    // C07-243 : sans « Voir les dépenses », « Mon argent » répond « Accès refusé ».
+    expect(financeTabs("/finance/factures", { bank: false, money: false })).toEqual([
+      "/finance/factures",
+      "/finance/a-payer",
+    ]);
     expect(financeTabs("/planning", { bank: true })).toBeNull();
     expect(financeTabs("/financement", { bank: true })).toBeNull();
     expect(financeTabs("/finance", null)).toBeNull();

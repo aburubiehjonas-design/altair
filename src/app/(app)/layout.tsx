@@ -2,6 +2,7 @@ import { dansLeDelai } from "@/lib/delai";
 import { prevoirEveil } from "@/lib/ialtair/eveil-prevu";
 import "../application.css";
 import { currentBilling, requestPath, requirePage } from "@/lib/auth/session";
+import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { hasPermission } from "@/lib/auth/permissions";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
 import { logged } from "@/lib/fallback";
@@ -81,7 +82,11 @@ function BarreDuBas({
           : null
       }
       rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
-      finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null}
+      finance={
+        !storeApp && hasPermission(s.ctx, "finance.view")
+          ? { bank: hasPermission(s.ctx, "bank.view"), money: !droitManquant(s.ctx, "/finance/mon-argent") }
+          : null
+      }
       reglages={
         !storeApp
           ? {
