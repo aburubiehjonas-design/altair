@@ -102,7 +102,7 @@ export function ControlerAssiette({ est, dishes, today }: { est: string; dishes:
           <PhoneFileInput
             id="q-p"
             name="photo"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/*"
             capture="environment"
             required={false}
             title="Prendre l'assiette en photo"
