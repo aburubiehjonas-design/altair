@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql, desc, gte } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql, desc, gte, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
@@ -14,6 +14,7 @@ import {
   topicOf,
 } from "@/lib/admin/registers";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { lastLines } from "@/lib/services/compliance/registers-dernieres";
 import { isUuid, isTyped } from "@/lib/services/compliance/registers-commun";
 import { syncControlsFromDocuments } from "@/lib/services/compliance/registers-controles";
 
@@ -61,45 +62,56 @@ export async function listRegister(
     e = schema.employees,
     s = schema.suppliers,
     bd = schema.businessDocuments;
-  const rows = await dbx
-    .select({
-      id: r.id,
-      topic: r.topic,
-      title: r.title,
-      organism: r.organism,
-      performedOn: r.performedOn,
-      nextDueOn: r.nextDueOn,
-      quantity: r.quantity,
-      size: r.size,
-      result: r.result,
-      participants: r.participants,
-      durationMinutes: r.durationMinutes,
-      observations: r.observations,
-      source: r.source,
-      sourceRef: r.sourceRef,
-      cancelledAt: r.cancelledAt,
-      cancelReason: r.cancelReason,
-      createdAt: r.createdAt,
-      employeeId: r.employeeId,
-      employeeName: sql<
-        string | null
-      >`CASE WHEN ${e.id} IS NULL THEN NULL ELSE ${e.firstName} || ' ' || ${e.lastName} END`,
-      supplierId: r.supplierId,
-      supplierName: s.name,
-      documentId: r.documentId,
-      documentTitle: bd.title,
-      documentSensitivity: bd.sensitivity,
-      documentFile: sql<boolean>`${bd.fileName} IS NOT NULL`,
-      by: creator.displayName,
-    })
-    .from(r)
-    .leftJoin(e, eq(e.id, r.employeeId))
-    .leftJoin(s, eq(s.id, r.supplierId))
-    .leftJoin(bd, eq(bd.id, r.documentId))
-    .innerJoin(creator, eq(creator.id, r.createdBy))
-    .where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), eq(r.kind, kind)))
-    .orderBy(sql`${r.cancelledAt} IS NOT NULL`, desc(r.performedOn), desc(r.createdAt))
-    .limit(limit);
+  const mine = and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), eq(r.kind, kind));
+  const read = (where: SQL | undefined, max: number) =>
+    dbx
+      .select({
+        id: r.id,
+        topic: r.topic,
+        title: r.title,
+        organism: r.organism,
+        performedOn: r.performedOn,
+        nextDueOn: r.nextDueOn,
+        quantity: r.quantity,
+        size: r.size,
+        result: r.result,
+        participants: r.participants,
+        durationMinutes: r.durationMinutes,
+        observations: r.observations,
+        source: r.source,
+        sourceRef: r.sourceRef,
+        cancelledAt: r.cancelledAt,
+        cancelReason: r.cancelReason,
+        createdAt: r.createdAt,
+        employeeId: r.employeeId,
+        employeeName: sql<
+          string | null
+        >`CASE WHEN ${e.id} IS NULL THEN NULL ELSE ${e.firstName} || ' ' || ${e.lastName} END`,
+        supplierId: r.supplierId,
+        supplierName: s.name,
+        documentId: r.documentId,
+        documentTitle: bd.title,
+        documentSensitivity: bd.sensitivity,
+        documentFile: sql<boolean>`${bd.fileName} IS NOT NULL`,
+        by: creator.displayName,
+      })
+      .from(r)
+      .leftJoin(e, eq(e.id, r.employeeId))
+      .leftJoin(s, eq(s.id, r.supplierId))
+      .leftJoin(bd, eq(bd.id, r.documentId))
+      .innerJoin(creator, eq(creator.id, r.createdBy))
+      .where(where)
+      .orderBy(sql`${r.cancelledAt} IS NOT NULL`, desc(r.performedOn), desc(r.createdAt))
+      .limit(max);
+  const rows = await read(mine, limit);
+  // Registre plus long que la page : un contrôle rare y garde sa dernière ligne, sinon il devient « Jamais noté » (C06-417).
+  if (rows.length === limit && (kind === "controle" || kind === "exercice_incendie")) {
+    const shown = new Set(rows.map((x) => x.id));
+    const last = await read(inArray(r.id, lastLines(ctx.organizationId, establishmentId, [kind], dbx)), limit);
+    const older = last.filter((x) => !shown.has(x.id));
+    const end = rows.findIndex((x) => x.cancelledAt);
+    rows.splice(end < 0 ? rows.length : end, 0, ...older);
+  }
   const entries = rows.map(({ sourceRef, ...x }) => ({
     ...x,
     typed: isTyped({ ...x, sourceRef }),
