@@ -4,6 +4,7 @@
  * coefficient du jour. Montants individuels : droit « team.sensitive » (direction, comptable) en lecture comme en
  * écriture ; audit `payroll.bonus.create` et `payroll.bonus.delete`.
  */
+import { anneePlausible } from "@/lib/team/date-plausible";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod";
@@ -30,7 +31,8 @@ export const payrollBonusSchema = z.object({
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
-    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .superRefine(anneePlausible({ avant: 3, apres: 1 })),
   label: z
     .string()
     .trim()

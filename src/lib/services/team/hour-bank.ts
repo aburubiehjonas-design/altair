@@ -9,6 +9,7 @@
  * hebdomadaire, l'indisponibilité, l'absence injustifiée et la récupération bande d'heures ne comptent pas.
  * Indicateur de gestion établi à partir du planning : le dispositif doit être prévu par un accord collectif.
  */
+import { anneeInvraisemblable } from "@/lib/team/date-plausible";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -573,6 +574,8 @@ export async function addHourBankCorrection(
 ) {
   assertPermission(ctx, "team.manage");
   if (!isCalendarDay(input.date)) throw new HourBankError("Date incomplète : choisissez le jour, le mois et l'année.");
+  const annee = anneeInvraisemblable(input.date, { avant: 5, apres: 1 });
+  if (annee) throw new HourBankError(annee);
   if (!Number.isInteger(input.minutes) || input.minutes === 0 || Math.abs(input.minutes) > 60000)
     throw new HourBankError("Nombre d'heures invalide (ex. +3, -1h30).");
   await employeeIn(ctx, input.establishmentId, input.employeeId, dbx);
