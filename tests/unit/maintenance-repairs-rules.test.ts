@@ -115,7 +115,68 @@ describe("lecture d'une facture de réparation", () => {
     const xml = (code: string) =>
       `<CrossIndustryInvoice><ExchangedDocument><ID>A</ID><TypeCode>${code}</TypeCode></ExchangedDocument><GrandTotalAmount>12.00</GrandTotalAmount></CrossIndustryInvoice>`;
     expect(parseFacturX(xml("381"))!.creditNote).toBe(true);
+    expect(parseFacturX(xml("261"))!.creditNote).toBe(true);
     expect(parseFacturX(xml("380"))!.creditNote).toBe(false);
+  });
+  it("C06-467 : la date de la pièce, jamais son échéance ; les mois en lettres sont lus", () => {
+    const date = (t: string) => parseInvoiceText(`Froid SARL\n${t}\nTotal TTC 12,00`).date;
+    expect(date("Échéance 31/01/2027\nÉmise le 28/12/2026")).toBe("2026-12-28");
+    expect(date("Payable avant le 31/01/2027\nParis, 28/12/2026")).toBe("2026-12-28");
+    expect(date("Le 3 décembre 2026")).toBe("2026-12-03");
+    expect(date("Date de facturation : 1er août 2026")).toBe("2026-08-01");
+    expect(date("Date : 2026-12-03")).toBe("2026-12-03");
+    expect(date("Intervention du 12/12/2026\nFacture du 15/12/2026")).toBe("2026-12-15");
+    expect(date("Intervention du 12/12/2026")).toBe("2026-12-12");
+    expect(date("Date d'échéance : 31/01/2027")).toBeNull();
+  });
+  it("C06-468 : sans TVA (auto-entrepreneur, autoliquidation), un seul prix", () => {
+    const one = { totalHt: "250.00", totalVat: "0.00", totalTtc: "250.00", consistent: true };
+    const note = "TVA non applicable, art. 293 B du CGI";
+    expect(parseInvoiceText(`Jean\nTotal : 250,00 €\n${note}`)).toMatchObject(one);
+    expect(parseInvoiceText(`Jean\nTotal 250,00 €\nAcompte 100,00\nNet à payer 150,00\n${note}`)).toMatchObject(one);
+    expect(parseInvoiceText("Total HT 250,00\nAutoliquidation de la TVA\nTotal à payer 250,00")).toMatchObject(one);
+    // Une TVA écrite l'emporte sur une mention des conditions générales.
+    expect(parseInvoiceText(`Total HT 100,00\nTVA 20 % 20,00\nTotal TTC 120,00\n${note}`)).toMatchObject({
+      totalHt: "100.00",
+      totalVat: "20.00",
+      totalTtc: "120.00",
+    });
+  });
+  it("C06-469 : numéro sans « n° », prix net après remise, et un nom qui n'est pas « Facture n° 5 »", () => {
+    const number = (t: string) => parseInvoiceText(t).number;
+    expect(number("FACTURE F-2026-113 du 03/12/2026")).toBe("F-2026-113");
+    expect(number("N° de facture : 2026-044")).toBe("2026-044");
+    expect(number("Facture n° 5")).toBe("5");
+    for (const t of [
+      "Facture du 03/12/2026",
+      "Facture 03/12/2026",
+      "Facture n° Date",
+      "Facture 2026",
+      "Devis 120,00 €",
+    ])
+      expect(number(t), t).toBeNull();
+    expect(
+      parseInvoiceText(
+        "Total HT 500,00\nRemise -50,00\nTotal HT après remise 450,00\nTVA 20 % 90,00\nTotal TTC 540,00",
+      ),
+    ).toMatchObject({ totalHt: "450.00", consistent: true });
+    expect(parseInvoiceText("Total net HT 300,00\nTotal TTC 360,00").totalHt).toBe("300.00");
+    for (const t of ["Montant dû : 120,00 €", "Montant à régler 120,00", "Net TTC 120,00"])
+      expect(parseInvoiceText(`Total HT 100,00\nTVA 20 % 20,00\n${t}`), t).toMatchObject({
+        totalTtc: "120.00",
+        ttcComputed: false,
+      });
+    // Le solde d'un acompte reste écarté, quel que soit le mot.
+    expect(parseInvoiceText("Total HT 100,00\nAcompte 50,00\nMontant dû 70,00").totalTtc).toBeNull();
+    expect(parseInvoiceText("Facture n° F12\nFroid Fictif\nTotal TTC 12,00").seller).toBe("Froid Fictif");
+  });
+  it("C06-470 : un devis n'est pas une facture ; dans le doute, rien n'est dit", () => {
+    const paper = (t: string) => parseInvoiceText(t).paper;
+    expect(paper("Froid Fictif\nDevis n° D-42\nTotal TTC 12,00")).toBe("devis");
+    expect(paper("Froid Fictif\nFacture n° F-42\nTotal TTC 12,00")).toBe("facture");
+    expect(paper("Froid Fictif\nFacture n° F-42\nSuivant devis n° D-42")).toBeNull();
+    expect(paper("Froid Fictif\nDevis n° D-42\nPaiement à réception de facture")).toBeNull();
+    expect(paper("Note de travaux\nSuivant devis n° D-42\nTotal TTC 12,00")).toBeNull();
   });
   it("facture électronique Factur-X", () => {
     const xml = `<rsm:CrossIndustryInvoice xmlns:rsm="x" xmlns:ram="y" xmlns:udt="z"><rsm:ExchangedDocument><ram:ID>F-900</ram:ID><ram:IssueDateTime><udt:DateTimeString format="102">20261205</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument>

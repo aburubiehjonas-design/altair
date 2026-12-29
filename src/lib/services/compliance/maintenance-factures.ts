@@ -492,6 +492,9 @@ async function fromFile(
   // Même règle que pour une pièce Pennylane : un remboursement ne se compte pas comme une dépense (C06-126).
   if (read?.creditNote)
     throw new MaintenanceError("Ce document est un avoir, pas une facture : déposez la facture de la réparation.");
+  // Le prix du devis entrait dans les coûts, et la vraie facture était refusée ensuite (C06-470).
+  if (read?.paper === "devis")
+    throw new MaintenanceError("Ce PDF est un devis, pas une facture : ajoutez-le dans les devis de la panne.");
   const { amountHt, amountTtc } = fillAmounts(d, read);
   if (!amountHt && !amountTtc) {
     throw new MaintenanceError(
@@ -544,7 +547,10 @@ export async function attachInvoice(
   const values = d.pennylaneRecordId
     ? await fromPennylane(ctx, d.pennylaneRecordId, establishmentId, today, dbx)
     : await fromFile(ctx, d, doc, quoteId, today, dbx);
-  return dbx.transaction(async (tx) => {
+  // Ni saisie ni lue : le jour même est noté, et la personne doit le savoir, car le mois de la dépense en dépend (C06-471).
+  const lue = (values.extracted as { date?: string | null } | null | undefined)?.date;
+  const dateMissing = !d.pennylaneRecordId && !d.invoiceDate && !(lue && lue <= today);
+  const row = await dbx.transaction(async (tx) => {
     // Double appui, ou deux personnes à la fois : une seule facture par panne, vérifié une fois son tour venu.
     const { extracted, ...typed } = values;
     const saisie = {
@@ -600,6 +606,7 @@ export async function attachInvoice(
     }
     return row!;
   });
+  return { ...row, dateMissing };
 }
 
 /** Détache une facture (mauvaise pièce) : elle reste visible avec le motif et n'est plus jamais rattachée automatiquement. */
