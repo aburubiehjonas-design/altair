@@ -75,6 +75,18 @@ describe("équipements", () => {
     expect(await homonyme("Frigo cuisine 1", "Bar")).toBeNull();
     expect(await homonyme("Frigo cuisine 2")).toBeNull();
     expect(await homonyme("congelateur GLACES")).toBe("Congélateur glaces");
+    // Le même nom sans emplacement, alors que le premier en a un : rien ne les distingue (C01-517).
+    const bar = await saveEquipment(A.ctx, null, {
+      establishmentId: est,
+      name: "Frigo essai emplacement",
+      kind: "refrigerateur",
+      location: "Bar",
+      tempMin: "0",
+      tempMax: "4",
+    });
+    expect(await homonyme("Frigo essai emplacement")).toBe("Frigo essai emplacement");
+    expect(await homonyme("Frigo essai emplacement", "Cave")).toBeNull();
+    await deleteEquipment(A.ctx, bar.id);
   });
   it("refuse une plage incohérente ou absente", async () => {
     await expect(

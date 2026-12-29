@@ -37,7 +37,7 @@ const MAX_DAYS = 366;
 export function dossierPeriodError(p: Period): string | null {
   if (!isCalendarDay(p.from) || !isCalendarDay(p.to)) return "Période invalide.";
   const days = (Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000;
-  if (!Number.isFinite(days) || days < 0) return "Période invalide.";
+  if (days < 0) return "Période invalide : la date de début est après la date de fin.";
   if (days >= MAX_DAYS) return "Période trop longue : un an au maximum par dossier.";
   return null;
 }

@@ -14,6 +14,8 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 import { findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { HaccpError } from "@/lib/haccp/errors";
+import { closureTooFar } from "@/lib/haccp/opening";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { messageHeures } from "@/lib/haccp/now";
 import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import { congesOublies } from "@/lib/services/haccp/haccp-conges-oublies";
@@ -328,7 +330,7 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
       if (homonyme)
         return {
           status: "error",
-          message: `« ${homonyme} » existe déjà au même endroit : donnez un autre nom, par exemple « ${homonyme} 2 », ou précisez l'emplacement.`,
+          message: `« ${homonyme} » existe déjà : donnez un autre nom, par exemple « ${homonyme} 2 », ou précisez l'emplacement.`,
         };
       await saveEquipment(s.ctx, id, input);
     } catch (e) {
@@ -995,6 +997,8 @@ export async function saveClosureAction(_p: FormState, f: FormData): Promise<For
   return run("haccp.manage", async (ctx) => {
     const from = str(f, "from");
     const establishmentId = str(f, "establishmentId");
+    if (closureTooFar(from, serviceDay(new Date())))
+      throw new HaccpError("Cette date est à plus de deux ans d'aujourd'hui : vérifiez l'année.");
     await saveClosure(ctx, establishmentId, { from, to: str(f, "to") || from, label: str(f, "label") });
     // Fermeture notée après coup : les écarts ouverts entre-temps se closent ensemble, encore faut-il savoir où.
     const gaps = (await congesOublies(ctx, establishmentId)).filter((p) => p.noted).reduce((n, p) => n + p.gaps, 0);

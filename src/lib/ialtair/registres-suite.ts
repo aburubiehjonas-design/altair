@@ -81,12 +81,69 @@ const AUTRE_CONTROLE =
 
 const CELUI_D_AVANT = /^(?:et )?(?:celui|ceux|l ecart) d avant$/;
 
+const JETER =
+  /^(?:et )?(?:(?:ca|cela) fait|depuis) (?:\d{1,2}|une|deux|trois|quatre|plusieurs) (?:heures?|h|jours?)$|^(?:et )?(?:je|on) (?:jette|garde) (?:quoi|tout)$|^(?:il )?faut (?:il )?tout jeter$/;
+const REDITES: readonly [RegExp, RegExp][] = [
+  [/(?<= |^)lave (?:vaisselle|verres?)(?= |$)/, /^et (?:pour )?(?:le |au |du )?(?:rincage|lavage)$/],
+  [/(?<= |^)plats? temoins?(?= |$)/, /^(?:et )?(?:pendant )?combien de (?:jours|temps)$/],
+  [
+    /(?<= |^)(?:allergi\w*|allergenes?)(?= |$)/,
+    /^(?:et )?(?:(?:il )?y en a |c est |on en trouve )?dans (?:quoi|quels? plats?|quels? produits?)$/,
+  ],
+  [
+    /(?<= |^)(?:livraisons?|livre\w*|arrivee?s?)(?= ).*(?<= )(?:\d+|trop chaude?s?)(?= |$)/,
+    /^et (?:si c est |pour )(?:du |de la |des |le |la |les )?(?:surgeles?|viande|viande hachee|poisson|volaille|frais)$/,
+  ],
+];
+
+/** La suite d'une règle ou d'une consigne : l'autre poste, l'urgence qui dure, le détail déjà donné (C01-521). */
+function suiteDeLaRegle(texte: string, avant: string): string | null {
+  // « Et la hotte ? » après « quand nettoyer les sols ? » : la fréquence de l'autre poste (C01-521).
+  const poste = /^(?:a quelle frequence|quand) (?:nettoyer|laver) /.test(avant)
+    ? /^et (?:(?:pour|de|du|des) )?(?:le |la |les |l )?(?!mains?$|lave mains?$)([a-z]{3,}(?: [a-z]+){0,2})$/.exec(
+        texte,
+      )?.[1]
+    : null;
+  if (poste && !DATE.test(texte))
+    return /^hottes?$/.test(poste) ? "quand nettoyer la hotte" : `a quelle frequence nettoyer les ${poste}`;
+  // « Et la plus basse ? » après la température la plus haute.
+  const sens = /^(?:et )?(?:la |le )?plus (haute?|basse?|elevee?|froide?|chaude?)$/.exec(texte)?.[1];
+  const lue = /^(.*(?<= |^)temperatures? (?:.* )?plus )(?:haute?|basse?|elevee?|froide?|chaude?)(?= |$)(.*)$/.exec(
+    avant,
+  );
+  if (sens && lue) return `${lue[1]}${/^[bf]/.test(sens) ? "basse" : "haute"}${lue[2]}`;
+  // « Ça fait 3 heures », « je jette quoi ? » après « le frigo est à 8 degrés » donnait la masse salariale ou les pertes.
+  if (
+    /(?<= |^)(?:frigos?|chambres? froides?|congelateurs?|congelo|vitrines?)(?= ).*(?<= )(?:degres?|trop chaude?s?|\d+)(?= |$)/.test(
+      avant,
+    )
+  ) {
+    if (JETER.test(texte)) return "je jette quoi du frigo";
+    if (QUE_FAIRE.test(texte)) return CONSIGNE.releves!;
+  }
+  // La réponse d'avant porte déjà le détail demandé : elle est redite, plutôt qu'un « je n'ai pas compris » (C01-521).
+  if (REDITES.some(([sujet, suite]) => sujet.test(avant) && suite.test(texte))) return avant;
+  if (/(?<= |^)temperatures?|(?<= |^)releves?/.test(avant) && /^(?:et )?(?:par |c est )?qui(?: ca)?$/.test(texte))
+    return "qui les a faits";
+  // « Et une charlotte ? » après les gants ; « et pour une femme enceinte ? » après les œufs crus : c'est une cliente.
+  if (/(?<= |^)gants?(?= |$)/.test(avant) && /^et (?:une?|la|les|des) (?:charlottes?|coiffes?|toques?)$/.test(texte))
+    return "faut il porter une charlotte";
+  if (
+    /(?<= |^)(?:oeufs? crus?|lait cru|tartares?|viande crue|poisson cru|huitres?|fromages?)(?= |$)/.test(avant) &&
+    /^(?:et )?(?:pour |a )?(?:une |les |des )?(?:femmes?|clientes?|dames?) enceintes?$/.test(texte)
+  )
+    return "que faire si une cliente est enceinte";
+  return null;
+}
+
 /** Les questions d'huile, de températures ou de nuisibles qui n'ont pas de registre à elles. */
 function suiteSansRegistre(texte: string, avant: string): string | null {
   if (avant === "comment traiter un ecart") return CELUI_D_AVANT.test(texte) ? "les ecarts ce mois ci" : null;
+  const regle = suiteDeLaRegle(texte, avant);
+  if (regle) return regle;
   if (/(?<= |^)(?:huiles?|friteuses?)(?= |$)/.test(avant)) {
     if (
-      /^(?:et )?(?:(?:c est )?quand (?:est ce qu )?(?:on l a|l a t on|on la|elle a ete) changee?|(?:il )?(?:faut|on doit|je dois) (?:il )?(?:la )?changer?|(?:la )?derniere fois)$/.test(
+      /^(?:et )?(?:(?:c est )?quand (?:est ce qu )?(?:on l a|l a t on|on la|elle a ete) changee?|(?:il )?(?:faut|on doit|je dois) (?:il )?(?:la )?changer?|(?:la )?derniere fois|(?:elle est |elle est encore |c est )bonne|combien de temps encore|encore combien de temps)$/.test(
         texte,
       )
     )
@@ -141,6 +198,42 @@ function registreALaDate(
   return debut ? `${debut} ${date}` : null;
 }
 
+/** « Par quel fournisseur ? », « et la hotte ? », « depuis quand ? » : le détail de la même réponse (C01-521). */
+function detailDuRegistre(
+  texte: string,
+  registre: NonNullable<ReturnType<typeof registreDemande>>,
+  avant: string,
+): string | null {
+  // « Par quel fournisseur ? », « tous ? » : le tableau de la réponse le montre déjà (C01-521).
+  if (
+    (registre === "refusees" || registre === "receptions") &&
+    /^(?:et )?(?:(?:par|chez|de) )?(?:quels? fournisseurs?|qui)$/.test(texte)
+  )
+    return "quelles livraisons ont ete refusees";
+  if (registre === "thermometres" && /^(?:et )?(?:tous|toutes)$/.test(texte)) return avant;
+  if (
+    registre === "entames" &&
+    /^(?:et )?(?:lesquels?|quoi|qu est ce que?) (?:je|on|il faut) (?:dois |doit )?(?:jet\w+|utilis\w+)$/.test(texte)
+  )
+    return avant;
+  if (registre === "ecarts" && /^(?:et )?(?:ca date de|c est|ils sont ouverts )?(?:depuis )?quand$/.test(texte))
+    return avant;
+  if (
+    registre === "pret" &&
+    /^(?:et )?(?:c est quoi |quel est )?(?:le |la )?(?:plus urgent|pire|priorite)$/.test(texte)
+  )
+    return avant;
+  if (registre === "etiquettes") {
+    if (/^(?:et )?(?:pour |de |c est )?quels? produits?$/.test(texte)) return avant;
+    if (/^(?:je peux |on peut |comment )(?:les? |la )?reimprimer$/.test(texte)) return GESTE.etiquettes!;
+  }
+  const hote = /^nettoyes?$|^nettoyage$/.test(registre)
+    ? /^et (?:(?:pour|de|du) )?(?:le |la |l |les )(?!mains?$)([a-z]{3,}(?: [a-z]+)?)$/.exec(texte)?.[1]
+    : null;
+  if (hote) return `le nettoyage de la ${hote} est fait`;
+  return null;
+}
+
 /** « Et la fermeture ? », « et la prochaine ? », « et ceux encore ouverts ? » : un autre point du même registre. */
 function autrePoint(texte: string, registre: NonNullable<ReturnType<typeof registreDemande>>): string | null {
   if (registre === "listes") {
@@ -187,6 +280,8 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined,
     if (registre === "receptions" || registre === "refusees") return "quelles livraisons ont ete refusees";
     if (registre === "refroidissements") return "quels refroidissements ont ete rates";
   }
+  const detail = detailDuRegistre(texte, registre, avant);
+  if (detail) return detail;
   if (QUE_FAIRE.test(texte) && CONSIGNE[registre]) return CONSIGNE[registre]!;
   if (DETAIL.test(texte) && DETAILLES.includes(registre)) return avant;
   // « Et celui d'avant ? » après le dernier écart : les écarts du mois, du plus récent au plus ancien.
@@ -217,6 +312,8 @@ function suiteDuNom(texte: string, avant: string): string | null {
   if (n.quoi === "formation" || n.quoi === "signature") {
     const signe = /^(?:et )?(?:est ce qu )?(?:il|elle) a signe(?: les regles(?: d hygiene)?)?$/.test(texte);
     const qui = /^([a-z]{3,}(?: [a-z]{3,})?) (?:est|a) /.exec(avant)?.[1];
+    if (/^(?:et )?(?:qui )?(?:doit|doivent) (?:la |le |les )?(?:refaire|renouveler|repasser|faire|signer)$/.test(texte))
+      return avant;
     if (signe) return qui ? `${qui} a signe les regles d hygiene` : null;
     const autre = /^et (?:pour )?([a-z]{3,}(?: [a-z]{3,})?)$/.exec(texte)?.[1];
     if (!autre) return null;
