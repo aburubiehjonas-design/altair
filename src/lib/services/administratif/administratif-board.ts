@@ -61,6 +61,8 @@ export interface AdminDoc {
   /** Jour où le fichier en place a été déposé, et non son tout premier dépôt (C05-093). */
   createdOn: string;
   checklistCode: string | null;
+  /** « controle » : un document libre peut être un contrôle (monte-charge…). */
+  category?: string;
   sensitivity: string;
   size: number | null;
   sha256: string | null;
@@ -264,6 +266,7 @@ async function readDocs(
       expiresOn: B.expiresOn,
       createdAt: sql`coalesce((select max(v.replaced_at) from business_document_versions v
         where v.document_id = business_documents.id), business_documents.created_at)`.mapWith(B.createdAt),
+      category: B.category,
       checklistCode: B.checklistCode,
       sensitivity: B.sensitivity,
       size: B.size,
