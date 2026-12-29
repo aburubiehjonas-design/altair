@@ -91,16 +91,17 @@ export function parseAuditFilters(sp: Record<string, string | string[] | undefin
   };
 }
 
-/** Débuts de codes sûrs (lettres, chiffres, « _ ») : assemblés dans une expression rationnelle sans risque. */
-const PREFIX_RE = (prefixes: readonly string[]) =>
-  `^(${prefixes.filter((p) => /^[a-z0-9_]+$/.test(p)).join("|")})(\\.|$)`;
-
-/** Filtre « Module » : l'action commence par l'un des débuts de code du module (ou par aucun, pour « Autres »). */
+/**
+ * Filtre « Module » : l'action commence par l'un des débuts de code du module (ou par aucun, pour « Autres »). Le premier mot du
+ * code est comparé à une liste : une expression rationnelle essayait chaque début sur chaque ligne, 1,4 s pour « Autres » sur
+ * 54 000 lignes (C10-163).
+ */
 function moduleCondition(m: JournalModule): SQL {
-  const A = schema.auditLog;
-  if (m === "autres") return sql`${A.action} !~ ${PREFIX_RE(JOURNAL_MODULES.flatMap((x) => x.prefixes))}`;
+  const premier = sql`split_part(${schema.auditLog.action}, '.', 1)`;
+  const liste = (prefixes: readonly string[]) => sql`${sql.param([...prefixes])}::text[]`;
+  if (m === "autres") return sql`${premier} <> all(${liste(JOURNAL_MODULES.flatMap((x) => x.prefixes))})`;
   const mod = JOURNAL_MODULES.find((x) => x.code === m);
-  return mod ? sql`${A.action} ~ ${PREFIX_RE(mod.prefixes)}` : sql`false`;
+  return mod ? sql`${premier} = any(${liste(mod.prefixes)})` : sql`false`;
 }
 
 /**

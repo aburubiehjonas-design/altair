@@ -567,6 +567,10 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           has(
             sql`select 1 from employee_trainings t join employees p on p.id = t.employee_id where p.establishment_id = ${E.id} and p.archived_at > ${new Date(now.getTime() - 92 * 86_400_000).toISOString()}::timestamptz and t.category = 'sst' and t.status = 'realisee'`,
           ),
+          // Dernier secouriste muté dans un autre restaurant du compte : plus rien ne le rattache ici (C06-412).
+          has(
+            sql`select 1 from audit_log j where j.action = 'employee.transfer' and j.created_at > ${new Date(now.getTime() - 92 * 86_400_000).toISOString()}::timestamptz and j.organization_id = ${E.organizationId} and j.before->>'establishmentId' = ${E.id}::text`,
+          ),
           has(sql`select 1 from posting_records a where a.establishment_id = ${E.id} and a.code = 'incendie'`),
           has(sql`select 1 from ${S} where ${and(eq(S.establishmentId, E.id), isNull(S.archivedAt))}`),
           has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),

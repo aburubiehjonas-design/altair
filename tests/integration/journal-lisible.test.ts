@@ -1,3 +1,4 @@
+import { JOURNAL_MODULES } from "@/lib/compliance/journal-labels";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/lib/db/pool";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -77,6 +78,25 @@ describe("journal lisible", () => {
     expect(autres.rows.map((r) => r.action)).toContain("zz_inconnu.faire");
     expect(autres.rows.some((r) => r.action.startsWith("purchase_order"))).toBe(false);
     expect(parseAuditFilters({ module: "n'importe quoi" }).module).toBeNull();
+  });
+
+  it("chaque code se range dans un seul module, le même au filtre et à l'écran (C10-163)", async () => {
+    const N = await makeTenant("Journal modules");
+    // Un code sans point, un voisin d'un vrai début et une majuscule : jamais rangés à la place d'un autre.
+    const codes = ["clock", "clock.in", "clockx.in", "Clock.in", "purchase.item.create", "haccp_x.y", "zz"];
+    await db.transaction(async (tx) => {
+      for (const action of codes)
+        await writeAudit(tx, { organizationId: N.org.id, userId: N.userId, action, entityType: "zz" });
+    });
+    const vus: string[] = [];
+    for (const m of [...JOURNAL_MODULES.map((x) => x.code), "autres" as const]) {
+      const { rows } = await listAuditLog(N.ctx, { module: m });
+      expect(rows.filter((r) => r.module !== m).map((r) => r.action)).toEqual([]);
+      vus.push(...rows.map((r) => r.action));
+    }
+    const { total } = await listAuditLog(N.ctx, {});
+    expect(vus).toHaveLength(total);
+    expect(vus).toEqual(expect.arrayContaining(codes));
   });
 
   it("dates à l'envers : remises dans l'ordre ; la ligne « modifié par » d'une fiche nomme l'assistance (C07-032)", async () => {

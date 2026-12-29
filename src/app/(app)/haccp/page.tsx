@@ -143,7 +143,8 @@ export default async function HaccpPage({
                 ]
               : []),
             {
-              href: `/haccp/refroidissement${q}`,
+              // Des suivis à finir : on arrive dessus, pas sur le formulaire d'un nouveau départ (tour 216).
+              href: `/haccp/refroidissement${q}${tr.cooling.late || tr.cooling.endDue ? "#a-finir" : ""}`,
               title: "Refroidir",
               hint: tr.cooling.late
                 ? `${tr.cooling.late} hors délai`
