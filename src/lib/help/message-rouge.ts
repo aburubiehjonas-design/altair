@@ -125,7 +125,7 @@ const FAMILLES: readonly { si: RegExp; dit: RedMessage }[] = [
     },
   },
   {
-    si: /^(?:date|heure|heures|siren|siret|jeton|prix|montant|quantite|volume|nombre|unite|numero|adresse|portions|code|photo|image|identifiant|motif|clef?|taux|duree|etalement)(?: [a-z0-9]+){0,5} (?:invalide?s?|illisibles?|incompletes?|incorrecte?s?|attendues?|inconnue?s?|trop longue?s?)(?: |$)/,
+    si: /^(?:date|heures?|siren|siret|jeton|prix|montant|quantite|volume|nombre|unite|numero|adresse|portions?|code|photo|image|identifiant|motif|clef?|taux|duree|etalement)(?: [a-z0-9]+){0,5} (?:invalide?s?|illisibles?|incompletes?|incorrecte?s?|attendues?|inconnue?s?|trop longue?s?)(?: |$)/,
     dit: {
       titre: "Ce qui est écrit dans la case n'est pas compris",
       texte:
@@ -195,7 +195,7 @@ const FAMILLES: readonly { si: RegExp; dit: RedMessage }[] = [
     },
   },
   {
-    si: /^(?!(?:un|une|mon|ma|mes|le|la|les|des|ce|cette|notre|nos|position|localisation|adresse) )[a-z]+(?: [a-z]+){0,6} introuvables?(?: |$)|(?:^| )(?:est|sont) introuvables? (?:ou|dans) /,
+    si: /^(?!(?:un|une|mon|ma|mes|le|la|les|des|ce|cette|notre|nos|position|localisation|adresse) )[a-z]+(?: [a-z]+){0,6} introuvables?(?: |$)|(?:^| )(?:est|sont) introuvables? (?:ou|dans?) /,
     dit: {
       titre: "ALTAIR ne le trouve pas ici",
       texte:

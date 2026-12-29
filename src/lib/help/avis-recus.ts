@@ -1461,7 +1461,7 @@ function quotes(asked: string, title: string): boolean {
 const RECEIVED =
   / (?:notif\w*|alerte|e mail|email|mail|message|recu|recue|recoi\w*|cloche|sonne|veut dire|signifie|c est quoi) /;
 /** « Je n'ai pas reçu ma livraison » parle de la chose, pas d'un message. */
-const NOT_RECEIVED = / (?:pas|jamais|rien) (?:encore )?(?:recu\w*|recoi\w*) /;
+const NOT_RECEIVED = / (?:pas|jamais?|rien) (?:encore )?(?:recu\w*|recoi\w*) /;
 
 /** Ce que veut dire la notification recopiée, et quoi faire ; `null` si la question parle d'autre chose. */
 export function noticeAsked(written: string, notices: readonly Notice[] = NOTICES): StatesAsked | null {

@@ -22,7 +22,7 @@ import type { HelpGuide } from "./types";
 
 /** « Risque de brûlure », « en cas d'incendie », « où noter une petite coupure » : un papier ou une règle, pas un danger. */
 const PAPER =
-  / (?:risque|duerp|prevention|registre|travaux|en cas de?|declar\w*|attestation|affich\w*|note|noter|imprim(?!ante)\w*|arret apre|assurance|formation|exercice|formulaire|a accouche|crise de nerf|autrefoi|(?:l an|la semaine|le moi) (?:dernier|derniere)|hier) /;
+  / (?:risque|duerp|prevention|registre|travaux?|en cas de?|declar\w*|attestation|affich\w*|note|noter|imprim(?!ante)\w*|arret apre|assurance|formation|exercice|formulaire|a accouche|crise de nerf|autrefoi|(?:l an|la semaine|le moi) (?:dernier|derniere)|hier) /;
 /** « Mal au cœur » : une nausée, ou le cœur ; la consigne générale dit quand appeler (CA17-16). */
 const MALAISE = / (?:un |eu |fait |fai )malaise | (?:a|ai|avoir) (?:tre )?mal au coeur /;
 
@@ -32,13 +32,16 @@ const MALAISE = / (?:un |eu |fait |fai )malaise | (?:a|ai|avoir) (?:tre )?mal au
  */
 const RIGHT_NOW =
   / (?:client|cliente|salarie|salariee|employe|employee|cuisinier|cuisiniere|serveur|serveuse|commi|plongeur|plongeuse|chef|cheffe|collegue|enfant|bebe|personne|quelqu un|il|elle) (?:s etouffe|saigne|fait un malaise|fait une crise|ne respire|respire (?:plu|pas|mal)|ne bouge plu|ne reagit plu|ne repond plu|convulse|perd connaissance|est inconscient\w*) /;
+/** « J'ai mis ma main sur la plaque » : une brûlure, sans le mot. */
+const TOUCHED_HOT =
+  / (?:mis|mise|met|pose|posee|touche|touchee) (?:.{1,12} )?(?:main|doigt|bra) (?:sur|dan|contre) (?:la |le |l |une? )?(?:plaque|four|friteuse|poele|grill|plancha|huile|casserole|marmite|salamandre|eau bouillante) /;
 const NOT_NOW =
   / (?:en cas de?|autrefoi|hier|(?:l an|la semaine|le moi) (?:dernier|derniere)|exercice|formation|affich\w*) /;
 
 /** « Il ne répond plus à mes mails », « … depuis 3 jours » : un silence, pas un malaise (CA17-20). */
 const SILENT =
   / ne repond plu (?:.* )?(?:telephone|tel|mail|email|message|sm|appel|whatsapp|messenger|instagram|courrier|relance|avi?|reservation|devi|facture|sur|depui (?:\S+ ){1,2}(?:jour|semaine|moi|an)) /;
-const BODY = / (?:tombe\w*|par terre|respire\w*|bouge|saigne|yeux|malaise|conscien\w*|inconscient\w*|sol) /;
+const BODY = / (?:tombe\w*|par terre|respire\w*|bouge|saigne|yeux?|malaise|conscien\w*|inconscient\w*|sol) /;
 
 /** Les seuls guides utiles à côté d'une urgence : ce qu'il faudra faire ensuite. */
 const AFTERWARDS: readonly string[] = [
@@ -79,6 +82,7 @@ function consigne(written: string): Emergency | null {
   return (
     emergencyFor(q) ??
     (smoke ? emergencyFor("la machine fume") : null) ??
+    (TOUCHED_HOT.test(asked) && !NOT_NOW.test(asked) ? emergencyFor("je me suis brûlé la main") : null) ??
     (hurt ? emergencyFor("je ne me sens pas bien") : null)
   );
 }
