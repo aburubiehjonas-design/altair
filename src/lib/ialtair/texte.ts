@@ -22,6 +22,12 @@ const ABREGES: Record<string, string> = {
   ya: "il y a",
   yaura: "il y aura",
   kombien: "combien",
+  kouver: "couverts",
+  kouvers: "couverts",
+  kouverts: "couverts",
+  kestion: "question",
+  resulta: "resultat",
+  compri: "compris",
   dem: "demain",
   st: "saint",
   ste: "sainte",
@@ -313,9 +319,10 @@ function lire(v: string): string {
       .join(" ")
       // « cb on a fait » veut dire combien ; « la cb d'un client » et « carte bancaire » écrit en entier, jamais.
       .replace(
-        /(?<= |^)(?<!(?:la|ma|sa|une|en|par|les|des|remises?) )cb(?= (?:j|on|je|de|d|tu|ca|il|nous|coute|reste) )/,
+        /(?<= |^)(?<!(?:la|ma|sa|une|en|par|les|des|remises?) )cb(?= (?:g|j|on|je|de|d|tu|ca|il|nous|coute|reste) )/,
         "combien",
       )
+      .replace(/(?<= |^)moi (?=(?:dernier|prochain|passe)(?= |$))/g, "mois ")
       .replace(/(?<= |^)cb(?= |$)/g, ABREGES.cb!),
   );
 }
