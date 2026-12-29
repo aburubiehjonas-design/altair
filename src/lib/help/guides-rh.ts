@@ -393,6 +393,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez « Accepter » ou « Refuser ».",
       "Une absence acceptée se pose toute seule sur le planning, et le salarié est prévenu.",
     ],
+    tip: "Refusée trop vite ? Sous « Dernières réponses », « Accepter finalement » pose les jours et prévient le salarié.",
     href: "/equipe/demandes",
     open: "Demandes d'absence",
     needs: ["team.view", "team.manage"],

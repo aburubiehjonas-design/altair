@@ -234,6 +234,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Changez ou complétez le nom, l'adresse, le téléphone ou l'e-mail.",
       "Touchez « Enregistrer ». Vos prochains contrats et devis reprennent ces informations.",
     ],
+    tip: "Vous avez déménagé ? Relisez ensuite le document unique (DUERP), et refaites les contrôles de sécurité dans les nouveaux locaux.",
     href: "/administration",
     open: "Mes restaurants",
     needs: ["structure.view", "structure.manage"],
