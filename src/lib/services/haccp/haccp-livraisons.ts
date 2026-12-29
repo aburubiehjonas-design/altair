@@ -1,3 +1,4 @@
+import { phraseTapee } from "@/lib/haccp/phrase-tapee";
 import { bonLivraison } from "@/lib/haccp/bon-livraison";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, isNull, isNotNull } from "drizzle-orm";
@@ -546,7 +547,7 @@ export async function createReceptionControl(
         sourceId: row!.id,
         dedupKey: `reception:${row!.id}`,
         title: `Livraison ${supplierName} : ${decisionLabel(data.decision).toLowerCase()}`,
-        detail: `${what || "Non-conformité constatée"}. Action indiquée : ${data.correctiveAction!.replace(/\.+$/, "")}.`,
+        detail: `${phraseTapee(what || "Non-conformité constatée")} Action indiquée : ${phraseTapee(data.correctiveAction!)}`,
         detectedAt: replaced?.receivedAt ?? now,
         createdBy: ctx.userId,
       });

@@ -217,7 +217,7 @@ export async function readContext(
     for (const r of months) hotels.set(r.period.slice(0, 7), r.value);
   }
   const S = schema.contextSources;
-  const sources = (await dbx.select().from(S).where(ne(S.source, SCHEDULER_SOURCE))).map((s) => ({
+  const sources = (await dbx.select().from(S).where(ne(S.source, SCHEDULER_SOURCE)).orderBy(S.source)).map((s) => ({
     source: s.source,
     lastSuccessAt: s.lastSuccessAt,
     lastError: s.lastError,

@@ -302,7 +302,7 @@ describe("nom du restaurant dans l'alerte", () => {
   const bodyOf = async (o: { body?: string; href?: string; establishmentId?: string }) => {
     await db.delete(N);
     await withTenant(A.org.id, () =>
-      dispatchNotification(db, A.org.id, [staff.userId], { category: "hygiene", title: "Frigo : 9 °C", ...o }),
+      dispatchNotification(db, A.org.id, [A.userId], { category: "hygiene", title: "Frigo : 9 °C", ...o }),
     );
     return (await db.select().from(N))[0]!.body;
   };

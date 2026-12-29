@@ -135,6 +135,90 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 164.
+  {
+    si: [/^passer de 35 a 39 heures sur la paie$/],
+    dit: {
+      titre: "Passer de 35 à 39 heures sur la paie",
+      texte:
+        "Quatre heures de plus par semaine font 17,33 heures de plus par mois (4 × 52 ÷ 12). Ces heures sont des heures supplémentaires : la convention des hôtels, cafés et restaurants les majore de 10 %. Sur le brut, comptez donc 17,33 × le taux horaire × 1,10 en plus chaque mois, puis vos cotisations. Exemple à 13 € de l'heure : 247,82 € brut de plus par mois. Votre cabinet de paie donne le coût exact. Il faut un avenant signé avant le changement.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^combien de fois reutiliser l huile de friture$/],
+    dit: {
+      titre: "Réutiliser l'huile de friture",
+      texte:
+        "Il n'y a pas de nombre de fois fixe : c'est l'état de l'huile qui décide. Jetez-la dès que les composés polaires dépassent 25 %, ou avant si elle fonce, mousse, fume ou sent fort. Pour qu'elle dure : filtrez-la froide après chaque service, ne salez pas au-dessus du bain, ne dépassez pas 175 °C et couvrez-la la nuit. Ne complétez pas une huile usée avec de la neuve. Notez chaque contrôle.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
+    },
+  },
+  // Tours 161 à 163.
+  {
+    si: [/^cout d une portion d un produit$/],
+    dit: {
+      titre: "Le coût d'une tasse ou d'une portion",
+      texte:
+        "Je connais vos prix d'achat au kilo ou au litre, pas la quantité que vous servez. Prenez ce prix et multipliez par la quantité d'une portion. Exemple : un café à 20 € le kilo, avec 7 g par tasse, revient à 0,14 € HT, sans le sucre ni le lait. Demandez-moi d'abord le prix du produit, par exemple « Prix du café », puis écrivez le calcul avec votre dose. Une fiche technique le fait ensuite toute seule.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^des concurrents moins chers$/],
+    dit: {
+      titre: "Des concurrents moins chers",
+      texte:
+        "Je ne connais pas leurs prix : je lis seulement vos données. Ne baissez pas tout de suite. Notez les prix de trois adresses proches sur les mêmes plats, et comparez aussi la portion et la qualité. Gardez un ou deux plats d'appel à petit prix, et montrez mieux ce qui vous rend différent. Une baisse de prix se paie sur chaque assiette : demandez-moi d'abord « Si je baisse mes prix de 5 % ? ». Si vos couverts ne baissent pas, vos prix ne sont sans doute pas le problème.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^choisir le jour de livraison du poisson$/],
+    dit: {
+      titre: "Choisir ses jours de livraison du frais",
+      texte:
+        "Calez le poisson sur vos plus gros services. Deux ou trois petites livraisons valent mieux qu'une grosse : par exemple le mardi, le jeudi et le vendredi matin. Évitez de recevoir le samedi ce que vous vendrez le lundi. Demandez au poissonnier quels jours il achète lui-même et son heure limite. Pour connaître vos gros jours, demandez-moi « Quel est mon meilleur jour ? ».",
+      page: { href: "/fournisseurs", label: "Ouvrir les fournisseurs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^fideliser les clients$/],
+    dit: {
+      titre: "Faire revenir vos clients",
+      texte:
+        "Commencez par ce qui marche à table : retenir le prénom, le plat aimé, dire au revoir. Donnez ensuite une raison de revenir, comme un plat du jour annoncé ou un café offert à la cinquième visite. Répondez à chaque avis, bon ou mauvais. Gardez l'adresse e-mail des clients qui sont d'accord, et écrivez-leur peu mais utile : une nouvelle carte, une soirée. Regardez ensuite si le nombre de couverts monte.",
+      page: { href: "/clients", label: "Ouvrir les clients" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le personnel mange les restes$/],
+    dit: {
+      titre: "L'équipe qui mange les restes",
+      texte:
+        "C'est vous qui décidez, et mieux vaut l'écrire. Ce qui revient de la table d'un client se jette : personne ne le mange. Ce qui n'a jamais quitté la cuisine peut servir au repas de l'équipe, s'il est resté au froid et si sa date est bonne. Notez-le comme repas du personnel ou comme perte, sinon votre stock sera faux. Prendre de la nourriture sans votre accord peut être une faute : dites la règle à tous avant de reprocher quoi que ce soit.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^mon resultat de controle d hygiene$/],
+    dit: {
+      titre: "Votre résultat après un contrôle d'hygiène",
+      texte:
+        "L'État publie quatre niveaux, sans lettre. Très satisfaisant : rien ou presque à corriger. Satisfaisant : un avertissement, sans sanction. À améliorer : une mise en demeure, avec un délai puis un nouveau contrôle. À corriger de manière urgente : une sanction, comme une fermeture. Lisez votre courrier pour savoir lequel vous avez, corrigez chaque point, puis gardez les photos et les factures. Le résultat reste en ligne un an ; l'afficher en vitrine n'est pas obligatoire. Source : Service-Public.",
+      source: {
+        label: "Service-Public, résultats des contrôles sanitaires",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34201",
+      },
+      page: { href: "/haccp", label: "Voir les contrôles du jour" },
+      certitude: "sure",
+    },
+  },
   // Tour 160.
   {
     si: [/^un salarie crie sur ses collegues$/],
@@ -1369,7 +1453,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("salariee?|serveu\\w+|cuisini\\w+|commis|employee?|plongeu\\w+|chef|barman"),
-      mots("insult\\w*|menac\\w*|hurle\\w*|crie\\w* dessus|traitee? de"),
+      mots("insult\\w*|menac\\w*|(?:hurle\\w*|crie\\w*) dessus|hurle\\w*(?! de (?:douleur|peur))|traitee? de"),
     ],
     sauf: mots("client\\w*|combien|couteau|frapp\\w*|harcel\\w*|entre eux"),
     dit: {
@@ -3726,7 +3810,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("factures?|notes?"),
       mots(
-        "a (?:un |une |mes |chaque |tous les |l )?(?:clients?|cliente|particuliers?|table)|clients? (?:me |nous )?(?:demande|veut|reclame|exige)\\w*",
+        "(?:a|au|aux) (?:un |une |mes |chaque |tous les |l )?(?:clients?|cliente|particuliers?|table)|clients? (?:me |nous )?(?:demande|veut|reclame|exige)\\w*",
       ),
       mots("dois|doit|doivent|faut|oblige\\w*|obligatoire|demande|veut|reclame|exige"),
     ],
@@ -4413,6 +4497,23 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("service"),
+      mots("compris|inclus|en plus|supplement|facturer|15|pourcent"),
+      mots("obligatoire|oblige|droit|prix|note|faut|dois|doit|peut|peux|facturer|ajouter|compter|ecrire|afficher"),
+    ],
+    sauf: mots("planning|heures?|equipe|horaires?|salaire|coupure|menage|livraison|charges?|midi|soir"),
+    dit: {
+      titre: "Le service est toujours compris",
+      texte:
+        "Oui. Vos prix affichés comprennent la TVA et le service : vous ne pouvez rien ajouter pour le service au moment de payer. Écrivez « prix service compris » sur la carte, suivi du taux du service entre parenthèses. Le pourboire reste libre : le client en laisse un s'il le veut.",
+      source: {
+        label: "CCI Paris Île-de-France, affichages d'un restaurant",
+        url: "https://www.entreprises.cci-paris-idf.fr/fiches-pratiques/les-affichages-obligatoires-dun-restaurant",
+      },
+    },
+  },
+  {
+    si: [
       mots("affich\\w*"),
       mots("prix|tarifs?|carte|cartes|menus?|ardoise"),
       mots("dehors|exterieur|devant|vitrine|facade|entree|porte|rue|obligatoires?|obliges?|obligation|faut|dois|doit"),
@@ -4682,6 +4783,47 @@ const USAGES: readonly RegleDite[] = [
       source: {
         label: "Service-Public, paiement en espèces",
         url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F10999",
+      },
+    },
+  },
+  {
+    si: [
+      mots("boites?|contenants?|gourdes?|tasses?|mugs?|gamelles?|tupperwares?|recipients?"),
+      mots("clients?|clientes?|apportent?|apportes?|apporter|viennent|vient"),
+      mots(
+        "a emporter|pour l emporter|(?:sa|son|leur|ses|leurs) (?:propres? )?(?:boites?|contenants?|gourdes?|tasses?|mugs?|gamelles?|tupperwares?|recipients?)",
+      ),
+    ],
+    sauf: mots(
+      "restes|doggy ?bags?|gourmet bags?|finir|reste de|repas|assiettes?|plats?|casse\\w*|oublie\\w*|perdu\\w*|vole\\w*|conserve\\w*|allerg\\w*",
+    ),
+    dit: {
+      titre: "Le client apporte sa boîte pour la vente à emporter",
+      texte:
+        "Acceptez-la : au plus tard le 12 février 2027, un restaurant qui vend à emporter doit servir dans le contenant du client. Vous ne pouvez pas le faire payer plus cher qu'avec un emballage jetable. Prévenez vos clients par une affichette bien visible, avec les contenants acceptés et vos règles d'hygiène. Le client répond de la propreté de sa boîte. Une boisson servie dans sa tasse doit déjà coûter moins cher qu'en gobelet jetable. Source : règlement européen 2025/40, article 32.",
+      source: {
+        label: "Règlement européen 2025/40 sur les emballages",
+        url: "https://eur-lex.europa.eu/eli/reg/2025/40/oj?locale=fr",
+      },
+    },
+  },
+  {
+    si: [
+      mots("plastiques?|polystyrene|jetables?|pailles?|touillettes?"),
+      mots(
+        "interdits?|interdites?|interdiction|droit|autorise\\w*|legal\\w*|encore|obligatoires?|obligation|loi|remplacer|a emporter|sur place",
+      ),
+    ],
+    sauf: mots(
+      "gants?|charlottes?|tri|trier|poubelles?|bacs?|commander|stock|film|fondu\\w*|morceaux?|trouve|etiquettes?",
+    ),
+    dit: {
+      titre: "La vaisselle et les emballages en plastique",
+      texte:
+        "Interdits en plastique jetable : pailles, touillettes, couverts, assiettes, couvercles de gobelets et boîtes en polystyrène expansé, même à emporter. Pour un gobelet jetable, demandez au fournisseur la preuve qu'il respecte la limite de plastique. Sur place, si vous pouvez servir au moins 20 personnes en même temps, toute la vaisselle doit être réutilisable depuis le 1er janvier 2023, même le carton. Source : ministère de l'Économie.",
+      source: {
+        label: "Ministère de l'Économie, les plastiques interdits",
+        url: "https://www.economie.gouv.fr/entreprises/gerer-son-entreprise-au-quotidien/gerer-un-commerce/entreprises-quels-produits-en-plastique-usage-unique-vous-sont-interdits",
       },
     },
   },
@@ -4997,7 +5139,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("mineure?s?|1[2-7] ans|moins de 18 ans"),
       mots(
-        "trancheuses?|hachoirs?|petrins?|cutters?|laminoirs?|batteurs?|robots?|coupe (?:legumes|jambon)|machines?(?! a cafe)",
+        "trancheu(?:r|se)s?|hachoirs?|petrins?|cutters?|laminoirs?|batteurs?|robots?|coupe (?:legumes|jambon)|machines?(?! a cafe)",
       ),
     ],
     sauf: mots("clients?|clientes?"),
@@ -5614,11 +5756,25 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    si: [mots("regimes? simplifies?|ca ?12|ca ?3"), mots("tva|ca ?12|ca ?3|regimes?")],
+    sauf: mots("combien|montant|estim\\w*"),
+    dit: {
+      titre: "La fin du régime simplifié de TVA",
+      texte:
+        "Il s'arrête le 1er janvier 2027, sans démarche de votre part. Jusqu'à 1 million d'euros de ventes hors taxes par an, la TVA se déclare tous les trois mois ; au-dessus, chaque mois. Les acomptes de juillet et de décembre disparaissent. La dernière déclaration annuelle, pour 2026, part au plus tard le 4 mai 2027.",
+      page: { href: "/banque", label: "Prévoir la TVA" },
+      source: {
+        label: "impots.gouv.fr, fin du régime simplifié de TVA",
+        url: "https://www.impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027",
+      },
+    },
+  },
+  {
     si: [mots("pourboires?"), mots("impos\\w*|impots?|declar\\w*|cotis\\w*|taxe\\w*|charges?|exoner\\w*")],
     dit: {
       titre: "Impôt sur les pourboires",
       texte:
-        "Non jusqu'en 2028, ni impôt ni cotisations, pour un salarié au contact des clients qui gagne moins de 1,6 fois le SMIC : 2 916,85 € brut par mois en 2026. Au-dessus, ils sont imposables. Source : Service-Public Entreprendre, loi de finances pour 2026.",
+        "Non jusqu'en 2028, ni impôt ni cotisations, pour un salarié au contact des clients qui gagne moins de 1,6 fois le SMIC, soit environ 3 036 € brut par mois depuis la hausse de décembre 2026. Au-dessus, ils sont imposables. Source : loi de finances pour 2026.",
       source: {
         label: "Service-Public Entreprendre, pourboires",
         url: "https://entreprendre.service-public.gouv.fr/actualites/A18726",
@@ -6555,7 +6711,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Accepter les titres-restaurant",
       texte:
-        "Vous n'êtes pas obligé de les accepter. Si vous les prenez : 25 € par jour au plus, pas de monnaie rendue sur un titre papier, et pas le dimanche ni les jours fériés, sauf si le salarié travaille ces jours-là. Affichez ce que vous acceptez. Source : Service-Public.",
+        "Vous n'êtes pas obligé de les accepter. Si vous les prenez : 25 € par jour au plus, pas de monnaie rendue sur un titre papier, et pas le dimanche ni les jours fériés, sauf si le salarié travaille ces jours-là. Affichez ce que vous acceptez. À partir du 1er janvier 2028, ils serviront tous les jours, le papier disparaîtra et un nouveau plafond sera fixé pour les restaurants (loi du 23 décembre 2026).",
       source: {
         label: "Service-Public, titres-restaurant",
         url: "https://www.service-public.gouv.fr/particuliers/actualites/A15911",
@@ -10476,7 +10632,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("(?:un|une|le|la|des|les|mon|ce|cette) (?:clients?|clientes?|table)"),
       mots(
-        "se plain(?:t|gnent)|mecontente?s?|pas contente?s?|en colere|furieu\\w+|enervee?s?|rale(?:nt)?|crie(?:nt)?|s enerve(?:nt)?",
+        "se plain(?:t|gnent)|mecontente?s?|pas contente?s?|en colere|furieu\\w+|enervee?s?|rale(?:nt)?|(?:crie|hurle)(?:nt)?|s enerve(?:nt)?",
       ),
     ],
     sauf: mots("combien|avis|google|internet|tripadvisor|quels?|quelles?|liste"),

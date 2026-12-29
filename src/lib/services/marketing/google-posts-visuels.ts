@@ -6,7 +6,7 @@ import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { photoSubject } from "@/lib/google-posts/rules";
 import { isTemplate, formatOf } from "@/lib/studio/rules";
 import { renderVisualPng } from "@/lib/social/render";
-import { dishStillServed } from "@/lib/services/marketing/post-facts";
+import { dishStillServed, namesAnotherPlace } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadBrand } from "@/lib/services/marketing/social-images";
 import { publicPhoto } from "@/lib/images/public-photo";
@@ -132,10 +132,12 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
     : [];
   const byId = new Map(uses.map((u) => [u.id, u]));
   // Les trois prochaines photos réellement utilisables (une photo trop petite ou illisible est signalée et sautée).
+  const elsewhere = await namesAnotherPlace(ctx.organizationId, establishmentId, dbx);
   const rejected = new Set<string>(),
     next: string[] = [];
   for (const p of order) {
     if (next.length >= 3 || rejected.size >= 10) break;
+    if (elsewhere(p.title)) continue;
     if (await photoUsable(ctx.organizationId, p.id, dbx)) next.push(p.id);
     else rejected.add(p.id);
   }
@@ -151,6 +153,8 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
       createdAt: p.createdAt,
       rank: rank < 0 ? null : rank + 1,
       unusable: rejected.has(p.id),
+      /** Le titre nomme un autre restaurant du compte : jamais prise seule (C21-288). */
+      otherPlace: elsewhere(p.title),
       posts: u?.n ?? 0,
       published: u?.published ?? 0,
       lastPostAt: u?.last ? new Date(u.last) : null,

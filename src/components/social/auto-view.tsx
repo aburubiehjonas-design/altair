@@ -89,7 +89,7 @@ export async function NetworkAuto({
       )}
       {!a.hasPhoto && (
         <div className="mb-4">
-          <Alert tone="warning" title="Aucune photo : rien ne peut se préparer.">
+          <Alert tone="warning" title="Aucune photo à publier pour ce restaurant : rien ne peut se préparer.">
             <Link href={`/${network}/photos?e=${est.id}`} className="underline">
               Ajouter des photos
             </Link>

@@ -23,7 +23,16 @@ const mins = (n: number) =>
  * cochés, cochées toutes seules d'après ce qui est enregistré, avec la prochaine étape en grand. Disparaît d'elle-même
  * quand l'essentiel est fait (src/lib/home/setup.ts).
  */
-export function SetupCard({ steps, establishmentName }: { steps: SetupStep[]; establishmentName: string | null }) {
+export function SetupCard({
+  steps,
+  establishmentName,
+  repriseHref = null,
+}: {
+  steps: SetupStep[];
+  establishmentName: string | null;
+  /** Fiche du restaurant, où reprendre les réglages d'un autre (C07-227) ; null : rien à reprendre. */
+  repriseHref?: string | null;
+}) {
   const p = setupProgress(steps);
   const next = nextStep(steps);
   const modules = [...new Set(steps.map((s) => s.module))];
@@ -80,6 +89,17 @@ export function SetupCard({ steps, establishmentName }: { steps: SetupStep[]; es
           </span>
           <span className="shrink-0 whitespace-nowrap text-xs text-white/80">{mins(next.minutes)}</span>
           <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
+        </Link>
+      )}
+
+      {repriseHref && (
+        <Link
+          href={repriseHref}
+          data-setup-reprise
+          className="mt-2 flex min-h-11 items-center gap-2 text-meta font-semibold text-accent hover:underline"
+        >
+          <span className="min-w-0 flex-1">Reprendre les réglages d&apos;un autre restaurant</span>
+          <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
         </Link>
       )}
 

@@ -3,7 +3,8 @@
  * Google, google-account.ts) ou qui change la fiche suivie (google-business.ts). Sans contrôle de droits : l'appelant a vérifié
  * `connect.manage` et le périmètre. Ne dépend que du schéma (aucun appel à Google).
  */
-import { and, eq, inArray, isNotNull, like } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like, sql } from "drizzle-orm";
+import { anyUuid } from "@/lib/db/uuid-list";
 import { schema, type DB } from "@/lib/db/pool";
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -87,6 +88,45 @@ async function forgetGoogleRatings(tx: Tx, organizationId: string, establishment
 }
 
 /**
+ * Actualités et publications préparées à partir de ces avis et jamais envoyées : elles recopient le texte du client, retiré avec
+ * l'avis comme le dit la page Confidentialité (C21-289). Ce qui est déjà paru, public et sans nom, reste dans l'historique ; une
+ * publication Instagram ou Facebook encore prévue reste aussi, retenue à l'heure de partir parce que l'avis n'existe plus (C21-271).
+ */
+async function forgetUnsentQuotes(tx: Tx, organizationId: string, reviewIds: string[]) {
+  const G = schema.googlePosts,
+    S = schema.socialPosts;
+  if (!reviewIds.length) return;
+  await tx
+    .delete(G)
+    .where(
+      and(
+        eq(G.organizationId, organizationId),
+        eq(G.source, "avis"),
+        anyUuid(
+          sql`(case when coalesce(${G.sourceKey}, ${G.facts} ->> 'key') ~ '^[0-9a-f-]{36}$' then coalesce(${G.sourceKey}, ${G.facts} ->> 'key') end)::uuid`,
+          reviewIds,
+        ),
+        eq(G.attempts, 0),
+        isNull(G.googleName),
+        isNull(G.publishedAt),
+        inArray(G.status, ["brouillon", "planifie", "bloque", "annule", "expire"]),
+      ),
+    );
+  await tx
+    .delete(S)
+    .where(
+      and(
+        eq(S.organizationId, organizationId),
+        eq(S.source, "avis"),
+        anyUuid(sql`(case when ${S.sourceKey} ~ '^[0-9a-f-]{36}$' then ${S.sourceKey} end)::uuid`, reviewIds),
+        eq(S.attempts, 0),
+        isNull(S.publishedAt),
+        eq(S.status, "annule"),
+      ),
+    );
+}
+
+/**
  * Avis lus chez Google : ceux créés par la synchronisation (empreinte `google:<id>`) sont supprimés (avec leurs publications, en
  * cascade) ; un avis saisi ou importé à la main puis rattaché à Google reste, simplement détaché (réponse et note interne conservées).
  */
@@ -95,6 +135,11 @@ export async function forgetSyncedReviews(tx: Tx, organizationId: string, establ
   await forgetGoogleRatings(tx, organizationId, establishmentId ?? undefined);
   const base = and(eq(V.organizationId, organizationId), eq(V.source, "google"), isNotNull(V.externalId), where);
   const deleted = await tx.delete(V).where(and(base, READ_AT_GOOGLE)).returning({ id: V.id });
+  await forgetUnsentQuotes(
+    tx,
+    organizationId,
+    deleted.map((r) => r.id),
+  );
   const linked = await tx.select({ id: V.id }).from(V).where(base);
   if (linked.length) {
     await tx

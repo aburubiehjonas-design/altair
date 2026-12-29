@@ -169,6 +169,13 @@ export function morceauDeMois({ texte, today, has, jour, fr, plage, moisNomme }:
       return fin || rang > 0 ? plage(addDaysIso(from, 15), to) : plage(from, addDaysIso(from, 14));
     return fin ? plage(addDaysIso(to, -6), to) : plage(addDaysIso(from, rang * 7), addDaysIso(from, rang * 7 + 6));
   }
+  // « Le dernier jour de novembre », « le premier jour du mois » : ce jour-là, et non le mois entier (C19-511).
+  m = has(`(premier|1er|1|dernier) jour ${DU_MOIS}(?! (?:ou|a|au|avec|sans)(?= ))`);
+  if (m) {
+    const { from, to } = leMois(m[2], m[3], m[4]);
+    const d = m[1] === "dernier" ? to : from;
+    return jour(d, fr(d));
+  }
   // « Les 10 premiers jours de décembre », « les trois premiers mois de l'année ».
   m = has(`(${NB}) premiere?s (jour|semaine)s? ${DU_MOIS}`);
   if (m && nombre(m[1]!) >= 1) {

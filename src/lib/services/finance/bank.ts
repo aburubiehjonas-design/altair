@@ -14,6 +14,7 @@ import { Money } from "@/lib/finance";
 import { isBankCategory, categorize, DEFAULT_RULES } from "@/lib/bank/rules";
 import { statementGap } from "@/lib/bank/closing-balance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment, requireAllEstablishments } from "@/lib/services/core/scope";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { amountStr, isoDate, loadAccount, BankError, isUuid } from "@/lib/services/finance/bank-commun";
@@ -66,10 +67,14 @@ export async function saveAccount(
       });
       return row!;
     }
-    const [row] = await tx
-      .insert(schema.bankAccounts)
-      .values({ ...d, organizationId: ctx.organizationId, createdBy: ctx.userId })
-      .returning();
+    const nouveau = { ...d, organizationId: ctx.organizationId, createdBy: ctx.userId };
+    // Envoyé deux fois, le même compte était créé deux fois et son solde comptait double (C19-506).
+    const deja = await dejaSaisi(tx, schema.bankAccounts, `compte:${ctx.organizationId}`, {
+      ...nouveau,
+      archivedAt: null,
+    });
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.bankAccounts).values(nouveau).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

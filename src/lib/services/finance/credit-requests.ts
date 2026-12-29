@@ -5,13 +5,14 @@
  * Une demande n'a aucun effet comptable ni sur le stock : seul l'avoir saisi dans Achats compte.
  * Envoi : e-mail prérempli, ou depuis la boîte d'envoi du restaurant (v0.250, `credit-auto.ts`) ; création automatique à la réception avec écart.
  */
-import { and, eq, inArray, sql, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money, D } from "@/lib/finance";
 import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
@@ -82,6 +83,22 @@ export type CreditRequestInput = z.input<typeof creditRequestSchema>;
 
 /** Motifs pour lesquels la marchandise est physiquement là et peut être retirée du stock. */
 export const REMOVABLE_REASONS: readonly string[] = ["abime", "non_conforme", "dlc_courte", "autre"];
+
+/** La demande déjà enregistrée réclame exactement ces lignes, avec autant de produits retirés du stock. */
+async function memesLignes(
+  tx: Pick<DB, "select">,
+  requestId: string,
+  lines: { itemId: string | null; label: string; reason: string; quantity: string; unitPriceHt: string }[],
+  retirees: number,
+) {
+  const L = schema.creditRequestLines,
+    S = schema.stockLosses;
+  const cle = (l: (typeof lines)[number]) =>
+    [l.itemId ?? "", l.label, l.reason, new D(l.quantity).toFixed(4), new D(l.unitPriceHt).toFixed(6)].join("|");
+  const deja = await tx.select().from(L).where(eq(L.requestId, requestId)).orderBy(asc(L.position));
+  if (deja.map(cle).join("\n") !== lines.map(cle).join("\n")) return false;
+  return (await tx.select({ id: S.id }).from(S).where(eq(S.creditRequestId, requestId))).length === retirees;
+}
 
 export async function createCreditRequest(ctx: AccessContext, input: CreditRequestInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -194,20 +211,26 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
     const number = `DA-${year}-${String(max + 1 + attempt).padStart(4, "0")}`;
     try {
       return await dbx.transaction(async (tx) => {
+        const nouvelle = {
+          organizationId: ctx.organizationId,
+          establishmentId: data.establishmentId,
+          supplierId: data.supplierId,
+          requestDate: data.requestDate,
+          purchaseOrderId,
+          invoiceId: data.invoiceId,
+          totalHt: total.toFixed(),
+          comment: data.comment,
+          createdBy: ctx.userId,
+        };
+        // Envoyée deux fois, la même demande réclamait deux fois l'avoir et retirait deux fois le stock (C19-507).
+        const deja = await dejaSaisi(tx, schema.creditRequests, `avoir:${ctx.organizationId}`, {
+          ...nouvelle,
+          status: "open",
+        });
+        if (deja && (await memesLignes(tx, deja.id, data.lines, removals.length))) return deja;
         const [row] = await tx
           .insert(schema.creditRequests)
-          .values({
-            organizationId: ctx.organizationId,
-            establishmentId: data.establishmentId,
-            supplierId: data.supplierId,
-            number,
-            requestDate: data.requestDate,
-            purchaseOrderId,
-            invoiceId: data.invoiceId,
-            totalHt: total.toFixed(),
-            comment: data.comment,
-            createdBy: ctx.userId,
-          })
+          .values({ ...nouvelle, number })
           .returning();
         await tx.insert(schema.creditRequestLines).values(
           data.lines.map((l, i) => ({

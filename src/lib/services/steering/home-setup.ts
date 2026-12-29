@@ -12,6 +12,7 @@ import type { PackCode } from "@/lib/modules/packs";
 import { logged } from "@/lib/fallback";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { sourcesReprise } from "@/lib/services/account/reprise-reglages";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
 import { getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
@@ -71,7 +72,13 @@ export async function catalogPricedCount(ctx: AccessContext, dbx: DB = defaultDb
   return Number(r?.n ?? 0);
 }
 
-export type HomeSetup = { establishmentId: string; establishmentName: string; multi: boolean; steps: SetupStep[] };
+export type HomeSetup = {
+  establishmentId: string;
+  establishmentName: string;
+  multi: boolean;
+  steps: SetupStep[];
+  reprise: boolean;
+};
 
 export async function homeSetup(
   ctx: AccessContext,
@@ -120,11 +127,17 @@ export async function homeSetup(
       : Promise.resolve(null),
   ]);
   const facts: SetupFacts = { haccp, rh, achats };
+  // C07-227 : un deuxième restaurant peut reprendre les réglages du premier au lieu de tout ressaisir.
+  const sources =
+    ests.length > 1 && can("structure.manage")
+      ? await safe("reprise", () => sourcesReprise(ctx, id, packs, dbx))
+      : null;
   return {
     establishmentId: id,
     establishmentName: first.name,
     multi: ests.length > 1,
     // Une étape dont la page est refusée à ce compte n'est pas sa tâche (C08-226).
+    reprise: !!sources?.length,
     steps: setupSteps(packs, facts, id).filter((x) => !droitManquant(ctx, x.href)),
   };
 }

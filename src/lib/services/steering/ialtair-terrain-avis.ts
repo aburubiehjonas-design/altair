@@ -1,3 +1,5 @@
+import { nombre } from "@/lib/format/nombre";
+import { googleNotes } from "@/lib/services/marketing/google-fiche";
 import { souffleur } from "@/lib/web/souffleur";
 import { and, eq, inArray, sql, between, desc, lte, asc } from "drizzle-orm";
 import { schema, db } from "@/lib/db/pool";
@@ -8,7 +10,7 @@ import { normaliser } from "@/lib/ialtair/texte";
 import { type Bloc, minuscule } from "@/lib/ialtair/reponse";
 import { motDansAvis, avisDemandes } from "@/lib/ialtair/precision";
 import { listReviews } from "@/lib/services/marketing/reputation-lecture";
-import { type Demande, blocChiffres, type Reponseur } from "@/lib/services/steering/ialtair-commun";
+import { type Demande, SITES_MAX, blocChiffres, type Reponseur } from "@/lib/services/steering/ialtair-commun";
 import { frDate } from "@/lib/services/steering/ialtair-terrain-commun";
 
 /** « Quels avis parlent du bruit ? » : les avis dont le texte contient ce mot. */
@@ -123,11 +125,50 @@ function avisDeLaPeriode(
   return `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}${recus.moyenne ? `. Leur moyenne : ${note(recus.moyenne)}` : ""}. Depuis le début : `;
 }
 
+/** Site d'avis nommé dans la question. */
+const SITES_AVIS = [
+  { code: "google", label: "Google", mots: /(?<= |^)google(?= |$)/ },
+  { code: "tripadvisor", label: "Tripadvisor", mots: /(?<= |^)trip ?advisor(?= |$)/ },
+  { code: "thefork", label: "TheFork", mots: /(?<= |^)(?:the ?fork|la ?fourchette)(?= |$)/ },
+] as const;
+
+/** « 4,4 sur 5 sur Google, pour 1 200 avis » ; avec plusieurs restaurants, une note chacun : elles ne se mélangent pas. */
+function notesGoogle(d: Demande, notes: Awaited<ReturnType<typeof googleNotes>>) {
+  const dit = notes.map((n) => ({ ...n, texte: `${note(n.average)} sur Google, pour ${nombre(n.total)} avis` }));
+  if (dit.length < 2 && d.sites.length < 2) return dit[0]?.texte ?? null;
+  const reste = dit.length - SITES_MAX;
+  return dit.length
+    ? `${dit
+        .slice(0, SITES_MAX)
+        .map((n) => `${d.sites.find((s) => s.id === n.id)?.name ?? "Restaurant"} : ${n.texte}`)
+        .join(" ; ")}${reste > 0 ? ` ; et ${pluriel(reste, "autre restaurant", "autres restaurants")}` : ""}`
+    : null;
+}
+
+/** « Ma note Google » : les avis de ce site seulement, et la note que Google affiche (C21-291) ; sans site nommé, tous. */
+async function avisDuSite(d: Demande) {
+  const site = SITES_AVIS.find((x) => x.mots.test(d.texte)) ?? null;
+  const deCeSite = site ? [eq(schema.reviews.source, site.code)] : [];
+  const r = await listReviews(
+    d.ctx,
+    { selection: d.sites.length === 1 ? d.sites[0]!.id : "all", only: site?.code },
+    d.today,
+  );
+  const s = r.stats;
+  const notes = site?.code === "google" ? await googleNotes(d.ctx, d.ids) : [];
+  const general =
+    notesGoogle(d, notes) ??
+    `${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}${site ? ` ${site.label}` : ""}`;
+  const vides = notes.length
+    ? `${general}. Leur texte n'est pas encore lu dans ALTAIR.`
+    : `Aucun avis${site ? ` ${site.label}` : ""} n'est encore dans ALTAIR.`;
+  return { deCeSite, r, s, notes, general, vides };
+}
+
 export const avis: Reponseur = async (d) => {
   const mot = motDansAvis(d.texte);
   if (mot) return avisQuiParlent(d, mot);
-  const r = await listReviews(d.ctx, { selection: d.sites.length === 1 ? d.sites[0]!.id : "all" }, d.today);
-  const s = r.stats;
+  const { deCeSite, r, s, notes, general, vides } = await avisDuSite(d);
   const critiques = r.themes.themes.filter((t) => t.negative > 0).slice(0, 3),
     points = r.themes.themes
       .filter((t) => t.positive > t.negative)
@@ -147,6 +188,7 @@ export const avis: Reponseur = async (d) => {
             inArray(V.establishmentId, d.ids),
             ...(d.periode ? [between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to)] : []),
             ...(cites === "dernier_mauvais" ? [lte(V.rating, 2)] : []),
+            ...deCeSite,
           ),
         )
         .orderBy(
@@ -172,6 +214,7 @@ export const avis: Reponseur = async (d) => {
             eq(V.organizationId, d.ctx.organizationId),
             inArray(V.establishmentId, d.ids),
             between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to),
+            ...deCeSite,
           ),
         )
     : [];
@@ -201,9 +244,9 @@ export const avis: Reponseur = async (d) => {
           },
         }
       : {}),
-    texte: s.count
-      ? `${tete}${tendance}${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : s.replied < s.count ? "Aucun n'attend de réponse." : "Tous ont une réponse."}`
-      : "Aucun avis n'est encore dans ALTAIR.",
+    texte: !s.count
+      ? vides
+      : `${tete}${tendance}${surPeriode}${compte}${general}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : s.replied < s.count ? "Aucun n'attend de réponse." : "Tous ont une réponse."}`,
     points: s.count
       ? [
           s.count90
@@ -222,8 +265,10 @@ export const avis: Reponseur = async (d) => {
       ? compare && (s.average90 === null || s.averagePrevious90 === null)
         ? "partielle"
         : "sure"
-      : "absente",
-    sources: ["Avis reçus dans Réputation"],
+      : (notes.length && "sure") || "absente",
+    sources: [notes.length ? "Note de votre fiche Google" : null, "Avis reçus dans Réputation"].filter(
+      (x) => x !== null,
+    ),
     aSavoir: critiques.length ? ["Thèmes repérés par mots-clés dans le texte des avis."] : [],
     liens: [
       s.unanswered

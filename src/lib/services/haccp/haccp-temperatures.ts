@@ -1,3 +1,4 @@
+import { phraseTapee } from "@/lib/haccp/phrase-tapee";
 import { ordreNom } from "@/lib/db/contient";
 import { ouvreUnEcart } from "@/lib/db/ecarts-temperature";
 import { serviceDayBetween, serviceDayOf, serviceDayIs, serviceDayStart } from "@/lib/db/service-day";
@@ -227,7 +228,7 @@ export async function recordTemperatures(
           sourceId: r.id,
           dedupKey: `releve:${r.id}`,
           title: `${q.name} : ${formatTemperature(r.temperature)} hors plage (${formatRange(r.tempMin, r.tempMax)})`,
-          detail: `Action immédiate indiquée : ${r.correctiveAction ?? "—"}. À clôturer après un relevé revenu dans la plage ; si l'appareil est en panne, signalez-le.`,
+          detail: `Action immédiate indiquée : ${phraseTapee(r.correctiveAction ?? "—")} À clôturer après un relevé revenu dans la plage ; si l'appareil est en panne, signalez-le.`,
           detectedAt: r.readAt,
           createdBy: ctx.userId,
         });

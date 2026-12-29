@@ -190,7 +190,11 @@ export function Chiffres({ t }: { t: Jour }) {
         <p className="text-xs text-muted">Note Google</p>
         <p className="num text-2xl font-semibold">{t.rating?.average?.replace(".", ",") ?? missing}</p>
         <p className="text-xs text-muted">
-          {t.rating ? `${t.rating.count.toLocaleString("fr-FR")} avis lus par ALTAIR` : "Aucun avis Google lu"}
+          {!t.rating
+            ? "Aucun avis Google lu"
+            : t.rating.count === t.rating.read
+              ? `${t.rating.count.toLocaleString("fr-FR")} avis lus par ALTAIR`
+              : `${t.rating.count.toLocaleString("fr-FR")} avis sur Google, ${t.rating.read.toLocaleString("fr-FR")} lus par ALTAIR`}
         </p>
       </Card>
       <Card>

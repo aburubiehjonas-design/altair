@@ -97,6 +97,11 @@ export const PAGES_RESERVEES: readonly { page: string; droit: Permission; ou?: P
   { page: "/reseaux-sociaux/idees", droit: "marketing.view" },
   { page: "/rh/acomptes", droit: "team.sensitive" },
   { page: "/ventes/tickets", droit: "sales.view" },
+  // Pages ouvertes par une notification (C07-228).
+  { page: "/achats/commandes/recurrentes", droit: "purchases.view" },
+  { page: "/achats/etablissements", droit: "stock.view" },
+  { page: "/achats/mercuriales/recues", droit: "stock.view" },
+  { page: "/haccp/suivi", droit: "haccp.view" },
   // Toutes les autres adresses citées par IA.LTAIR (C11-182).
   { page: "/achats/budgets", droit: "purchases.view" },
   { page: "/achats/catalogue", droit: "purchases.view" },
@@ -145,6 +150,29 @@ const REGLES_PROPRES: Record<string, (ctx: PermissionSubject) => boolean> = {
   "/reseaux-sociaux": (ctx) => hasPermission(ctx, "marketing.view"),
   "/rh/fin-de-mois": canReadPayroll,
 };
+
+/** Fiches ouvertes par une notification, « x » pour leur identifiant : le droit de leur `requirePage` (un test le vérifie, C07-228). */
+export const FICHES: readonly { fiche: RegExp; page: string; droit: Permission }[] = [
+  { fiche: /^\/equipe\/[^/]+$/, page: "/equipe/[id]", droit: "team.view" },
+  { fiche: /^\/achats\/commandes\/[^/]+$/, page: "/achats/commandes/[id]", droit: "purchases.view" },
+  { fiche: /^\/achats\/avoirs\/[^/]+$/, page: "/achats/avoirs/[id]", droit: "purchases.view" },
+  { fiche: /^\/maintenance\/pannes\/[^/]+$/, page: "/maintenance/pannes/[id]", droit: "maintenance.view" },
+  { fiche: /^\/administratif\/controles\/[^/]+$/, page: "/administratif/controles/[code]", droit: "compliance.view" },
+  { fiche: /^\/reputation\/[^/]+$/, page: "/reputation/[id]", droit: "reviews.view" },
+];
+
+/**
+ * Lien d'une notification pour cette personne (C07-228) : null si la page lui répondrait « Accès refusé ». Elle garde
+ * l'information. Accès « HACCP » ou « Commande » seul : tout Mon planning lui est refusé (C16-249).
+ */
+export function lienDeNotification(sujet: PermissionSubject, href: string): string | null {
+  const chemin = href.split(/[?#]/)[0]!;
+  if (chemin.startsWith("/mon-planning")) return hasPermission(sujet, "self.view") ? href : null;
+  const connue = PAGES_RESERVEES.some((r) => r.page === chemin);
+  const f = connue ? undefined : FICHES.find((x) => x.fiche.test(chemin));
+  if (f && !hasPermission(sujet, f.droit)) return null;
+  return lienOuvrable(sujet, href);
+}
 
 /** L'adresse à ouvrir pour ce compte : la même, sa version de lecture, ou null quand aucune page ne s'ouvrirait. */
 export function lienOuvrable(ctx: PermissionSubject, href: string): string | null {

@@ -14,7 +14,12 @@ import { monthOf } from "@/lib/reports/period";
 import { adjustForecast, type AdjustedForecast } from "@/lib/forecast/adjust";
 import { schoolZoneOf, type CalendarEvent, type SchoolZone } from "@/lib/forecast/calendar";
 import { ensureSchoolCalendar } from "@/lib/services/steering/public-data";
-import { dailyActuals, firstSalesUnchecked, revenueForecast } from "@/lib/services/finance/forecast";
+import {
+  dailyActuals,
+  firstSalesUnchecked,
+  stoppedSalesUnchecked,
+  revenueForecast,
+} from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
@@ -199,15 +204,32 @@ export async function calendarForecast(
   const sites = [];
   for (const id of establishmentIds) sites.push(await requireEstablishment(ctx, id, dbx));
   const sold = sites.length > 1 ? await firstSalesUnchecked(ctx.organizationId, establishmentIds, dbx) : null;
-  const without = sold?.size ? sites.filter((e) => !sold.has(e.id)) : [];
-  const counted = establishmentIds.filter((id) => !without.some((e) => e.id === id));
-  const leftOutNote = without.length
-    ? `Sans ${without.map((e) => e.name).join(", ")} : aucune vente connue à ce jour, donc rien à prévoir.`
-    : null;
   // Les effets se mesurent sur les 400 jours avant aujourd'hui, et non avant la période demandée : un même jour prévu changeait
   // de montant selon la question, et la fin de janvier différait entre l'accueil et IA.LTAIR (C19-495). Une période d'un mois
   // déjà fini garde l'historique d'avant elle.
   const learntTo = today && period.to >= monthOf(today).from ? today : period.from;
+  // Vendu ou fermé depuis, un restaurant gardait pendant un an la prévision de l'an dernier, puis effaçait celle du groupe
+  // (C19-512) : mis à part et nommé, tant qu'un autre vend encore.
+  const stopped = await stoppedSalesUnchecked(ctx.organizationId, establishmentIds, learntTo, period, dbx);
+  const selling = sites.some((e) => !stopped.has(e.id) && (!sold || sold.has(e.id)));
+  const never = sold?.size ? sites.filter((e) => !sold.has(e.id)) : [];
+  const ended = sites.filter((e) => stopped.has(e.id));
+  const without = selling ? [...never, ...ended] : never;
+  const counted = establishmentIds.filter((id) => !without.some((e) => e.id === id));
+  const depuis = ended
+    .map((e) => `${e.name} depuis le ${stopped.get(e.id)!.split("-").reverse().join("/")}`)
+    .join(", ");
+  const leftOutNote =
+    [
+      never.length &&
+        `Sans ${never.map((e) => e.name).join(", ")} : aucune vente connue à ce jour, donc rien à prévoir.`,
+      ended.length &&
+        (selling
+          ? `Aucune vente reçue : ${depuis}. ${ended.length > 1 ? "Ils ne sont pas comptés" : "Il n'est pas compté"} dans la prévision.`
+          : `Aucune vente reçue : ${depuis}. La prévision suit l'année dernière, comme si rien n'avait changé.`),
+    ]
+      .filter(Boolean)
+      .join(" ") || null;
   const [forecast, zones, events, history] = await allFor(dbx, [
     () => revenueForecast(ctx, counted, period, dbx),
     () => establishmentZones(ctx, counted, dbx),
