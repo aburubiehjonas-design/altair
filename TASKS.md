@@ -5,6 +5,7 @@
 - [x] v0.3458.0 : Marketing, tours 172 à 174, arrêt d'un envoi groupé de réponses aux avis (C04-429 à C04-431).
 - [x] **v0.3441.0** (29/12/2026) : Marketing, tours 166 à 168 : alertes groupées sur les avis éteintes une fois ces avis traités, une alerte par réseau pour les publications non parues, échecs comptés par restaurant (C04-425 et C04-426).
 - [x] **v0.3431.0** (29/12/2026) : Marketing, tours 163 à 165 : annulation qui dit ce qui reste en ligne, limite du jour de Gmail commune à l'envoi et au renvoi, photo attendue par une actualité à réessayer (C04-422 à C04-424).
+- [x] v0.3460.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 261 à 263. PDF déposés lus comme on les voit : montants dans le bon ordre (C06-472), échéance au-dessus de sa date (C06-473), restaurant jamais son propre réparateur (C06-474), prochaine visite (C06-475), « non conforme » dans un tableau (C06-476), totaux en ligne sous leurs titres (C06-477).
 - [x] v0.3442.0 (29/12/2026) : aide, tours 238 à 240 : une trentaine de questions graves reçoivent une vraie réponse, nouveautés 0.3400 à 0.3417 expliquées.
 - [x] v0.3443.0 (29/12/2026) : audit 360°, chantier 11, tours 157 à 160 : iPhone couché, plus rien sous l'encoche (C11-199) ; v0.3417 comparée à la v0.3255, rien de cassé.
 - [x] **v0.3450.0** (29/12/2026) : Marketing, tours 169 à 171 : une newsletter encore en file s'arrête d'un geste et redevient un brouillon si personne ne l'a reçue, réponses annulées comptées à la période de leur alerte (C04-427 et C04-428).

@@ -5,6 +5,7 @@ import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR, toDecimal } from "@/lib/finance";
 import { DOCUMENT_MAX_BYTES, sniffDocumentMime, readRepairDocument } from "@/lib/maintenance/document-reader";
+import { companyKey } from "@/lib/administratif/directory";
 import { type ReadDocument } from "@/lib/maintenance/invoice-text";
 import { MaintenanceError } from "@/lib/services/compliance/maintenance";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
@@ -66,6 +67,28 @@ export async function takeDocument(doc: UploadedDocument | null) {
     name: (doc.name ?? "").replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 120) || null,
     read,
   };
+}
+
+/**
+ * Nom du réparateur lu dans le PDF. Une facture à la française commence souvent par le client : le restaurant devenait son
+ * propre réparateur, et « Qui appeler » le proposait à la panne suivante (C06-474).
+ */
+export async function readRepairer(
+  read: ReadDocument | null,
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB | Tx,
+): Promise<string | null> {
+  const key = read?.seller ? companyKey(read.seller) : "";
+  if (!read?.seller || !key) return null;
+  const [own] = await dbx
+    .select({ name: schema.establishments.name, legalName: schema.companies.legalName })
+    .from(schema.establishments)
+    .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
+    .where(
+      and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, organizationId)),
+    );
+  return own && [own.name, own.legalName].some((n) => companyKey(n) === key) ? null : read.seller;
 }
 
 /** HT au-dessus du TTC : les deux montants sont inversés ou l'un est faux (C06-083). Le coût HT de l'année en dépend. */
