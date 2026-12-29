@@ -115,58 +115,34 @@ function suiteSansRegistre(texte: string, avant: string): string | null {
   return null;
 }
 
-/**
- * La question entière, ou `null` si ce n'est pas la suite d'une question sur un registre HACCP. `registreLu` : la réponse
- * d'avant venait bien d'un registre. « Mon food cost est bon ? » a la forme de « la crème est bonne ? », mais « et les
- * boissons ? » y parle du coût, pas d'une étiquette.
- */
-export function suiteDuRegistre(texte: string, avant: string | null | undefined, registreLu = true): string | null {
-  if (!avant) return null;
-  const nom = registreLu ? suiteDuNom(texte, avant) : null;
-  if (nom) return nom;
-  const registre = registreDemande(avant);
-  if (!registre) return (registreLu ? suiteDuProduit(texte, avant) : null) ?? suiteSansRegistre(texte, avant);
-  const autre = AUTRE_CONTROLE.exec(texte)?.[1];
-  if (autre && registre === "ecarts") return `quels ecarts sur les ${autre}`;
-  if (autre && registre === "oublis") return `quels jours on a oublie les ${autre}`;
-  const date = DATE.exec(texte)?.[1];
-  if (date) {
-    // Le classement des frigos et les produits à jeter gardent leur question, à l'autre date (C01-443).
-    if (registre === "releves" && /(?<= )le plus(?= )/.test(avant))
-      return `quel frigo a eu le plus de releves hors limites ${date}`;
-    if (registre === "entames" && /^(?:cette semaine|ce week end|(?:la )?semaine prochaine)$/.test(date))
-      return `quels produits periment ${date}`;
-    if (registre === "oublis") {
-      const quoi = /oublie (?:les |des )?([a-z]+)/.exec(avant)?.[1];
-      return `quels jours on a oublie les ${quoi ?? "releves"} ${date}`;
-    }
-    if (registre === "refroidissements")
-      return `${/ratee?s?|conformes?/.test(avant) ? "quels refroidissements ont ete rates" : "les refroidissements de"} ${date}`;
-    if (registre === "sortis" && /(?<= )finie?s?(?= |$)/.test(avant)) return `les produits finis ${date}`;
-    const moment = registre === "listes" ? /(?<= |^)(ouverture|fermeture)(?= |$)/.exec(avant)?.[1] : null;
-    if (moment) return `les checklists ${moment} de ${date}`;
-    // « Quels écarts restent à traiter ? » n'a pas de date ; « les écarts du mois » en a une.
-    if (registre === "ecarts" && /(?<= |^)(?:ouverts?|reste\w*|traiter|valid\w*|plus)(?= |$)/.test(avant)) return null;
-    const debut = A_LA_DATE[registre];
-    return debut ? `${debut} ${date}` : null;
+/** Le même registre à une autre date. */
+function registreALaDate(
+  registre: NonNullable<ReturnType<typeof registreDemande>>,
+  date: string,
+  avant: string,
+): string | null {
+  // Le classement des frigos et les produits à jeter gardent leur question, à l'autre date (C01-443).
+  if (registre === "releves" && /(?<= )le plus(?= )/.test(avant))
+    return `quel frigo a eu le plus de releves hors limites ${date}`;
+  if (registre === "entames" && /^(?:cette semaine|ce week end|(?:la )?semaine prochaine)$/.test(date))
+    return `quels produits periment ${date}`;
+  if (registre === "oublis") {
+    const quoi = /oublie (?:les |des )?([a-z]+)/.exec(avant)?.[1];
+    return `quels jours on a oublie les ${quoi ?? "releves"} ${date}`;
   }
-  if (registre === "entames" && /^(?:et )?(?:pour )?(?:aujourd hui|demain|ce soir)$/.test(texte))
-    return "quels produits periment demain";
-  if (MAUVAIS.test(texte)) {
-    if (registre === "receptions" || registre === "refusees") return "quelles livraisons ont ete refusees";
-    if (registre === "refroidissements") return "quels refroidissements ont ete rates";
-  }
-  if (QUE_FAIRE.test(texte) && CONSIGNE[registre]) return CONSIGNE[registre]!;
-  if (DETAIL.test(texte) && DETAILLES.includes(registre)) return avant;
-  // « Et celui d'avant ? » après le dernier écart : les écarts du mois, du plus récent au plus ancien.
-  if (registre === "ecarts" && CELUI_D_AVANT.test(texte)) return "les ecarts ce mois ci";
-  // « Comment l'améliorer ? » après « on est prêt ? » donnait les pistes de rentabilité : les points à reprendre (C01-473).
-  if (
-    registre === "pret" &&
-    /^(?:et )?(?:comment|qu est ce qu on peut) (?:\w+ )?(?:ameliorer|corriger|monter|progresser)$/.test(texte)
-  )
-    return avant;
-  if (COMMENT.test(texte)) return GESTE[registre] ?? null;
+  if (registre === "refroidissements")
+    return `${/ratee?s?|conformes?/.test(avant) ? "quels refroidissements ont ete rates" : "les refroidissements de"} ${date}`;
+  if (registre === "sortis" && /(?<= )finie?s?(?= |$)/.test(avant)) return `les produits finis ${date}`;
+  const moment = registre === "listes" ? /(?<= |^)(ouverture|fermeture)(?= |$)/.exec(avant)?.[1] : null;
+  if (moment) return `les checklists ${moment} de ${date}`;
+  // « Quels écarts restent à traiter ? » n'a pas de date ; « les écarts du mois » en a une.
+  if (registre === "ecarts" && /(?<= |^)(?:ouverts?|reste\w*|traiter|valid\w*|plus)(?= |$)/.test(avant)) return null;
+  const debut = A_LA_DATE[registre];
+  return debut ? `${debut} ${date}` : null;
+}
+
+/** « Et la fermeture ? », « et la prochaine ? », « et ceux encore ouverts ? » : un autre point du même registre. */
+function autrePoint(texte: string, registre: NonNullable<ReturnType<typeof registreDemande>>): string | null {
   if (registre === "listes") {
     const moment = /^(?:et )?(?:(?:pour|celle|a|de|d) )*(?:la |l )?(ouverture|fermeture)$/.exec(texte)?.[1];
     return moment ? `la checklist ${moment === "ouverture" ? "d ouverture" : "de fermeture"} est faite` : null;
@@ -187,6 +163,42 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined,
   )
     return "quels ecarts restent a traiter";
   return null;
+}
+
+/**
+ * La question entière, ou `null` si ce n'est pas la suite d'une question sur un registre HACCP. `registreLu` : la réponse
+ * d'avant venait bien d'un registre. « Mon food cost est bon ? » a la forme de « la crème est bonne ? », mais « et les
+ * boissons ? » y parle du coût, pas d'une étiquette.
+ */
+export function suiteDuRegistre(texte: string, avant: string | null | undefined, registreLu = true): string | null {
+  if (!avant) return null;
+  const nom = registreLu ? suiteDuNom(texte, avant) : null;
+  if (nom) return nom;
+  const registre = registreDemande(avant);
+  if (!registre) return (registreLu ? suiteDuProduit(texte, avant) : null) ?? suiteSansRegistre(texte, avant);
+  const autre = AUTRE_CONTROLE.exec(texte)?.[1];
+  if (autre && registre === "ecarts") return `quels ecarts sur les ${autre}`;
+  if (autre && registre === "oublis") return `quels jours on a oublie les ${autre}`;
+  const date = DATE.exec(texte)?.[1];
+  if (date) return registreALaDate(registre, date, avant);
+  if (registre === "entames" && /^(?:et )?(?:pour )?(?:aujourd hui|demain|ce soir)$/.test(texte))
+    return "quels produits periment demain";
+  if (MAUVAIS.test(texte)) {
+    if (registre === "receptions" || registre === "refusees") return "quelles livraisons ont ete refusees";
+    if (registre === "refroidissements") return "quels refroidissements ont ete rates";
+  }
+  if (QUE_FAIRE.test(texte) && CONSIGNE[registre]) return CONSIGNE[registre]!;
+  if (DETAIL.test(texte) && DETAILLES.includes(registre)) return avant;
+  // « Et celui d'avant ? » après le dernier écart : les écarts du mois, du plus récent au plus ancien.
+  if (registre === "ecarts" && CELUI_D_AVANT.test(texte)) return "les ecarts ce mois ci";
+  // « Comment l'améliorer ? » après « on est prêt ? » donnait les pistes de rentabilité : les points à reprendre (C01-473).
+  if (
+    registre === "pret" &&
+    /^(?:et )?(?:comment|qu est ce qu on peut) (?:\w+ )?(?:ameliorer|corriger|monter|progresser)$/.test(texte)
+  )
+    return avant;
+  if (COMMENT.test(texte)) return GESTE[registre] ?? null;
+  return autrePoint(texte, registre);
 }
 
 /** « Et le saumon ? » après « quel fournisseur a livré la mozzarella ? » : la même question sur un autre nom (C01-422). */

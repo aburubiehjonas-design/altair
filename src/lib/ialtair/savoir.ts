@@ -605,33 +605,39 @@ const SANS_ALCOOL = /(?<= |^)(?:eau|sodas?|jus|coca|limonade|huile|lait|sirop|th
 const tvaDe = (q: string) =>
   ALCOOL.test(q) || (/(?<= |^)bouteilles?(?= |$)/.test(q) && !SANS_ALCOOL.test(q)) ? "20" : "10";
 
-/** « 1200 HT en TTC à 10 % », « 15 % de 2300 », « prix de vente pour un coût de 4,50 à 30 % », « vendu 18 HT, coût 4,50 ». */
-export function calculer(texte: string): Calcul | null {
-  let q = texte
-    .replace(/€/g, " € ")
-    .replace(/euros?/g, "€")
-    .replace(/ ?%/g, " %")
-    .replace(/\s+/g, " ")
-    // « Me revient à 4,20 € », « coût de 4 € multiplié par 3,5 », « gagner 70 % » (CA15-52) : les mots du calcul.
-    .replace(
-      /(?<= )(?:a |avec |pour )?(\d+(?:,\d+)?) € de (?:matieres?(?: premieres?)?|marchandises?|ingredients?|produits)(?= |$)/,
-      "cout $1 €",
-    )
-    // « Mon menu à 22 € est-il rentable s'il coûte 7 € ? »
-    .replace(
-      /^(?:est ce que |est ce qu )?((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?) €(?: (ht|ttc))? (?:est(?: il| elle)? |c est )?(?:assez )?(?:rentable|interessant|bien) (?:si |s )(?:il |elle |ca )?(?:me |nous )?(?:coute|revient a) /,
-      (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
-    )
-    // « Combien je gagne sur un café à 2,50 qui coûte 0,35 », « quelle marge sur un burger à 15 avec un coût de 4,20 ».
-    .replace(
-      /^(?:combien|quelle?|je|on|c est|ca)(?: [a-z]+){0,5} (?:sur|avec|pour) ((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?)(?: €)?(?: (ht|ttc))? (?:(?:si|s|et|qui|avec) )?(?:(?:il|elle|ca) )?(?:me |nous )?(?:revient a |coute |(?:un )?cout (?:matiere )?(?:de )?)(?=\d)/,
-      (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
-    )
-    .replace(/(?<= |^)(?:me |nous )?revien(?:t|nent) a (?=\d)/, "coute ")
-    .replace(/(?<= )(?:(?:a )?multipli\w* par) (?=\d+(?:,\d+)?(?: |$)(?!%|€))/, "coefficient ")
-    .replace(/(?<=(?: |^)(?:gagner|gagne|marger|garder) \d{1,2}(?:,\d+)? %)(?! de)/, " de marge")
-    .trim();
-  let m = new RegExp(
+/** La question avec les mots du calcul : « me revient à », « de marchandise », « multiplié par ». */
+function motsDuCalcul(texte: string): string {
+  return (
+    texte
+      .replace(/€/g, " € ")
+      .replace(/euros?/g, "€")
+      .replace(/ ?%/g, " %")
+      .replace(/\s+/g, " ")
+      // « Me revient à 4,20 € », « coût de 4 € multiplié par 3,5 », « gagner 70 % » (CA15-52) : les mots du calcul.
+      .replace(
+        /(?<= )(?:a |avec |pour )?(\d+(?:,\d+)?) € de (?:matieres?(?: premieres?)?|marchandises?|ingredients?|produits)(?= |$)/,
+        "cout $1 €",
+      )
+      // « Mon menu à 22 € est-il rentable s'il coûte 7 € ? »
+      .replace(
+        /^(?:est ce que |est ce qu )?((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?) €(?: (ht|ttc))? (?:est(?: il| elle)? |c est )?(?:assez )?(?:rentable|interessant|bien) (?:si |s )(?:il |elle |ca )?(?:me |nous )?(?:coute|revient a) /,
+        (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
+      )
+      // « Combien je gagne sur un café à 2,50 qui coûte 0,35 », « quelle marge sur un burger à 15 avec un coût de 4,20 ».
+      .replace(
+        /^(?:combien|quelle?|je|on|c est|ca)(?: [a-z]+){0,5} (?:sur|avec|pour) ((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?)(?: €)?(?: (ht|ttc))? (?:(?:si|s|et|qui|avec) )?(?:(?:il|elle|ca) )?(?:me |nous )?(?:revient a |coute |(?:un )?cout (?:matiere )?(?:de )?)(?=\d)/,
+        (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
+      )
+      .replace(/(?<= |^)(?:me |nous )?revien(?:t|nent) a (?=\d)/, "coute ")
+      .replace(/(?<= )(?:(?:a )?multipli\w* par) (?=\d+(?:,\d+)?(?: |$)(?!%|€))/, "coefficient ")
+      .replace(/(?<=(?: |^)(?:gagner|gagne|marger|garder) \d{1,2}(?:,\d+)? %)(?! de)/, " de marge")
+      .trim()
+  );
+}
+
+/** Du HT au TTC, ou l'inverse, au taux demandé ou à chaque taux. */
+function conversionDeTaxe(q: string): Calcul | null {
+  const m = new RegExp(
     `${NOMBRE}(?: €)? (ht|ttc)(?: (?:en|vers|=|font|fait|combien|ca fait))*(?: combien)?(?: en)?(?: (ht|ttc))?`,
   ).exec(q);
   if (
@@ -662,24 +668,12 @@ export function calculer(texte: string): Calcul | null {
       detail: lignes.map((l) => l.texte),
     };
   }
-  // « Coefficient 4 sur 11 € », « si je multiplie par 3,5 un coût de 4 € », « 4 € coefficient 3,5 ».
-  // « Marge de 65 % sur un cocktail à 2,40 € » : ce qu'il coûte, le prix de vente reste à trouver.
-  const surCout = new RegExp(
-    `^(?:une |avec (?:une )?|je veux (?:une )?)?(?:marge de ${NOMBRE} %|${NOMBRE} % de marge) (?:sur|pour) (?:un |une |mon |ma |le |la )?((?:[a-z]+ ){1,3})a ${NOMBRE}(?: €)?$`,
-  ).exec(q);
-  if (surCout) q = `${surCout[3]}cout ${surCout[4]} ${surCout[1] ?? surCout[2]} % de marge`;
-  const seul =
-    new RegExp(
-      `^(?:avec |un |le |si |je |j applique |on )*(?:multipli\\w* par|coef(?:ficient)?(?: de)?) ${NOMBRE} (?:(?:a|sur|pour|avec|un|une|mon|le|cout|matiere|achat|de) )*${NOMBRE}(?: €)?(?: (?:ca |cela )?(?:fait|donne) combien)?$`,
-    ).exec(q) ??
-    new RegExp(
-      `^${NOMBRE} € (?:avec (?:un )?|au )?coef(?:ficient)?(?: de)? ${NOMBRE}(?: (?:ca |cela )?(?:fait|donne) combien)?$`,
-    ).exec(q);
-  if (seul) {
-    const [coef, cout] = q.startsWith(`${seul[1]} €`) ? [seul[2]!, seul[1]!] : [seul[1]!, seul[2]!];
-    return calculer(`cout ${cout} coefficient ${coef}`);
-  }
-  m = new RegExp(`(?:cout(?: matiere)?|coute)(?: de| est| a)? ${NOMBRE}`).exec(q);
+  return null;
+}
+
+/** Le coût écrit dans la question, et la question réécrite quand le prix de vente vient d'abord. */
+function coutLu(q: string): { q: string; cout: string } | null {
+  let m = new RegExp(`(?:cout(?: matiere)?|coute)(?: de| est| a)? ${NOMBRE}`).exec(q);
   // « Un vin acheté 8 €, vendu 32 € » : les deux prix sont là, c'est la marge de ce produit.
   m ??= new RegExp(
     `(?:achete\\w*|achat|paye\\w*|paie)(?: a| de| est)? ${NOMBRE}(?=.*(?:vendu\\w*|vente|vends?|revends?|revendu\\w*)(?: a| de| est)? \\d)`,
@@ -699,79 +693,90 @@ export function calculer(texte: string): Calcul | null {
   }
   // « Un burger à 4 € de coût ».
   m ??= new RegExp(`${NOMBRE}(?: €)? de cout`).exec(q);
-  if (m) {
-    const cout = Money.of(lire(m[1]!));
-    // « Un plat à 18 € il me coûte 5 € » : le premier montant est le prix de vente.
-    const vendu =
-      new RegExp(
-        `(?:re)?(?:vendu\\w*|vente|prix de vente|vends?)(?: (?!cout|achet|pay|marge)[a-z]+){0,4}? ${NOMBRE}(?! ?%)(?: €)?(?: (ht|ttc))?`,
-      ).exec(q) ??
-      new RegExp(
-        `^(?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3}a ${NOMBRE}(?: €)?(?: (ht|ttc))? (?:et )?(?:il |elle |qui |ca )?(?:me |nous )?coute `,
-      ).exec(q);
-    if (vendu && !cout.isZero()) {
-      // Un prix de carte s'entend TTC : lu HT sans le dire, il gonflerait la marge de la TVA.
-      const ttc = vendu[2] !== "ht";
-      const tva = tvaDe(q);
-      const prix = Money.of(lire(vendu[1]!));
-      const ht = ttc ? prix.div(new D(tva).div(100).plus(1)).round() : prix;
-      if (ht.isZero()) return null;
-      const marge = ht.sub(cout);
-      return {
-        titre: "Marge d'un plat",
-        marge: { prix: vendu[1]!, cout: m[1]!, alcool: tva === "20", ...(vendu[2] ? { taxe: vendu[2] } : {}) },
-        texte: `Marge : ${formatEUR(marge)} HT par portion, soit ${pc(marge.amount.div(ht.amount).times(100))} du prix.`,
-        detail: [
-          ttc
-            ? `Prix de vente : ${formatEUR(prix)} TTC, soit ${formatEUR(ht)} HT avec une TVA de ${tva} %`
-            : `Prix de vente : ${formatEUR(ht)} HT`,
-          `Coût matière : ${formatEUR(cout)}, soit ${pc(cout.amount.div(ht.amount).times(100))} du prix HT`,
-          `Coefficient : ${ht.amount.div(cout.amount).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")}`,
-          ...(vendu[2] ? [] : ["Votre prix de vente est lu TTC. S'il est hors taxes, écrivez « HT » après."]),
-        ],
-      };
-    }
-    const ratio = new RegExp(`${NOMBRE} %`).exec(q);
-    const coef = new RegExp(`coef(?:ficient)?(?: de)? ${NOMBRE}`).exec(q);
-    const p = ratio ? lire(ratio[1]!) : null,
-      c = coef ? lire(coef[1]!) : null;
-    if ((p && p.gt(0) && p.lt(100)) || (c && c.gt(0))) {
-      // « 75 % de marge » : le coût n'est que le quart du prix. « 30 % de coût matière » : il en est 30 %.
-      const enMarge = !c && tauxDeMarge(q);
-      const part = enMarge ? new D(100).minus(p!) : p;
-      const ht = (c ? cout.mul(c) : cout.div(part!.div(100))).round();
-      return {
-        titre: "Prix de vente conseillé",
-        texte: `Prix de vente : ${formatEUR(ht)} HT, soit ${ttcDe(ht, q)}.`,
-        detail: [
-          c
-            ? `${formatEUR(cout)} × coefficient ${coef![1]} = ${formatEUR(ht)} HT`
-            : enMarge
-              ? `${ratio![1]} % de marge laissent ${pc(part!)} pour le coût : ${formatEUR(cout)} ÷ ${pc(part!)} = ${formatEUR(ht)} HT`
-              : `${formatEUR(cout)} ÷ ${ratio![1]} % = ${formatEUR(ht)} HT`,
-          ...(surCout ? [`${formatEUR(cout)} est lu comme ce que le produit vous coûte.`] : []),
-        ],
-      };
-    }
-    // Aucun taux donné : le repère courant, annoncé comme tel.
-    if (
-      !p &&
-      !c &&
-      !cout.isZero() &&
-      /(?<= |^)(?:vendre|vends|prix (?:\w+ ){0,3}(?:mettre|vente|faire|carte))(?= |$)/.test(q)
-    ) {
-      const ht = cout.div(BENCHMARKS.materialPct.div(100)).round();
-      return {
-        titre: "Prix de vente au repère",
-        texte: `Avec le repère courant de ${pc(BENCHMARKS.materialPct)} de coût matière : ${formatEUR(ht)} HT, soit ${ttcDe(ht, q)}.`,
-        detail: [
-          `${formatEUR(cout)} ÷ ${pc(BENCHMARKS.materialPct)} = ${formatEUR(ht)} HT`,
-          "C'est un repère, pas un prix imposé : regardez aussi les prix autour de vous. Pour un autre taux, écrivez-le : « coût 4 € à 25 % ».",
-        ],
-      };
-    }
+  return m && { q, cout: m[1]! };
+}
+
+/** Vendu tant, coûte tant : la marge, le coût matière et le coefficient. */
+function margeDuPlat(q: string, coutDit: string, cout: Money, vente: string, taxe: string | undefined): Calcul | null {
+  // Un prix de carte s'entend TTC : lu HT sans le dire, il gonflerait la marge de la TVA.
+  const ttc = taxe !== "ht";
+  const tva = tvaDe(q);
+  const prix = Money.of(lire(vente));
+  const ht = ttc ? prix.div(new D(tva).div(100).plus(1)).round() : prix;
+  if (ht.isZero()) return null;
+  const marge = ht.sub(cout);
+  return {
+    titre: "Marge d'un plat",
+    marge: { prix: vente, cout: coutDit, alcool: tva === "20", ...(taxe ? { taxe } : {}) },
+    texte: `Marge : ${formatEUR(marge)} HT par portion, soit ${pc(marge.amount.div(ht.amount).times(100))} du prix.`,
+    detail: [
+      ttc
+        ? `Prix de vente : ${formatEUR(prix)} TTC, soit ${formatEUR(ht)} HT avec une TVA de ${tva} %`
+        : `Prix de vente : ${formatEUR(ht)} HT`,
+      `Coût matière : ${formatEUR(cout)}, soit ${pc(cout.amount.div(ht.amount).times(100))} du prix HT`,
+      `Coefficient : ${ht.amount.div(cout.amount).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")}`,
+      ...(taxe ? [] : ["Votre prix de vente est lu TTC. S'il est hors taxes, écrivez « HT » après."]),
+    ],
+  };
+}
+
+/** Un coût, avec un prix de vente, un taux ou un coefficient. `undefined` : ce coût ne suffit pas, la suite cherche encore. */
+function avecLeCout(q: string, coutDit: string, coutDuProduit: boolean): Calcul | null | undefined {
+  const cout = Money.of(lire(coutDit));
+  // « Un plat à 18 € il me coûte 5 € » : le premier montant est le prix de vente.
+  const vendu =
+    new RegExp(
+      `(?:re)?(?:vendu\\w*|vente|prix de vente|vends?)(?: (?!cout|achet|pay|marge)[a-z]+){0,4}? ${NOMBRE}(?! ?%)(?: €)?(?: (ht|ttc))?`,
+    ).exec(q) ??
+    new RegExp(
+      `^(?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3}a ${NOMBRE}(?: €)?(?: (ht|ttc))? (?:et )?(?:il |elle |qui |ca )?(?:me |nous )?coute `,
+    ).exec(q);
+  if (vendu && !cout.isZero()) return margeDuPlat(q, coutDit, cout, vendu[1]!, vendu[2]);
+  const ratio = new RegExp(`${NOMBRE} %`).exec(q);
+  const coef = new RegExp(`coef(?:ficient)?(?: de)? ${NOMBRE}`).exec(q);
+  const p = ratio ? lire(ratio[1]!) : null,
+    c = coef ? lire(coef[1]!) : null;
+  if ((p && p.gt(0) && p.lt(100)) || (c && c.gt(0))) {
+    // « 75 % de marge » : le coût n'est que le quart du prix. « 30 % de coût matière » : il en est 30 %.
+    const enMarge = !c && tauxDeMarge(q);
+    const part = enMarge ? new D(100).minus(p!) : p;
+    const ht = (c ? cout.mul(c) : cout.div(part!.div(100))).round();
+    return {
+      titre: "Prix de vente conseillé",
+      texte: `Prix de vente : ${formatEUR(ht)} HT, soit ${ttcDe(ht, q)}.`,
+      detail: [
+        c
+          ? `${formatEUR(cout)} × coefficient ${coef![1]} = ${formatEUR(ht)} HT`
+          : enMarge
+            ? `${ratio![1]} % de marge laissent ${pc(part!)} pour le coût : ${formatEUR(cout)} ÷ ${pc(part!)} = ${formatEUR(ht)} HT`
+            : `${formatEUR(cout)} ÷ ${ratio![1]} % = ${formatEUR(ht)} HT`,
+        ...(coutDuProduit ? [`${formatEUR(cout)} est lu comme ce que le produit vous coûte.`] : []),
+      ],
+    };
   }
-  m = new RegExp(`${NOMBRE} % (?:de|sur) ${NOMBRE}(?: |$)`).exec(q);
+  // Aucun taux donné : le repère courant, annoncé comme tel.
+  if (
+    !p &&
+    !c &&
+    !cout.isZero() &&
+    /(?<= |^)(?:vendre|vends|prix (?:\w+ ){0,3}(?:mettre|vente|faire|carte))(?= |$)/.test(q)
+  ) {
+    const ht = cout.div(BENCHMARKS.materialPct.div(100)).round();
+    return {
+      titre: "Prix de vente au repère",
+      texte: `Avec le repère courant de ${pc(BENCHMARKS.materialPct)} de coût matière : ${formatEUR(ht)} HT, soit ${ttcDe(ht, q)}.`,
+      detail: [
+        `${formatEUR(cout)} ÷ ${pc(BENCHMARKS.materialPct)} = ${formatEUR(ht)} HT`,
+        "C'est un repère, pas un prix imposé : regardez aussi les prix autour de vous. Pour un autre taux, écrivez-le : « coût 4 € à 25 % ».",
+      ],
+    };
+  }
+  return undefined;
+}
+
+/** « 15 % de 2300 », « 1 200 moins 15 % », « 12 fois 4 ». */
+function operation(q: string): Calcul | null {
+  let m = new RegExp(`${NOMBRE} % (?:de|sur) ${NOMBRE}(?: |$)`).exec(q);
   if (m && !/(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)/.test(q)) {
     const r = Money.of(lire(m[2]!).times(lire(m[1]!)).div(100)).round();
     return {
@@ -805,6 +810,34 @@ export function calculer(texte: string): Calcul | null {
     };
   }
   return null;
+}
+
+/** « 1200 HT en TTC à 10 % », « 15 % de 2300 », « prix de vente pour un coût de 4,50 à 30 % », « vendu 18 HT, coût 4,50 ». */
+export function calculer(texte: string): Calcul | null {
+  let q = motsDuCalcul(texte);
+  const taxe = conversionDeTaxe(q);
+  if (taxe) return taxe;
+  // « Coefficient 4 sur 11 € », « si je multiplie par 3,5 un coût de 4 € », « 4 € coefficient 3,5 ».
+  // « Marge de 65 % sur un cocktail à 2,40 € » : ce qu'il coûte, le prix de vente reste à trouver.
+  const surCout = new RegExp(
+    `^(?:une |avec (?:une )?|je veux (?:une )?)?(?:marge de ${NOMBRE} %|${NOMBRE} % de marge) (?:sur|pour) (?:un |une |mon |ma |le |la )?((?:[a-z]+ ){1,3})a ${NOMBRE}(?: €)?$`,
+  ).exec(q);
+  if (surCout) q = `${surCout[3]}cout ${surCout[4]} ${surCout[1] ?? surCout[2]} % de marge`;
+  const seul =
+    new RegExp(
+      `^(?:avec |un |le |si |je |j applique |on )*(?:multipli\\w* par|coef(?:ficient)?(?: de)?) ${NOMBRE} (?:(?:a|sur|pour|avec|un|une|mon|le|cout|matiere|achat|de) )*${NOMBRE}(?: €)?(?: (?:ca |cela )?(?:fait|donne) combien)?$`,
+    ).exec(q) ??
+    new RegExp(
+      `^${NOMBRE} € (?:avec (?:un )?|au )?coef(?:ficient)?(?: de)? ${NOMBRE}(?: (?:ca |cela )?(?:fait|donne) combien)?$`,
+    ).exec(q);
+  if (seul) {
+    const [coef, cout] = q.startsWith(`${seul[1]} €`) ? [seul[2]!, seul[1]!] : [seul[1]!, seul[2]!];
+    return calculer(`cout ${cout} coefficient ${coef}`);
+  }
+  const lu = coutLu(q);
+  const plat = lu ? avecLeCout(lu.q, lu.cout, !!surCout) : undefined;
+  if (plat !== undefined) return plat;
+  return operation(lu?.q ?? q);
 }
 
 const VACANCES_SCOLAIRES =

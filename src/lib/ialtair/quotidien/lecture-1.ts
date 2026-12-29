@@ -1,8 +1,8 @@
 import { MOIS, quand, avec, jours, LIVREE_PAR, TECHNICIEN, HEURES_PREVUES, SUJETS_CHIFFRES } from "./mots";
 import { AUTREMENT_DIT } from "./autrement-dit";
 
-/** Les pertes, les températures, les prix d'achat et le résultat comparé. La première règle reconnue répond. */
-export function lecture1(texte: string): string | null {
+/** Les pertes, les températures et les heures faites. */
+function pertesEtHeures(texte: string): string | null {
   // Un verbe seul : ce qui est jeté ou perdu en stock est une perte notée, et non un résultat.
   if (
     /^(?:combien |qu est ce qu |qu est ce que |ce qu |quoi )?(?:de \w+ )?(?:est ce qu )?(?:j ai|on a|on|je|nous avons) (?:jett?e\w*|gaspille\w*|balance)(?= |$)(?! combien de)/.test(
@@ -27,10 +27,6 @@ export function lecture1(texte: string): string | null {
   const passage = TECHNICIEN.exec(texte)?.[1];
   if (passage) return `quand est le prochain entretien de ${passage}`;
   if (HEURES_PREVUES.test(texte)) return texte.replace(HEURES_PREVUES, "combien d heures au planning");
-  const heuresDuJour =
-    /^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:par heures?|heure par heure) (?:(?:le|du|de|des|les) )?((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s?|^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:de |du |d )((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s? (?:par heures?|heure par heure)$/.exec(
-      texte,
-    );
   // « Quelle est la température du frigo 1 maintenant ? »
   const aLInstant = /^(.*(?<= |^)temperatures?(?= |$).*) (?:la )?(?:maintenant|en ce moment|actuellement)$/.exec(
     texte,
@@ -60,6 +56,11 @@ export function lecture1(texte: string): string | null {
       texte,
     );
   if (heuresEquipe) return `heures travaillees ${heuresEquipe[1] ?? ""}`.trim();
+  return null;
+}
+
+/** Les prix d'achat, le résultat comparé et le planning jugé. */
+function prixEtResultat(texte: string): string | null {
   // « Mon beurre coûte combien au kilo ? »
   const prixAu =
     /^(?:mon |ma |mes |le |la |les |l )([a-z]{3,}(?: [a-z]{4,})?) (?:me )?coute(?:nt)? combien (?:au |le |du |la |a la |a l )(?:kilo|kg|litre|piece|unite|bouteille)$/.exec(
@@ -73,6 +74,10 @@ export function lecture1(texte: string): string | null {
     )?.[1];
   if (articleCombien && !SUJETS_CHIFFRES.test(articleCombien))
     return `prix du ${articleCombien.replace(/^(?:bouteilles?|litres?|kilos?|barquettes?|cartons?|sacs?|futs?|bidons?) (?:de |d )/, "")}`;
+  const heuresDuJour =
+    /^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:par heures?|heure par heure) (?:(?:le|du|de|des|les) )?((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s?|^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:de |du |d )((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s? (?:par heures?|heure par heure)$/.exec(
+      texte,
+    );
   if (heuresDuJour) return `quelles heures marchent le ${heuresDuJour[1] ?? heuresDuJour[2]}`;
   const moinsCher = /^(?:c est )?qui (?:est|vend) (?:le |la )?moins chere? (?:pour|sur) (.+)$/.exec(texte)?.[1];
   if (moinsCher) return `quel fournisseur est le moins cher pour ${moinsCher}`;
@@ -125,4 +130,9 @@ export function lecture1(texte: string): string | null {
     return `evolution du prix du ${hausseDe}`;
 
   return null;
+}
+
+/** Les pertes, les températures, les prix d'achat et le résultat comparé. La première règle reconnue répond. */
+export function lecture1(texte: string): string | null {
+  return pertesEtHeures(texte) ?? prixEtResultat(texte);
 }

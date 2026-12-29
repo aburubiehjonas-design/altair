@@ -3,7 +3,8 @@
  * publiés, ses pointages, ses absences, ses demandes et la liste de ses documents. Seulement ce que Mon espace lui montre déjà : jamais
  * un horaire non publié, une note de la direction, le nom d'un collègue ni un numéro complet (sécurité sociale, IBAN).
  */
-import { and, desc, eq, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { publishedToEmployee } from "@/lib/services/team/expected-shifts";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { open } from "@/lib/auth/secret-box";
 import { jourParis } from "@/lib/format/date-heure";
@@ -82,8 +83,7 @@ export async function copieSalarie(
         and(
           eq(W.establishmentId, H.establishmentId),
           eq(W.weekStart, sql`date_trunc('week', ${H.date}::timestamp)::date`),
-          isNotNull(W.publishedAt),
-          or(sql`${W.publishedTeams} IS NULL`, sql`${H.team} = ANY(${W.publishedTeams})`),
+          publishedToEmployee(),
         ),
       )
       .innerJoin(schema.establishments, eq(schema.establishments.id, H.establishmentId))

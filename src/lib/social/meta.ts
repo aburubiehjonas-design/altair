@@ -723,6 +723,48 @@ export async function listComments(
 /** Pages de 50 commentaires lues au plus pour une publication. */
 export const COMMENT_PAGES = 4;
 
+/** Un commentaire de Meta, avec nos réponses et sa suite ; `null` : le nôtre, ou illisible. */
+function commentRead(
+  r: Record<string, unknown>,
+  network: "instagram" | "facebook",
+  own: string | null,
+  pageId: string,
+): SocialComment | null {
+  const ig = network === "instagram";
+  if (!commentId(r.id)) return null;
+  // Le restaurant qui commente sa propre publication (mots-dièse, précision) n'attend aucune réponse (C04-126).
+  if (
+    ig ? !!own && str(r.username, 60)?.toLowerCase() === own : (r.from as { id?: unknown } | undefined)?.id === pageId
+  )
+    return null;
+  // Photo, GIF ou autocollant seul : montré quand même, sinon l'écran annonçait « Tout est répondu » (tour 38).
+  const text = str(ig ? r.text : r.message, COMMENT_MAX_CHARS) || COMMENT_WITHOUT_TEXT;
+  const at = typeof (ig ? r.timestamp : r.created_time) === "string" ? String(ig ? r.timestamp : r.created_time) : "";
+  if (!/^\d{4}-\d{2}-\d{2}/.test(at)) return null;
+  const sub = ((ig ? r.replies : r.comments) as { data?: unknown } | undefined)?.data;
+  const replies = Array.isArray(sub) ? (sub as Record<string, unknown>[]) : [];
+  const who = (x: Record<string, unknown>) =>
+    ig ? str(x.username, 60)?.toLowerCase() : (x.from as { id?: unknown } | undefined)?.id;
+  const when = (x: Record<string, unknown>) => Date.parse(String(ig ? x.timestamp : x.created_time)) || 0;
+  const ours = replies.filter((x) => (ig ? !!own && who(x) === own : who(x) === pageId));
+  // « Et le dimanche ? » après notre réponse : le commentaire restait « Répondu » et la question n'était jamais montrée
+  // (tour 89). Un simple « Merci ! » est montré sans rouvrir le commentaire.
+  const lastOurs = Math.max(0, ...ours.map(when));
+  const author = who(r);
+  const then = lastOurs
+    ? replies.filter((x) => author && who(x) === author && when(x) > lastOurs).sort((a, b) => when(a) - when(b))
+    : [];
+  const suite = then.length
+    ? {
+        text: then.map((x) => str(ig ? x.text : x.message, COMMENT_MAX_CHARS) || COMMENT_WITHOUT_TEXT).join("\n"),
+        createdAt: String(ig ? then.at(-1)!.timestamp : then.at(-1)!.created_time),
+      }
+    : undefined;
+  const answered = ours.length > 0 && !(suite && /[?？؟]/.test(suite.text));
+  const from = ig ? str(r.username, 60) : str((r.from as { name?: unknown } | undefined)?.name, 120);
+  return { id: r.id, network, author: from, text, createdAt: at, answered, ...(suite ? { suite } : {}) };
+}
+
 /** Commentaires d'une publication, page après page ; `more` : il en reste au-delà de la limite. */
 export async function readComments(
   c: MetaConnection,
@@ -756,40 +798,8 @@ export async function readComments(
   const own = ownName?.toLowerCase() ?? null;
   const out: SocialComment[] = [];
   for (const r of data) {
-    if (!commentId(r.id)) continue;
-    // Le restaurant qui commente sa propre publication (mots-dièse, précision) n'attend aucune réponse (C04-126).
-    if (
-      ig
-        ? !!own && str(r.username, 60)?.toLowerCase() === own
-        : (r.from as { id?: unknown } | undefined)?.id === c.pageId
-    )
-      continue;
-    // Photo, GIF ou autocollant seul : montré quand même, sinon l'écran annonçait « Tout est répondu » (tour 38).
-    const text = str(ig ? r.text : r.message, COMMENT_MAX_CHARS) || COMMENT_WITHOUT_TEXT;
-    const at = typeof (ig ? r.timestamp : r.created_time) === "string" ? String(ig ? r.timestamp : r.created_time) : "";
-    if (!/^\d{4}-\d{2}-\d{2}/.test(at)) continue;
-    const sub = ((ig ? r.replies : r.comments) as { data?: unknown } | undefined)?.data;
-    const replies = Array.isArray(sub) ? (sub as Record<string, unknown>[]) : [];
-    const who = (x: Record<string, unknown>) =>
-      ig ? str(x.username, 60)?.toLowerCase() : (x.from as { id?: unknown } | undefined)?.id;
-    const when = (x: Record<string, unknown>) => Date.parse(String(ig ? x.timestamp : x.created_time)) || 0;
-    const ours = replies.filter((x) => (ig ? !!own && who(x) === own : who(x) === c.pageId));
-    // « Et le dimanche ? » après notre réponse : le commentaire restait « Répondu » et la question n'était jamais montrée
-    // (tour 89). Un simple « Merci ! » est montré sans rouvrir le commentaire.
-    const lastOurs = Math.max(0, ...ours.map(when));
-    const author = who(r);
-    const then = lastOurs
-      ? replies.filter((x) => author && who(x) === author && when(x) > lastOurs).sort((a, b) => when(a) - when(b))
-      : [];
-    const suite = then.length
-      ? {
-          text: then.map((x) => str(ig ? x.text : x.message, COMMENT_MAX_CHARS) || COMMENT_WITHOUT_TEXT).join("\n"),
-          createdAt: String(ig ? then.at(-1)!.timestamp : then.at(-1)!.created_time),
-        }
-      : undefined;
-    const answered = ours.length > 0 && !(suite && /[?？؟]/.test(suite.text));
-    const from = ig ? str(r.username, 60) : str((r.from as { name?: unknown } | undefined)?.name, 120);
-    out.push({ id: r.id, network, author: from, text, createdAt: at, answered, ...(suite ? { suite } : {}) });
+    const lu = commentRead(r, network, own, c.pageId);
+    if (lu) out.push(lu);
   }
   return { comments: out, more };
 }
@@ -1073,14 +1083,13 @@ export async function deleteFacebookPost(
 /* ──────────────── Transport fictif (tests, e2e, développement) ──────────────── */
 
 let mockSeq = 1000;
-function mockResponse(method: string, url: URL, body: URLSearchParams): { status: number; body: unknown } {
-  const p = url.pathname.replace(/^\/v[\d.]+/, "");
-  const fields = url.searchParams.get("fields") ?? "";
+/** Compte, jeton, droits, page et publicité. */
+function mockAccount(method: string, p: string, params: URLSearchParams): { status: number; body: unknown } | null {
   if (p === "/oauth/access_token")
     return {
       status: 200,
       body: {
-        access_token: `EAAmock${"x".repeat(40)}${url.searchParams.get("grant_type") ? "long" : "short"}`,
+        access_token: `EAAmock${"x".repeat(40)}${params.get("grant_type") ? "long" : "short"}`,
         token_type: "bearer",
         expires_in: 5_184_000,
       },
@@ -1091,7 +1100,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
       body: { data: [{ id: "act_1234567890", name: "Compte pub de test", currency: "EUR", account_status: 1 }] },
     };
   if (method === "GET" && /^\/act_\d+\/insights$/.test(p)) {
-    const range = JSON.parse(url.searchParams.get("time_range") ?? "{}") as { since?: string; until?: string };
+    const range = JSON.parse(params.get("time_range") ?? "{}") as { since?: string; until?: string };
     const out = [];
     for (
       let d = new Date(`${range.since}T12:00:00Z`);
@@ -1121,7 +1130,12 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
         ],
       },
     };
-  if (method === "GET" && /^\/\d+$/.test(p) && fields.includes("instagram_business_account"))
+  return null;
+}
+
+/** Profils, concurrents et commentaires. */
+function mockProfile(p: string, fields: string): { status: number; body: unknown } | null {
+  if (/^\/\d+$/.test(p) && fields.includes("instagram_business_account"))
     return {
       status: 200,
       body: {
@@ -1130,7 +1144,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
         instagram_business_account: { id: "17841400000000001", username: "altair_test" },
       },
     };
-  if (method === "GET" && /^\/\d+$/.test(p) && fields.startsWith("username"))
+  if (/^\/\d+$/.test(p) && fields.startsWith("username"))
     return {
       status: 200,
       body: {
@@ -1141,7 +1155,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
         media_count: 87,
       },
     };
-  if (method === "GET" && /^\/\d+$/.test(p) && fields.startsWith("name,about"))
+  if (/^\/\d+$/.test(p) && fields.startsWith("name,about"))
     return {
       status: 200,
       body: {
@@ -1155,7 +1169,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
         link: "https://www.facebook.com/100200300",
       },
     };
-  if (method === "GET" && fields.startsWith("business_discovery")) {
+  if (fields.startsWith("business_discovery")) {
     const u = /username\(([a-z0-9._]+)\)/.exec(fields)?.[1] ?? "concurrent";
     const n = [...u].reduce((a, ch) => a + ch.charCodeAt(0), 0);
     return {
@@ -1176,7 +1190,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
       },
     };
   }
-  if (method === "GET" && /\/comments$/.test(p)) {
+  if (/\/comments$/.test(p)) {
     const ig = fields.startsWith("id,text");
     const base = Date.UTC(2026, 11, 19, 18);
     const rows = [
@@ -1213,6 +1227,16 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
       },
     };
   }
+  return null;
+}
+
+/** Publications, réponses et suppressions. */
+function mockWrite(
+  method: string,
+  p: string,
+  fields: string,
+  body: URLSearchParams,
+): { status: number; body: unknown } | null {
   if (method === "POST" && /\/(replies|comments)$/.test(p)) return { status: 200, body: { id: `1781${++mockSeq}` } };
   if (method === "GET" && fields === "status_code") return { status: 200, body: { status_code: "FINISHED" } };
   if (method === "DELETE") return { status: 200, body: { success: true } };
@@ -1230,7 +1254,12 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
   if (method === "POST" && /\/feed$/.test(p)) return { status: 200, body: { id: `${p.split("/")[1]}_${++mockSeq}` } };
   if (method === "POST" && /\/photo_stories$/.test(p))
     return { status: 200, body: { success: true, post_id: `${p.split("/")[1]}_${++mockSeq}` } };
-  if (method === "GET" && /\/insights$/.test(p) && url.searchParams.get("metric")?.startsWith("views"))
+  return null;
+}
+
+/** Chiffres et état d'une publication. */
+function mockStats(p: string, fields: string, params: URLSearchParams): { status: number; body: unknown } {
+  if (/\/insights$/.test(p) && params.get("metric")?.startsWith("views"))
     return {
       status: 200,
       body: {
@@ -1241,25 +1270,35 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
           { name: "comments", values: [{ value: 2 }] },
           { name: "shares", values: [{ value: 1 }] },
           { name: "saved", values: [{ value: 3 }] },
-        ].filter((x) => url.searchParams.get("metric")!.split(",").includes(x.name)),
+        ].filter((x) => params.get("metric")!.split(",").includes(x.name)),
       },
     };
-  if (method === "GET" && /\/insights$/.test(p))
+  if (/\/insights$/.test(p))
     return { status: 200, body: { data: [{ name: "post_total_media_view_unique", values: [{ value: 80 }] }] } };
-  if (method === "GET" && fields === "status") return { status: 200, body: { status: { video_status: "ready" } } };
-  if (method === "GET" && fields === "permalink")
+  if (fields === "status") return { status: 200, body: { status: { video_status: "ready" } } };
+  if (fields === "permalink")
     return { status: 200, body: { permalink: `https://www.instagram.com/p/test${p.slice(1)}/` } };
-  if (method === "GET" && fields === "permalink_url")
+  if (fields === "permalink_url")
     return { status: 200, body: { permalink_url: `https://www.facebook.com/${p.slice(1)}` } };
-  if (method === "GET")
-    return {
-      status: 200,
-      body: {
-        shares: { count: 2 },
-        comments: { summary: { total_count: 1 } },
-        reactions: { summary: { total_count: 9 } },
-      },
-    };
+  return {
+    status: 200,
+    body: {
+      shares: { count: 2 },
+      comments: { summary: { total_count: 1 } },
+      reactions: { summary: { total_count: 9 } },
+    },
+  };
+}
+
+function mockResponse(method: string, url: URL, body: URLSearchParams): { status: number; body: unknown } {
+  const p = url.pathname.replace(/^\/v[\d.]+/, "");
+  const fields = url.searchParams.get("fields") ?? "";
+  const found =
+    mockAccount(method, p, url.searchParams) ??
+    (method === "GET" ? mockProfile(p, fields) : null) ??
+    mockWrite(method, p, fields, body);
+  if (found) return found;
+  if (method === "GET") return mockStats(p, fields, url.searchParams);
   return { status: 404, body: { error: { message: "Inconnu (transport fictif)" } } };
 }
 

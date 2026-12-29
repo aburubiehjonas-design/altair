@@ -25,6 +25,111 @@ const missingStaff = (t: { open: number; away: number }) =>
     .filter(Boolean)
     .join(" · ");
 
+/** Restaurant nommé après un manque, quand il est le seul concerné. */
+const named = (text: string, name: string | null | undefined) => (name ? `${text}, ${name}` : text);
+
+/** Équipe du jour ; `null` : lecture en panne. */
+function tuileEquipe(t: Exclude<ServiceBriefing["team"], undefined>, allClosed: boolean, lieu: string | null): Tile {
+  const none = t !== null && t.midi + t.soir + t.open + t.away === 0;
+  return {
+    key: "team",
+    label: t?.eve ? "Équipe, service d'hier" : "Équipe",
+    href: avecLieu("/planning", t?.at?.id ?? t?.openAt ?? t?.awayAt ?? lieu),
+    icon: CalendarRange,
+    tone: "rh",
+    value: t === null ? MISSING : none ? "Personne" : `${t.midi} midi · ${t.soir} soir`,
+    detail:
+      t === null
+        ? null
+        : none
+          ? allClosed
+            ? "restaurant fermé"
+            : "aucun shift prévu"
+          : t.open + t.away
+            ? named(missingStaff(t), t.at?.name)
+            : "au complet",
+    warn: !!t && t.open + t.away > 0,
+  };
+}
+
+/** Contrôles HACCP du service. */
+function tuileHaccp(haccp: Exclude<HomeTodo["haccp"], undefined>, lieu: string | null): Tile {
+  return {
+    key: "haccp",
+    label: haccp?.eve ? "HACCP, service d'hier" : "HACCP",
+    href: avecLieu("/haccp", haccp?.at?.id ?? lieu),
+    icon: ShieldCheck,
+    tone: "haccp",
+    value:
+      haccp === null
+        ? MISSING
+        : haccp.done + haccp.left === 0
+          ? "Rien de prévu"
+          : `${haccp.done}/${haccp.done + haccp.left} faits`,
+    detail:
+      haccp === null
+        ? null
+        : haccp.late
+          ? named(`${pluriel(haccp.late, "contrôle")} en retard`, haccp.at?.name)
+          : haccp.left
+            ? `${pluriel(haccp.left, "contrôle")} à faire`
+            : haccp.done
+              ? "tout est fait"
+              : "aucun contrôle ce jour",
+    warn: !!haccp?.late,
+  };
+}
+
+/** Livraisons attendues ce jour. */
+function tuileLivraisons(d: Exclude<ServiceBriefing["deliveries"], undefined>, lieu: string | null): Tile {
+  return {
+    key: "deliveries",
+    label: "Livraisons",
+    href: avecLieu("/achats/receptions", lieu),
+    icon: Truck,
+    tone: "achats",
+    value: d === null ? MISSING : d.today.length > 1 ? `${d.today.length} attendues` : (d.today[0] ?? "Aucune ce jour"),
+    detail:
+      d === null
+        ? null
+        : d.late + d.unsent
+          ? [d.unsent ? `${pluriel(d.unsent, "commande")} à transmettre` : "", d.late ? `${d.late} en retard` : ""]
+              .filter(Boolean)
+              .join(" · ")
+          : d.today.length > 1
+            ? d.today.join(", ")
+            : d.today.length
+              ? "attendue ce jour"
+              : "rien d'attendu",
+    warn: !!d && d.late + d.unsent > 0,
+  };
+}
+
+/** Réservations et groupes du jour. */
+function tuileReservations(
+  r: Exclude<ServiceBriefing["bookings"], undefined>,
+  bookingsHref: string | null,
+  lieu: string | null,
+): Tile {
+  const covers = r ? r.covers + (r.groups?.people ?? 0) : 0;
+  const what = r
+    ? [
+        r.count ? pluriel(r.count, "réservation") : "",
+        r.groups ? `${pluriel(r.groups.count, "groupe")} (${r.groups.people} pers.)` : "",
+      ].filter(Boolean)
+    : [];
+  return {
+    key: "bookings",
+    label: "Réservations",
+    href: bookingsHref && avecLieu(bookingsHref, r?.at?.id ?? lieu),
+    icon: CalendarCheck,
+    tone: "clients",
+    // « 0 couvert, 0 réservation » se lisait comme une erreur : même tournure que les livraisons (C08-159).
+    value: r === null ? MISSING : what.length ? pluriel(covers, "couvert") : "Aucune ce jour",
+    detail: r === null ? null : what.length ? what.join(" · ") : "rien de réservé",
+  };
+}
+
 /** Les tuiles « Aujourd'hui » : équipe, HACCP, livraisons, réservations, selon les modules et les droits. */
 export function dayTiles(
   b: ServiceBriefing,
@@ -33,101 +138,10 @@ export function dayTiles(
   lieu: string | null = null,
 ): Tile[] {
   const out: Tile[] = [];
-  /** Restaurant nommé après un manque, quand il est le seul concerné. */
-  const named = (text: string, name: string | null | undefined) => (name ? `${text}, ${name}` : text);
-  if (b.team !== undefined) {
-    const t = b.team;
-    const none = t !== null && t.midi + t.soir + t.open + t.away === 0;
-    out.push({
-      key: "team",
-      label: t?.eve ? "Équipe, service d'hier" : "Équipe",
-      href: avecLieu("/planning", t?.at?.id ?? t?.openAt ?? t?.awayAt ?? lieu),
-      icon: CalendarRange,
-      tone: "rh",
-      value: t === null ? MISSING : none ? "Personne" : `${t.midi} midi · ${t.soir} soir`,
-      detail:
-        t === null
-          ? null
-          : none
-            ? b.closed?.all
-              ? "restaurant fermé"
-              : "aucun shift prévu"
-            : t.open + t.away
-              ? named(missingStaff(t), t.at?.name)
-              : "au complet",
-      warn: !!t && t.open + t.away > 0,
-    });
-  }
-  if (haccp !== undefined)
-    out.push({
-      key: "haccp",
-      label: haccp?.eve ? "HACCP, service d'hier" : "HACCP",
-      href: avecLieu("/haccp", haccp?.at?.id ?? lieu),
-      icon: ShieldCheck,
-      tone: "haccp",
-      value:
-        haccp === null
-          ? MISSING
-          : haccp.done + haccp.left === 0
-            ? "Rien de prévu"
-            : `${haccp.done}/${haccp.done + haccp.left} faits`,
-      detail:
-        haccp === null
-          ? null
-          : haccp.late
-            ? named(`${pluriel(haccp.late, "contrôle")} en retard`, haccp.at?.name)
-            : haccp.left
-              ? `${pluriel(haccp.left, "contrôle")} à faire`
-              : haccp.done
-                ? "tout est fait"
-                : "aucun contrôle ce jour",
-      warn: !!haccp?.late,
-    });
-  if (b.deliveries !== undefined) {
-    const d = b.deliveries;
-    out.push({
-      key: "deliveries",
-      label: "Livraisons",
-      href: avecLieu("/achats/receptions", lieu),
-      icon: Truck,
-      tone: "achats",
-      value:
-        d === null ? MISSING : d.today.length > 1 ? `${d.today.length} attendues` : (d.today[0] ?? "Aucune ce jour"),
-      detail:
-        d === null
-          ? null
-          : d.late + d.unsent
-            ? [d.unsent ? `${pluriel(d.unsent, "commande")} à transmettre` : "", d.late ? `${d.late} en retard` : ""]
-                .filter(Boolean)
-                .join(" · ")
-            : d.today.length > 1
-              ? d.today.join(", ")
-              : d.today.length
-                ? "attendue ce jour"
-                : "rien d'attendu",
-      warn: !!d && d.late + d.unsent > 0,
-    });
-  }
-  if (b.bookings !== undefined) {
-    const r = b.bookings;
-    const covers = r ? r.covers + (r.groups?.people ?? 0) : 0;
-    const what = r
-      ? [
-          r.count ? pluriel(r.count, "réservation") : "",
-          r.groups ? `${pluriel(r.groups.count, "groupe")} (${r.groups.people} pers.)` : "",
-        ].filter(Boolean)
-      : [];
-    out.push({
-      key: "bookings",
-      label: "Réservations",
-      href: bookingsHref && avecLieu(bookingsHref, b.bookings?.at?.id ?? lieu),
-      icon: CalendarCheck,
-      tone: "clients",
-      // « 0 couvert, 0 réservation » se lisait comme une erreur : même tournure que les livraisons (C08-159).
-      value: r === null ? MISSING : what.length ? pluriel(covers, "couvert") : "Aucune ce jour",
-      detail: r === null ? null : what.length ? what.join(" · ") : "rien de réservé",
-    });
-  }
+  if (b.team !== undefined) out.push(tuileEquipe(b.team, !!b.closed?.all, lieu));
+  if (haccp !== undefined) out.push(tuileHaccp(haccp, lieu));
+  if (b.deliveries !== undefined) out.push(tuileLivraisons(b.deliveries, lieu));
+  if (b.bookings !== undefined) out.push(tuileReservations(b.bookings, bookingsHref, lieu));
   return out;
 }
 

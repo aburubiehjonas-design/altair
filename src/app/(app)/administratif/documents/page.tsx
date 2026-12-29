@@ -26,91 +26,80 @@ import { AdminShell } from "../admin-shell";
 import { DepositForm } from "./deposit-form";
 import { familiesToDeposit, searchDocuments } from "./page-donnees";
 import { Archives, Group, Listes, PER_PAGE, Resultats } from "./parties";
+import type { AdminDoc, PieceView } from "@/lib/services/administratif/administratif-board";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = { title: "Administratif · Documents" };
-/** Administratif › Documents (v0.797) : les 42 pièces par famille, leur état, le dépôt et les échéances. */
-export default async function DocumentsPage({
-  searchParams,
+/** La page, une fois ses documents lus. */
+function DocumentsView({
+  p,
+  b,
+  est,
+  scope,
+  manage,
+  initial,
+  due,
+  free,
+  today,
+  q,
+  wanted,
+  active,
+  all,
+  href,
+  todo,
+  toDeposit,
+  families,
+  sees,
+  found,
+  foundArchives,
+  byContent,
+  cut,
+  pager,
+  back,
+  common,
+  target,
+  archived,
+  archives,
+  shown,
+  s,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  p: Awaited<ReturnType<typeof progressOf>>;
+  b: Awaited<ReturnType<typeof adminBoard>>;
+  est: NonNullable<Awaited<ReturnType<typeof pickEstablishment>>>;
+  scope: Awaited<ReturnType<typeof loadScope>>;
+  manage: boolean;
+  initial: string;
+  due: AdminDoc | undefined;
+  free: PieceView | undefined;
+  today: string;
+  q: string;
+  wanted: string;
+  active: string;
+  all: PieceView[];
+  href: (v: string) => string;
+  todo: Awaited<ReturnType<typeof toHandle>>;
+  toDeposit: PieceView[];
+  families: { code: string; label: string; rows: PieceView[] }[];
+  sees: boolean;
+  found: Awaited<ReturnType<typeof searchDocuments>>["found"];
+  foundArchives: Awaited<ReturnType<typeof searchDocuments>>["foundArchives"];
+  byContent: Awaited<ReturnType<typeof searchDocuments>>["byContent"];
+  cut: <T>(rows: readonly T[]) => T[];
+  pager: ReactNode;
+  back: ReactNode;
+  common: {
+    est: string;
+    manage: boolean;
+    open: boolean;
+    extras: Map<string, DocumentExtra>;
+    ouvrir: (h: string) => string | null;
+  };
+  target: PieceView | undefined;
+  archived: Awaited<ReturnType<typeof listDocuments>>["rows"];
+  archives: Awaited<ReturnType<typeof listDocuments>>["rows"];
+  shown: { code: string; label: string; rows: PieceView[] }[];
+  s: Awaited<ReturnType<typeof requirePage>>;
 }) {
-  const s = await requirePage("compliance.view");
-  const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = pickEstablishment(scope.establishments, scope.selection);
-  if (!est) return <EmptyState title="Aucun établissement" />;
-  const manage = hasPermission(s.ctx, "documents.manage"),
-    sees = hasPermission(s.ctx, "documents.view");
-  const [b, extras] = await Promise.all([
-    adminBoard(s.ctx, est.id),
-    sees ? documentExtras(s.ctx, est.id) : new Map<string, DocumentExtra>(),
-  ]);
-  const all = [...b.pieces, ...b.others];
-  const p = progressOf(b.pieces.map((x) => x.state));
-  const todo = toHandle(all);
-  // Même liste que « Papiers à déposer » de l'accueil : le nombre annoncé est celui qui s'affiche ici.
-  const toDeposit = sees ? await papersToDeposit(s.ctx, all) : [];
-  const families = [
-    ...FAMILIES.map((f) => ({ ...f, rows: b.pieces.filter((x) => x.family === f.code) })),
-    { code: "autres", label: "Autres documents", rows: b.others },
-  ].filter((f) => f.rows.length);
-  const q = String(sp.q ?? "")
-    .trim()
-    .slice(0, 80);
-  // Même règle que la recherche d'ALTAIR : « contrats » trouve « Contrat Sacem ».
-  const words = motsCherches(plain(q));
-  // Lien direct vers un document (recherche générale, notification) : sa pièce s'affiche seule, ouverte.
-  const wanted = String(sp.doc ?? "");
-  const target = wanted ? all.find((x) => x.docs.some((d) => d.id === wanted)) : undefined;
-  // « Renouveler » : le dépôt vise déjà le papier échu ou bientôt échu, sans avoir à le rechercher dans la liste.
-  const today = todayParis();
-  const due = target?.docs.find((d) => d.id === wanted && remindersOf(d, today).length > 0);
-  const free = b.others.find((x) => x.code === sp.piece) ?? (due && !pieceByCode(target!.code) ? target : undefined);
-  const initial = String(sp.piece ?? (due ? target!.code : ""));
-  const archives =
-    sees && (sp.voir === "archives" || (wanted && !target) || q)
-      ? (await listDocuments(s.ctx, { selection: est.id, archived: true }, todayParis())).rows
-      : [];
-  const archived = wanted && !target ? archives.filter((d) => d.id === wanted) : [];
-  const inside = words.length ? await wordsInDocuments(s.ctx, est.id, words) : new Map<string, Set<string>>();
-  const { found, foundArchives, byContent } = searchDocuments({ all, archives, words, inside, extras });
-  const view = String(sp.voir ?? "tout");
-  const shown = families.filter((f) => view === "tout" || f.code === view);
-  const active =
-    view === "traiter" || (sees && view === "deposer") || (sees && view === "archives") || shown.length ? view : "tout";
-  const href = (v: string) => `/administratif/documents?e=${est.id}${v === "tout" ? "" : `&voir=${v}`}`;
-  const common = { est: est.id, manage, open: false, extras, ouvrir: (h: string) => lienOuvrable(s.ctx, h) };
-  // Une seule liste longue à l'écran à la fois : résultats, archives, à traiter ou une famille.
-  const long = q
-    ? found
-    : active === "archives"
-      ? archives
-      : active === "traiter"
-        ? todo
-        : active === "deposer"
-          ? toDeposit
-          : (shown[0]?.rows ?? []);
-  const { page, pages } = pageOf<unknown>(long, sp.page, PER_PAGE);
-  const cut = <T,>(rows: readonly T[]) => pageOf(rows, sp.page, PER_PAGE).rows;
-  const pager = (
-    <Pager
-      page={page}
-      pages={pages}
-      label="Pages de documents"
-      className="mt-4"
-      href={(n) =>
-        `${q ? `/administratif/documents?e=${est.id}&q=${encodeURIComponent(q)}` : href(active)}${n > 1 ? `&page=${n}` : ""}`
-      }
-    />
-  );
-  const back = (
-    <Link
-      href={href("tout")}
-      className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
-    >
-      Voir tous les documents
-    </Link>
-  );
   return (
     <AdminShell
       path="/administratif/documents"
@@ -213,5 +202,124 @@ export default async function DocumentsPage({
         />
       )}
     </AdminShell>
+  );
+}
+
+/** Administratif › Documents (v0.797) : les 42 pièces par famille, leur état, le dépôt et les échéances. */
+export default async function DocumentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("compliance.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = pickEstablishment(scope.establishments, scope.selection);
+  if (!est) return <EmptyState title="Aucun établissement" />;
+  const manage = hasPermission(s.ctx, "documents.manage"),
+    sees = hasPermission(s.ctx, "documents.view");
+  const [b, extras] = await Promise.all([
+    adminBoard(s.ctx, est.id),
+    sees ? documentExtras(s.ctx, est.id) : new Map<string, DocumentExtra>(),
+  ]);
+  const all = [...b.pieces, ...b.others];
+  const p = progressOf(b.pieces.map((x) => x.state));
+  const todo = toHandle(all);
+  // Même liste que « Papiers à déposer » de l'accueil : le nombre annoncé est celui qui s'affiche ici.
+  const toDeposit = sees ? await papersToDeposit(s.ctx, all) : [];
+  const families = [
+    ...FAMILIES.map((f) => ({ ...f, rows: b.pieces.filter((x) => x.family === f.code) })),
+    { code: "autres", label: "Autres documents", rows: b.others },
+  ].filter((f) => f.rows.length);
+  const q = String(sp.q ?? "")
+    .trim()
+    .slice(0, 80);
+  // Même règle que la recherche d'ALTAIR : « contrats » trouve « Contrat Sacem ».
+  const words = motsCherches(plain(q));
+  // Lien direct vers un document (recherche générale, notification) : sa pièce s'affiche seule, ouverte.
+  const wanted = String(sp.doc ?? "");
+  const target = wanted ? all.find((x) => x.docs.some((d) => d.id === wanted)) : undefined;
+  // « Renouveler » : le dépôt vise déjà le papier échu ou bientôt échu, sans avoir à le rechercher dans la liste.
+  const today = todayParis();
+  const due = target?.docs.find((d) => d.id === wanted && remindersOf(d, today).length > 0);
+  const free = b.others.find((x) => x.code === sp.piece) ?? (due && !pieceByCode(target!.code) ? target : undefined);
+  const initial = String(sp.piece ?? (due ? target!.code : ""));
+  const archives =
+    sees && (sp.voir === "archives" || (wanted && !target) || q)
+      ? (await listDocuments(s.ctx, { selection: est.id, archived: true }, todayParis())).rows
+      : [];
+  const archived = wanted && !target ? archives.filter((d) => d.id === wanted) : [];
+  const inside = words.length ? await wordsInDocuments(s.ctx, est.id, words) : new Map<string, Set<string>>();
+  const { found, foundArchives, byContent } = searchDocuments({ all, archives, words, inside, extras });
+  const view = String(sp.voir ?? "tout");
+  const shown = families.filter((f) => view === "tout" || f.code === view);
+  const active =
+    view === "traiter" || (sees && view === "deposer") || (sees && view === "archives") || shown.length ? view : "tout";
+  const href = (v: string) => `/administratif/documents?e=${est.id}${v === "tout" ? "" : `&voir=${v}`}`;
+  const common = { est: est.id, manage, open: false, extras, ouvrir: (h: string) => lienOuvrable(s.ctx, h) };
+  // Une seule liste longue à l'écran à la fois : résultats, archives, à traiter ou une famille.
+  const long = q
+    ? found
+    : active === "archives"
+      ? archives
+      : active === "traiter"
+        ? todo
+        : active === "deposer"
+          ? toDeposit
+          : (shown[0]?.rows ?? []);
+  const { page, pages } = pageOf<unknown>(long, sp.page, PER_PAGE);
+  const cut = <T,>(rows: readonly T[]) => pageOf(rows, sp.page, PER_PAGE).rows;
+  const pager = (
+    <Pager
+      page={page}
+      pages={pages}
+      label="Pages de documents"
+      className="mt-4"
+      href={(n) =>
+        `${q ? `/administratif/documents?e=${est.id}&q=${encodeURIComponent(q)}` : href(active)}${n > 1 ? `&page=${n}` : ""}`
+      }
+    />
+  );
+  const back = (
+    <Link
+      href={href("tout")}
+      className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+    >
+      Voir tous les documents
+    </Link>
+  );
+  return (
+    <DocumentsView
+      p={p}
+      b={b}
+      est={est}
+      scope={scope}
+      manage={manage}
+      initial={initial}
+      due={due}
+      free={free}
+      today={today}
+      q={q}
+      wanted={wanted}
+      active={active}
+      all={all}
+      href={href}
+      todo={todo}
+      toDeposit={toDeposit}
+      families={families}
+      sees={sees}
+      found={found}
+      foundArchives={foundArchives}
+      byContent={byContent}
+      cut={cut}
+      pager={pager}
+      back={back}
+      common={common}
+      target={target}
+      archived={archived}
+      archives={archives}
+      shown={shown}
+      s={s}
+    />
   );
 }

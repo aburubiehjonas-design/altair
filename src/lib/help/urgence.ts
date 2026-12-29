@@ -8,7 +8,15 @@ import { searchKey } from "@/lib/search/pages";
 import { aLOreille } from "./oreille";
 import { isWord } from "./sense";
 import { enToutesLettres } from "./sms";
-import { SMOKER, someoneHurt, stolen, THING_SMOKES, unreachable, withoutSmokedFood } from "./search-rules";
+import {
+  PLACE_SMOKES,
+  SMOKER,
+  someoneHurt,
+  stolen,
+  THING_SMOKES,
+  unreachable,
+  withoutSmokedFood,
+} from "./search-rules";
 import type { HelpGuide } from "./types";
 
 /** « Risque de brûlure », « en cas d'incendie », « où noter une petite coupure » : un papier ou une règle, pas un danger. */
@@ -47,7 +55,7 @@ function consigne(written: string): Emergency | null {
   // « Mon commis s'est brûlé la main », « un malaise » : la consigne générale, qui dit quand appeler.
   const hurt = MALAISE.test(asked) || someoneHurt(asked) === "oui";
   const smoke =
-    THING_SMOKES.test(asked) &&
+    (THING_SMOKES.test(asked) || PLACE_SMOKES.test(asked)) &&
     !/ (?:cigarette electronique|fumoir|barbecue|quelle temperature|quelle huile) /.test(asked);
   return (
     emergencyFor(q) ??

@@ -2069,12 +2069,8 @@ const PARLE_DE_L_EQUIPE =
 /** La question sans ses fautes de frappe, avec les mots de la personne. */
 export const sansFautes = (brut: string) => corriger(normaliser(brut), VOCABULAIRE, COURANTS);
 
-export function lireQuestion(brut: string): Lecture {
-  const entier = sansFautes(brut);
-  // « Bonjour, on en est où ce mois-ci » : la politesse ne cache pas la question.
-  const texte = entier.replace(/^(?:bonjour|bonsoir|salut|hello|coucou)(?: ia ltair| ialtair)? (?=\w+ \w)/, "");
-  // « Il va faire beau demain ? » n'est pas une prévision de CA.
-  const dehors = horsSujet(texte);
+/** La phrase connue qui ressemble le plus à la question, sans sa comparaison ni sa période. */
+function phraseProche(texte: string, dehors: boolean): ReturnType<typeof ressemblance> | null {
   // « Mes salaires de novembre par rapport à l'an dernier » : la comparaison ne change pas le sujet (C19-184).
   const sansComparaison = texte.replace(COMPARE_A, "");
   const garde = sansComparaison !== texte && reconnaitre(sansComparaison).length ? sansComparaison : texte;
@@ -2087,7 +2083,16 @@ export function lireQuestion(brut: string): Lecture {
   // Même sujet des deux côtés : la phrase entière en dit plus, comme « écart de température ce mois-ci ».
   // « CA en mars prochain » reste une prévision : « CA » seul ne dirait que les ventes déjà faites.
   const prevu = entiere?.sujet === "prevision_ca" && duSujet?.sujet === "ca";
-  const proche = duSujet && !prevu && duSujet.sujet !== entiere?.sujet ? duSujet : entiere;
+  return duSujet && !prevu && duSujet.sujet !== entiere?.sujet ? duSujet : entiere;
+}
+
+export function lireQuestion(brut: string): Lecture {
+  const entier = sansFautes(brut);
+  // « Bonjour, on en est où ce mois-ci » : la politesse ne cache pas la question.
+  const texte = entier.replace(/^(?:bonjour|bonsoir|salut|hello|coucou)(?: ia ltair| ialtair)? (?=\w+ \w)/, "");
+  // « Il va faire beau demain ? » n'est pas une prévision de CA.
+  const dehors = horsSujet(texte);
+  const proche = phraseProche(texte, !!dehors);
   const reconnus = dehors ? [] : reconnaitre(texte.replace(BASE_DE_CALCUL, "$1"));
   const identique = proche?.identique ?? null;
   const verbe = identique ? null : (ORDRE.exec(texte)?.[1] ?? null);

@@ -292,6 +292,96 @@ export function missingFor(
   return m;
 }
 
+type Paye = ReturnType<typeof monthlyPay>;
+
+/** « Motif et durée » d'un contrat à durée déterminée. */
+function motifEtDuree(c: ContractData, usage: boolean, seasonal: boolean): Block[] {
+  const b: Block[] = [];
+  const reason = CDD_REASONS.find((r) => r.code === c.cddReason)?.label;
+  if (usage)
+    b.push({
+      kind: "para",
+      text: `Le présent contrat est conclu au titre de l'article L. 1242-2, 3° du Code du travail, l'hôtellerie-restauration étant un secteur où il est d'usage constant de ne pas recourir au contrat à durée indéterminée pour cet emploi par nature temporaire (extra).`,
+    });
+  else if (reason)
+    b.push({
+      kind: "para",
+      text: `Le présent contrat est conclu pour le motif suivant (article L. 1242-2 du Code du travail) : ${reason.toLowerCase()}${c.replacedPerson ? `, en remplacement ${deNom(c.replacedPerson)}` : ""}.`,
+    });
+  b.push({
+    kind: "para",
+    text:
+      c.endDate === c.startDate
+        ? `Il est conclu pour la journée du ${frDate(c.startDate)}.`
+        : `Il prend effet le ${frDate(c.startDate)} et prend fin le ${frDate(c.endDate)}.${usage || seasonal ? "" : " Il pourra être renouvelé dans les conditions prévues par la loi."}`,
+  });
+  return b;
+}
+
+/** « Durée du travail » : heures par semaine, heures supplémentaires ou temps partiel. */
+function dureeDuTravail(p: Person, c: ContractData, pay: Paye): Block[] {
+  const b: Block[] = [];
+  if (c.weeklyHours) {
+    const h = new D(c.weeklyHours);
+    b.push({
+      kind: "para",
+      text: `La durée hebdomadaire de travail est fixée à ${hoursTxt(h)} heures${pay.hours ? `, soit ${hoursTxt(pay.hours)} heures par mois` : ""}. Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR.`,
+    });
+    if (h.gt(35))
+      b.push({
+        kind: "para",
+        text: `Les heures accomplies au-delà de 35 heures par semaine sont des heures supplémentaires, rémunérées avec les majorations prévues par la convention collective.`,
+      });
+    if (h.lt(35))
+      b.push({
+        kind: "para",
+        text: `Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine comme suit : ${c.partTimeSchedule?.trim() || "____________"}. ${partTimeChanges(salarie(p))} Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.`,
+      });
+  } else
+    b.push({
+      kind: "para",
+      text: `Les horaires de travail sont ceux de la mission, fixés par l'Employeur et communiqués ${p.gender === "F" ? "à la Salariée" : "au Salarié"}.`,
+    });
+  return b;
+}
+
+/** « Rémunération » : salaire, fin de contrat, congés payés et repas. */
+function remuneration(p: Person, c: ContractData, pay: Paye, fixed: boolean, precaire: boolean): Block[] {
+  const b: Block[] = [];
+  if (c.monthlyGross)
+    b.push({
+      kind: "para",
+      text: `${Salarie(p)} percevra un salaire mensuel brut de ${eur(new D(c.monthlyGross))}${pay.hours ? ` pour ${hoursTxt(pay.hours)} heures mensuelles` : ""}.`,
+    });
+  else if (c.hourlyRateGross)
+    b.push({
+      kind: "para",
+      text: `${Salarie(p)} percevra un taux horaire brut de ${eur(new D(c.hourlyRateGross))}${pay.gross ? `, soit un salaire mensuel brut de ${eur(pay.gross)} pour ${hoursTxt(pay.hours!)} heures mensuelles` : ""}.`,
+    });
+  if (precaire)
+    b.push({
+      kind: "para",
+      text: "À l'échéance du contrat, une indemnité de fin de contrat égale à 10 % de la rémunération brute totale sera versée, sauf dans les cas d'exclusion prévus par l'article L. 1243-10 du Code du travail.",
+    });
+  b.push({
+    kind: "para",
+    text: fixed
+      ? "Une indemnité compensatrice de congés payés égale à 10 % de la rémunération brute totale sera versée à la fin du contrat si les congés n'ont pas pu être pris."
+      : "",
+  });
+  if (c.mealBenefit === "nature")
+    b.push({
+      kind: "para",
+      text: "Les repas pris dans l'établissement pendant le service constituent un avantage en nature, évalué selon le barème en vigueur et mentionné sur le bulletin de paie.",
+    });
+  else if (c.mealBenefit === "indemnite")
+    b.push({
+      kind: "para",
+      text: "Lorsque le repas n'est pas fourni, une indemnité compensatrice de nourriture est versée conformément à la convention collective.",
+    });
+  return b;
+}
+
 export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
   const fixed = c.kind !== "cdi";
   const usage = c.kind === "extra" || c.cddReason === "usage";
@@ -328,24 +418,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
   });
   if (fixed) {
     art("Motif et durée");
-    const reason = CDD_REASONS.find((r) => r.code === c.cddReason)?.label;
-    if (usage)
-      b.push({
-        kind: "para",
-        text: `Le présent contrat est conclu au titre de l'article L. 1242-2, 3° du Code du travail, l'hôtellerie-restauration étant un secteur où il est d'usage constant de ne pas recourir au contrat à durée indéterminée pour cet emploi par nature temporaire (extra).`,
-      });
-    else if (reason)
-      b.push({
-        kind: "para",
-        text: `Le présent contrat est conclu pour le motif suivant (article L. 1242-2 du Code du travail) : ${reason.toLowerCase()}${c.replacedPerson ? `, en remplacement ${deNom(c.replacedPerson)}` : ""}.`,
-      });
-    b.push({
-      kind: "para",
-      text:
-        c.endDate === c.startDate
-          ? `Il est conclu pour la journée du ${frDate(c.startDate)}.`
-          : `Il prend effet le ${frDate(c.startDate)} et prend fin le ${frDate(c.endDate)}.${usage || seasonal ? "" : " Il pourra être renouvelé dans les conditions prévues par la loi."}`,
-    });
+    b.push(...motifEtDuree(c, usage, seasonal));
   }
   if (c.trialEndDate) {
     art("Période d'essai");
@@ -360,59 +433,9 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
     text: `${Salarie(p)} exercera ses fonctions à l'établissement ${em.establishmentName}${em.address ? `, ${em.address}` : ""}.`,
   });
   art("Durée du travail");
-  if (c.weeklyHours) {
-    const h = new D(c.weeklyHours);
-    b.push({
-      kind: "para",
-      text: `La durée hebdomadaire de travail est fixée à ${hoursTxt(h)} heures${pay.hours ? `, soit ${hoursTxt(pay.hours)} heures par mois` : ""}. Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR.`,
-    });
-    if (h.gt(35))
-      b.push({
-        kind: "para",
-        text: `Les heures accomplies au-delà de 35 heures par semaine sont des heures supplémentaires, rémunérées avec les majorations prévues par la convention collective.`,
-      });
-    if (h.lt(35))
-      b.push({
-        kind: "para",
-        text: `Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine comme suit : ${c.partTimeSchedule?.trim() || "____________"}. ${partTimeChanges(salarie(p))} Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.`,
-      });
-  } else
-    b.push({
-      kind: "para",
-      text: `Les horaires de travail sont ceux de la mission, fixés par l'Employeur et communiqués ${p.gender === "F" ? "à la Salariée" : "au Salarié"}.`,
-    });
+  b.push(...dureeDuTravail(p, c, pay));
   art("Rémunération");
-  if (c.monthlyGross)
-    b.push({
-      kind: "para",
-      text: `${Salarie(p)} percevra un salaire mensuel brut de ${eur(new D(c.monthlyGross))}${pay.hours ? ` pour ${hoursTxt(pay.hours)} heures mensuelles` : ""}.`,
-    });
-  else if (c.hourlyRateGross)
-    b.push({
-      kind: "para",
-      text: `${Salarie(p)} percevra un taux horaire brut de ${eur(new D(c.hourlyRateGross))}${pay.gross ? `, soit un salaire mensuel brut de ${eur(pay.gross)} pour ${hoursTxt(pay.hours!)} heures mensuelles` : ""}.`,
-    });
-  if (fixed && !usage && !seasonal)
-    b.push({
-      kind: "para",
-      text: "À l'échéance du contrat, une indemnité de fin de contrat égale à 10 % de la rémunération brute totale sera versée, sauf dans les cas d'exclusion prévus par l'article L. 1243-10 du Code du travail.",
-    });
-  b.push({
-    kind: "para",
-    text: fixed
-      ? "Une indemnité compensatrice de congés payés égale à 10 % de la rémunération brute totale sera versée à la fin du contrat si les congés n'ont pas pu être pris."
-      : "",
-  });
-  if (c.mealBenefit === "nature")
-    b.push({
-      kind: "para",
-      text: "Les repas pris dans l'établissement pendant le service constituent un avantage en nature, évalué selon le barème en vigueur et mentionné sur le bulletin de paie.",
-    });
-  else if (c.mealBenefit === "indemnite")
-    b.push({
-      kind: "para",
-      text: "Lorsque le repas n'est pas fourni, une indemnité compensatrice de nourriture est versée conformément à la convention collective.",
-    });
+  b.push(...remuneration(p, c, pay, fixed, fixed && !usage && !seasonal));
   if (!fixed) {
     art("Congés payés");
     b.push({

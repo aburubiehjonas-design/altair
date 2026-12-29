@@ -396,30 +396,32 @@ export async function refusPrenom(permission: Permission): Promise<string | null
   return REFUS_PRENOM;
 }
 
-export async function requirePage(permission?: Permission, opts?: { horsLigne?: boolean } & AccessOptions) {
-  const s = await currentSession();
-  // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
-  if (!s) {
-    // Appareil appairé hors de ses pages : retour à son écran, sauf pour l'application d'un autre module (icône
-    // HACCP, Commandes, Mon planning sur le même téléphone) qui demande sa propre connexion et y revient ensuite.
-    const t = await currentTablet();
-    const path = await requestPath();
-    // « / » avec un témoin de session périmé (session expirée ou fermée ailleurs, appareil désappairé) : le proxy a cru
-    // à un compte connecté et n'a pas affiché le site public. On y envoie le visiteur au lieu de l'enfermer sur la
-    // connexion, d'où « / » ramenait toujours à la connexion (v0.317).
-    if (!t && path === "/") redirect(STALE_HOME);
-    // Appareil retiré par un responsable, ou lien perdu : l'équipe n'a ni e-mail ni mot de passe à taper (appli HACCP, tour 22).
-    const retire = t ? null : await modeAppareilRetire(path);
-    if (retire) redirect(`/tablette?retire=${retire}`);
-    if (t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path))) redirect("/tablette");
-    // Notification touchée avec une session fermée : la connexion ramène au jour ou à la fiche visés, pas seulement à la page.
-    redirect(loginUrlFor(pageReturnPath(path, (await headers()).get(SEARCH_HEADER))));
-  }
-  if (!s.ctx || !s.org) redirect("/sans-organisation");
+type Session = NonNullable<Awaited<ReturnType<typeof currentSession>>>;
+
+/** Personne n'est connecté : la connexion, ou l'écran de l'appareil appairé. */
+async function renvoiSansSession(): Promise<never> {
+  // Appareil appairé hors de ses pages : retour à son écran, sauf pour l'application d'un autre module (icône
+  // HACCP, Commandes, Mon planning sur le même téléphone) qui demande sa propre connexion et y revient ensuite.
+  const t = await currentTablet();
+  const path = await requestPath();
+  // « / » avec un témoin de session périmé (session expirée ou fermée ailleurs, appareil désappairé) : le proxy a cru
+  // à un compte connecté et n'a pas affiché le site public. On y envoie le visiteur au lieu de l'enfermer sur la
+  // connexion, d'où « / » ramenait toujours à la connexion (v0.317).
+  if (!t && path === "/") redirect(STALE_HOME);
+  // Appareil retiré par un responsable, ou lien perdu : l'équipe n'a ni e-mail ni mot de passe à taper (appli HACCP, tour 22).
+  const retire = t ? null : await modeAppareilRetire(path);
+  if (retire) redirect(`/tablette?retire=${retire}`);
+  if (t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path))) redirect("/tablette");
+  // Notification touchée avec une session fermée : la connexion ramène au jour ou à la fiche visés, pas seulement à la page.
+  redirect(loginUrlFor(pageReturnPath(path, (await headers()).get(SEARCH_HEADER))));
+}
+
+/** Ramène un compte « Mon planning seulement » à son application. */
+async function renvoiMonPlanning(s: Session, ctx: NonNullable<Session["ctx"]>): Promise<void> {
   // Compte « Mon planning seulement » (v0.235) : l'application salarié et son pointage au téléphone (QR code de la borne,
   // v0.539) ; toute autre page ramène à Mon planning, ou au pointage dans l'application POINTEUSE (qui n'ouvre pas
   // Mon planning : le salarié y restait bloqué sur « page d'un autre module », audit du 17/12/2026, APP-02).
-  if (!s.tablet && isPlanningOnly(s.ctx)) {
+  if (!s.tablet && isPlanningOnly(ctx)) {
     const path = await requestPath();
     const open = planningOnlyPath(path);
     if (open !== path) {
@@ -427,15 +429,24 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
       redirect(app?.code === "pointeuse" ? PHONE_PUNCH : (open ?? PLANNING_APP));
     }
   }
-  if (await accessCut(s)) {
-    // S'abonner ne se propose que sur le site, à la personne qui décide (jamais dans une application des stores).
-    const canSubscribe =
-      !s.tablet &&
-      hasPermission(s.ctx, "structure.manage") &&
-      !storeAppFromUserAgent((await headers()).get("user-agent"));
-    if (!canSubscribe) redirect("/acces-arrete");
-    if (!opts?.arret) redirect("/administration/abonnement");
-  }
+}
+
+/** Abonnement arrêté : la page pour s'abonner, ou le message d'arrêt. */
+async function renvoiAcces(s: Session, ctx: NonNullable<Session["ctx"]>, arret: boolean): Promise<void> {
+  // S'abonner ne se propose que sur le site, à la personne qui décide (jamais dans une application des stores).
+  const canSubscribe =
+    !s.tablet && hasPermission(ctx, "structure.manage") && !storeAppFromUserAgent((await headers()).get("user-agent"));
+  if (!canSubscribe) redirect("/acces-arrete");
+  if (!arret) redirect("/administration/abonnement");
+}
+
+export async function requirePage(permission?: Permission, opts?: { horsLigne?: boolean } & AccessOptions) {
+  const s = await currentSession();
+  // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
+  if (!s) return renvoiSansSession();
+  if (!s.ctx || !s.org) redirect("/sans-organisation");
+  await renvoiMonPlanning(s, s.ctx);
+  if (await accessCut(s)) await renvoiAcces(s, s.ctx, !!opts?.arret);
   // Module masqué (pack non choisi, ou côté Finance et Pilotage coupé) : retour à l'accueil, jamais une page à moitié vide.
   // Une tablette de ce module s'arrête aussi : elle affiche le message d'arrêt au lieu de l'accueil, qu'elle n'a pas.
   if (pathHidden(await requestPath(), viewOf(s.org))) redirect(s.tablet ? "/acces-arrete" : "/?masque=1");

@@ -136,8 +136,8 @@ describe("événement envoyé", () => {
     expect(n).toBe(MAX_PAR_JOUR.navigateur);
     expect(passe("s", "serveur")).toBe(true);
     expect(passe("a", "navigateur", t + 86_400_000)).toBe(true);
-    // 2 copies du serveur, 31 jours : sous les 5 000 erreurs par mois de l'offre gratuite.
-    expect((MAX_PAR_JOUR.serveur + MAX_PAR_JOUR.navigateur) * 2 * 31).toBeLessThan(5_000);
+    // 3 copies du serveur, 31 jours : sous les 5 000 erreurs par mois de l'offre gratuite.
+    expect((MAX_PAR_JOUR.serveur + MAX_PAR_JOUR.navigateur) * 3 * 31).toBeLessThan(5_000);
   });
 });
 
