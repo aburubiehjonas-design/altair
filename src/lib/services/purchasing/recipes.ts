@@ -4,6 +4,7 @@
  */
 import { isDuplicate } from "@/lib/errors";
 import { and, eq, sql, inArray, asc, desc } from "drizzle-orm";
+import type { z } from "zod";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
@@ -19,6 +20,7 @@ import {
   parseVatRate,
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertRecipeCategory } from "@/lib/services/purchasing/recipe-categories";
 import { StockError, isUuid, parisToday, frDate } from "@/lib/services/purchasing/stock-commun";
 import { type RecipeLineData, type RecipeInput, recipeSchema } from "@/lib/services/purchasing/recipes-commun";
@@ -47,6 +49,9 @@ async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, 
         .where(
           and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
         )
+        // Produits tenus jusqu'à la fin : aucun ne change d'unité pendant que la fiche s'enregistre (C12-362).
+        .orderBy(asc(schema.purchaseItems.id))
+        .for("share")
     : [];
   const byId = new Map(items.map((i) => [i.id, i]));
   const graph = lines.some((l) => l.subRecipeId) ? await loadRecipeGraphUnchecked(ctx, dbx) : [];
@@ -91,35 +96,26 @@ async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, 
       );
 }
 
+/** Les fiches qui utilisent celle-ci au poids ou au volume doivent rester cohérentes avec son rendement. */
+async function assertYieldStillFits(id: string, data: z.output<typeof recipeSchema>, dbx: DB) {
+  const users = await dbx
+    .select({ unit: schema.recipeLines.unit, name: schema.recipes.name })
+    .from(schema.recipeLines)
+    .innerJoin(schema.recipes, eq(schema.recipes.id, schema.recipeLines.recipeId))
+    .where(eq(schema.recipeLines.subRecipeId, id));
+  const ok = subRecipeUnits({ yieldQuantity: data.yieldQuantity, yieldUnit: data.yieldUnit });
+  const broken = users.find((u) => !ok.includes(u.unit));
+  if (broken)
+    throw new StockError(
+      `« ${broken.name} » utilise cette préparation en ${broken.unit} : gardez une unité de rendement compatible.`,
+    );
+}
+
 export async function saveRecipe(ctx: AccessContext, id: string | null, input: RecipeInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
   const data = recipeSchema.parse(input);
   const vat = parseVatRate(data.vatRate);
-  let before: typeof schema.recipes.$inferSelect | undefined;
-  if (id) {
-    if (!isUuid(id)) throw new StockError("Fiche introuvable.", { code: "introuvable" });
-    [before] = await dbx
-      .select()
-      .from(schema.recipes)
-      .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)));
-    if (!before) throw new StockError("Fiche introuvable.", { code: "introuvable" });
-  }
-  await validateRecipeLines(ctx, id, data.lines, dbx);
   if (data.categoryId) await assertRecipeCategory(ctx, data.categoryId, dbx);
-  if (id && before && before.yieldUnit !== data.yieldUnit) {
-    // Les fiches qui utilisent celle-ci au poids/volume doivent rester cohérentes.
-    const users = await dbx
-      .select({ unit: schema.recipeLines.unit, name: schema.recipes.name })
-      .from(schema.recipeLines)
-      .innerJoin(schema.recipes, eq(schema.recipes.id, schema.recipeLines.recipeId))
-      .where(eq(schema.recipeLines.subRecipeId, id));
-    const ok = subRecipeUnits({ yieldQuantity: data.yieldQuantity, yieldUnit: data.yieldUnit });
-    const broken = users.find((u) => !ok.includes(u.unit));
-    if (broken)
-      throw new StockError(
-        `« ${broken.name} » utilise cette préparation en ${broken.unit} : gardez une unité de rendement compatible.`,
-      );
-  }
   const values = {
     name: data.name,
     course: data.course,
@@ -153,6 +149,19 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
   };
   try {
     return await dbx.transaction(async (tx) => {
+      // Boucle, niveaux et unités se lisent sur toutes les fiches : elles s'enregistrent l'une après l'autre (C12-362).
+      await unSeulGeste(tx, `fiches-recettes:${ctx.organizationId}`);
+      let before: typeof schema.recipes.$inferSelect | undefined;
+      if (id) {
+        if (!isUuid(id)) throw new StockError("Fiche introuvable.", { code: "introuvable" });
+        [before] = await tx
+          .select()
+          .from(schema.recipes)
+          .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)));
+        if (!before) throw new StockError("Fiche introuvable.", { code: "introuvable" });
+      }
+      await validateRecipeLines(ctx, id, data.lines, tx);
+      if (id && before && before.yieldUnit !== data.yieldUnit) await assertYieldStillFits(id, data, tx);
       const V = schema.recipeVersions;
       const oldLines = id
         ? await tx
@@ -270,30 +279,42 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
 export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
   if (!isUuid(id)) throw new StockError("Fiche introuvable.", { code: "introuvable" });
-  const [r] = await dbx
-    .select()
-    .from(schema.recipes)
-    .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)));
-  if (!r) throw new StockError("Fiche introuvable.", { code: "introuvable" });
-  const lines = await dbx
-    .select()
-    .from(schema.recipeLines)
-    .where(eq(schema.recipeLines.recipeId, id))
-    .orderBy(asc(schema.recipeLines.position));
-  const taken = new Set(
-    (
-      await dbx
-        .select({ name: schema.recipes.name })
-        .from(schema.recipes)
-        .where(eq(schema.recipes.organizationId, ctx.organizationId))
-    ).map((x) => x.name.toLowerCase()),
-  );
-  // Le nom est raccourci avant « (copie) », jamais après (C13-033) : avec un nom de 120 signes, la fin coupée rendait toujours
-  // le même nom, et cette recherche ne s'arrêtait jamais (serveur bloqué par un clic sur « Dupliquer »).
-  const base = r.name.slice(0, 100);
-  let name = `${base} (copie)`;
-  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (copie ${n})`;
   return dbx.transaction(async (tx) => {
+    // Fiche, doses et nom libre relus à leur tour, produits tenus : la copie ne garde pas une dose dans l'ancienne unité (C12-362).
+    await unSeulGeste(tx, `fiches-recettes:${ctx.organizationId}`);
+    const [r] = await tx
+      .select()
+      .from(schema.recipes)
+      .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)));
+    if (!r) throw new StockError("Fiche introuvable.", { code: "introuvable" });
+    const doses = () =>
+      tx
+        .select()
+        .from(schema.recipeLines)
+        .where(eq(schema.recipeLines.recipeId, id))
+        .orderBy(asc(schema.recipeLines.position));
+    const produits = (await doses()).flatMap((l) => (l.itemId ? [l.itemId] : []));
+    if (produits.length)
+      await tx
+        .select({ id: schema.purchaseItems.id })
+        .from(schema.purchaseItems)
+        .where(inArray(schema.purchaseItems.id, produits))
+        .orderBy(asc(schema.purchaseItems.id))
+        .for("share");
+    const lines = await doses();
+    const taken = new Set(
+      (
+        await tx
+          .select({ name: schema.recipes.name })
+          .from(schema.recipes)
+          .where(eq(schema.recipes.organizationId, ctx.organizationId))
+      ).map((x) => x.name.toLowerCase()),
+    );
+    // Le nom est raccourci avant « (copie) », jamais après (C13-033) : avec un nom de 120 signes, la fin coupée rendait toujours
+    // le même nom, et cette recherche ne s'arrêtait jamais (serveur bloqué par un clic sur « Dupliquer »).
+    const base = r.name.slice(0, 100);
+    let name = `${base} (copie)`;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (copie ${n})`;
     const { id: _id, createdAt: _c, archivedAt: _a, createdBy: _b, updatedAt: _u, name: _n, ...rest } = r;
     const [row] = await tx
       .insert(schema.recipes)
