@@ -6,6 +6,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PDFDict, PDFName, type PDFPage, type PDFStream } from "pdf-lib";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
+import { pushTo } from "@/lib/cache/memo";
 import { logged } from "@/lib/fallback";
 import { compteur, type Morceaux, parMorceaux } from "@/lib/files/par-morceaux";
 import { runEngine } from "./exec";
@@ -194,7 +195,7 @@ export async function readAside(
         .trim()
         .replace(/[^\S\n]+/g, " ")
         .replace(/\n\s*/g, "\n");
-      slanted.set(n, [...(slanted.get(n) ?? []), text].filter(Boolean));
+      if (text) pushTo(slanted, n, text);
     }
   }
   /** Copie sans les textes en biais des pages `list`. */
@@ -235,7 +236,7 @@ export function asideNote(pages: Aside["pages"], where: string): string {
   const by = new Map<string, number[]>();
   for (const [n, { slanted }] of pages) {
     const text = slanted.replace(/\s+/g, " ").slice(0, MOST_SAID);
-    by.set(text, [...(by.get(text) ?? []), n]);
+    pushTo(by, text, n);
   }
   const said = [...by].slice(0, 5).map(([text, list]) => `« ${text} » (${pageList(list)})`);
   return `Texte en biais (filigrane, tampon), ${where} : ${said.join(", ")}${by.size > 5 ? "…" : ""}.`;
