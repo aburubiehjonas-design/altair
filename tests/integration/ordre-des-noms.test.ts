@@ -30,19 +30,17 @@ describe("ordre alphabétique lu dans la base (C11-164)", () => {
     await resetTestDatabase();
     const A = await makeTenant("Ordre");
     const noms = ["Zeste", "Œuf", "Vin 10 ans", "abricot", "Épicerie", "Vin 2 ans", "Pâte", "Metro"];
-    await db
-      .insert(schema.purchaseItems)
-      .values([
-        ...noms.map((name) => ({ organizationId: A.org.id, name, unit: "kg" as const, category: "food" as const })),
-        {
-          organizationId: A.org.id,
-          name: "Ancien",
-          unit: "kg" as const,
-          category: "food" as const,
-          archivedAt: new Date(),
-        },
-        { organizationId: A.org.id, name: "Zythum", unit: "L", category: "beverage" as const },
-      ]);
+    await db.insert(schema.purchaseItems).values([
+      ...noms.map((name) => ({ organizationId: A.org.id, name, unit: "kg" as const, category: "food" as const })),
+      {
+        organizationId: A.org.id,
+        name: "Ancien",
+        unit: "kg" as const,
+        category: "food" as const,
+        archivedAt: new Date(),
+      },
+      { organizationId: A.org.id, name: "Zythum", unit: "L", category: "beverage" as const },
+    ]);
     const lectures = vi.spyOn(Client.prototype, "query");
     const liste = await listItems(A.ctx);
     const textes = lectures.mock.calls.map(([q]) =>
