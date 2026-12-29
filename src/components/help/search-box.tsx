@@ -4,6 +4,18 @@ import { useEffect, useRef, useTransition } from "react";
 import { Search } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
 
+/** Les langues que la recherche de l'aide comprend (`src/lib/search/autre-langue.ts`) : la personne reconnaît la sienne. */
+const LANGUES = [
+  ["fr", "Français"],
+  ["en", "English"],
+  ["es", "Español"],
+  ["pt", "Português"],
+  ["ar", "العربية"],
+  ["zh", "中文"],
+  ["bn", "বাংলা"],
+  ["ta", "தமிழ்"],
+] as const;
+
 /**
  * Recherche de l'aide : page Aide, et aide de Mon espace (`action`). Les réponses arrivent pendant qu'on tape ; sans JavaScript, le bouton « Chercher » envoie le
  * même formulaire. `from` : la page d'où l'on vient, gardée pour y revenir.
@@ -72,6 +84,16 @@ export function HelpSearch({
       <p className="mt-2 min-h-5 text-meta text-muted" role="status">
         {pending ? "Recherche…" : (found ?? hint)}
       </p>
+      {!q && action.endsWith("/aide") && (
+        <p className="text-meta text-muted" data-help-langues>
+          {LANGUES.map(([lang, name], i) => (
+            <span key={lang}>
+              {i > 0 && " · "}
+              <bdi lang={lang}>{name}</bdi>
+            </span>
+          ))}
+        </p>
+      )}
     </form>
   );
 }

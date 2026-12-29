@@ -7,7 +7,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { topicOf } from "@/lib/admin/registers";
+import { topicOf, WORKS_TOPIC } from "@/lib/admin/registers";
 import { deviceLabel } from "@/lib/admin/safety";
 import { PIECES, pieceLabel } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
@@ -30,6 +30,8 @@ import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, notedControls, registerOverdue } from "./administratif-registre";
 import { cleDeRappel, estCeRappel, rappelEnvoye, restaurantsRappeles } from "@/lib/services/core/notification-rappel";
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
+import { fireLinesGone, lastAiderLeft, orphanActions } from "./administratif-partis";
+import { worksToNote } from "./administratif-fermetures";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
 import { siteAnswers, type SiteAnswers } from "./administratif-site";
@@ -222,6 +224,54 @@ function duerpPoints(duerp: Awaited<ReturnType<typeof duerpReminders>>, establis
   return out;
 }
 
+/** Ce que le départ d'une personne laisse sans responsable. Jamais son nom : la cloche se lit sur un écran verrouillé. */
+async function departurePoints(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  rh: boolean,
+  dbx: DB,
+): Promise<SafetyReminder[]> {
+  const [fire, actions, aider] = await Promise.all([
+    fireLinesGone(organizationId, establishmentId, today, dbx),
+    rh ? orphanActions(organizationId, establishmentId, today, dbx) : [],
+    lastAiderLeft(organizationId, establishmentId, today, dbx),
+  ]);
+  const base = { late: false, date: null };
+  const out: SafetyReminder[] = [];
+  if (fire.length)
+    out.push({
+      ...base,
+      key: "consignes-depart",
+      label: "Consignes d'incendie : une personne citée est partie",
+      detail: fire.join(", "),
+      href: `/administratif/affichage?e=${establishmentId}&modifier=incendie#affiche-incendie`,
+      action: "Modifier",
+    });
+  if (actions.length)
+    out.push({
+      ...base,
+      key: "duerp-responsable",
+      label:
+        actions.length > 1
+          ? `${actions.length} actions de prévention confiées à une personne partie`
+          : "Action de prévention confiée à une personne partie",
+      detail: cutText(actions[0]!.action, 110),
+      href: `/rh/duerp?e=${establishmentId}#actions`,
+      action: "Voir",
+    });
+  if (aider)
+    out.push({
+      ...base,
+      key: "secouriste",
+      label: "Plus aucun secouriste à jour dans l'équipe",
+      detail: `dernier départ le ${fr(aider)}`,
+      href: `/administratif/securite?e=${establishmentId}#formations`,
+      action: "Voir",
+    });
+  return out;
+}
+
 async function remindersOf(
   organizationId: string,
   establishmentId: string,
@@ -229,7 +279,7 @@ async function remindersOf(
   o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number; now?: Date },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked, due, stops, trainings, noted, site] = await Promise.all([
+  const [docs, register, duerp, unchecked, due, stops, trainings, noted, site, works, gone] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
     o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
@@ -239,6 +289,8 @@ async function remindersOf(
     o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     notedControls(organizationId, establishmentId, today, dbx),
     siteAnswers(organizationId, establishmentId, dbx),
+    o.register ? worksToNote(organizationId, establishmentId, today, dbx) : null,
+    o.register ? departurePoints(organizationId, establishmentId, today, o.rh, dbx) : [],
   ]);
   const out = oldControls(
     docs.filter(o.readable),
@@ -265,6 +317,17 @@ async function remindersOf(
       href: noteHref(establishmentId, x.topic),
       action: "Noter",
     });
+  if (works)
+    out.push({
+      key: "travaux",
+      label: "Travaux terminés : à noter au registre",
+      detail: `fermeture ${works.from === works.to ? `du ${fr(works.from)}` : `du ${fr(works.from)} au ${fr(works.to)}`}`,
+      late: false,
+      date: null,
+      href: noteHref(establishmentId, WORKS_TOPIC),
+      action: "Noter",
+    });
+  out.push(...gone);
   // Aucun nom ici : la cloche se lit sur l'écran verrouillé d'un téléphone.
   for (const [key, dates, one, many] of [
     [
@@ -401,6 +464,11 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
           has(
             sql`select 1 from employee_trainings t join employees p on p.id = t.employee_id where p.establishment_id = ${E.id} and p.archived_at is null and t.category in ('sst', 'incendie', 'electrique', 'securite') and t.status = 'realisee' and t.valid_until is not null`,
           ),
+          // Le dernier secouriste parti a sa fiche archivée, et une affiche peut être la seule chose écrite ici (C06-399, C06-401).
+          has(
+            sql`select 1 from employee_trainings t join employees p on p.id = t.employee_id where p.establishment_id = ${E.id} and p.archived_at > ${new Date(now.getTime() - 92 * 86_400_000).toISOString()}::timestamptz and t.category = 'sst' and t.status = 'realisee'`,
+          ),
+          has(sql`select 1 from posting_records a where a.establishment_id = ${E.id} and a.code = 'incendie'`),
           has(sql`select 1 from ${S} where ${and(eq(S.establishmentId, E.id), isNull(S.archivedAt))}`),
           has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
           // Équipement reçu dans un autre restaurant par un salarié qui travaille ici maintenant (C06-379).

@@ -1,4 +1,5 @@
 "use server";
+import { closedVisitNote } from "@/lib/services/administratif/administratif-fermetures";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -114,7 +115,9 @@ export async function planVisitAction(_p: FormState, f: FormData): Promise<FormS
     return refus(e);
   }
   revalidatePath("/administratif", "layout");
-  return { status: "success", message: off ? "Rendez-vous annulé." : `Rendez-vous noté pour le ${dayWords(on)}.` };
+  if (off) return { status: "success", message: "Rendez-vous annulé." };
+  const closed = await closedVisitNote(s.ctx, "equipment", str(f, "id"), on);
+  return { status: "success", message: `Rendez-vous noté pour le ${dayWords(on)}.${closed}` };
 }
 
 /** Équipement vendu, remplacé ou ajouté par erreur : retiré du suivi, son historique reste (C06-078). */

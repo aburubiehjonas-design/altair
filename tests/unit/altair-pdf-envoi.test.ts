@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Envoi } from "@/app/(app)/altair-pdf/outil-envoi";
 
 const startPdfUploadAction = vi.fn();
 const putPdfChunkAction = vi.fn();
 vi.mock("@/app/(app)/altair-pdf/actions", () => ({ startPdfUploadAction, putPdfChunkAction }));
 const { STOPPED, persist, sendFile } = await import("@/app/(app)/altair-pdf/sending");
+const { useEnvoi } = await import("@/app/(app)/altair-pdf/outil-envoi");
 
 const cut = () => new TypeError("Failed to fetch");
 const file = new File([new Uint8Array(10)], "facture.pdf");
@@ -47,4 +51,28 @@ describe("envoi d'un fichier en morceaux", () => {
     expect(r).toEqual({ error: STOPPED });
     expect(sentParts()).toEqual(["0"]);
   });
+});
+
+it("plus de 200 Mo en tout : dit avant d'envoyer le premier morceau (C12-348)", async () => {
+  startPdfUploadAction.mockReset().mockResolvedValue({ ok: true, uploadId: "u1", chunks: 1, chunkBytes: 4 });
+  putPdfChunkAction.mockReset().mockResolvedValue({ ok: true });
+  const setError = vi.fn();
+  const lancer = (tailles: number[]) => {
+    let envoi: Envoi | undefined;
+    const files = tailles.map((size) => ({ file: { name: "a.pdf", size, slice: () => new Blob(["x"]) } }));
+    renderToStaticMarkup(
+      createElement(() => {
+        envoi = useEnvoi({ files: files as never, setFiles: vi.fn(), setStep: vi.fn(), setError });
+        return null;
+      }),
+    );
+    return envoi!.upload();
+  };
+  const MO = 1024 * 1024;
+  expect(await lancer([100 * MO, 100 * MO])).toEqual(["u1", "u1"]);
+  expect(setError).not.toHaveBeenCalled();
+  startPdfUploadAction.mockClear();
+  expect(await lancer([100 * MO, 100 * MO, MO])).toBeNull();
+  expect(setError).toHaveBeenCalledWith("201 Mo au total, 200 Mo au plus : retirez des fichiers.");
+  expect(startPdfUploadAction).not.toHaveBeenCalled();
 });

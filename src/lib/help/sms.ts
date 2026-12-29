@@ -30,6 +30,11 @@ const RACCOURCIS: readonly (readonly [string, string])[] = [
   // Les mots d'une urgence, tapés d'une main.
   ["respire? plu", "respire plus"],
   ["(?:jen|j'en) peu[xt]? plu", "j'en peux plus"],
+  // « Moi brûlé main » : dit par quelqu'un qui apprend le français (tour 205).
+  [
+    "moi(?= (?:br[uû]l[eé]|coup[eé]|bless[eé]) (?:la |le |ma |mon )?(?:main|doigt|bras|visage|pied|jambe|oeil|œil|t[eê]te))",
+    "je me suis",
+  ],
   ["(?:c|ses|cest)(?= (?:br[uû]l[eé]e?|coup[eé]e?|bless[eé]e?|[eé]vanoui|fait mal))", "s'est"],
   ["sa(?= br[uû]le)", "ça"],
   ["bagg?are", "bagarre"],

@@ -106,7 +106,7 @@ export function PhotoDuPlat() {
             Prendre une photo
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               capture="environment"
               className="sr-only"
               onChange={(e) => void pickPhoto(e.target.files?.[0])}

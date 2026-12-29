@@ -13,10 +13,10 @@ import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { currentTenant } from "@/lib/db/tenant";
 import { DomainError } from "@/lib/errors";
+import { dossierTravail } from "@/lib/files/dossier-partage";
 import {
   JOB_MAX_MINUTES,
   MAX_WAITING_ALL,
@@ -342,15 +342,19 @@ export function runEngine(
   });
 }
 
-const workRoot = () => process.env.ALTAIR_PDF_WORK_DIR || tmpdir();
+const workRoot = () => dossierTravail(process.env.ALTAIR_PDF_WORK_DIR);
 
-/** Dossiers laissés par un serveur arrêté net pendant un traitement : effacés une heure après leur dernière écriture. */
+/**
+ * Dossiers laissés par un serveur arrêté net pendant un traitement ou la lecture d'un bon (`ocr/tesseract.ts`) : effacés une
+ * heure après leur dernière écriture.
+ */
 export async function sweepWorkDirs(now = Date.now()): Promise<void> {
-  for (const n of await readdir(workRoot()).catch(() => [] as string[])) {
-    if (!/^altair-pdf-[A-Za-z0-9]{6}$/.test(n)) continue;
-    const s = await stat(join(workRoot(), n)).catch(() => null);
-    if (s && now - s.mtimeMs > 60 * 60 * 1000) await rm(join(workRoot(), n), { recursive: true, force: true });
-  }
+  for (const racine of new Set([workRoot(), dossierTravail()]))
+    for (const n of await readdir(racine).catch(() => [] as string[])) {
+      if (!/^altair-(?:pdf|ocr)-[A-Za-z0-9]{6}$/.test(n)) continue;
+      const s = await stat(join(racine, n)).catch(() => null);
+      if (s && now - s.mtimeMs > 60 * 60 * 1000) await rm(join(racine, n), { recursive: true, force: true });
+    }
 }
 
 /** Dossier de travail d'un traitement, toujours effacé à la fin (réussite ou erreur). */

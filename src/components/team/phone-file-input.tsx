@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Camera, FileCheck2 } from "lucide-react";
+import { AppareilPhoto } from "@/components/ui/appareil-photo";
 
 /**
  * Choix d'un fichier dans Mon espace (v0.679 : Mon transport, Envoyer un document) : une grande zone à toucher au lieu du
@@ -84,6 +85,7 @@ export function PhoneFileInput({
           }}
         />
       </label>
+      {!capture && accept.includes("image/") && <AppareilPhoto pour={ref} />}
     </div>
   );
 }

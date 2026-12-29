@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { beginGoogleConnect, GoogleAccountError } from "@/lib/services/account/google-account";
+import { assertCanReplace, beginGoogleConnect, GoogleAccountError } from "@/lib/services/account/google-account";
 import { redirectTo } from "@/lib/http/redirect";
 import { raisonLisible } from "@/lib/errors";
 import { messageSigne } from "@/lib/web/message-signe";
@@ -18,6 +18,7 @@ export async function GET(req: Request) {
   if (!s?.ctx) return redirectTo("/login", 302);
   if (!hasPermission(s.ctx, "connect.manage")) return new Response("Accès refusé", { status: 403 });
   try {
+    await assertCanReplace(s.ctx);
     const { url, cookie } = beginGoogleConnect(s.ctx);
     const jar = await cookies();
     const opts = {

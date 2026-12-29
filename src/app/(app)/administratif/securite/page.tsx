@@ -281,6 +281,11 @@ function FireCard({
             <dd className={`whitespace-pre-line break-words ${l.value ? "font-medium" : "text-muted"}`}>
               {l.value ?? "Donnée manquante"}
             </dd>
+            {l.gone && (
+              <dd className="mt-1 text-xs text-warning" data-fire-gone>
+                {l.gone} n&apos;est plus dans l&apos;équipe : nommez une autre personne, puis réimprimez l&apos;affiche.
+              </dd>
+            )}
           </div>
         ))}
       </dl>

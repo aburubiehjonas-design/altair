@@ -403,7 +403,7 @@ function asksRecipe(asked: string): boolean {
   return !!how && FOODS.has(how[1]!);
 }
 const FRENCH_ONLY =
-  "ALTAIR est écrit en français. Votre navigateur peut traduire la page : sur Chrome, ouvrez le menu puis « Traduire ». Relisez bien les chiffres et les noms.";
+  "ALTAIR est écrit en français. Votre navigateur peut traduire la page : sur Chrome, ouvrez le menu puis « Traduire ». Relisez bien les chiffres et les noms. Ici, vous pouvez aussi poser votre question en anglais, espagnol, portugais, arabe, chinois, bengali ou tamoul.";
 
 /** « Le 1er mai est payé double ? », pas « on est ouvert le 1er mai ». */
 const mayDayPay =

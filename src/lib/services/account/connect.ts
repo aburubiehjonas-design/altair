@@ -295,6 +295,8 @@ export async function brokenConnections(
     (r) =>
       r.secretEnc &&
       r.status !== "disabled" &&
+      // Compte Google commun : « Relier » serait refusé à qui ne voit pas tous les restaurants (C07-235).
+      (r.provider !== GOOGLE_ACCOUNT_PROVIDER || ctx.establishmentIds === null) &&
       (r.establishmentId === null || establishmentIds.includes(r.establishmentId)) &&
       (r.autoSync && !(REFUSED.has(r.provider) && r.status === "error")
         ? r.consecutiveFailures >= FAILURES_BEFORE_HOME
