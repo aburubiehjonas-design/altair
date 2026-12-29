@@ -129,10 +129,13 @@ function Mandate({
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor={id("mode")}>Envoi</Label>
-            <Select id={id("mode")} name="mode" defaultValue={mandate.mode}>
-              <option value="essai">Essai : l&apos;URSSAF contrôle sans enregistrer</option>
-              <option value="reel">Réel : la DPAE est déclarée</option>
+            <Select id={id("mode")} name="mode" aria-describedby={id("mode-aide")} defaultValue={mandate.mode}>
+              <option value="essai">Essai, rien n&apos;est déclaré</option>
+              <option value="reel">Réel, la DPAE est déclarée</option>
             </Select>
+            <p id={id("mode-aide")} className="mt-1 text-xs text-muted">
+              Essai : l&apos;URSSAF contrôle la DPAE sans l&apos;enregistrer.
+            </p>
           </div>
         </div>
         <label className="flex items-start gap-2 text-sm">
@@ -190,6 +193,7 @@ function OwnLogin({
         action={saveDpaeLoginAction}
         hidden={{ establishmentId }}
         submit={login.configured ? "Mettre à jour" : "Relier mon espace urssaf.fr"}
+        large
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -207,10 +211,13 @@ function OwnLogin({
           </div>
           <div>
             <Label htmlFor={id("mode")}>Envoi</Label>
-            <Select id={id("mode")} name="mode" defaultValue={login.mode}>
-              <option value="essai">Essai : l&apos;URSSAF contrôle sans enregistrer</option>
-              <option value="reel">Réel : la DPAE est déclarée</option>
+            <Select id={id("mode")} name="mode" aria-describedby={id("mode-aide")} defaultValue={login.mode}>
+              <option value="essai">Essai, rien n&apos;est déclaré</option>
+              <option value="reel">Réel, la DPAE est déclarée</option>
             </Select>
+            <p id={id("mode-aide")} className="mt-1 text-xs text-muted">
+              Essai : l&apos;URSSAF contrôle la DPAE sans l&apos;enregistrer.
+            </p>
           </div>
           <div>
             <Label htmlFor={id("nom")} required>

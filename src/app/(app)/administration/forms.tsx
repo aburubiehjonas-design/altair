@@ -146,7 +146,7 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
           kind="address"
           oneLine
           defaultValue={values.registeredAddress ?? ""}
-          placeholder="Tapez l'adresse du siège : choisissez-la dans la liste"
+          placeholder="Numéro et rue, puis choisissez"
           lookup={lookupStructureAddressAction}
         />
       </div>
@@ -351,7 +351,7 @@ export function EstablishmentForm({
           kind="address"
           defaultValue=""
           fill={{ postalCode: "e-cp", city: "e-city" }}
-          placeholder="Tapez l'adresse : code postal et ville se remplissent"
+          placeholder="Numéro et rue, puis choisissez"
           lookup={lookupStructureAddressAction}
         />
       </div>

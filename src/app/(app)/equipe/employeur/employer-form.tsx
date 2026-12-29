@@ -194,7 +194,7 @@ export function EmployerForm({
               defaultValue={values.addressLine ?? ""}
               invalid={!!s.fieldErrors.addressLine}
               fill={{ postalCode: "em-postalCode", city: "em-city" }}
-              placeholder="Tapez l'adresse : code postal et ville se remplissent"
+              placeholder="Numéro et rue, puis choisissez"
             />
             {s.fieldErrors.addressLine && <p className="mt-1 text-xs text-danger">{s.fieldErrors.addressLine}</p>}
           </div>
@@ -212,18 +212,13 @@ export function EmployerForm({
             Repris dans ses contrats et ses DPAE. Un autre restaurant de la société a les siens.
           </p>
           {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" }, true)}
-          {f(
-            "urssafNumber",
-            "Numéro de cotisant URSSAF",
-            { placeholder: "Sur vos courriers ou votre compte URSSAF" },
-            true,
-          )}
+          {f("urssafNumber", "Numéro de cotisant URSSAF", {}, true)}
           <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
-          {f("urssafCode", "Code URSSAF (DPAE)", { maxLength: 3, placeholder: "3 caractères, sur un accusé de DPAE" })}
+          {f("urssafCode", "Code URSSAF (DPAE)", { maxLength: 3, placeholder: "3 caractères, accusé de DPAE" })}
           {f("occupationalHealthCode", "Code santé au travail (DPAE)", {
             maxLength: 3,
             inputMode: "numeric",
-            placeholder: "3 chiffres, sur un accusé de DPAE",
+            placeholder: "3 chiffres, accusé de DPAE",
           })}
           <div>
             <Label htmlFor="em-videoSurveillance">Caméras dans l&apos;établissement</Label>
@@ -241,8 +236,13 @@ export function EmployerForm({
           </div>
           <div className="sm:col-span-2">
             {f("mobilityArea", "Secteur géographique (clause de mobilité des CDI)", {
-              placeholder: values.mobilityDefault ? `Par défaut : ${values.mobilityDefault}` : undefined,
+              "aria-describedby": values.mobilityDefault ? "em-mobility-defaut" : undefined,
             })}
+            {values.mobilityDefault && (
+              <p id="em-mobility-defaut" className="mt-1 text-xs text-muted">
+                Laissé vide : {values.mobilityDefault}.
+              </p>
+            )}
           </div>
         </fieldset>
         <fieldset className="mt-8 grid gap-4 border-0 p-0 sm:grid-cols-2">
@@ -258,7 +258,7 @@ export function EmployerForm({
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer"}
       </Button>
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:-mt-8">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
       </div>
     </form>
