@@ -1,5 +1,7 @@
 # Feuille de route
 
+**29/12/2026 (v0.26710.0)** : HACCP, tours 142 et 143 : réceptions par famille, fournisseur et mois, produit laissé dehors, refroidissement raté, étiquette non imprimée et suites de questions dans IA.LTAIR (C01-534 à C01-540).
+
 **29/12/2026 (v0.3419.0)** : Marketing, tours 160 à 162 : publicité Meta renouvelée sans perdre le compte choisi, compte Google d'avant proposé d'office et suites d'un changement dites (C04-420, C04-421).
 v0.3420.0 (29/12/2026) : aide, tours 232 à 234 : une vingtaine de questions reçoivent enfin la bonne réponse (arrivée oubliée, harcèlement, CDD, papiers d'hygiène).
 **29/12/2026 (v0.3425.0)** : HACCP, tours 139 à 141 : vitrine chaude jugée à 63 °C, produit rappelé, laboratoire non conforme, torchons, camion pas froid et suites de questions dans IA.LTAIR (C01-527 à C01-533).
