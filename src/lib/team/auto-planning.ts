@@ -267,13 +267,15 @@ export async function proposePlanning(input: AutoPlanningInput): Promise<AutoPla
       a.startTime.localeCompare(b.startTime) ||
       a.team.localeCompare(b.team),
   );
-  const overContract = input.employees.filter(
-    (e) => e.contractMinutes !== null && staff.minutesOf(e.id) > e.contractMinutes,
-  );
+  // Du plus grand dépassement au plus petit : l'écran replie la fin de la liste (C02-317).
+  const overContract = input.employees
+    .flatMap((e) => {
+      const over = e.contractMinutes === null ? 0 : staff.minutesOf(e.id) - e.contractMinutes;
+      return over > 0 ? [{ name: e.name, over }] : [];
+    })
+    .sort((a, b) => b.over - a.over || a.name.localeCompare(b.name, "fr"));
   for (const e of overContract)
-    warnings.push(
-      `${e.name} : ${fmtHours(staff.minutesOf(e.id) - e.contractMinutes!)} au-delà du contrat (heures supplémentaires à valider).`,
-    );
+    warnings.push(`${e.name} : ${fmtHours(e.over)} au-delà du contrat (heures supplémentaires à valider).`);
   return {
     productivity,
     days: outDays,
