@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { anneeInvraisemblable, anneePlausible } from "@/lib/team/date-plausible";
 import { deNom } from "@/lib/format/lieu";
 import { monthName } from "@/lib/team/transport";
 import { toDecimal } from "@/lib/finance/decimal";
@@ -73,21 +74,24 @@ export const deductionSchema = z
     establishmentId: z.string().uuid("Établissement obligatoire"),
     employeeId: z.string().uuid("Salarié obligatoire"),
     kind: z.enum(["acompte", "saisie"]),
-    monthFrom: month,
+    monthFrom: month.superRefine(anneePlausible({ avant: 3, apres: 1 })),
     monthTo: z
       .string()
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(v), "Mois de fin au format AAAA-MM"),
+      .refine((v) => v === null || /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(v), "Mois de fin au format AAAA-MM")
+      .superRefine(anneePlausible({ apres: 10 })),
     amount,
     creditor: optText(160),
     note: optText(500),
     /** Acompte déjà remis : date du versement. Vide : accordé, à verser depuis RH › Acomptes. */
-    paidOn: optText(10).refine(
-      (v) => v === null || isCalendarDay(v),
-      "Date de versement incomplète : choisissez le jour, le mois et l'année.",
-    ),
+    paidOn: optText(10)
+      .refine(
+        (v) => v === null || isCalendarDay(v),
+        "Date de versement incomplète : choisissez le jour, le mois et l'année.",
+      )
+      .superRefine(anneePlausible({ avant: 3, apres: 1 })),
   })
   .superRefine((d, ctx) => {
     if (d.kind === "saisie" && !d.creditor)
@@ -520,6 +524,8 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
   if (!isUuid(id)) throw new PayrollDeductionError("Acompte introuvable.", { code: "introuvable" });
   if (paidOn !== null && !isCalendarDay(paidOn))
     throw new PayrollDeductionError("Date de versement incomplète : choisissez le jour, le mois et l'année.");
+  const annee = anneeInvraisemblable(paidOn, { avant: 3, apres: 1 });
+  if (annee) throw new PayrollDeductionError(annee);
   const T = schema.payrollDeductions;
   const [r] = await dbx
     .select()

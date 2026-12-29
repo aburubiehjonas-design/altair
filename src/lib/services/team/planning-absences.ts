@@ -1,3 +1,4 @@
+import { anneeInvraisemblable } from "@/lib/team/date-plausible";
 import { answerByPlanning } from "@/lib/services/team/absence-reponse";
 import { tellLeaveRestored, tellLeaveRemoved, tellPastAbsence } from "@/lib/services/team/alertes-salarie";
 import { allFor } from "@/lib/db/concurrency";
@@ -89,6 +90,8 @@ export async function setAbsence(
   const from = isoDate.parse(input.date),
     until = input.until ? isoDate.parse(input.until) : from;
   if (until < from) throw new PlanningError("La fin précède le début.");
+  const annee = anneeInvraisemblable(from, { avant: 5, apres: 2 });
+  if (annee) throw new PlanningError(annee);
   if (!ABSENCE_KINDS.some((k) => k.code === input.kind)) throw new PlanningError("Type d'absence obligatoire.");
   await openAbsencePeriod(dbx, ctx, e.id, e.establishmentId, { from, to: until });
   await assertUnderContract(ctx, e.id, until, dbx);

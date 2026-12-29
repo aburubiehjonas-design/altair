@@ -3,6 +3,7 @@
  * heures validées ou pointées). Les reprises de solde sont un secours, motivées et journalisées.
  * Direction : team.view (lecture), team.manage (réglages, reprises). Salarié : self.view, sa propre fiche seulement.
  */
+import { anneePlausible } from "@/lib/team/date-plausible";
 import { HIDDEN_ABSENCE, seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { and, asc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
@@ -643,7 +644,8 @@ export const leaveAdjustmentSchema = z.object({
   effectiveDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
-    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .superRefine(anneePlausible({ avant: 10, apres: 1 })),
   amount: z
     .string()
     .trim()
