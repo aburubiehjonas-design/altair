@@ -33,7 +33,8 @@ export async function nouvelleFeuille(doc: PDFDocument, blocks: Block[], meta: P
   /** `y` : hauteur du prochain tracé, à partir du bas de la page. */
   const feuille: { page: PDFPage; y: number } = { page: doc.addPage([A4.w, A4.h]), y: A4.h - M.top };
   // Appli HACCP, tour 31 : un dossier d'un an (plus de 1 000 pages) figeait le serveur 10 s pour tous les restaurants.
-  // La fabrication rend la main toutes les 10 ms : les autres pages répondent pendant ce temps.
+  // La fabrication rend la main toutes les 3 ms (10 avant) : une page des autres fait des dizaines d'allers-retours avec la
+  // base, et chacun attend la pause suivante (C10-171).
   const souffler = souffleur();
   const nouvellePage = () => {
     feuille.page = doc.addPage([A4.w, A4.h]);

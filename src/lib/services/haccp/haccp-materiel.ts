@@ -230,7 +230,8 @@ async function settleIssuesOf(tx: Parameters<Parameters<DB["transaction"]>[0]>[0
     .where(and(eq(p.organizationId, organizationId), eq(p.equipmentId, id), ne(p.status, "resolu")));
   for (const x of open)
     await settleNotifications(tx, organizationId, {
-      kinds: ["panne_signalee", "petite_panne", "devis_a_valider"],
+      // « Panne rouverte », reçue par la personne qui avait signalé, restait non lue pour toujours (C06-434).
+      kinds: ["panne_signalee", "petite_panne", "devis_a_valider", "panne_rouverte"],
       href: `/maintenance/pannes/${x.id}`,
     });
 }

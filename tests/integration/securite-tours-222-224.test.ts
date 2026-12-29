@@ -7,12 +7,14 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { pdfText } from "@/lib/business-docs/date-detect";
 import { renderPdf } from "@/lib/documents/pdf";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addDocumentDetailed } from "@/lib/services/finance/business-docs";
 import { depositPiece } from "@/lib/services/administratif/administratif-documents";
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
 import { safetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre-pdf";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { noteReportResult } from "@/lib/services/compliance/registers-corrections";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -114,4 +116,40 @@ it("C06-424 : refus d'un résultat vide, d'une ligne tapée, d'une ligne annulé
     .set({ cancelledAt: new Date(), cancelledBy: A.ctx.userId, cancelReason: "Essai" })
     .where(eq(R.id, id));
   await expect(noteReportResult(A.ctx, id, { result: "reserves" })).rejects.toThrow("annulée");
+});
+
+it("C06-431 : le résultat d'un contrôle rangé en document libre va aussi au registre", async () => {
+  const add = async (category: "controle" | "autre", title: string) =>
+    addDocumentDetailed(
+      A.ctx,
+      { establishmentId: est, category, title, sensitivity: "normal", issuedOn: day(-400), expiresOn: day(-35) },
+      await pdf(`${title} ancien`),
+      db,
+    );
+  const renew = async (id: string, text: string) =>
+    depositPiece(
+      A.ctx,
+      { establishmentId: est, piece: `doc:${id}`, issuedOn: day(-2), result: "non_conforme" },
+      await pdf(text),
+    );
+  expect((await renew((await add("controle", "Monte-charge")).id, "Monte-charge neuf")).noted).toBe("non_conforme");
+  expect((await lines("autre"))[0]).toMatchObject({ title: "Monte-charge", result: "non_conforme" });
+  // Un papier qui n'est pas un contrôle n'écrit rien.
+  expect((await renew((await add("autre", "Bail")).id, "Bail neuf")).noted).toBeUndefined();
+});
+
+it("C06-429 : le résultat noté par une autre personne pendant la saisie est signalé", async () => {
+  const id = (await lines("autre"))[0]!.id;
+  const user = await db
+    .insert(schema.users)
+    .values({ email: "collegue@example.test", displayName: "Collègue Fictif", passwordHash: "x" } as never)
+    .returning({ id: schema.users.id });
+  const other = { ...A.ctx, userId: user[0]!.id };
+  const form = new FormData();
+  form.set("ouvertDepuis", "60000");
+  const what = { entityType: "register_entry", entityId: id, action: "register.complete", label: "ce résultat" };
+  // Son propre enregistrement, fait au dépôt, ne bloque pas.
+  expect(await changedByOther(A.ctx, what, form)).toBeNull();
+  await noteReportResult(other, id, { result: "reserves" });
+  expect(await changedByOther(A.ctx, what, form)).toContain("Collègue Fictif a modifié ce résultat");
 });
