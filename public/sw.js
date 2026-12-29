@@ -18,6 +18,16 @@ const MODULE_PAGES = new Set(["/achats/accueil", "/achats/catalogue", "/pointeus
 const inMyApp = (u) =>
   u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/") || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname) || inHaccp(u.pathname);
 const keptOffline = (u) => INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname);
+/* Mémoire de l'appareil pleine, ou stockage refusé par le navigateur (appli HACCP, tour 237) : rien n'est gardé, mais ce qui
+ * vient du réseau s'ouvre quand même. Avant, l'échec de la copie faisait perdre la page et ses fichiers, réseau présent. */
+const SANS_STOCKAGE = { match: async () => undefined, keys: async () => [], put: async () => {}, delete: async () => false };
+const ouvrirCopies = () => caches.open(MY_CACHE).catch(() => SANS_STOCKAGE);
+const effacerCopies = () => caches.delete(MY_CACHE).catch(() => false);
+/** Range une copie. Une réponse coupée en route reste une panne de réseau : la dernière copie doit alors s'ouvrir. */
+const ranger = (c, k, res) =>
+  c.put(k, res).catch((e) => {
+    if (e && (e.name === "TypeError" || e.name === "AbortError")) throw e;
+  });
 self.addEventListener("install", () => self.skipWaiting());
 // Ménage (audit APP-08) : les anciens caches ALTAIR sont effacés, et les fichiers de l'application gardés pour Mon planning
 // sont limités aux plus récents (chaque mise en ligne en ajoute de nouveaux).
@@ -79,7 +89,7 @@ async function keepHaccp(url, res) {
 }
 /** Dernière copie d'un écran HACCP ; jamais celle d'un autre établissement que celui demandé. */
 async function haccpCopy(url) {
-  const c = await caches.open(MY_CACHE);
+  const c = await ouvrirCopies();
   const e = url.searchParams.get("e");
   let best = null;
   for (const r of await c.keys()) {
@@ -111,7 +121,7 @@ async function prepareHaccp(paths) {
       let html = had && Date.now() - dateOf(had) < FRESH_MS ? await had.text() : null;
       if (!html) {
         const res = await fetch(url.href, { credentials: "same-origin" });
-        if (new URL(res.url).pathname === "/login") return void (await caches.delete(MY_CACHE));
+        if (new URL(res.url).pathname === "/login") return void (await effacerCopies());
         if (!res.ok || res.redirected) continue;
         html = await keepHaccp(url, res);
         if (!html) return; // plus personne de choisi sur la tablette
@@ -170,7 +180,7 @@ async function haccpPage(event, url) {
     const res = await fetchWithin(event.request, copy ? patience() : patienceSansCopie());
     const landed = res.url ? new URL(res.url) : url;
     if (res.ok && !res.redirected && haccpKept(landed.pathname)) event.waitUntil(keepHaccp(landed, res.clone()).catch(() => {}));
-    else if (landed.pathname === "/login") await caches.delete(MY_CACHE);
+    else if (landed.pathname === "/login") await effacerCopies();
     return res;
   } catch {
     return copy || haccpFallback(url);
@@ -202,7 +212,8 @@ button{justify-content:center;border-color:#2c6e2f;background:#2c6e2f;color:#fff
 
 self.addEventListener("activate", (event) =>
   event.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith("altair-") && k !== MY_CACHE) await caches.delete(k);
+    const noms = await caches.keys().catch(() => []);
+    for (const k of noms) if (k.startsWith("altair-") && k !== MY_CACHE) await caches.delete(k).catch(() => {});
     await trimStatic().catch(() => {});
     await self.clients.claim();
   })()),
@@ -312,13 +323,13 @@ const planningNotice = (title, text, back) =>
     { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
   );
 async function planningPage(event, url) {
-  const c = await caches.open(MY_CACHE);
+  const c = await ouvrirCopies();
   const copy = PLANNING_START.has(url.pathname) ? await planningCopy(c, url) : isPointer(url) ? await c.match(POINTER) : undefined;
   const network = fetch(event.request).then(async (res) => {
     if (url.pathname === "/mon-planning") {
       const landed = new URL(res.url || url.href);
-      if (res.ok && !res.redirected && landed.pathname === "/mon-planning") await c.put(event.request, res.clone());
-      else if (landed.pathname === "/login") await caches.delete(MY_CACHE);
+      if (res.ok && !res.redirected && landed.pathname === "/mon-planning") await ranger(c, event.request, res.clone());
+      else if (landed.pathname === "/login") await effacerCopies();
     } else if (isPointer(url)) await keepPointer(c, res, url.href);
     return res;
   });
@@ -349,12 +360,12 @@ async function planningPage(event, url) {
 /** Garde l'écran Pointer, ou retire sa copie quand le restaurant a coupé le pointage au téléphone (retour au planning). */
 async function keepPointer(c, res, asked) {
   const landed = new URL(res.url || asked, self.location.origin).pathname;
-  if (landed === "/login") return void (await caches.delete(MY_CACHE));
+  if (landed === "/login") return void (await effacerCopies());
   // Le navigateur suit lui-même les redirections d'une page : ici, elle n'a ni adresse d'arrivée ni statut.
   if (res.type !== "opaqueredirect" && !res.ok) return;
   if (res.type === "opaqueredirect" || landed !== POINTER) return void (await c.delete(POINTER));
   const html = await res.clone().text();
-  await c.put(POINTER, new Response(html, { status: 200, headers: res.headers }));
+  await ranger(c, POINTER, new Response(html, { status: 200, headers: res.headers }));
   return html;
 }
 /** Cette semaine et la suivante, avec les fichiers dont elles ont besoin : prêtes dès la première connexion. */
@@ -365,7 +376,7 @@ async function keepPlanning() {
   for (const path of ["/mon-planning", ...weeks]) {
     const res = await fetch(path, { credentials: "same-origin", headers: { Accept: "text/html" } });
     const landed = new URL(res.url).pathname;
-    if (landed === "/login") return void (await caches.delete(MY_CACHE));
+    if (landed === "/login") return void (await effacerCopies());
     if (!res.ok || landed !== "/mon-planning") return;
     // Réponse recopiée : une réponse venue d'une redirection ne peut pas servir à ouvrir une page.
     const html = await res.text();
@@ -390,7 +401,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === "/login") { event.waitUntil(caches.delete(MY_CACHE)); return; }
+  if (url.pathname === "/login") { event.waitUntil(effacerCopies()); return; }
   if (inHaccp(url.pathname) && !HACCP_FILE.test(url.pathname)) {
     if (req.mode === "navigate") return event.respondWith(haccpPage(event, url));
     // Lien touché dans une page HACCP (navigation interne) : sur un Wi-Fi sans Internet, l'échec rendu au bout du délai fait
@@ -420,11 +431,11 @@ self.addEventListener("fetch", (event) => {
       try {
         const res = await fetch(req);
         const landed = new URL(res.url || req.url);
-        if (res.ok && !res.redirected && keptOffline(landed)) { const c = await caches.open(MY_CACHE); await c.put(req, res.clone()); }
-        else if (landed.pathname === "/login") await caches.delete(MY_CACHE);
+        if (res.ok && !res.redirected && keptOffline(landed)) { const c = await ouvrirCopies(); await ranger(c, req, res.clone()); }
+        else if (landed.pathname === "/login") await effacerCopies();
         return res;
       } catch {
-        const c = await caches.open(MY_CACHE);
+        const c = await ouvrirCopies();
         return (await c.match(req, { ignoreSearch: false })) || (MODULE_PAGES.has(url.pathname) && (await c.match(req, { ignoreSearch: true }))) || new Response(
           "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois cette page avec du réseau : elle restera ouvrable ensuite, même sans connexion.</p></body>",
           { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
@@ -438,11 +449,11 @@ self.addEventListener("fetch", (event) => {
     try { from = req.referrer ? new URL(req.referrer) : null; } catch { from = null; }
     if (!from || !inMyApp(from)) return;
     event.respondWith((async () => {
-      const c = await caches.open(MY_CACHE);
+      const c = await ouvrirCopies();
       const hit = await c.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok) { await c.put(req, res.clone()); trimStatic().catch(() => {}); }
+      if (res.ok) { await ranger(c, req, res.clone()); trimStatic().catch(() => {}); }
       return res;
     })());
   }
