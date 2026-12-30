@@ -117,7 +117,7 @@ function ApresDepart({ v }: { v: DonneesContrats }) {
           Réembaucher avec un nouveau contrat
         </summary>
         <div className="mt-4">
-          <AddContractForm employeeId={e.id} />
+          <AddContractForm employeeId={e.id} rouvrir={!!e.userId} />
         </div>
       </details>
     </div>

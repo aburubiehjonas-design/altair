@@ -24,7 +24,7 @@ export async function ContratsTab(entree: EntreeContrats) {
             : sp.ok === "transport"
               ? "Indemnité de transport enregistrée."
               : sp.ok === "reembauche"
-                ? "Contrat enregistré : le salarié est de nouveau dans les effectifs."
+                ? `Contrat enregistré : le salarié est de nouveau dans les effectifs.${sp.acces === "rouvert" ? " Son accès à Mon planning est rouvert." : ""}`
                 : null;
   return (
     <div className="space-y-6">
