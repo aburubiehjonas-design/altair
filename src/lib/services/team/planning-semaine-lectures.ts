@@ -6,7 +6,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { type AnyColumn, asc, sql, and, eq, gte, lte, inArray, isNotNull, not, or, ne, isNull } from "drizzle-orm";
 import { type DB, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { type AccessContext } from "@/lib/auth/permissions";
+import { type AccessContext, canAccessEstablishment } from "@/lib/auth/permissions";
 import { addDays, workedMinutes, dstWeekendDays } from "@/lib/team/planning";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 
@@ -284,4 +284,17 @@ export async function salariesPretables(
           .orderBy(...empOrder)
       ).filter((x) => !rowSet.has(x.id))
     : [];
+}
+
+/** Noms des restaurants de ces shifts, s'il y en a plusieurs ; « autre restaurant » hors du périmètre du compte. */
+export async function nomsDesRestaurants(
+  ctx: AccessContext,
+  shifts: readonly { establishmentId: string }[],
+  dbx: DB,
+): Promise<ReadonlyMap<string, string>> {
+  const ids = [...new Set(shifts.map((s) => s.establishmentId))];
+  if (ids.length < 2) return new Map();
+  const E = schema.establishments;
+  const rows = await dbx.select({ id: E.id, name: E.name }).from(E).where(inArray(E.id, ids));
+  return new Map(rows.map((e) => [e.id, canAccessEstablishment(ctx, e.id) ? e.name : "autre restaurant"]));
 }

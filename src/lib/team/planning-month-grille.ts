@@ -106,12 +106,16 @@ export const GRID_CODES: Record<string, { code: string; label: string; bg: strin
   proche_aidant: { code: "CPAI", label: "Congé de proche aidant", bg: "#E6E0F3", fg: "#4B3A7A" },
   mise_a_pied: { code: "MAP", label: "Mise à pied", bg: "#FBE3C8", fg: "#8A3B00" },
   greve: { code: "GR", label: "Grève", bg: "#FBE3C8", fg: "#8A3B00" },
+  prete: { code: "Prêt", label: "Dans un autre restaurant", bg: "#E3ECF7", fg: "#1F4470" },
   noshow: { code: "NV", label: "Non venu (shift prévu, absence constatée)", bg: "#FBE3C8", fg: "#8A3B00" },
 };
 export const gridStyle = (s: CellStyle) =>
   GRID_CODES[s] ?? { code: "AU", label: "Autre absence", bg: "#E6E0F3", fg: "#4B3A7A" };
 
-/** Totaux en jours par code (« R », « CP », « AM »…) d'une ligne ; une demi-journée compte 0,5. */
+/**
+ * Totaux en jours par code (« R », « CP », « AM »…) d'une ligne ; une demi-journée compte 0,5. Un jour prêté n'est ni un repos ni
+ * une absence : il se lit dans sa case, sans colonne de total chez le comptable (tour 247).
+ */
 export function rowCounts(cells: MonthGridCell[]) {
   const out = new Map<string, number>();
   const add = (style: CellStyle, n: number) => {
@@ -121,7 +125,7 @@ export function rowCounts(cells: MonthGridCell[]) {
   for (const c of cells) {
     if (c.counts) for (const [k, n] of Object.entries(c.counts)) add(k, n);
     else if (c.half) add(c.half, 0.5);
-    if (c.style !== "work" && c.style !== "off") add(c.style, c.halfDay ? 0.5 : 1);
+    if (c.style !== "work" && c.style !== "off" && c.style !== "prete") add(c.style, c.halfDay ? 0.5 : 1);
   }
   return out;
 }

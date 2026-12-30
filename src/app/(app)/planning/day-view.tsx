@@ -6,7 +6,7 @@ import { TimelineBar } from "./dnd";
 import { DayTrack } from "./grille/frise-jour";
 import { pluriel } from "@/lib/format/pluriel";
 import { bornesFrise } from "@/lib/team/frise";
-import { hm, PART } from "./format";
+import { ailleursTexte, hm, PART } from "./format";
 import type { PlanningView, Shift } from "./view-data";
 import { StaffStrip } from "./staff-strip";
 import { PhoneDay } from "./phone-day";
@@ -126,6 +126,11 @@ export function DayView({ v }: { v: PlanningView }) {
                     .filter((a) => a.date === jour)
                     .map((a) => `${absenceLabel(a.kind)}${PART[a.part] ?? ""}`)
                     .join(", ");
+                  const away = v
+                    .awayOf(r.employee.id)
+                    .filter((x) => x.date === jour)
+                    .map(ailleursTexte)
+                    .join(", ");
                   return (
                     <div
                       key={r.employee.id}
@@ -150,6 +155,14 @@ export function DayView({ v }: { v: PlanningView }) {
                       >
                         {mine.map(bar)}
                       </DayTrack>
+                      {away && (
+                        <>
+                          <span />
+                          <p className="-mt-1 text-muted" data-ailleurs>
+                            {away}
+                          </p>
+                        </>
+                      )}
                       {clocked?.get(`${r.employee.id}|${jour}`) && (
                         <>
                           <span />

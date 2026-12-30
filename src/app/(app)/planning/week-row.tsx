@@ -36,6 +36,8 @@ export type WeekRowData = {
   worked: number;
   /** Heures prévues dans les autres restaurants, comptées dans l'écart ; null : restaurant que ce compte ne voit pas. */
   elsewhere?: number | null;
+  /** Jour et horaires de ces heures. */
+  away?: { date: string; label: string }[];
   diffMinutes: number | null;
   contractMinutes: number | null;
   dueMinutes: number | null;
@@ -333,6 +335,17 @@ export function EmployeeRow({
             {sh.map((x) => (
               <WeekShift key={x.id} x={x} employeeId={r.id} />
             ))}
+            {r.away
+              ?.filter((x) => x.date === d)
+              .map((x) => (
+                <p
+                  key={x.label}
+                  className="rounded border border-dashed border-border px-1 text-xs text-muted [overflow-wrap:anywhere]"
+                  data-ailleurs
+                >
+                  {x.label}
+                </p>
+              ))}
             {/* v0.283 : jour de fin du contrat (hors avenant) affiché sur la ligne du salarié. */}
             {r.contractEnds?.includes(d) && (
               <p

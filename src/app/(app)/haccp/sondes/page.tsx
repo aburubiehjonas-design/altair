@@ -263,7 +263,7 @@ export default async function SensorsPage({
                       Ajoutez d&apos;abord vos frigos et congélateurs dans HACCP › Équipements.
                     </EmptyState>
                   ) : (
-                    <ActionForm action={createSensorAction} submit="Créer la sonde et sa clé" reset>
+                    <ActionForm action={createSensorAction} submit="Créer la sonde et sa clé" reset uneFois>
                       <div>
                         <Label htmlFor="sn-eq" required>
                           Équipement surveillé

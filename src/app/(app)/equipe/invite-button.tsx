@@ -10,7 +10,7 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 /** Envoie l'invitation (accès Mon planning, celui que la fiche propose d'abord) depuis la liste Équipe (C11-176). */
 export function InviteButton({ employeeId, name, envoyee }: { employeeId: string; name: string; envoyee: boolean }) {
-  const [s, action, pending] = useActionState(sansCoupure(grantAccessAction), IDLE);
+  const [s, action, pending] = useActionState(sansCoupure(grantAccessAction, { uneFois: true }), IDLE);
   if (s.status === "success")
     return (
       <span role="status" className="inline-flex flex-col gap-1">

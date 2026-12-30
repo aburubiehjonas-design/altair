@@ -244,6 +244,9 @@ export async function emailCreditRequest(
   });
 }
 
+/** Deux relances de la même demande en moins d'un quart d'heure ne sont jamais voulues. */
+const RELANCE_DEJA_PARTIE_MS = 15 * 60_000;
+
 /**
  * Relance du fournisseur en un geste (lot Achats 3, page « Contrôle des commandes ») : demande envoyée restée sans
  * réponse, renvoyée depuis la boîte d'envoi du restaurant avec « Relance » en objet ; le délai de 7 jours repart de la
@@ -263,6 +266,9 @@ export async function remindCreditRequest(
     throw new CreditRequestError("Cette demande est déjà soldée ou annulée.");
   const to = creditMailboxes(r.supplier);
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
+  // Bouton touché de nouveau parce que la réponse s'était perdue en route : la relance est partie, une seule suffit (C12-396).
+  if (r.req.lastRemindedAt && Date.now() - r.req.lastRemindedAt.getTime() < RELANCE_DEJA_PARTIE_MS)
+    return { emailed: true, to: to.join(", ") };
   const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
   if (!cfg) return { emailed: false, reason: await noBox(ctx.organizationId, dbx) };
   const mail = creditRequestEmailText(r, orgName);

@@ -99,21 +99,23 @@ export async function updateMemberAction(_p: FormState, f: FormData): Promise<Fo
 export async function resendInviteAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("members.manage");
-  try {
-    const r = await resendInvite(s.ctx, str(f, "id"));
-    if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
-    revalidatePath("/administration", "layout");
-    return {
-      status: "success",
-      message: r.emailed
-        ? "Nouveau lien envoyé par e-mail. L'ancien marche encore jusqu'à sa date de fin ; pour l'annuler, retirez l'accès."
-        : "Nouveau lien prêt. L'ancien marche encore jusqu'à sa date de fin ; pour l'annuler, retirez l'accès.",
-      link: `${await origin()}/bienvenue#jeton=${r.token}`,
-      linkLabel: LINK_LABEL,
-    };
-  } catch (e) {
-    return fail(e);
-  }
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    try {
+      const r = await resendInvite(s.ctx, str(f, "id"));
+      if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+      revalidatePath("/administration", "layout");
+      return {
+        status: "success",
+        message: r.emailed
+          ? "Nouveau lien envoyé par e-mail. L'ancien marche encore jusqu'à sa date de fin ; pour l'annuler, retirez l'accès."
+          : "Nouveau lien prêt. L'ancien marche encore jusqu'à sa date de fin ; pour l'annuler, retirez l'accès.",
+        link: `${await origin()}/bienvenue#jeton=${r.token}`,
+        linkLabel: LINK_LABEL,
+      };
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }
 
 export async function removeMemberAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -147,17 +149,19 @@ export async function transferOwnershipAction(_p: FormState, f: FormData): Promi
 export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("members.manage");
-  try {
-    const r = await memberResetLink(s.ctx, str(f, "id"));
-    return {
-      status: "success",
-      message: "Lien créé. Transmettez-le directement à la personne (SMS, de vive voix) :",
-      link: `${await origin()}/reinitialiser#jeton=${r.token}`,
-      linkLabel: "Lien de nouveau mot de passe (valable 24 heures, une seule utilisation) :",
-    };
-  } catch (e) {
-    return fail(e);
-  }
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    try {
+      const r = await memberResetLink(s.ctx, str(f, "id"));
+      return {
+        status: "success",
+        message: "Lien créé. Transmettez-le directement à la personne (SMS, de vive voix) :",
+        link: `${await origin()}/reinitialiser#jeton=${r.token}`,
+        linkLabel: "Lien de nouveau mot de passe (valable 24 heures, une seule utilisation) :",
+      };
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }
 
 export async function setMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {

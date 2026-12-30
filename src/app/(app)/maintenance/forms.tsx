@@ -530,7 +530,7 @@ export function InterventionForm({
   defaultKind?: string;
   defaultProvider?: string | null;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(recordInterventionAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(recordInterventionAction, { uneFois: true }), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
   const [eq, setEq] = useState(equipment[0]?.id ?? "");

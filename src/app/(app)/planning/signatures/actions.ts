@@ -17,25 +17,27 @@ import { asForm } from "@/lib/web/action-args";
 export async function sendForSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
-  try {
-    const r = await sendForSignature(
-      s.ctx,
-      String(f.get("establishmentId") ?? ""),
-      String(f.get("periode") ?? ""),
-      String(f.get("debut") ?? ""),
-      f.getAll("employee").map(String),
-    );
-    revalidatePath("/planning");
-    revalidatePath("/planning/signatures");
-    return {
-      status: "success",
-      message: `Planning envoyé à signer à ${pluriel(r.sent, "salarié")}, dans Mon planning : ${r.label}.${r.silent.length ? ` Ni e-mail ni téléphone pour ${missedNames(r.silent)} : prévenez-${r.silent.length > 1 ? "les" : "le"} vous-même.` : ""}`,
-    };
-  } catch (e) {
-    if (e instanceof DomainError) return { status: "error", message: e.message };
-    console.error("[planning, envoi signature]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été envoyé. Réessayez dans un instant." };
-  }
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    try {
+      const r = await sendForSignature(
+        s.ctx,
+        String(f.get("establishmentId") ?? ""),
+        String(f.get("periode") ?? ""),
+        String(f.get("debut") ?? ""),
+        f.getAll("employee").map(String),
+      );
+      revalidatePath("/planning");
+      revalidatePath("/planning/signatures");
+      return {
+        status: "success",
+        message: `Planning envoyé à signer à ${pluriel(r.sent, "salarié")}, dans Mon planning : ${r.label}.${r.silent.length ? ` Ni e-mail ni téléphone pour ${missedNames(r.silent)} : prévenez-${r.silent.length > 1 ? "les" : "le"} vous-même.` : ""}`,
+      };
+    } catch (e) {
+      if (e instanceof DomainError) return { status: "error", message: e.message };
+      console.error("[planning, envoi signature]", e);
+      return { status: "error", message: "Erreur technique : rien n'a été envoyé. Réessayez dans un instant." };
+    }
+  });
 }
 
 /** Relevé d'heures du dernier mois d'une personne partie : signé par le lien reçu à l'adresse de sa fiche (tour 189). */

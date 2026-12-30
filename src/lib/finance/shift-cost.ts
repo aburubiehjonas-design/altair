@@ -48,6 +48,8 @@ export interface StripInput {
   days: readonly string[];
   shifts: readonly CostShift[];
   employees: readonly CostEmployee[];
+  /** Heures de la semaine dans d'autres restaurants : ni comptées ni chiffrées, elles avancent le seuil de majoration. */
+  elsewhere?: readonly CostShift[];
   versions: readonly ChargeRateVersion[];
   establishmentId: string;
   budgets: ReadonlyMap<string, DayBudget>;
@@ -157,11 +159,21 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
 
   const byEmp = new Map<string, CostShift[]>();
   for (const s of input.shifts) if (s.minutes > 0 && perDay.has(s.date)) pushTo(byEmp, s.employeeId, s);
+  const ailleurs = new Set<CostShift>();
+  for (const s of input.elsewhere ?? [])
+    if (s.minutes > 0 && byEmp.has(s.employeeId)) {
+      ailleurs.add(s);
+      pushTo(byEmp, s.employeeId, s);
+    }
   for (const [id, list] of byEmp) {
     const e: CostEmployee = emp.get(id) ?? { id, rate: null, weeklyMinutes: null, flatRate: false };
     list.sort((a, b) => (a.date === b.date ? (a.startTime < b.startTime ? -1 : 1) : a.date < b.date ? -1 : 1));
     let pos = 0;
     for (const s of list) {
+      if (ailleurs.has(s)) {
+        pos += s.minutes;
+        continue;
+      }
       const rate = e.rateByDay && s.date in e.rateByDay ? e.rateByDay[s.date]! : e.rate;
       const day = perDay.get(s.date)!;
       const segments: ReturnType<typeof premiumSegments> = e.flatRate

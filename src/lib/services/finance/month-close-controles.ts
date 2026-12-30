@@ -147,6 +147,7 @@ export async function closeChecks(
     firstPending: p.rows.flatMap((r) => r.firstPending ?? []).sort()[0],
     incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
     absentClocked: p.rows.map((r) => ({ name: r.employee.name, days: r.absentClocked })),
+    pendingAcross: p.rows.map((r) => ({ name: r.employee.name, days: r.pendingAcrossWeeks })),
     mixedWeeks: p.rows.map((r) => ({ name: r.employee.name, days: r.mixedWeeks })),
     doubled: p.rows.map((r) => ({ name: r.employee.name, days: r.doubledDays })),
     legalOvers: p.rows.map((r) => ({

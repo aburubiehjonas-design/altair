@@ -3,6 +3,7 @@
  * heures travaillées par mois, disponibilités, rectification d'un contrat, mutuelle, indemnités de transport, documents générés
  * rangés dans le dossier. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit des écritures.
  */
+import { DISPENSE_REASONS } from "@/lib/team/coverage";
 import { anneeInvraisemblable, anneePlausible } from "@/lib/team/date-plausible";
 import { rangerParNom } from "@/lib/format/ordre";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
@@ -583,16 +584,6 @@ export async function rectifyContract(
 
 /* ------------------------------------------------------------------ Mutuelle */
 
-export const DISPENSE_REASONS = [
-  { code: "cdd_court", label: "CDD ou contrat de mission de moins de 3 mois" },
-  { code: "cdd_long_individuel", label: "CDD d'au moins 12 mois, couvert par une assurance individuelle" },
-  { code: "temps_tres_partiel", label: "Temps très partiel : cotisation ≥ 10 % de la rémunération brute" },
-  { code: "ayant_droit", label: "Déjà couvert comme ayant droit (conjoint, parent)" },
-  { code: "couverture_obligatoire", label: "Déjà couvert par un autre contrat collectif obligatoire" },
-  { code: "c2s", label: "Bénéficiaire de la complémentaire santé solidaire (C2S)" },
-  { code: "contrat_individuel", label: "Contrat individuel en cours à l'embauche (jusqu'à son échéance)" },
-  { code: "autre", label: "Autre cas prévu par l'acte de mise en place" },
-] as const;
 const optMoney = (label: string) =>
   z
     .string()

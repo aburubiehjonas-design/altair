@@ -206,11 +206,20 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
     // C19-044 : deuxième relance, la date citée reste celle de la demande, pas celle de la première relance.
     const asked = tenDaysAgo.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
     expect(m!.text).toContain(`${cr.number} du ${asked}`);
+    const relances = () =>
+      db
+        .select({ body: schema.emailOutbox.text })
+        .from(schema.emailOutbox)
+        .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "demande_avoir")));
+    // C12-396 : réponse perdue sur un réseau faible, bouton touché de nouveau : le fournisseur ne reçoit pas deux relances.
+    expect((await remindCreditRequest(A.ctx, cr.id, "Le Bistrot")).emailed).toBe(true);
+    expect(await relances()).toHaveLength(1);
+    await db
+      .update(schema.creditRequests)
+      .set({ lastRemindedAt: new Date(Date.now() - 16 * 60_000) })
+      .where(eq(schema.creditRequests.id, cr.id));
     await remindCreditRequest(A.ctx, cr.id, "Le Bistrot");
-    const mails = await db
-      .select({ body: schema.emailOutbox.text })
-      .from(schema.emailOutbox)
-      .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "demande_avoir")));
+    const mails = await relances();
     expect(mails.map((x) => x.body.includes(`${cr.number} du ${asked}`))).toEqual([true, true]);
     const [audit] = await db
       .select()

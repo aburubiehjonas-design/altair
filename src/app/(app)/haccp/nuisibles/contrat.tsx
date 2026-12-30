@@ -155,6 +155,7 @@ function ContractForm({
   return (
     <ActionForm
       action={saveContractAction}
+      uneFois
       hidden={{ establishmentId, id: c?.id ?? "" }}
       submit="Enregistrer le contrat"
       className="mt-2"

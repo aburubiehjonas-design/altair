@@ -1,5 +1,6 @@
 "use server";
 import { DomainError } from "@/lib/errors";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
@@ -26,29 +27,35 @@ function fail(e: unknown): RhShareState {
 export async function createRhShareAction(_p: RhShareState, f: FormData): Promise<RhShareState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
-  try {
-    const r = await createRhShare(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      inspector: str(f, "inspector"),
-      from: str(f, "from"),
-      to: str(f, "to"),
-      hours: Number(str(f, "hours")),
-      label: str(f, "label"),
-      authorName: s.user.displayName || s.user.email,
-    });
-    const link = `${publicOrigin(await headers())}/controle#jeton=${r.token}`;
-    const qr = await QRCode.toDataURL(link, { margin: 1, width: 360, errorCorrectionLevel: "M" });
-    revalidatePath("/rh/controle");
-    return {
-      status: "success",
-      message: "Lien créé. Copiez-le ou faites scanner le QR code maintenant : il ne sera plus affiché.",
-      link,
-      qr,
-      until: r.expiresAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }),
-    };
-  } catch (e) {
-    return fail(e);
-  }
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<RhShareState> => {
+    try {
+      const r = await createRhShare(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        inspector: str(f, "inspector"),
+        from: str(f, "from"),
+        to: str(f, "to"),
+        hours: Number(str(f, "hours")),
+        label: str(f, "label"),
+        authorName: s.user.displayName || s.user.email,
+      });
+      const link = `${publicOrigin(await headers())}/controle#jeton=${r.token}`;
+      const qr = await QRCode.toDataURL(link, { margin: 1, width: 360, errorCorrectionLevel: "M" });
+      revalidatePath("/rh/controle");
+      return {
+        status: "success",
+        message: "Lien créé. Copiez-le ou faites scanner le QR code maintenant : il ne sera plus affiché.",
+        link,
+        qr,
+        until: r.expiresAt.toLocaleString("fr-FR", {
+          timeZone: "Europe/Paris",
+          dateStyle: "short",
+          timeStyle: "short",
+        }),
+      };
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }
 
 export async function revokeRhShareAction(_p: RhShareState, f: FormData): Promise<RhShareState> {

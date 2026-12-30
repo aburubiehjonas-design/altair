@@ -59,6 +59,7 @@ export function AccessCard({
         ) : !m.lastLoginAt ? (
           <ActionForm
             action={resendInviteAction}
+            uneFois
             hidden={{ id: m.id }}
             submit="Nouveau lien d'invitation"
             buttonClass={small}
@@ -66,6 +67,7 @@ export function AccessCard({
         ) : (
           <ActionForm
             action={resetLinkAction}
+            uneFois
             hidden={{ id: m.id }}
             submit="Lien de nouveau mot de passe"
             buttonClass={small}

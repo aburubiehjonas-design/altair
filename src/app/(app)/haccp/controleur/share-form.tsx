@@ -24,7 +24,7 @@ export function HaccpShareForm({
   today: string;
   durations: { hours: number; label: string }[];
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(createHaccpShareAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(createHaccpShareAction, { uneFois: true }), idle);
   const [hours, setHours] = useState(4);
   return (
     <form action={action} className="space-y-4" data-testid="haccp-share-form">

@@ -16,7 +16,10 @@ export function MaPaie({ paie, label }: { paie: NonNullable<ReturnType<typeof pa
           <dl className="mt-2 divide-y divide-border text-sm" data-my-sent>
             {paie.lines.map((l) => (
               <div key={l.key} className="flex justify-between gap-3 py-1.5">
-                <dt className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{l.label}</dt>
+                <dt className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">
+                  {l.label}
+                  {l.note && <span className="block text-xs text-muted">{l.note}</span>}
+                </dt>
                 <dd className="num whitespace-nowrap font-semibold">{l.value}</dd>
               </div>
             ))}

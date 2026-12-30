@@ -74,6 +74,10 @@ describe("préavis HCR (art. 30)", () => {
     expect(endReasonHint("demission", cdd({ endDate: "2027-12-31" }), TODAY)).toContain(
       "Préavis : 2 semaines, donc dernier jour vers le 10/01/2027",
     );
+    // Lettre reçue juste avant le terme : le préavis ne prolonge pas le contrat.
+    expect(endReasonHint("demission", cdd({ startDate: "2026-10-01", endDate: "2026-12-31" }), TODAY)).toContain(
+      "dernier jour le 31/12/2026, comme prévu",
+    );
     // Saison et extra sont aussi des contrats à durée déterminée.
     expect(endReasonHint("demission", cdd({ kind: "saisonnier", endDate: "2026-06-30" }), TODAY)).toContain(
       "2 semaines",

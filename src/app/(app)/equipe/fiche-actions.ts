@@ -1,5 +1,6 @@
 "use server";
 import { DomainError } from "@/lib/errors";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { readShownAvailability } from "@/lib/team/availability";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
@@ -209,39 +210,41 @@ export async function deleteTransportAction(_p: FormState, f: FormData): Promise
 export async function generateDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
-  const id = str(f, "employeeId");
-  const [kind, modelContract] = str(f, "model").split("~") as [HrDocKind, string | undefined];
-  if (!connu(HR_DOC_LABELS, kind)) return { status: "error", message: "Choisissez un modèle." };
-  const options = Object.fromEntries(DOC_OPTION_KEYS.map((k) => [k, f.get(k) ? String(f.get(k)) : undefined]));
-  if (str(f, "intent") === "signer") {
-    // « Envoyer pour signature » depuis la même fenêtre : le document part par e-mail ; l'exemplaire signé sera rangé dans le dossier.
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    const id = str(f, "employeeId");
+    const [kind, modelContract] = str(f, "model").split("~") as [HrDocKind, string | undefined];
+    if (!connu(HR_DOC_LABELS, kind)) return { status: "error", message: "Choisissez un modèle." };
+    const options = Object.fromEntries(DOC_OPTION_KEYS.map((k) => [k, f.get(k) ? String(f.get(k)) : undefined]));
+    if (str(f, "intent") === "signer") {
+      // « Envoyer pour signature » depuis la même fenêtre : le document part par e-mail ; l'exemplaire signé sera rangé dans le dossier.
+      try {
+        await requestSignature(s.ctx, id, kind, modelContract || null, options);
+      } catch (e) {
+        return fail(e);
+      }
+      // La fiche du poste part à signer avec le contrat d'embauche (v0.801) ou l'avenant qui change de poste (C05-103) ;
+      // sans fiche, rien ne change.
+      if (kind === "contrat" || kind === "avenant")
+        await sendSheetWithContract(s.ctx, id, undefined, modelContract || null).catch(
+          logged("fiche-de-poste-embauche", null),
+        );
+      deliverAfterResponse(s.ctx.organizationId);
+      revalidatePath(`/equipe/${id}`);
+      redirect(back(id, "documents", "&signature=envoyee#signatures"));
+    }
     try {
-      await requestSignature(s.ctx, id, kind, modelContract || null, options);
+      await generateToEmployeeFiles(s.ctx, id, {
+        kind,
+        contractId: modelContract || str(f, "contractId") || null,
+        title: str(f, "title"),
+        category: str(f, "category") || null,
+        options,
+        visibleToEmployee: f.get("visible") === "on",
+      });
     } catch (e) {
       return fail(e);
     }
-    // La fiche du poste part à signer avec le contrat d'embauche (v0.801) ou l'avenant qui change de poste (C05-103) ;
-    // sans fiche, rien ne change.
-    if (kind === "contrat" || kind === "avenant")
-      await sendSheetWithContract(s.ctx, id, undefined, modelContract || null).catch(
-        logged("fiche-de-poste-embauche", null),
-      );
-    deliverAfterResponse(s.ctx.organizationId);
     revalidatePath(`/equipe/${id}`);
-    redirect(back(id, "documents", "&signature=envoyee#signatures"));
-  }
-  try {
-    await generateToEmployeeFiles(s.ctx, id, {
-      kind,
-      contractId: modelContract || str(f, "contractId") || null,
-      title: str(f, "title"),
-      category: str(f, "category") || null,
-      options,
-      visibleToEmployee: f.get("visible") === "on",
-    });
-  } catch (e) {
-    return fail(e);
-  }
-  revalidatePath(`/equipe/${id}`);
-  redirect(back(id, "documents", "&ok=genere"));
+    redirect(back(id, "documents", "&ok=genere"));
+  });
 }

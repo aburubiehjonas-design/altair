@@ -28,6 +28,8 @@ export type CheckInput = {
   absentClocked?: { name: string; days: string[] }[];
   /** Semaines à deux durées de contrat, avec des heures complémentaires (C02-182). */
   mixedWeeks?: { name: string; days: string[] }[];
+  /** Semaines dont les heures majorées vont changer : un autre restaurant n'a pas confirmé ses heures (tour 247). */
+  pendingAcross?: { name: string; days: string[] }[];
   /** Durées maximales et repos non respectés dans les heures faites (C02-210). */
   /** Jours où deux services faits se chevauchent. */
   doubled?: { name: string; days: { date: string; minutes: number; across?: boolean }[] }[];
@@ -106,6 +108,20 @@ function clockChecks(i: CheckInput): MonthCheck[] {
       detail: `${plural(i.pendingClock, "pointage")} hors ligne à valider, hors du compte`,
       href: `/pointeuse${e}${dayParam([i.firstPending])}`,
       action: "Pointeuse",
+    });
+  const across = (i.pendingAcross ?? []).filter((x) => x.days.length);
+  if (across.length)
+    out.push({
+      key: "ailleurs-a-confirmer",
+      severity: "orange",
+      title: "Heures à confirmer dans un autre restaurant",
+      detail: `${six(across)
+        .map((x) => `${x.name} (semaine du ${x.days.map(fr).join(", ")})`)
+        .join(
+          ", ",
+        )}${andMore(across)} : une fois ces heures confirmées là-bas, les heures complémentaires ou supplémentaires d'ici vont changer`,
+      href: `/pointeuse/paie${e}&m=${i.month}`,
+      action: "Paie",
     });
   const incomplete = (i.incompleteClock ?? []).filter((x) => x.days.length);
   if (incomplete.length)

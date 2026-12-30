@@ -47,39 +47,41 @@ async function origin() {
 export async function grantAccessAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
-  const id = str(f, "employeeId");
-  try {
-    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f), str(f, "password"), str(f, "shown"));
-    revalidatePath(`/equipe/${id}`);
-    // Invitation et e-mails d'installation des applications (un par accès, v0.256) : envoyés tout de suite.
-    deliverAfterResponse(s.ctx.organizationId);
-    if (r.reason === "password")
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    const id = str(f, "employeeId");
+    try {
+      const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f), str(f, "password"), str(f, "shown"));
+      revalidatePath(`/equipe/${id}`);
+      // Invitation et e-mails d'installation des applications (un par accès, v0.256) : envoyés tout de suite.
+      deliverAfterResponse(s.ctx.organizationId);
+      if (r.reason === "password")
+        return {
+          status: "success",
+          message: `Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe.${
+            "appMails" in r && r.appMails
+              ? " Il reçoit par e-mail, pour chaque accès, le lien de l'application à installer sur son téléphone."
+              : ""
+          }`,
+        };
+      if (!r.token)
+        return {
+          status: "success",
+          message:
+            r.reason === "shared_pending"
+              ? "Accès ouvert. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
+              : "Accès ouvert. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel.",
+        };
       return {
         status: "success",
-        message: `Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe.${
-          "appMails" in r && r.appMails
-            ? " Il reçoit par e-mail, pour chaque accès, le lien de l'application à installer sur son téléphone."
-            : ""
-        }`,
+        message: r.emailed
+          ? "Accès ouvert. Le lien a été envoyé au salarié par e-mail ; vous pouvez aussi le lui transmettre vous-même :"
+          : "Accès ouvert. Transmettez ce lien au salarié (SMS, messagerie) : il y choisit son mot de passe.",
+        link: `${await origin()}/bienvenue#jeton=${r.token}`,
       };
-    if (!r.token)
-      return {
-        status: "success",
-        message:
-          r.reason === "shared_pending"
-            ? "Accès ouvert. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
-            : "Accès ouvert. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel.",
-      };
-    return {
-      status: "success",
-      message: r.emailed
-        ? "Accès ouvert. Le lien a été envoyé au salarié par e-mail ; vous pouvez aussi le lui transmettre vous-même :"
-        : "Accès ouvert. Transmettez ce lien au salarié (SMS, messagerie) : il y choisit son mot de passe.",
-      link: `${await origin()}/bienvenue#jeton=${r.token}`,
-    };
-  } catch (e) {
-    return fail(e);
-  }
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }
 
 /** Nouveau mot de passe choisi par le responsable (oubli ou première connexion du salarié). */
@@ -134,38 +136,40 @@ export async function revokeAccessAction(_p: FormState, f: FormData): Promise<Fo
 export async function uploadFileAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
-  const id = str(f, "employeeId");
-  const file = f.get("file");
-  if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez un fichier." };
-  let r: Awaited<ReturnType<typeof uploadEmployeeFileDetailed>>;
-  try {
-    r = await uploadEmployeeFileDetailed(s.ctx, id, {
-      category: str(f, "category"),
-      title: str(f, "title"),
-      period: str(f, "period"),
-      fileName: file.name,
-      bytes: await octetsRecus(file),
-      visibleToEmployee: f.get("hidden") !== "on",
-      announce: true,
-    });
-  } catch (e) {
-    return fail(e);
-  }
-  revalidatePath(`/equipe/${id}`);
-  // Doublon exact : signalé, jamais bloquant.
-  const dup = r.duplicate;
-  const note = !dup
-    ? ""
-    : "hidden" in dup
-      ? " Ce fichier est identique à un fichier déjà déposé que vous ne pouvez pas consulter."
-      : ` Ce fichier est identique à « ${dup.title} », déjà déposé.`;
-  const told =
-    r.notice === "prevenu"
-      ? " Le salarié est prévenu dans son espace."
-      : r.notice === "sans_acces"
-        ? " Cette personne n'a pas accès à son espace : touchez « Envoyer par e-mail » à côté du document, ou remettez-le vous-même."
-        : "";
-  return { status: "success", message: `Fichier déposé.${note}${told}` };
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    const id = str(f, "employeeId");
+    const file = f.get("file");
+    if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez un fichier." };
+    let r: Awaited<ReturnType<typeof uploadEmployeeFileDetailed>>;
+    try {
+      r = await uploadEmployeeFileDetailed(s.ctx, id, {
+        category: str(f, "category"),
+        title: str(f, "title"),
+        period: str(f, "period"),
+        fileName: file.name,
+        bytes: await octetsRecus(file),
+        visibleToEmployee: f.get("hidden") !== "on",
+        announce: true,
+      });
+    } catch (e) {
+      return fail(e);
+    }
+    revalidatePath(`/equipe/${id}`);
+    // Doublon exact : signalé, jamais bloquant.
+    const dup = r.duplicate;
+    const note = !dup
+      ? ""
+      : "hidden" in dup
+        ? " Ce fichier est identique à un fichier déjà déposé que vous ne pouvez pas consulter."
+        : ` Ce fichier est identique à « ${dup.title} », déjà déposé.`;
+    const told =
+      r.notice === "prevenu"
+        ? " Le salarié est prévenu dans son espace."
+        : r.notice === "sans_acces"
+          ? " Cette personne n'a pas accès à son espace : touchez « Envoyer par e-mail » à côté du document, ou remettez-le vous-même."
+          : "";
+    return { status: "success", message: `Fichier déposé.${note}${told}` };
+  });
 }
 
 /** Document du dossier envoyé en pièce jointe à une personne sans accès à Mon planning (tour 190). */
