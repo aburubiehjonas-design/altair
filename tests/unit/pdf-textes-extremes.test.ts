@@ -86,6 +86,7 @@ describe.each(Object.entries(TEXTS))("PDF avec %s", (_n, t) => {
           daysPresent: 0,
           daysEmarged: 0,
           daysMissing: 0,
+          daysIncomplete: 0,
           signature: { status: "aucune", label: t, signedAt: null, png: null, detail: t },
         },
       ],

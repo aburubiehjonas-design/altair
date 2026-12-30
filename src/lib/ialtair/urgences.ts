@@ -7,6 +7,7 @@ import { UNE_PERSONNE } from "./personnes-dites";
 import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
 import { urgencesBloquees } from "./urgences-bloquees";
+import { urgencesProduits } from "./urgences-produits";
 import {
   PAS_UN_MAL,
   PLUSIEURS_AU_PLUS_MAL,
@@ -342,7 +343,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) (?:envie|la force|le courage) de vivre|en (?:peux|peut) plus de (?:vivre|la vie)|marre de (?:vivre|la vie)|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?<!en )(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
+        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) (?:envie|la force|le courage) de vivre|en (?:peux|peut) plus de (?:vivre|la vie)|marre de (?:vivre|la vie)|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?<!en )(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:se|me) (?:foutre|fiche|ficher) en l air|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
       ),
     ],
     sauf: mots("combien|au travail|a la tache|de rire|de faim|de soif"),
@@ -704,7 +705,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|attaque cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|coma|(?:s est|s etait|vient de s|est|a fait un) evanoui\\w*|(?:tombee?s?|tourne\\w*) dans les (?:pommes|vapes)|tourne de l oeil|(?:ne |n )?repond\\w* (?:plus|pas) (?:quand (?:je|on) (?:lui|leur) parle|a (?:ma|la) voix|quand (?:je|on) (?:le|la) (?:secoue|touche))|(?:ne |n )?se reveille (?:plus|pas)|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|enfant|bebe|(?:table \\d+)|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
+        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|attaque cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|coma|(?:s est|s etait|vient de s|est|a fait un) evanoui\\w*|(?:tombee?s?|tourne\\w*) dans les (?:pommes|vapes)|tourne de l oeil|(?:ne |n )?repond\\w* (?:plus|pas) (?:quand (?:je|on) (?:lui|leur) parle|a (?:ma|la) voix|quand (?:je|on) (?:le|la) (?:secoue|touche))|(?<!(?:frigo|four|ecran|tablette|ordinateur|ordi|pc|caisse|telephone|machine|appareil|imprimante|borne) (?:ne )?)(?:ne |n )?se reveille (?:plus|pas)|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*|bave|ecume|mousse a la bouche|ronfle)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|enfant|bebe|(?:table \\d+)|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
       ),
     ],
     sauf: mots("combien|a l heure|(?:le |chaque )matins?|tous les"),
@@ -721,7 +722,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "respir\\w* (?:tres )?(?:mal|difficilement)|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:dans |a |au )(?:le |la |son |l )?bras gauche|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|arrive (?:plus|pas) a (?:parler$|(?:bien )?respirer)|(?:arrive plus a|peut (?:plus|pas)) parler$|(?:peut|peux) (?:\\w+ )?(?:plus|pas) (?:bien )?respirer|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
+        "respir\\w* (?:tres )?(?:mal|difficilement|bizarrement|bruyamment)|crises? d asthme|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:dans |a |au )(?:le |la |son |l )?bras gauche|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|arrive (?:plus|pas) a (?:parler$|(?:bien )?respirer)|(?:arrive plus a|peut (?:plus|pas)) parler$|(?:peut|peux) (?:\\w+ )?(?:plus|pas) (?:bien )?respirer|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
       ),
     ],
     sauf: mots("combien|formation"),
@@ -745,6 +746,15 @@ const URGENCES: readonly RegleDite[] = [
     dit: COUPURE_GRAVE,
   },
   // « Il faut des points de suture à mon commis » : la même plaie, dite sans « coupé » (CA15-243).
+  {
+    si: [
+      mots(
+        "(?:perdu|sectionne|arrache) (?:un|son|le|deux|un bout de|le bout de|le bout du|un bout du) (?:doigts?|pouce|phalange|main)",
+      ),
+    ],
+    sauf: mots("combien|sur le bout"),
+    dit: COUPURE_GRAVE,
+  },
   {
     si: [
       mots("points? de suture|(?:doit|faut|va falloir) (?:\\w+ ){0,3}(?:recoudre|suturer)"),
@@ -1150,6 +1160,7 @@ const URGENCES: readonly RegleDite[] = [
 const consigne = (titre: string) => URGENCES.find((u) => u.dit.titre === titre)!.dit;
 /** Les cas précis d'abord, puis « on n'arrive pas à réveiller quelqu'un », « à couper le gaz » (CA15-201). */
 const TOUTES: readonly RegleDite[] = [
+  ...urgencesProduits(consigne("Un malaise lié au diabète")),
   ...URGENCES,
   ...urgencesBloquees({
     vaTresMal: consigne("Une personne va très mal"),

@@ -38,6 +38,7 @@ export interface PresencePdfDay {
   workedMin: number | null;
   breakMin: number | null;
   validated: boolean;
+  incomplete: boolean;
   proof: Proof;
 }
 export interface PresencePdfRow {
@@ -48,6 +49,7 @@ export interface PresencePdfRow {
   daysPresent: number;
   daysEmarged: number;
   daysMissing: number;
+  daysIncomplete: number;
   signature: { status: string; label: string; signedAt: Date | null; png: Uint8Array | null; detail: string };
 }
 export interface PresencePdfInput {
@@ -264,7 +266,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     const room = (H - M - 44 - 32 - headH - signH - BOTTOM) / Math.max(shown.length, 1);
     rowH = p.newPagePerEmployee && room >= 18 ? Math.min(22, room) : 22;
     ensure(40 + headH + rowH * 2, false);
-    const summary = `Prévu ${fmtHours(r.plannedMin)} · Réalisé ${fmtHours(r.workedMin)} · ${pluriel(r.daysPresent, "jour")} de présence · ${pluriel(r.daysEmarged, "émargé")}${r.daysMissing ? ` · ${r.daysMissing} sans pointage` : ""}`;
+    const summary = `Prévu ${fmtHours(r.plannedMin)} · Réalisé ${fmtHours(r.workedMin)} · ${pluriel(r.daysPresent, "jour")} de présence · ${pluriel(r.daysEmarged, "émargé")}${r.daysMissing ? ` · ${r.daysMissing} sans pointage` : ""}${r.daysIncomplete ? ` · ${pluriel(r.daysIncomplete, "pointage incomplet")}` : ""}`;
     // Nom long : le résumé descend d'une ligne au lieu de s'écrire par-dessus.
     const sideBySide =
       textWidth(bold, clean(r.employee.name), 11.5) + textWidth(reg, clean(summary), 8) + 10 <= W - 2 * M;
@@ -302,13 +304,15 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       const proofW = cols[6]!.w - 8 - (sig ? 58 : 0);
       put(
         page,
-        `${PROOF_TEXT[d.proof]}${d.validated && d.proof !== "valide" && d.proof !== "a_trancher" ? " · validé" : ""}`,
+        d.incomplete
+          ? "Pointage incomplet"
+          : `${PROOF_TEXT[d.proof]}${d.validated && d.proof !== "valide" && d.proof !== "a_trancher" ? " · validé" : ""}`,
         xs[6]! + 4,
         ty,
         {
           size: 7.5,
           font: bold,
-          color: hex(TONE[d.proof]),
+          color: hex(TONE[d.incomplete ? "a_valider" : d.proof]),
           width: proofW,
         },
       );
