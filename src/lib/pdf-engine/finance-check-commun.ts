@@ -99,13 +99,16 @@ export const PAID = /\b(acompte|arrhes|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|ver
 
 /** Montant d'information : ni un article, ni un forfait. Écrit sans accent, la lecture les perd souvent. */
 const NOT_SOLD =
-  /total|\bs ?tot|\breport|\bsolde|encours|cumul|anterieur|precedent|\bregle|\bpaye|\brecu\b|echeance|\brappel|\bdont\b|\bbase\b|poids|volume|\bkg\b|\bbrut|\bnet\b|colis|palette|\bnombre|capital|plafond|\bvaleur|conseille|\bmontant|\bht\b|\bttc\b/;
+  /total|\bs ?tot|\breport(?:er|s)?\b|\breste\b|\bsolde|encours|cumul|anterieur|precedent|\bregle|\bpaye|\brecu\b|echeance|\brappel|\bdont\b|\bbase\b|poids|volume|\bkg\b|\bbrut|\bnet\b|colis|palette|\bnombre|capital|plafond|\bvaleur|conseille|\bmontant|\bht\b|\bttc\b/;
 export const isNotSold = (label: string) =>
   NOT_SOLD.test(
     label
       .normalize("NFD")
       .replace(/\p{M}/gu, "")
       .toLowerCase()
+      // « Sous-tota1 » : chiffre lu à la place d'une lettre.
+      .replace(/([a-z])1/g, "$1l")
+      .replace(/([a-z])0/g, "$1o")
       .replace(/[^a-z0-9]+/g, " "),
   );
 
