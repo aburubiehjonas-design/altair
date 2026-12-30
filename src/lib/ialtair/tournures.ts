@@ -2446,6 +2446,23 @@ const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septem
   " ",
 );
 const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => string)])[] = [
+  // Tour 199. « Je travaille à perte le lundi ? » : tous les lundis, et non le dernier.
+  [
+    /^(?:est ce que )?(?:je |on )(?:travaille|bosse|tourne|suis|est|ouvre) a perte (?:le |tous les |les )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$/,
+    (m) => `est ce que je gagne de l argent le ${m[1]!}`,
+  ],
+  [
+    /^(?:je |on )(?:veux|voudrais|veut|aimerais) (?:passer|arriver|monter|etre) a \d+ (?:couverts|clients) (?:le |par )(midi|soir)$/,
+    (m) => `comment avoir plus de clients le ${m[1]!}`,
+  ],
+  [
+    /^(?:les |mes |nos )?(verres|assiettes|tasses)(?: se)? cassent (?:tout le temps|souvent|beaucoup|sans arret)$/,
+    (m) => `pertes de ${m[1]!}`,
+  ],
+  [
+    /^(?:j ai |on a )(?:trouve |vu )?(?:un |des )tickets?(?: de caisse)? annulee?s?(?: bizarres?| suspects?)?$/,
+    "annulations de tickets",
+  ],
   // Tour 197. « La semaine dernière au même jour » : ce jour-là, et non toute la semaine.
   [
     /^(?:et )?(?:la semaine (?:derniere|d avant|passee) (?:au |le )?meme jour|(?:le |au )?meme jour (?:de )?la semaine (?:derniere|d avant|passee))$/,

@@ -10825,6 +10825,77 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:de|re)?(?:congel\w+|surgel\w+)(?= |$)/,
     question: "je peux servir du surgele",
   },
+  // Tour 199. « Combien de réservations annulées ? », puis « je peux demander un acompte ? » : celui du client.
+  // La question arrive déjà récrite pour un salarié (`SALARIE_DITES`), d'où la seconde forme.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |pourrais? )?(?:demander?|prendre|prends|prend) (?:un acompte|des acomptes|des arrhes)|je veux un acompte sur mon salaire",
+    ),
+    dite: /(?<= |^)(?:reservations?|resas?|annul\w+|groupe|tables?)(?= |$)/,
+    question: "demander un acompte a un groupe",
+  },
+  // Tour 199. « Mon fournisseur a augmenté », puis « ou je change ? ».
+  {
+    mots: seule(
+      "(?:et |ou )?(?:si )?(?:je |on )(?:change|le quitte|en change|en prends un autre|vais voir ailleurs)(?: de fournisseur)?",
+    ),
+    dite: /(?<= |^)(?:fournisseurs?)(?= |$)/,
+    question: "changer de fournisseur",
+  },
+  // Tour 199. « Qui fait le plus d'heures sup ? », puis « je peux les donner en repos ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut )?(?:les |le )?(?:donner?|recuperer|rendre|transformer) (?:en )?(?:repos|recup|recuperation)",
+    ),
+    dite: /(?<= |^)(?:heures? sup\w*|supplementaires?|en fait le plus)(?= |$)/,
+    question: "payer ou recuperer les heures supplementaires",
+  },
+  // Tour 199. « Le congélateur s'est arrêté cette nuit », puis « je garde quoi ? », « et les glaces ? » : jamais la marge.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:garde|jette|sauve|peux garder|peut garder) quoi|(?:les |la |le )(?:glaces?|viandes?|poissons?|legumes|pain|surgeles)(?: (?:je |on )(?:les |la |le )?(?:garde|jette))?)",
+    ),
+    dite: /(?<= |^)(?:congel\w+|frigos?|chambre froide)(?= |$)/,
+    question: "un congelateur en panne que garder",
+  },
+  // Tour 199. « J'ai une réunion avec la banque demain », puis « je prépare quels chiffres ? », « ils vont me demander quoi ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:prepare|montre|apporte|amene|donne) (?:quoi|quels? (?:chiffres?|papiers?|documents?))|(?:ils |il |elle )(?:vont |va )(?:me |nous )?(?:demander|regarder|vouloir) quoi)",
+    ),
+    dite: /(?<= |^)(?:banqu\w+)(?= |$)/,
+    question: "preparer un rendez vous avec la banque",
+  },
+  // Tour 199. « Un ticket annulé bizarre », puis « qui l'a fait ? », « ça arrive souvent ? ».
+  {
+    mots: seule("(?:et )?(?:qui (?:l a|a) fait(?: ca)?|c est qui)"),
+    dite: /(?<= |^)(?:tickets?|annul\w+)(?= |$)/,
+    question: "qui annule le plus de tickets",
+  },
+  {
+    mots: seule("(?:et )?(?:ca |c est )(?:arrive |deja arrive |est arrive )?(?:souvent|combien de fois|frequent)"),
+    dite: /(?<= |^)(?:tickets?|annul\w+)(?= |$)/,
+    question: "annulations de tickets",
+  },
+  // Tour 199. « Mon commis s'est ouvert le doigt », puis « je remplis quoi comme papier ? » : la déclaration, jamais les documents du restaurant.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:remplis|remplit|envoie|fais|fait) (?:quoi comme papiers?|quels? papiers?)|(?:il faut |faut )?quels? papiers?(?: (?:je |on )(?:remplis|remplit|envoie|fais|fait))?)",
+    ),
+    dite: /(?<= |^)(?:accident|bless\w+|ouvert|coupee?|brulee?|tombee?|doigt|main|travailler)(?= |$)/,
+    question: "declarer un accident du travail",
+  },
+  // Tour 199. « 35 couverts le midi », puis « on en est où ? », « comment j'y arrive ? ».
+  {
+    mots: seule("(?:et )?(?:on |j )en est? ou|(?:et )?ou (?:on |j )en est?"),
+    dite: /(?<= |^)(?:clients le midi)(?= |$)/,
+    question: "combien de couverts le midi",
+  },
+  {
+    mots: seule("(?:et )?(?:comment )?(?:j |on )y arrive(?: comment)?"),
+    dite: /(?<= |^)(?:couverts le midi)(?= |$)/,
+    question: "comment avoir plus de clients le midi",
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {
