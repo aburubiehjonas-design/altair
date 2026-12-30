@@ -158,7 +158,7 @@
 [para] Un planning individuel est mis à la disposition d'EXEMPLE, sur lequel figure une bande d'heures permettant de contrôler les heures effectivement réalisées au cours de chaque semaine et de s'assurer du respect de la durée du travail fixée au présent article.
 [heading] ARTICLE 4 — RÉMUNÉRATION
 [para] En contrepartie de l'accomplissement de ses fonctions sur la base de 106,17 heures de travail moyen par mois (24,5 heures par semaine), le Salarié EXEMPLE percevra une rémunération calculée ainsi qu'il suit :
-[list]  {"items":["Salaire brut mensuel : 1 433,30 € (taux horaire brut de 13,50 €)","Avantage en nature ou indemnité de repas conformément aux dispositions légales et conventionnelles."]}
+[list]  {"items":["Salaire brut mensuel : 1 433,25 € (taux horaire brut de 13,50 €)","Avantage en nature ou indemnité de repas conformément aux dispositions légales et conventionnelles."]}
 [para] Cette rémunération lui sera versée à l'échéance de chaque mois.
 [heading] ARTICLE 5 — LIEU DE TRAVAIL
 [para] EXEMPLE exerce ses fonctions 1 rue de l'Exemple 75000 Paris.
@@ -304,7 +304,7 @@
 [para] La durée hebdomadaire de travail est fixée à 24,5 heures, soit 106,17 heures par mois. Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR.
 [para] Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine comme suit : lundi à jeudi. Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un salarié ou de réorganisation du service, en prévenant le Salarié au moins 7 jours ouvrés à l'avance (C. trav. L3123-11). Les horaires de travail de chaque journée sont communiqués par écrit, par le planning remis dans l'application, au moins 7 jours à l'avance. Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.
 [heading] Article 6 · Rémunération
-[para] Le Salarié percevra un taux horaire brut de 13,50 €, soit un salaire mensuel brut de 1 433,30 € pour 106,17 heures mensuelles.
+[para] Le Salarié percevra un taux horaire brut de 13,50 €, soit un salaire mensuel brut de 1 433,25 € pour 106,17 heures mensuelles.
 [para] À l'échéance du contrat, une indemnité de fin de contrat égale à 10 % de la rémunération brute totale sera versée, sauf dans les cas d'exclusion prévus par l'article L. 1243-10 du Code du travail.
 [para] Une indemnité compensatrice de congés payés égale à 10 % de la rémunération brute totale sera versée à la fin du contrat si les congés n'ont pas pu être pris.
 [para] Les repas pris dans l'établissement pendant le service constituent un avantage en nature, évalué selon le barème en vigueur et mentionné sur le bulletin de paie.
@@ -313,7 +313,7 @@
 [heading] Article 8 · Obligations professionnelles
 [para] Le Salarié s'engage à respecter le règlement intérieur s'il existe, les consignes d'hygiène et de sécurité alimentaire de l'établissement, ainsi qu'une stricte discrétion sur les informations dont il aurait connaissance dans l'exercice de ses fonctions.
 [heading] Article 9 · Fin du contrat
-[para] Le contrat prend fin à son terme. Il ne peut être rompu avant son échéance que dans les cas prévus par l'article L. 1243-1 du Code du travail.
+[para] Le contrat prend fin à son terme. Il ne peut être rompu avant son échéance que dans les cas prévus par les articles L. 1243-1 et L. 1243-2 du Code du travail.
 [para] Fait en deux exemplaires originaux, à Paris, le ____________________.
 [signatures]  {"left":["L'Employeur","DUPONT Alex","co-gérant"],"right":["Le Salarié","Paul Exemple","« Lu et approuvé »"]}
 
@@ -379,7 +379,7 @@
 [para] Cette nouvelle durée du travail est fixée conformément aux dispositions de la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997, notamment en matière de majoration des heures supplémentaires.
 [heading] ARTICLE 3 — MODIFICATION DE LA RÉMUNÉRATION
 [para] La rémunération du salarié est modifiée comme suit à compter du 1er juillet 2026 :
-[list]  {"items":["Ancien salaire brut mensuel : 2 100,00 €","Nouveau salaire brut mensuel : 1 433,30 €"]}
+[list]  {"items":["Ancien salaire brut mensuel : 2 100,00 €","Nouveau salaire brut mensuel : 1 433,25 €"]}
 [para] Cette rémunération continuera de lui être versée à l'échéance de chaque mois.
 [heading] ARTICLE 4 — ACCORD EXPRÈS DU SALARIÉ
 [para] EXEMPLE accepte expressément les modifications portant sur sa durée du travail et sa rémunération. Le présent avenant est conclu d'un commun accord entre les Parties et entre en vigueur à la date mentionnée ci-dessus.
@@ -436,7 +436,7 @@
 [para] ci-après « le Salarié », d'autre part.
 [heading] Article 1 · Objet
 [para] D'un commun accord, les parties conviennent de modifier comme suit le contrat de travail, à compter du 1er juillet 2026 :
-[list]  {"items":["Emploi : Commis de cuisine (au lieu de Chef de rang).","Durée du travail : 24,5 heures par semaine, soit 106,17 heures par mois (au lieu de 39 heures).","La durée du travail est répartie entre les jours de la semaine comme suit : lundi à jeudi. Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un salarié ou de réorganisation du service, en prévenant le salarié au moins 7 jours ouvrés à l'avance (C. trav. L3123-11). Les horaires de travail de chaque journée sont communiqués par écrit, par le planning remis dans l'application, au moins 7 jours à l'avance.","Rémunération : 13,50 € brut de l'heure, soit 1 433,30 € brut par mois (au lieu de 2 100,00 € brut par mois)."]}
+[list]  {"items":["Emploi : Commis de cuisine (au lieu de Chef de rang).","Durée du travail : 24,5 heures par semaine, soit 106,17 heures par mois (au lieu de 39 heures).","La durée du travail est répartie entre les jours de la semaine comme suit : lundi à jeudi. Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un salarié ou de réorganisation du service, en prévenant le salarié au moins 7 jours ouvrés à l'avance (C. trav. L3123-11). Les horaires de travail de chaque journée sont communiqués par écrit, par le planning remis dans l'application, au moins 7 jours à l'avance.","Rémunération : 13,50 € brut de l'heure, soit 1 433,25 € brut par mois (au lieu de 2 100,00 € brut par mois)."]}
 [heading] Article 2 · Autres dispositions
 [para] Toutes les autres clauses du contrat de travail et de ses avenants antérieurs demeurent inchangées.
 [para] Fait en deux exemplaires originaux, à Paris, le ____________________.
@@ -614,7 +614,7 @@ SIRET 98765432100011 · APE 5610A {"size":9}
 [para] Employé depuis le 1er février 2026
 [para] Ci-après « EXEMPLE Paul » ou « le Salarié »
 [space]  {"size":6}
-[para] Je soussigné EXEMPLE Paul, employé par la Société Exemple Restauration du 1er février 2026 au 31 octobre 2026 en qualité de Chef de rang, au titre d'un contrat de travail à durée indéterminée, reconnais avoir reçu de la Société, pour solde de tout compte, la somme de 2 410,25 € (deux-mille-quatre-cent-dix euros et vingt-cinq centimes), en paiement des salaires, accessoires du salaire et indemnités de toute nature dus au titre de l'exécution et de la cessation de mon contrat de travail.
+[para] Je soussigné EXEMPLE Paul, employé par la Société Exemple Restauration du 1er février 2026 au 31 octobre 2026 en qualité de Chef de rang, au titre d'un contrat de travail à durée indéterminée, reconnais avoir reçu de la Société, pour solde de tout compte, la somme brute de 2 410,25 € (deux-mille-quatre-cent-dix euros et vingt-cinq centimes), en paiement des salaires, accessoires du salaire et indemnités de toute nature dus au titre de l'exécution et de la cessation de mon contrat de travail.
 [heading] DÉTAIL DES SOMMES VERSÉES (MONTANTS BRUTS DU DERNIER BULLETIN)
 [table]  {"columns":[{"label":"Nature","width":3},{"label":"Montant","width":1,"align":"right"}],"rows":[["Salaire et accessoires du dernier mois travaillé","2 100,00 €"],["Indemnité compensatrice de congés payés","310,25 €"],["Total","2 410,25 €"]],"size":9}
 [para] Le présent reçu est établi en double exemplaire, dont un est remis au salarié. Il peut être dénoncé dans les six mois qui suivent sa signature, délai au-delà duquel il devient libératoire pour l'employeur pour les sommes qui y sont mentionnées (article L1234-20 du Code du travail).

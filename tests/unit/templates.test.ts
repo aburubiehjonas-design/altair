@@ -165,6 +165,18 @@ describe("modèles du porteur", () => {
     );
   });
 
+  it("39 h payées au taux horaire : les quatre heures majorées sont dans le salaire écrit (C02-328)", () => {
+    const c = { ...base, weeklyHours: "39", monthlyGross: null, hourlyRateGross: "13" };
+    // (35 + 4 × 1,10) × 52 ÷ 12 × 13 = 2 219,53, et non 13 × 169 = 2 197.
+    const cdi = text(cdiDoc(em, p, c, { team: "Salle" }, NOW));
+    expect(cdi).toMatch(/Salaire brut mensuel : 2\s219,53\s€/);
+    expect(cdi).toContain("Ce salaire brut inclut les majorations");
+    const less = { ...c, weeklyHours: "35", startDate: "2026-06-01" };
+    const h = text(hoursAmendmentDoc(em, p, c, c, less, NOW));
+    expect(h).toMatch(/Ancien salaire brut mensuel : 2\s219,53\s€/);
+    expect(h).toMatch(/Nouveau salaire brut mensuel : 1\s971,67\s€/);
+  });
+
   it("CDD d'usage extra : salle (chef de rang) et cuisine (chef de partie)", () => {
     const x = {
       ...base,
