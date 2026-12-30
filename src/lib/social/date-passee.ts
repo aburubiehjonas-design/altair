@@ -10,9 +10,12 @@ import { addDaysIso } from "@/lib/social/rules";
 const MONTHS: Record<string, number> = {
   janvier: 1,
   janv: 1,
+  jan: 1,
   février: 2,
   fevrier: 2,
   févr: 2,
+  fevr: 2,
+  fév: 2,
   mars: 3,
   avril: 4,
   avr: 4,
@@ -42,6 +45,12 @@ const DATE = new RegExp(
 );
 /** « 12月20日 », « 12月24日至26日 » (jusqu'au 26), « 12月3日起 » (depuis le 3 : rien à signaler). */
 const ZH_DATE = /(\d{1,2})月(\d{1,2})[日号](?: ?[至到~—–-] ?(\d{1,2})[日号])?(起|开始)?/g;
+/**
+ * « 31/12/2026 », « le 09/01 », « samedi 9/01 » (C12-410). Sans année, il faut un mot de date devant et un mois à deux chiffres :
+ * « 24/7 », « noté 10/10 » et « le 1/2 pichet » ne sont pas des dates.
+ */
+const NUMERIC =
+  /(^|[^\d.,/])(depuis (?:le )?)?((?:le|du|au|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) )?(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}|\d{2}))?(?![\d/])/giu;
 const MONTH_NAMES = Object.keys(MONTHS).filter((m, i, all) => all.findIndex((x) => MONTHS[x] === MONTHS[m]) === i);
 const iso = (y: number, m: number, d: number) => {
   const t = new Date(Date.UTC(y, m - 1, d));
@@ -57,6 +66,14 @@ export function datePassee(text: string, day: string): string | null {
     ...[...clean.matchAll(DATE)]
       .filter((m) => !m[2])
       .map((m) => ({ d: Number(m[3]), month: MONTHS[m[4]!.toLowerCase()]!, name: m[4]!.toLowerCase(), y: m[5] })),
+    ...[...clean.matchAll(NUMERIC)]
+      .filter((m) => !m[2] && Number(m[5]) >= 1 && Number(m[5]) <= 12 && (m[6] || (m[3] && m[5]!.length === 2)))
+      .map((m) => ({
+        d: Number(m[4]),
+        month: Number(m[5]),
+        name: MONTH_NAMES[Number(m[5]) - 1],
+        y: m[6] && (m[6].length === 2 ? `20${m[6]}` : m[6]),
+      })),
     ...[...clean.matchAll(ZH_DATE)]
       .filter((m) => !m[4])
       .map((m) => ({

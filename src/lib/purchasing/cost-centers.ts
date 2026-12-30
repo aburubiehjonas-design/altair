@@ -22,7 +22,10 @@ export const BUDGET_WARNING_PCT = 80;
 
 // Mots entiers : « Veau », « Agneau » et « Vinaigres » contiennent « eau » et « vin » sans être des boissons (C03-118).
 const BAR =
-  /\b(boissons?|vins?|bieres?|spiritueux|alcools?|softs?|sodas?|sirops?|cafes?|thes?|infusions?|eaux?|jus|champagnes?|caves?|bar)\b/;
+  /\b(boissons?|vins?|bieres?|spiritueux|alcools?|softs?|sodas?|sirops?|cafes?|thes?|infusions?|eaux?|jus|champagnes?|caves?|cavistes?|bar)\b/;
+/** Des mots du bar qui parlent de cuisine : le fond de viande, la cave d'affinage, le poisson, l'ingrédient (C12-412). */
+const PAS_LE_BAR =
+  /\bjus (de |d.)?(viandes?|veau|volailles?|boeuf|agneau|canard|roti|cuisson|truffes?)\b|\bcaves? (a |d.|de )?(fromages?|affinage)\b|\bbars? (\(?poissons?\b|de ligne|entiers?|sauvages?|d.elevage)|\b(filets?|poissons?)\b.*\bbars?\b/;
 const ENTRETIEN = /\b(hygiene|entretien|nettoyage|droguerie|lessives?|desinfect\w*|menagers?)\b/;
 const SALLE =
   /\b(arts? de la table|vaisselle|linge|nappes?|serviettes?|bougies?|decorations?|salle|verrerie|couverts?)\b/;
@@ -32,7 +35,7 @@ export function costCenterForFamily(family: string | null | undefined): CostCent
   if (!family) return "cuisine";
   const f = sansAccent(family);
   if (ENTRETIEN.test(f)) return "entretien";
-  if (BAR.test(f)) return "bar";
+  if (BAR.test(f) && !PAS_LE_BAR.test(f)) return "bar";
   if (SALLE.test(f)) return "salle";
   return "cuisine";
 }
