@@ -126,7 +126,7 @@ export const QUOTIDIENNES: readonly Answer[] = [
     unless: ["numéro", "affichage", "appeler"],
     gerant: true,
     text: "Laissez-le entrer : il peut venir sans prévenir, et lui faire barrage est puni. Demandez à voir sa carte. Montrez le registre du personnel, les horaires de l'équipe et les contrats. Il manque un papier ? Dites-le, et notez la date à laquelle vous l'enverrez.",
-    guide: "preparer-un-controle",
+    guide: "preparer-un-controle-urssaf",
   },
 ];
 
