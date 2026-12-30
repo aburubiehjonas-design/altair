@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Camera } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
+import { showToast } from "@/components/ui/toast";
 import { suivreAppareilPhoto, PHOTO_REFUSEE } from "@/lib/web/appareil-photo-refuse";
 
 const VIGNETTE =
@@ -37,7 +38,14 @@ export function AppareilPhoto({
   // Appareil photo refusé au téléphone : le bouton ne faisait rien, sans un mot (tour 229).
   const champ = useRef<HTMLInputElement>(null);
   const [refuse, setRefuse] = useState(false);
-  useEffect(() => (montre && champ.current ? suivreAppareilPhoto(champ.current, setRefuse) : undefined), [montre]);
+  // Vignette : 64 px à côté du texte, le message y poussait la ligne hors de l'écran. Il passe en bas de l'écran.
+  useEffect(() => {
+    if (!montre || !champ.current) return;
+    return suivreAppareilPhoto(champ.current, (non) => {
+      if (vignette && non) showToast(PHOTO_REFUSEE, "erreur");
+      setRefuse(non);
+    });
+  }, [montre, vignette]);
   if (!montre) return null;
   const bouton = (
     <label
@@ -60,14 +68,16 @@ export function AppareilPhoto({
       />
     </label>
   );
-  return refuse ? (
-    <div className="min-w-0">
+  // Le bouton garde sa place, message ou non : recréé avec lui, son champ n'était plus suivi et le refus restait affiché
+  // après une photo réussie (tour 240).
+  return (
+    <>
       {bouton}
-      <p role="alert" className="mt-1 text-xs text-danger">
-        {PHOTO_REFUSEE}
-      </p>
-    </div>
-  ) : (
-    bouton
+      {refuse && !vignette && (
+        <p role="alert" className="mt-1 text-xs text-danger">
+          {PHOTO_REFUSEE}
+        </p>
+      )}
+    </>
   );
 }

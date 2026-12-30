@@ -50,6 +50,11 @@ export function PresencePhone({ view, rows, dates, today, proof, dayHref }: Prop
                     {r.daysMissing > 0 && (
                       <span className="block font-semibold text-ko-bright">{r.daysMissing} sans pointage</span>
                     )}
+                    {r.daysIncomplete > 0 && (
+                      <span className="block font-semibold text-rust">
+                        {pluriel(r.daysIncomplete, "pointage incomplet")}
+                      </span>
+                    )}
                   </p>
                 </div>
                 <details className="group mt-1">
