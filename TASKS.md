@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.31900.0 : Marketing, tours 196 à 198, défauts vus à l'écran (C04-461 à C04-464).
+- [x] v0.3523.0 : Marketing, tours 196 à 198, défauts vus à l'écran (C04-461 à C04-464).
 - [x] v0.3516.0 : Marketing, tours 193 à 195, pages relues à l'œil (C04-456 à C04-460).
 - [x] v0.3520.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 128 : relevés et listes de prix scannés un peu de travers vers Excel et Word (CA20-296 à CA20-303).
 - [x] v0.3510.0 : Marketing, tours 190 à 192, pages les moins bien notées (C04-452 à C04-455).
