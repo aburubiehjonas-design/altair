@@ -350,10 +350,19 @@ describe("registres d'hygiène", () => {
   it("le HACCP est-il obligatoire ? La règle, pas les contrôles du jour", async () => {
     for (const q of ["le haccp est-il obligatoire", "pms obligatoire", "les relevés de température sont obligatoires"])
       expect((await un(q)).titre, q).toBe("Le HACCP est-il obligatoire ?");
+    expect((await un("qui est obligé de signer le PMS")).titre).not.toBe("Le HACCP est-il obligatoire ?");
     expect((await un("la formation haccp est obligatoire")).titre).not.toBe("Le HACCP est-il obligatoire ?");
   });
   it("la crème solaire n'est pas un aliment", async () => {
     expect((await un("combien de temps garder la crème solaire")).titre).toBe("Garder un produit non alimentaire");
+    // Contre-audit du tour 165 : la durée d'un geste n'est pas une durée de conservation.
+    for (const q of [
+      "combien de temps laisser le dégraissant sur la hotte",
+      "combien de temps se laver les mains au savon",
+    ])
+      expect((await un(q)).titre, q).not.toBe("Garder un produit non alimentaire");
+    expect((await un("combien de temps rincer une brûlure")).titre).toBe("Une brûlure à soigner tout de suite");
+    expect((await un("on a refusé quoi comme congés")).titre).toBe("Absences");
     expect((await un("combien de temps garder la crème fraîche")).titre).toBe("Conserver un produit");
   });
   it("les températures relevées, un écart en premier", async () => {

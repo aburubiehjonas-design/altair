@@ -282,7 +282,10 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^(?:la |une |ma )?livraison (?:etait|est|est arrivee|etait trop|est arrivee trop|trop) (?:trop )?chaude$|^le livreur (?:a livre|est arrive) (?:trop )?chaud$/,
     () => "une livraison arrivee trop chaude",
   ],
-  [/^(?:on a|j ai) refuse quoi (.+)$/, (m) => `quelles livraisons refusees ${m[1]}`],
+  [
+    /^(?:on a|j ai) refuse quoi (?:(?:comme|en) (?:livraisons?|receptions?|marchandises?) )?((?:hier|aujourd hui|ce matin|cette|ce mois|la semaine|le mois|en |lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|chez ).*|(?:au|du) \d.*)$/,
+    (m) => `quelles livraisons refusees ${m[1]}`,
+  ],
   [
     /^(?:quel est )?le fournisseur (?:avec|qui a) le plus de (?:refus|livraisons? refusees?)$/,
     () => "quel fournisseur a le plus de livraisons refusees",
@@ -308,11 +311,11 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     () => "comment ranger la chambre froide",
   ],
   [
-    /^(?:(?:un )?torchon ou (?:du )?papier|essuyer les mains|se (?:laver|secher|essuyer) les mains (?:combien de temps|avec quoi))$/,
+    /^(?:(?:un )?torchon ou (?:du )?papier|essuyer les mains|se (?:laver|secher|essuyer) les mains (?:combien de temps|avec quoi)|combien de temps se laver les mains(?: (?:au|avec du) savon)?)$/,
     () => "comment se laver les mains",
   ],
   [
-    /^(?:un )?client (?:dit|a dit) que (?:c |ce )?(?:etait|est|n est|n etait) pas frais$/,
+    /^(?:une? |le |la )?cliente? (?:dit|a dit|se plaint|trouve) que (?:c |ce )?(?:etait|est|n est|n etait) pas frais$/,
     () => "un client dit que le plat n est pas frais",
   ],
   [

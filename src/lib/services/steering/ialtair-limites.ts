@@ -244,7 +244,7 @@ export const LIMITES: readonly {
       "Je lis et je calcule, mais je ne programme aucun rappel. ALTAIR affiche déjà ce qui est à payer et à faire : demandez « Qu'est-ce que j'ai à faire ? » ou « Quelles sont mes prochaines échéances ? ».",
   },
   {
-    mots: /(?<= |^)(?:combien de (?:temps|jours)|garder|conserver|se garde) (?:\w+ ){0,6}(?:savons?|shampoings?|produits? d entretien|degraissants?|desinfectants?|javel|lessive|creme solaire)(?= |$)/,
+    mots: /(?<= |^)(?:(?:garder|conserver|se garde|se conserve) (?:\w+ ){0,4}(?:savons?|shampoings?|produits? d entretien|degraissants?|desinfectants?|javel|lessive|creme solaire)|(?:savons?|shampoings?|produits? d entretien|degraissants?|desinfectants?|javel|lessive|creme solaire) (?:\w+ ){0,2}se (?:garden?t?|conserven?t?))(?= |$)/,
     titre: "Garder un produit non alimentaire",
     texte:
       "La durée est sur l'étiquette du fabricant : une date, ou un nombre de mois après ouverture. Laissez le produit dans son emballage d'origine, fermé et rangé loin des aliments.",

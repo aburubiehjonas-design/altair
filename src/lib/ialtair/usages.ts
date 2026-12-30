@@ -11198,7 +11198,7 @@ const USAGES: readonly RegleDite[] = [
       ),
       mots("obligatoires?|oblige\\w*|obligation"),
     ],
-    sauf: mots("formation|formee?s?|affich\\w*|combien|ou"),
+    sauf: mots("formation|formee?s?|affich\\w*|combien|ou|qui|signe\\w*|signature"),
     dit: {
       titre: "Le HACCP est-il obligatoire ?",
       texte:

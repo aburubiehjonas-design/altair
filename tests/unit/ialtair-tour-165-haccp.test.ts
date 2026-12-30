@@ -15,16 +15,19 @@ describe("IA.LTAIR et le HACCP, tour 165 : questions dites à voix haute", () =>
     ["la viande crue au dessus ou en dessous", "comment ranger la chambre froide"],
     ["torchon ou papier", "comment se laver les mains"],
     ["un client dit que c etait pas frais", "un client dit que le plat n est pas frais"],
+    ["le client dit que c etait pas frais", "un client dit que le plat n est pas frais"],
     ["temperature du congelo", "temperature du congelateur"],
   ])("« %s »", (question, clair) => {
     expect(enClair(question, true)).toBe(clair);
     expect(enClair(clair, true)).toBeNull();
   });
 
-  it.each(["on risque quoi si on paie en retard", "on a refuse une cliente", "la livraison de demain"])(
-    "« %s » garde sa réponse",
-    (question) => {
-      expect(enClair(question, true)).toBeNull();
-    },
-  );
+  it.each([
+    "on risque quoi si on paie en retard",
+    "on a refuse une cliente",
+    "on a refuse quoi comme conges",
+    "la livraison de demain",
+  ])("« %s » garde sa réponse", (question) => {
+    expect(enClair(question, true)).toBeNull();
+  });
 });
