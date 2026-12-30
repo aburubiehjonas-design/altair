@@ -343,6 +343,8 @@ export interface AuditContext {
   reviewUrl: string | null;
   recentReviews: number;
   repliedRecentReviews: number;
+  /** Fiche Google reliée, même pas encore lue : ses horaires s'écrivent depuis la page Référencement. */
+  googleLinked?: boolean;
   /**
    * Fiche Google reliée, telle que lue à la dernière synchronisation (v0.635, audit MKX-10) : un téléphone, un site, une
    * description ou des horaires présents sur Google comptent même s'ils ne sont pas recopiés dans la fiche Référencement.
@@ -417,8 +419,13 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Horaires connus",
       ok: i.hours.length > 0 || !!g?.hasHours,
       weight: 2,
-      advice: "Les horaires sont repris de votre fiche Google : renseignez-les dans Ma fiche Google.",
-      href: "/reputation/fiche",
+      // « Ma fiche Google » ne fait qu'afficher : les horaires s'écrivent sur cette page, une fois la fiche reliée (C04-450).
+      ...(a.googleLinked
+        ? { advice: "Écrivez-les dans « Horaires sur Google », plus bas sur cette page." }
+        : {
+            advice: "Reliez votre fiche Google dans Réglages › Connexions : ses horaires sont repris ici.",
+            href: "/administration/connexions",
+          }),
     },
     { code: "menu", label: "Carte en ligne", ok: !!i.menuUrl, weight: 1, advice: "Ajoutez le lien vers votre carte." },
     {

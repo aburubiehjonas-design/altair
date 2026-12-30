@@ -314,7 +314,7 @@ describe("recopier une publication (v0.699)", () => {
     expect(after[0]).toMatchObject({ id: before!.id, status: "a_valider", approvedBy: null, caption: before!.caption });
   });
 
-  it("refuse une photo propre à l'établissement, un autre compte, sans droit", async () => {
+  it("une photo rangée dans l'établissement devient commune ; refuse une photo retirée, un autre compte, sans droit (C04-449)", async () => {
     const own = await photo(est);
     const [p] = await db
       .insert(P)
@@ -331,9 +331,23 @@ describe("recopier une publication (v0.699)", () => {
         publicToken: "u".repeat(32),
       })
       .returning({ id: P.id });
+    const M = schema.mediaAssets;
+    const lieu = async () => (await db.select({ e: M.establishmentId }).from(M).where(eq(M.id, own)))[0]!.e;
+    await db.update(M).set({ archivedAt: NOW }).where(eq(M.id, own));
     await expect(copyPostToEstablishments(A.ctx, { postId: p!.id, establishmentIds: [est2] }, NOW)).rejects.toThrow(
-      /partagez-la/,
+      /remettez-la/,
     );
+    expect(await lieu()).toBe(est);
+    await db.update(M).set({ archivedAt: null }).where(eq(M.id, own));
+    const copy = { postId: p!.id, establishmentIds: [est2] };
+    expect(await copyPostToEstablishments(A.ctx, copy, NOW)).toMatchObject({ created: 1 });
+    // L'autre restaurant voit la photo et peut valider sa copie.
+    expect(await lieu()).toBeNull();
+    const [c] = await db
+      .select({ id: P.id, mediaIds: P.mediaIds })
+      .from(P)
+      .where(and(eq(P.sourceKey, `copie:${p!.id}`), eq(P.establishmentId, est2)));
+    expect(c!.mediaIds).toEqual([own]);
     await expect(copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [] }, NOW)).rejects.toThrow(
       /au moins un autre/,
     );
