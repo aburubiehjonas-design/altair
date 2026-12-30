@@ -2446,6 +2446,11 @@ const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septem
   " ",
 );
 const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => string)])[] = [
+  // « Mon loyer me coûte trop cher » donnait la masse salariale (CA15-271).
+  [
+    /^(?:mon |le |notre )loyer (?:me |nous |il )?(?:coute|revient|est) (?:beaucoup |bien |vraiment )?trop cher$/,
+    "mon loyer est trop eleve",
+  ],
   // Tour 200. « Un collègue sent l'alcool », « le stagiaire arrive demain » : la personne, et non une livraison.
   [
     /^(?:un |une |mon |ma |le |la )?(?:collegues?|gars|equipier|equipiere|commis|serveuse|serveur|cuisinier|cuisiniere|plongeur|extra|apprenti) (?:sent|pue|empeste) (?:l |la |le )?(?:alcool|vin|biere)(?: ce (?:matin|soir|midi))?$/,

@@ -74,6 +74,20 @@ const NE_PEUT_SORTIR =
 const LIEUX =
   "restos?|restaurants?|etablissement|cuisines?|salle|reserve|cave|bar|comptoir|terrasse|toit|toiture|hotte|local|vestiaires?|bureau|immeuble|batiment|appartement|cage d escalier|escaliers?";
 
+const CLIENT_IVRE: Definition = {
+  titre: "Un client ivre",
+  texte:
+    "Ne lui servez plus d'alcool : la loi l'interdit. Parlez-lui calmement, avec un collègue à côté, et proposez de l'eau et un taxi. Ne le laissez pas conduire. Il refuse de partir, menace ou casse : gardez vos distances et appelez le 17. Il ne répond plus ou respire mal : couchez-le sur le côté et appelez le 15 ou le 112.",
+};
+
+/** « Un enfant dans la voiture, il y a de la fumée » : la personne d'abord (relecture de la PR 3117). */
+const VEHICULE_EN_FEU: Definition = {
+  titre: "Un véhicule qui fume ou brûle",
+  texte:
+    "Appelez le 18 ou le 112 maintenant et dites s'il y a quelqu'un dedans. Si vous pouvez atteindre cette personne sans danger, sortez-la tout de suite, puis éloignez tout le monde. Si aucune porte ne s'ouvre, dites-le aux secours ; en dernier recours, cassez une vitre loin d'elle. N'ouvrez pas le capot et ne retournez rien chercher.",
+  certitude: "partielle",
+};
+
 const FEU_EN_CUISINE: Definition = {
   titre: "Un feu en cuisine",
   texte:
@@ -316,6 +330,36 @@ const COUPURE_GRAVE = {
 const URGENCES: readonly RegleDite[] = [
   {
     si: [
+      mots("voitures?|camions?|camionnettes?|vehicules?|fourgons?"),
+      mots("feu|flammes?|fumees?|incendie|brule|crame|(?:voitures?|camions?|vehicules?|camionnettes?) (?:qui )?fume"),
+      mots(
+        `(?:${UNE_PERSONNE}|enfants?|bebe|fils|fille|gamin|quelqu un|il|elle) (?:\\w+ ){0,3}?(?:dans|coincee?|enfermee?|bloquee?|prisonni\\w+|a l interieur|dedans)`,
+      ),
+    ],
+    sauf: mots("combien|assurances?|declar\\w*|hier|cigarettes?|feu rouge|feux"),
+    dit: VEHICULE_EN_FEU,
+  },
+  {
+    si: [
+      mots(
+        "(?:voitures?|camions?|camionnettes?|vehicules?|fourgons?|scooters?)(?: \\w+){0,3} (?:brule(?:nt)?|crame(?:nt)?|(?:est |sont )?en feu|(?:a |ont )?pris feu|prend feu)",
+      ),
+    ],
+    sauf: mots("combien|assurances?|declar\\w*|hier|feu rouge|budget"),
+    dit: VEHICULE_EN_FEU,
+  },
+  // « Entorse et os qui sort », « cheville tordue et tête cognée » : le plus grave d'abord.
+  {
+    si: [
+      mots(
+        "os (?:qui )?(?:sort|sorti|depasse|visible|se voit)|(?:voit|vois) l os|fracture ouverte|tete (?:s est )?(?:cognee?|tapee?|heurtee?)|(?:cogne|tape|heurte)e? la tete",
+      ),
+    ],
+    sauf: mots("combien|viandes?|poulet|poissons?|jambon|gigot|cotes?|plat"),
+    dit: PERSONNE_BLESSEE,
+  },
+  {
+    si: [
       mots(
         `attouchements?|(?:agress\\w*|harcel\\w*|gestes?|violences?) sexuel\\w*|(?:touch|caress|pelot|tripot|pinc)\\w* (?:les |la |le |mes |ses |aux |sur les )(?:fesses?|seins?|poitrine|cuisses?|hanches?|entrejambe)|mains? (?:aux|sur (?:les|mes|ses)) fesses|(?:chef|patron|patronne|responsable|manager|gerant|collegue|clients?|clientes?|il|elle) (?:me touche|m a touchee?|me tripote|m a tripotee?|me pelote|m a pelotee?)|(?:suis|est|se) fait (?:toucher|tripoter|peloter|violer)|(?:embrass\\w*|touch\\w*) (?:de force|sans (?:mon|son) accord)|clients? (?:\\w+ )?harcel\\w* (?:\\w+ ){0,3}(?:${TRAVAILLEUR})`,
       ),
@@ -324,6 +368,16 @@ const URGENCES: readonly RegleDite[] = [
       "combien|formation|registre|duerp|document unique|(?:deux|un|quelques) mots?|primes?|salaires?|acomptes?|virements?|commissions?|pourboires?|ecran|tablette|bouton|parole",
     ),
     dit: GESTE_SEXUEL,
+  },
+  // « Un client sent l'alcool » donnait les couverts (relecture de la PR 3117).
+  {
+    si: [
+      mots(
+        "(?:clients?|clientes?|quelqu un|homme|type|mec|dame|monsieur|table)(?: \\w+){0,3} (?:sent|sentent|pue|puent|empeste) (?:fort )?(?:l |la |le )?(?:alcool|vin|biere)",
+      ),
+    ],
+    sauf: mots("combien|avis|plats?|assiettes?|sauce"),
+    dit: CLIENT_IVRE,
   },
   // « Un client est bourré et ne veut pas partir » donnait les hausses de prix (tour 142).
   {
@@ -335,11 +389,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("combien|avis|crabes?|bourree?s? de|formation|affiche\\w*"),
-    dit: {
-      titre: "Un client ivre",
-      texte:
-        "Ne lui servez plus d'alcool : la loi l'interdit. Parlez-lui calmement, avec un collègue à côté, et proposez de l'eau et un taxi. Ne le laissez pas conduire. Il refuse de partir, menace ou casse : gardez vos distances et appelez le 17. Il ne répond plus ou respire mal : couchez-le sur le côté et appelez le 15 ou le 112.",
-    },
+    dit: CLIENT_IVRE,
   },
   {
     si: [
@@ -1196,11 +1246,11 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|sont|a ete) )(?:casse|cassent) tout(?! le temps)|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|(?:il y a|y a) (?:un voleur|des voleurs|un cambrioleur|une (?:grosse )?bagarre)|on (?:est en train de )?se fait voler$|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
+        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|sont|a ete) )(?:casse|cassent) tout|(?<!(?:se|s est|me suis|s etre) )(?:cass\\w*|pet(?:e|er|ent)) (?:tout le temps |toujours |souvent )?(?:la |le |les |une |un )(?:gueule|figure|bras|nez|jambes?|dents?|machoire|doigts?) (?:a|au|aux)|(?:me|lui|leur|nous) (?:a |ont )?cass(?:e|er|ent) (?:tout le temps |toujours |souvent )?(?:la |le |les |une |un )(?:gueule|figure|bras|nez|jambes?|dents?|machoire|doigts?)|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|(?:il y a|y a) (?:un voleur|des voleurs|un cambrioleur|une (?:grosse )?bagarre)|on (?:est en train de )?se fait voler$|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
       ),
     ],
     sauf: mots(
-      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|marges?|tresorerie|chiffre|tape\\w* (?:du poing )?sur (?:la|une|sa) table|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)|(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser)|(?:mon|ma) (?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|apprentie?) casse tout|en justice",
+      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|marges?|tresorerie|chiffre|tape\\w* (?:du poing )?sur (?:la|une|sa) table|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)|(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser)|(?:mon|ma) (?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|apprentie?) casse tout|en justice|^(?:(?:mon |ma |mes |le |la |les |l |nos |notre )?(?:verres?|assiettes?|tasses?|vaisselle|carafes?|plats|couverts|chaises?|tables?|machine\\w*(?: a \\w+)?|four|frigo|hotte|friteuse|caisse|tablette|imprimante|robot|mixeur|lave \\w+|porte|materiel|appareils?|\\w+ a glacons))(?: se)? casse(?:nt)? tout le temps",
     ),
     dit: VIOLENTE,
   },

@@ -8,6 +8,7 @@ import { toDecimal } from "@/lib/finance";
 import { addDaysIso } from "@/lib/reports/period";
 import type { IntentionId } from "./intentions";
 import { seulementPeriode } from "./periode";
+import { dangerDit } from "./urgences";
 
 export type Avant = {
   sujets: readonly IntentionId[];
@@ -266,6 +267,17 @@ const SUITES: readonly Suite[] = [
     ),
     apres: ["matiere"],
     question: () => "comment baisser mon cout matiere",
+  },
+  // « Ventes de samedi », puis « et la semaine dernière au même jour ? » : le samedi d'avant, et non celui d'aujourd'hui (CA15-270).
+  {
+    mots: seule("ca il y a 7 jours"),
+    question: (a) => {
+      const jour = /^(?:le )?(\d\d)\/(\d\d)\/(\d{4})$/.exec(a.quand ?? "");
+      // Hier, une semaine plus tôt.
+      if (!jour) return a.quand === "hier" || / hier$/.test(a.question) ? "ca il y a 8 jours" : null;
+      const avant = addDaysIso(`${jour[3]}-${jour[2]}-${jour[1]}`, -7).split("-").reverse().join("/");
+      return `${a.sujets[0] === "couverts" ? "couverts" : "ca"} le ${avant}`;
+    },
   },
   // Tour 200. « Les gens commandent plus de dessert », « pourquoi ? », puis « je fais quoi pour en vendre ? ».
   {
@@ -10919,13 +10931,13 @@ const APRES_UNE_REGLE: readonly {
     mots: seule(
       "(?:et )?(?:est ce que )?(?:ca |on )peut attendre(?: (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|la semaine prochaine|un peu))?",
     ),
-    dite: /(?<= |^)(?:hotte|frigos?|four|machine|lave \w+|friteuse|fuite|panne|bruit|chauffage|clim\w*)(?= |$)/,
+    dite: /(?<= |^)(?:hotte|frigos?|four|machine|lave \w+|friteuse|fuite|panne|appareil|gaz|fumee|feu|bruit|chauffage|clim\w*)(?= |$)/,
     question: (_, d) => d,
   },
   {
     mots: seule("(?:et )?qui (?:la |le |les |peut (?:la |le |les )?)?(?:repare|reparer|depanne|depanner)(?: ca)?"),
-    dite: /(?<= |^)(?:hotte|frigos?|four|machine|lave \w+|friteuse|fuite|panne|bruit|chauffage|clim\w*)(?= |$)/,
-    question: "qui appeler pour reparer un appareil",
+    dite: /(?<= |^)(?:hotte|frigos?|four|machine|lave \w+|friteuse|fuite|panne|gaz|fumee|feu|bruit|chauffage|clim\w*)(?= |$)/,
+    question: (_, d) => (dangerDit(d) ? d : "qui appeler pour reparer un appareil"),
   },
   // Tour 200. « Le stagiaire arrive demain », puis « il lui faut quoi comme papiers ? », « je le paie ? ».
   {

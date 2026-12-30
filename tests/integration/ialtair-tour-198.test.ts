@@ -82,8 +82,34 @@ describe("IA.LTAIR, tours 198 à 200", () => {
     [["On me propose Uber Eats", "Ils prennent combien"], "Commission des plateformes"],
     [["On me propose Uber Eats", "Ils prennent combien", "Ça vaut le coup"], "Se lancer dans la livraison"],
     [["Les gens commandent plus de dessert", "Pourquoi", "Je fais quoi pour en vendre"], "En vendre plus"],
+    [["Y a une fuite de gaz", "Qui la répare"], "Odeur de gaz"],
+    [["Ça sent le gaz au niveau du four", "Qui le répare", "Ça peut attendre lundi"], "Odeur de gaz"],
+    [["Y a de la fumée dans la hotte", "Qui la répare"], "De la fumée ou une odeur de brûlé"],
+    [["La friteuse est en feu", "Ça peut attendre demain"], "Un feu en cuisine"],
+    [["Un client casse tout le temps la figure à un collègue"], "Une personne violente"],
+    [["Mon chef me casse tout le temps le bras"], "Une personne violente"],
+    [["Il casse tout le temps des assiettes sur les gens"], "Une personne violente"],
+    [["Il casse la gueule à ma serveuse"], "Une personne violente"],
+    [["Le four casse tout le temps"], "Un appareil de cuisine en panne"],
+    [["Le serveur s'est cassé la figure dans l'escalier"], "Accident au travail"],
+    [["Un enfant enfermé dans la voiture, il y a de la fumée"], "Un véhicule qui fume ou brûle"],
+    [["Incendie et enfant dans la voiture"], "Un véhicule qui fume ou brûle"],
+    [["La voiture du livreur brûle"], "Un véhicule qui fume ou brûle"],
+    [["Un client sent l'alcool"], "Un client ivre"],
+    [["Entorse et os qui sort"], "Une personne blessée ou qui va mal"],
+    [["Cheville tordue et tête cognée"], "Une personne blessée ou qui va mal"],
   ])("« %j » ouvre « %s »", async (questions, titre) => {
     expect((await suite(...questions))[0]?.titre).toBe(titre);
+  });
+
+  it("garde le jour demandé pour « la semaine dernière au même jour » (CA15-270)", async () => {
+    const dit = async (q: string) => JSON.stringify(await suite(q, "Et la semaine dernière au même jour"));
+    expect(await dit("Ventes de samedi")).toContain("12/12/2026");
+    expect(await dit("Ventes d'hier")).toContain("16/12/2026");
+  });
+
+  it("lit « mon loyer me coûte trop cher » comme le loyer (CA15-271)", async () => {
+    expect((await suite("Mon loyer me coûte trop cher"))[0]?.sujet).toBe("charges");
   });
 
   it("ne lit pas un remboursement ni un stock quand il s'agit des salaires", async () => {
