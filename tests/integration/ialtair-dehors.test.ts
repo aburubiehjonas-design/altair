@@ -350,6 +350,11 @@ describe("registres d'hygiène", () => {
     expect((await un("température de la chambre froide")).texte).toMatch(
       /^Chambre froide positive : 2,0 °C, relevé le mercredi 23\/12\/2026 à 09:05\. C'est dans les limites\.$/,
     );
+    // Le lendemain matin, rien n'est relevé : le dernier relevé connu est annoncé comme tel (C01-585).
+    const demain = new Date(NOW.getTime() + 86_400_000);
+    expect(
+      (await repondre(A.ctx, "température de la chambre froide ce matin", vue, null, demain)).blocs[0]!.texte,
+    ).toMatch(/^Aucun relevé aujourd'hui\. Le dernier connu : Chambre froide positive : 2,0 °C/);
     expect((await un("température des frigos hier")).tableau!.lignes).toEqual([
       ["Frigo bar", "1", "3,2 °C", "3,2 °C", "0"],
     ]);

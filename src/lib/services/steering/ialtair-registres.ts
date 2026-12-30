@@ -355,14 +355,19 @@ async function entames(d: Demande): Promise<Bloc> {
           // Déjà donnés plus haut : ceux d'une fermeture qui approche.
           .filter(({ x }) => !xs.some((y) => y.x.id === x.id))
       : [];
-  const veille = /(?<= |^)demain(?= |$)/.test(d.texte);
+  const veille = /(?<= |^)(?<!apres )demain(?= |$)/.test(d.texte);
   const [depasses, ceJour, demain, fermeture] = [n("depassee"), n("aujourdhui"), n("demain"), n("fermeture")];
   const parts = [
     ...(depasses ? [`${pluriel(depasses, "produit")} à jeter, date dépassée`] : []),
     ...(ceJour ? [`${pluriel(ceJour, "produit")} à utiliser aujourd'hui au plus tard`] : []),
     ...(demain ? [`${pluriel(demain, "produit")} pour demain`] : veille && xs.length ? ["aucun pour demain"] : []),
     ...(fermeture ? [`${pluriel(fermeture, "produit")} pendant la fermeture`] : []),
-    ...(ensuite.length ? [`${pluriel(ensuite.length, "produit")} de plus jusqu'au ${jour(fin!)}`] : []),
+    ...(ensuite.length
+      ? [`${pluriel(ensuite.length, "produit")} de plus jusqu'au ${jour(fin!)}`]
+      : // « Et après-demain ? » : dire aussi qu'il n'y a rien, au lieu de ne donner que les produits dépassés (C01-580).
+        xs.length && fin && fin > addDaysIso(d.today, 1)
+        ? [`aucun autre d'ici le ${jour(fin)}`]
+        : []),
   ];
   return blocChiffres("haccp", d, null, {
     titre: "Produits entamés et préparations",
