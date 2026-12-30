@@ -60,6 +60,7 @@ const ORIGINES: readonly [RegExp, readonly CorrectiveSource[]][] = [
   [/(?<= |^)refroidissements?(?= |$)/, ["refroidissement"]],
   [/(?<= |^)thermometres?(?= |$)/, ["thermometre"]],
   [/(?<= |^)labo\w*(?= |$)/, ["laboratoire"]],
+  [/(?<= |^)rappels?(?= |$)/, ["rappel_fournisseur", "rappel_produit"]],
   [/(?<= |^)(?:checklists?|listes? de controle)(?= |$)/, ["liste_controle"]],
 ];
 const venu = (d: Demande) => {

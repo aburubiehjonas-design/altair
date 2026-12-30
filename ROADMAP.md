@@ -1,5 +1,7 @@
 # Feuille de route
 
+**30/12/2026 (v0.32100.0)** : HACCP, tours 164 et 165 : guides ouverts sur « modifier le PMS » ou « ajouter une sonde », questions parlées de cuisine, obligation du HACCP, rappels comptés par période (C01-603 à C01-610).
+
 **30/12/2026 (v0.3516.0)** : Marketing, tours 193 à 195 : 34 pages relues à l'œil ; « Mes photos » deux fois et demie plus courte au téléphone, ponctuation qui ne passe plus seule à la ligne (C04-456 à C04-460).
 **30/12/2026 (v0.3519.0)** : HACCP, tours 161 à 163 : mêmes nombres entre l'accueil, IA.LTAIR, l'historique, le PDF et Excel ; une trentaine de questions de cuisine corrigées ; lignes des PDF mieux coupées (C01-592 à C01-602).
 

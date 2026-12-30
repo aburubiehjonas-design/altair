@@ -11191,6 +11191,26 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    // « Le HACCP est-il obligatoire ? » donnait les contrôles du jour (C01-609).
+    si: [
+      mots(
+        "haccp|pms|plan de maitrise sanitaire|(?:releves?|papiers?|controles?) (?:de temperatures?|haccp|d hygiene)",
+      ),
+      mots("obligatoires?|oblige\\w*|obligation"),
+    ],
+    sauf: mots("formation|formee?s?|affich\\w*|combien|ou"),
+    dit: {
+      titre: "Le HACCP est-il obligatoire ?",
+      texte:
+        "Oui. Tout restaurant doit appliquer les règles d'hygiène et une méthode fondée sur le HACCP, la tenir à jour et pouvoir la montrer. Les documents s'adaptent à la taille du restaurant. En pratique, l'inspecteur demande le plan de maîtrise sanitaire et les relevés.",
+      source: {
+        label: "Règlement européen 852/2004, article 5",
+        url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
+      },
+      page: { href: "/haccp/pms", label: "Voir votre plan" },
+    },
+  },
+  {
     si: [
       mots("frigos?|refrigerateurs?|chambres? froides?"),
       mots("rang\\w*|mettre|mets|met|place\\w*|poser|pose"),
