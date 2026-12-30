@@ -67,7 +67,7 @@ export const urgencesProduits = (diabete: Definition): readonly RegleDite[] => [
   {
     si: [mots("coups? de (?:chaleur|chaud)|insolations?|hyperthermie")],
     sauf: mots(
-      "frigos?|congelateurs?|chambre froide|vitrine|viandes?|poissons?|produits?|plats?|stocks?|vins?|fromages?|legumes?|livraisons?|affichage|affiche|afficher|prevenir|eviter|registre|duerp|document unique|prevention|risques?",
+      "frigos?|congelateurs?|chambre froide|vitrine|fours?|friteuse|moteur|machine|tablette|ordinateur|telephone|appareil|viandes?|poissons?|produits?|plats?|stocks?|vins?|fromages?|legumes?|livraisons?|affichage|affiche|afficher|prevenir|eviter|registre|duerp|document unique|prevention|risques?",
     ),
     dit: COUP_DE_CHALEUR,
   },

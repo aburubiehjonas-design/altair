@@ -166,7 +166,7 @@ const EMPTY = new Set(
 /** Quand, et non quoi : « il part à la fin du mois » ne parle pas de la fin de mois de la paie. Dit seul, on le garde. */
 // « Copier la semaine dernière » : la semaine est ce qu'on copie, pas une date.
 const WHEN =
-  /(?<=\S)(?<!copier|copie|reprendre|dupliquer|refaire) (?:(?:a|avant|d ici|pour|vers?) (?:la )?fin (?:du|de la|de l) (?:moi|semaine|annee)|(?:la semaine|le moi|l annee) (?:derniere?|dernier|prochaine?|passee?)|ce soir|hier soir|cette (?:semaine|annee)|ce moi)(?= |$)/g;
+  /(?<=\S)(?<!copier|copie|reprendre|dupliquer|refaire|\d ?h|\d heure) (?:(?:a|avant|d ici|pour|vers?) (?:la )?fin (?:du|de la|de l) (?:moi|semaine|annee)|(?:la semaine|le moi|l annee) (?:derniere?|dernier|prochaine?|passee?)|ce soir|hier soir|cette (?:semaine|annee)|ce moi)(?= |$)/g;
 
 const ASKING = ["combien", "pourquoi"];
 

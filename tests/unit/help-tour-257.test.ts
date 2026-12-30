@@ -14,6 +14,7 @@ describe("tour 257 : côté responsable", () => {
     ["le mot de passe de la tablette", /n'a pas de mot de passe/],
     ["comment calculer mon seuil de rentabilité", /Prévisions/],
     ["payer une facture en plusieurs fois", /accord par écrit/],
+    ["payer la facture metro en trois fois", /accord par écrit/],
     ["est ce que je peux me payer", /Gardez de côté la TVA/],
     ["remettre les espèces à la banque", /ne compte pas la caisse/],
   ])("« %s »", (q, texte) => expect(gerant(q).missing).toMatch(texte));
@@ -43,11 +44,22 @@ describe("tour 257 : côté salarié", () => {
     ["le jour férié n'est pas payé", /payé double/],
     ["mon repas est il gratuit", /fiche de paie/],
     ["le client est agressif", /le 17/],
+    ["est-ce que le 14 juillet est payé double", /payé double/],
   ])("« %s »", (q, texte) => expect(salarie(q).missing).toMatch(texte));
 
-  it.each(["je commence à 12 heures demain", "12 heures de repos"])("pas « c'est trop » : « %s »", (q) =>
-    expect(salarie(q).missing ?? "").not.toMatch(/c'est trop/),
-  );
+  it.each([
+    "j'ai fait une journée de 13 heures",
+    "j'ai travaillé plus de 12h",
+    "13h au lieu de 8h travaillées aujourd'hui",
+  ])("« c'est trop » : « %s »", (q) => expect(salarie(q).missing ?? "").toMatch(/c'est trop/));
+  it.each([
+    "je travaille de 10h à 14h et de 18h à 23h",
+    "je travaille à 14h",
+    "j'ai fait 15 heures cette semaine",
+    "ma journée 9h 15h",
+    "je commence à 12 heures demain",
+    "12 heures de repos",
+  ])("pas « c'est trop » : « %s »", (q) => expect(salarie(q).missing ?? "").not.toMatch(/c'est trop/));
   it("« je suis en vacances quand » ouvre le planning", () =>
     expect(salarie("je suis en vacances quand").guides[0]?.slug).toBe("voir-mon-planning"));
 });
@@ -64,8 +76,26 @@ describe("tour 257 : le coup de chaleur en cuisine", () => {
     expect(helpEmergency(q)?.title).toBe("Un coup de chaleur");
     expect(helpEmergency(q)?.numbers).toContain("15");
   });
-  it.each(["il fait trop chaud en cuisine", "le frigo a eu un coup de chaleur", "le plat est trop chaud"])(
-    "pas une urgence : « %s »",
-    (q) => expect(helpEmergency(q)).toBeNull(),
-  );
+  it.each([
+    "il fait trop chaud en cuisine",
+    "le frigo a eu un coup de chaleur",
+    "le four a pris un coup de chaud",
+    "le plat est trop chaud",
+  ])("pas une urgence : « %s »", (q) => expect(helpEmergency(q)).toBeNull());
+});
+
+describe("contre-audit de la 3078 : un liquide brûlant renversé sur quelqu'un", () => {
+  it.each([
+    "un enfant s'est renversé la soupe dessus",
+    "un enfant s'est renversé le café dessus",
+    "un enfant s'est renversé l'huile dessus",
+    "un bébé a renversé le thé sur lui",
+    "je me suis renversé de l'huile dessus",
+    "le serveur s'est renversé la soupe dessus",
+  ])("une brûlure : « %s »", (q) => expect(helpEmergency(q)?.title).toBe("Une brûlure"));
+  it.each([
+    "la soupe s'est renversée par terre",
+    "un client a renversé son café sur la nappe",
+    "j'ai renversé la sauce",
+  ])("pas une urgence : « %s »", (q) => expect(helpEmergency(q)).toBeNull());
 });

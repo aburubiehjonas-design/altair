@@ -252,12 +252,31 @@ export const QUOTIDIENNES: readonly Answer[] = [
   },
   {
     words: ["facture en plusieurs fois", "payer en plusieurs fois", "étaler une facture", "échéancier fournisseur"],
+    when: (asked) =>
+      / (?:payer|regler|etaler) /.test(asked) &&
+      / (?:facture|fournisseur|loyer)s? /.test(asked) &&
+      / en (?:\d|deux?|trois?|quatre|cinq|six|dix|plusieurs?) foi?s? /.test(asked),
     unless: ["client", "réservation"],
     gerant: true,
     text: "Appelez le fournisseur avant la date, proposez des dates et des montants précis, puis demandez son accord par écrit. Sans accord, il peut compter des pénalités de retard. Dans ALTAIR, la facture reste à payer jusqu'au dernier versement.",
     guide: "voir-les-factures-a-payer",
   },
 ];
+
+/**
+ * « J'ai fait 13 heures » est une durée ; « de 10h à 14h », « à 14h » sont des heures d'horloge (contre-audit de la 3078).
+ * Deux heures dites sans « au lieu de » : des horaires, pas une durée.
+ */
+function longueJournee(asked: string): boolean {
+  const durees = asked.replace(
+    / (plus? |journee |service )?(?:a|de|entre|et|vers?|avant|apres?|depuis?|jusqu a|puis?) (?=\d{1,2} ?h)/g,
+    (tout, avant) => (avant ? tout : " horloge"),
+  );
+  return (
+    / (?:12|13|14|15|16|douze|treize|quatorze|quinze|seize) ?h(?:eure)?s? /.test(durees) &&
+    ((durees.match(/\d{1,2} ?h/g) ?? []).length < 2 || / au lieu /.test(asked))
+  );
+}
 
 /** Du côté du salarié. */
 export const MES_QUOTIDIENNES: readonly Answer[] = [
@@ -460,7 +479,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     // Convention des hôtels, cafés, restaurants : mêmes durées que `rules.ts`. Tour 257.
     words: [],
     when: (asked) =>
-      / (?:12|13|14|15|16|douze|treize|quatorze|quinze|seize) ?h(?:eure)?s? /.test(asked) &&
+      longueJournee(asked) &&
       / (?:travaill\w*|bosse\w*|fait|faire|journee|jour|enchaine\w*|suite) /.test(asked) &&
       !/ (?:repo|semaine|moi|pause|conge) /.test(asked),
     unless: ["commence", "commencer", "finis", "fini", "arrive", "rendez-vous", "retard", "à 12 h", "à 14 h", "à 15 h"],
@@ -469,7 +488,10 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   },
   {
     words: [],
-    when: (asked) => / feries? /.test(asked) && / (?:paye\w*|paie|double|majore\w*) /.test(asked),
+    when: (asked) =>
+      / (?:feries?|14 juillet|15 aout|11 novembre|8 mai|25 decembre|1er janvier|noel|lundi de (?:paque|pentecote)|ascension|toussaint) /.test(
+        asked,
+      ) && / (?:paye\w*|paie|double|majore\w*) /.test(asked),
     unless: ["congé", "congés"],
     text: "Le 1er mai travaillé est payé double : c'est la loi. Pour les autres, la convention des restaurants donne en général un jour de repos ou de paie en plus, après un an d'ancienneté. Demandez à votre responsable.",
     guide: "voir-mes-heures",
