@@ -52,7 +52,7 @@ const aVerifier = async () => (await openedProductsWatch(A.ctx, est, now)).map((
 function texteDuPdf(bytes: Uint8Array) {
   const flux = Buffer.from(bytes)
     .toString("latin1")
-    .matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g);
+    .matchAll(/stream\r?\n([\s\S]*?)\nendstream/g);
   let out = "";
   for (const m of flux) {
     let corps = "";
