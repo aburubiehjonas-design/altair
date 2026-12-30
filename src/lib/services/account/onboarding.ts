@@ -144,7 +144,7 @@ export async function completeMyFile(ctx: AccessContext, input: z.input<typeof s
   assertNotAssistance((m) => new TeamError(m));
   assertPermission(ctx, "self.view");
   const mine = await myEmployee(ctx, dbx);
-  if (!mine) throw new TeamError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!mine) throw new TeamError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   const v = selfFillSchema.parse(input);
   return dbx.transaction(async (tx) => {
     // Fiche relue et tenue : ce que le responsable enregistre au même moment n'est jamais écrasé.

@@ -308,6 +308,52 @@ export const QUOTIDIENNES: readonly Answer[] = [
     guide: "prevoir-la-tva",
   },
   {
+    when: (asked) =>
+      / (?:e mail|mail|email|sm|message|appel|telephone|whatsapp) /.test(asked) &&
+      / (?:demande|donner|envoyer) (?:\w+ ){0,4}?mot de passe /.test(asked),
+    words: [],
+    unless: ["oublié", "changer", "wifi", "nouveau"],
+    text: "C'est sûrement une arnaque : ALTAIR ne demande jamais votre mot de passe par e-mail, message ou téléphone. Ne répondez pas et ne touchez aucun lien. Déjà donné ? Changez-le tout de suite et prévenez votre responsable.",
+    guide: "changer-mon-mot-de-passe",
+  },
+  {
+    when: (asked) => / tablette (?:\w+ ){0,3}?demande (?:\w+ ){0,3}?(?:mot de passe|code) /.test(asked),
+    words: [],
+    text: "La tablette de cuisine ne demande jamais votre mot de passe à vous. Elle se relie avec un code créé dans ALTAIR par un responsable. Un code à l'allumage ? C'est celui de l'appareil lui-même.",
+    guide: "relier-une-tablette",
+  },
+  {
+    // « Le wifi demande… » a sa réponse ; ici, c'est ALTAIR qui le demande, ou quelqu'un qui se fait passer pour lui (tour 260).
+    when: (asked) =>
+      / (?:altair|appli|application|site) (?:\w+ ){0,3}?(?:re)?demande (?:\w+ ){0,3}?mot de passe /.test(asked),
+    words: [],
+    text: "Sur la page de connexion d'ALTAIR, c'est normal : tapez-le là, et nulle part ailleurs. Oublié ? Touchez « Mot de passe oublié ». Par e-mail, message ou téléphone, ALTAIR ne le demande jamais : ce serait une arnaque.",
+    guide: "changer-mon-mot-de-passe",
+  },
+  {
+    words: [
+      "enfermé dans le restaurant",
+      "enfermé dans le resto",
+      "enfermée dans le restaurant",
+      "enfermée dans le resto",
+      "enfermé au restaurant",
+      "enfermé au resto",
+      "enfermée au restaurant",
+      "enfermée au resto",
+    ],
+    text: "Allez à l'issue de secours : elle doit s'ouvrir de l'intérieur, sans clé. Elle résiste ? Appelez votre responsable, puis un collègue qui a les clés. De la fumée, un malaise, personne ne répond : appelez le 18 ou le 112.",
+  },
+  {
+    // Arrêté du 28/12/2025 (aida.ineris.fr, Localtis) : l'échéance de 2026 passe à 2030, 8 % au plus depuis 2024. Relu le 30/12/2026.
+    when: (asked) =>
+      / gobelet /.test(asked) &&
+      / (?:plastique|interdit|interdite|autorise|autorisee|droit|legal|loi|permi|encore|jetable) /.test(asked),
+    words: [],
+    unless: ["commander", "stock", "commande", "fournisseur", "prix"],
+    gerant: true,
+    text: "Un gobelet jetable tout en plastique est interdit. En carton avec un peu de plastique, 8 % au plus, il reste permis jusqu'au 1er janvier 2030. Demandez à votre fournisseur ce pourcentage par écrit, ou prenez du réutilisable.",
+  },
+  {
     // economie.gouv.fr, plastique à usage unique, relu le 30/12/2026.
     words: ["paille", "pailles", "couverts en plastique", "touillette", "touillettes"],
     unless: ["avalé", "avalée", "avaler", "étouffe", "commander", "stock", "allergène", "commande"],
@@ -600,6 +646,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   },
   {
     words: ["veut mon mot de passe", "demande mon mot de passe", "donner mon mot de passe", "donné mon mot de passe"],
+    unless: ["wifi", "tablette", "application", "appli", "altair", "site", "ordinateur"],
     text: "Ne le donnez à personne, même à votre responsable : il n'en a pas besoin, il a son propre accès. Votre mot de passe ouvre vos papiers et signe vos heures. Déjà donné ? Changez-le tout de suite.",
     guide: "changer-mon-mot-de-passe",
   },

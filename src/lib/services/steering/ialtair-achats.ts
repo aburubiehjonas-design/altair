@@ -9,7 +9,7 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { suggestedPrice } from "@/lib/finance/recipe-graph";
 import { addDaysIso } from "@/lib/reports/period";
-import { JOURS_FR, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { JOURS_FR, lirePeriode, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { accord, pluriel } from "@/lib/format/pluriel";
 import {
   achatDemande,
@@ -409,22 +409,60 @@ export async function baisses(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Demain », « la semaine prochaine », « avant le 5 janvier » : les jours demandés, sinon ceux du préavis (C01-618). */
+export function joursDeDlc(texte: string, today: string): { from: string; to: string } | null {
+  const lu = lirePeriode(texte, today, true)?.entiere;
+  if (!lu) return null;
+  if (/(?<= |^)avant (?!hier)/.test(texte)) return { from: today, to: addDaysIso(lu.from, -1) };
+  if (/(?<= |^)(?:d ici|jusqu)(?= |$)/.test(texte)) return { from: today, to: lu.to };
+  return { from: lu.from, to: lu.to };
+}
+
 /** « Quels produits vont périmer ? » : les lots suivis dans Stocks › Dates limites. */
 export async function datesLimites(d: Demande): Promise<Bloc> {
+  const jours = joursDeDlc(d.texte, d.today);
   const sites = d.sites.slice(0, SITES_MAX);
   const lus = await Promise.all(sites.map(async (s) => ({ s, r: await listExpiryLots(d.ctx, s.id, d.today) })));
   const suivis = lus.reduce((n, x) => n + x.r.rows.length, 0);
   const xs = lus
-    .flatMap(({ s, r }) => r.rows.filter((x) => x.state === "perime" || x.state === "bientot").map((x) => ({ s, x })))
+    .flatMap(({ s, r }) =>
+      r.rows
+        .filter(
+          (x) =>
+            x.state === "perime" ||
+            (jours
+              ? x.state !== "ecoule_probable" &&
+                ((x.lot.expiresOn >= jours.from && x.lot.expiresOn <= jours.to) || x.lot.expiresOn === d.today)
+              : x.state === "bientot"),
+        )
+        .map((x) => ({ s, x })),
+    )
     .sort((a, b) => a.x.lot.expiresOn.localeCompare(b.x.lot.expiresOn));
   const perimes = xs.filter(({ x }) => x.state === "perime").length;
+  // « Et demain ? » : ce qui est à utiliser aujourd'hui passe avant, et n'est jamais tu.
+  const ceJour =
+    jours && jours.from > d.today
+      ? xs.filter(({ x }) => x.state !== "perime" && x.lot.expiresOn === d.today).length
+      : 0;
+  const attendus = xs.length - perimes - ceJour;
+  const quand = !jours
+    ? ""
+    : jours.from === jours.to
+      ? `le ${frDate(jours.to)}`
+      : `du ${frDate(jours.from)} au ${frDate(jours.to)}`;
   return blocChiffres("stock", d, null, {
     titre: "Dates limites",
     texte: !suivis
       ? "Aucune date limite n'est suivie dans le stock : je ne peux pas savoir ce qui va périmer."
-      : xs.length
-        ? `${pluriel(xs.length, "produit")} à surveiller${perimes ? `, dont ${pluriel(perimes, "déjà périmé", "déjà périmés")}` : ""}.`
-        : "Aucun produit suivi n'arrive à sa date limite.",
+      : jours && jours.to >= d.today
+        ? [
+            `${attendus ? `${pluriel(attendus, "produit arrive", "produits arrivent")} à ${attendus > 1 ? "leur" : "sa"} date limite` : "Aucun produit suivi n'arrive à sa date limite"} ${quand}.`,
+            ...(ceJour ? [`${pluriel(ceJour, "produit")} à utiliser aujourd'hui au plus tard.`] : []),
+            ...(perimes ? [`${pluriel(perimes, "produit est déjà périmé", "produits sont déjà périmés")}.`] : []),
+          ].join(" ")
+        : xs.length
+          ? `${pluriel(xs.length, "produit")} à surveiller${perimes ? `, dont ${pluriel(perimes, "déjà périmé", "déjà périmés")}` : ""}.`
+          : "Aucun produit suivi n'arrive à sa date limite.",
     chiffres: [],
     certitude: suivis ? "partielle" : "absente",
     sources: ["Stocks › dates limites"],

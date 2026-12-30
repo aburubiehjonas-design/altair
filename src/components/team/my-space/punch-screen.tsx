@@ -85,7 +85,9 @@ export async function PunchScreen({
     } catch (e) {
       if (!(e instanceof ClockError)) console.error("[pointer]", e);
       error =
-        e instanceof ClockError ? e.message : "Erreur technique : pointez sur la borne. Réessayez dans un instant.";
+        e instanceof ClockError
+          ? e.message
+          : "ALTAIR a eu un problème : pointez sur la borne. Réessayez dans un instant.";
     }
     return (
       <>
@@ -137,7 +139,7 @@ export async function PunchScreen({
       />
       <div className="max-w-md space-y-4 has-[>.border-dashed]:max-w-none">
         {!spots.length && (
-          <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
+          <EmptyState title="ALTAIR ne trouve pas votre fiche salarié">
             Votre responsable ouvre cet accès depuis votre fiche (Équipe › fiche › Accès salarié).
           </EmptyState>
         )}
