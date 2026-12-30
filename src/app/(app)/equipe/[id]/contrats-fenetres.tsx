@@ -138,7 +138,7 @@ export function FenetresSaisie({ v }: { v: DonneesContrats }) {
 
 /** Fin du contrat et ce qu'elle entraîne. */
 export function FenetreFin({ v }: { v: DonneesContrats }) {
-  const { e, contracts, current, base, editable, win, today, rootOf, protectedBy } = v;
+  const { e, contracts, current, base, editable, win, today, rootOf, protectedBy, real } = v;
   const name = `${e.firstName}`;
   const hint = (reason: string, c: NonNullable<typeof current>) =>
     endReasonHint(
@@ -173,8 +173,8 @@ export function FenetreFin({ v }: { v: DonneesContrats }) {
               hint: hint(r.code, current),
               warning: DISMISSALS.has(r.code) ? protectedBy : null,
             }))}
-            defaultDate={current.endDate ?? undefined}
-            defaultReason={current.endReason ?? undefined}
+            defaultDate={real?.endDate ?? undefined}
+            defaultReason={real?.endReason ?? undefined}
           />
         </Modal>
       )}

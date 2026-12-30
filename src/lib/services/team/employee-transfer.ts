@@ -221,11 +221,18 @@ async function transferEmployeeUnscoped(
     throw new TeamError(
       "Aucun contrat ne court jusqu'à cette date : choisissez une date pendant son contrat (au plus tôt le lendemain de son début).",
     );
+  // Avenants déjà prévus, retour d'un avenant temporaire compris : ils suivent chez le nouvel employeur (C02-346).
+  const planned: (typeof contract)[] = [];
+  for (const own = await dbx.select().from(C).where(eq(C.employeeId, e.id)); planned.length < 100;) {
+    const next = own.find((x) => x.amendsId === (planned.at(-1) ?? contract).id);
+    if (!next) break;
+    planned.push(next);
+  }
   await assertEmployeePeriodOpen(
     dbx,
     ctx.organizationId,
     e.id,
-    { from: date, to: contract.endDate ?? "9999-12-31" },
+    { from: date, to: (planned.at(-1) ?? contract).endDate ?? "9999-12-31" },
     [e.establishmentId],
     (m) => new TeamError(m),
   );
@@ -289,34 +296,42 @@ async function transferEmployeeUnscoped(
             }),
       })
       .returning({ id: schema.employees.id });
-    const {
-      id: _cid,
-      organizationId: _co,
-      employeeId: _ce,
-      amendsId: _am,
-      startDate: _sd,
-      trialEndDate: _tr,
-      endReason: _er,
-      hireTime: _ht,
-      dpaeStatus: _ds,
-      dpaeDeclaredOn: _dd,
-      dpaeReference: _dr,
-      dpaeNote: _dn,
-      createdBy: _cb,
-      updatedAt: _cu,
-      createdAt: _cc,
-      ...terms
-    } = contract;
-    const [nc] = await tx
-      .insert(C)
-      .values({
-        ...terms,
-        organizationId: target.organizationId,
-        employeeId: copy!.id,
-        startDate: date,
-        createdBy: ctx.userId!,
-      })
-      .returning({ id: C.id });
+    let nc: { id: string } | undefined;
+    let previous: { id: string } | undefined;
+    for (const [n, version] of [contract, ...planned].entries()) {
+      const {
+        id: _cid,
+        organizationId: _co,
+        employeeId: _ce,
+        amendsId: _am,
+        startDate,
+        trialEndDate: _tr,
+        endReason: _er,
+        hireTime: _ht,
+        dpaeStatus: _ds,
+        dpaeDeclaredOn: _dd,
+        dpaeReference: _dr,
+        dpaeNote: _dn,
+        createdBy: _cb,
+        updatedAt: _cu,
+        createdAt: _cc,
+        ...terms
+      } = version;
+      const [row]: { id: string }[] = await tx
+        .insert(C)
+        .values({
+          ...terms,
+          organizationId: target.organizationId,
+          employeeId: copy!.id,
+          startDate: n ? startDate : date,
+          amendsId: previous?.id ?? null,
+          endReason: n < planned.length ? "avenant" : null,
+          createdBy: ctx.userId!,
+        })
+        .returning({ id: C.id });
+      nc ??= row;
+      previous = row;
+    }
     await writeAudit(tx, {
       organizationId: target.organizationId,
       userId: ctx.userId,
@@ -333,7 +348,7 @@ async function transferEmployeeUnscoped(
       },
     });
     // Contrat d'origine terminé la veille (sortie des effectifs le moment venu, comme une fin de contrat ordinaire).
-    await endContract(ctx, contract.id, { endDate: eve, endReason: "mutation_groupe" }, t);
+    await endContract(ctx, contract.id, { endDate: eve, endReason: "mutation_groupe", moved: true }, t);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

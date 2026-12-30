@@ -1,3 +1,4 @@
+import { addContract } from "@/lib/services/team/team-contrats";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -233,6 +234,34 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
       .where(eq(schema.auditLog.entityType, "employee"));
     expect(log.filter((l) => l.action === "employee.transfer_in").map((l) => l.org)).toEqual([Y.org.id]);
     expect(log.filter((l) => l.action === "employee.transfer_out").map((l) => l.org)).toEqual([X.org.id]);
+  });
+
+  it("transfert pendant un avenant temporaire : le contrat recopié garde son retour, sans finir avec le provisoire (C02-346)", async () => {
+    const gctx = (await loadAccessContext(gerant, X.org.id))!;
+    const terms = { kind: "cdi", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
+    const { id } = await createEmployee(X.ctx, {
+      ...{ establishmentId: x1, team: "Salle", firstName: "Provisoire", birthName: "Exemple" },
+      contract: { ...terms, startDate: "2026-01-05" },
+    });
+    const C = schema.employeeContracts;
+    const versions = async (who: string) =>
+      (await db.select().from(C).where(eq(C.employeeId, who)).orderBy(C.startDate)).map((c) => [
+        ...[c.startDate, c.endDate, c.weeklyHours, c.endReason],
+      ]);
+    const [c] = await db.select().from(C).where(eq(C.employeeId, id));
+    await addContract(X.ctx, id, {
+      ...{ ...terms, weeklyHours: "39", startDate: "2026-12-01", amendsId: c!.id, temporaryUntil: "2027-03-31" },
+      retroReason: "avenant fictif",
+    });
+    const t = await transferEmployee(gctx, id, { targetEstablishmentId: y1, date: "2026-12-15" });
+    expect(await versions(t.employeeId)).toEqual([
+      ["2026-12-15", "2027-03-31", "39.00", "avenant"],
+      ["2027-04-01", null, "35.00", null],
+    ]);
+    expect(await versions(id)).toEqual([
+      ["2026-01-05", "2026-11-30", "35.00", "avenant"],
+      ["2026-12-01", "2026-12-14", "39.00", "mutation_groupe"],
+    ]);
   });
 
   it("transfert envoyé deux fois au même instant : une seule fiche dans l'autre compte, un seul établissement (C12-066)", async () => {
