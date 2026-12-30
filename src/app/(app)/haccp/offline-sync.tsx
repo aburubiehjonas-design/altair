@@ -14,6 +14,15 @@ import {
   type OfflineAction,
 } from "@/lib/haccp/offline-actions";
 import { HACCP_OFFLINE_PAGES } from "@/lib/haccp/offline-pages";
+import {
+  formulaireDesPhotos,
+  garderPhotos,
+  legeresDabord,
+  lirePhotos,
+  photosDuFormulaire,
+  retirerOrphelines,
+  retirerPhotos,
+} from "@/lib/haccp/photos-en-attente";
 import { pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { notifyStored } from "@/lib/react/use-stored";
@@ -90,12 +99,33 @@ export const personOnScreen = (): string | null =>
   document.querySelector<HTMLElement>('[data-haccp-who] [aria-pressed="true"]')?.dataset.person ?? null;
 
 export function keepOffline(a: OfflineAction): boolean {
-  const ok = writeActions(store(), [...readActions(store()), { ...a, person: personOnScreen() }]);
+  const ok = writeActions(store(), [...readActions(store()), { person: personOnScreen(), ...a }]);
   if (ok) {
     window.dispatchEvent(new Event(OFFLINE_CHANGED_EVENT));
     protegerStockage();
   }
   return ok;
+}
+
+/**
+ * Saisie gardée avec ses photos (tour 251). « sans-photos » : l'appareil n'a pas pu garder les photos, la saisie oui ; avec
+ * `photosObligatoires`, rien n'est alors gardé. « rien » : tout reste à l'écran.
+ */
+export async function garderAvecPhotos(
+  a: OfflineAction,
+  f: FormData,
+  photosObligatoires = false,
+): Promise<"tout" | "sans-photos" | "rien"> {
+  // La personne du moment du geste : l'écriture des photos prend un instant.
+  const saisie = { ...a, person: personOnScreen() };
+  const photos = photosDuFormulaire(f);
+  if (!photos.length) return keepOffline(saisie) ? "tout" : "rien";
+  // Les photos d'abord : gardée la première, la saisie pouvait partir sans elles.
+  const ok = await garderPhotos(a.id, photos);
+  if (!ok && photosObligatoires) return "rien";
+  if (keepOffline(ok ? { ...saisie, photos: photos.length } : saisie)) return ok ? "tout" : "sans-photos";
+  void retirerPhotos(a.id);
+  return "rien";
 }
 
 /** Ni réseau ni place sur l'appareil : le geste n'est noté nulle part, il faut le dire. */
@@ -123,7 +153,7 @@ export const TECHNICAL_FAILURE = "Erreur technique : rien n'a été enregistré.
  * dont le serveur écarte les doublons par l'identifiant d'appareil (tournées, nettoyage, saisies gardées).
  */
 export const HACCP_WAIT_MS = 15_000;
-/** Avec des photos, l'envoi a le temps de passer sur une 4G faible (20 ko/s) avant d'être gardé sans elles. */
+/** Avec des photos, l'envoi a le temps de passer sur une 4G faible (20 ko/s) avant d'être gardé sur l'appareil. */
 export function haccpWait(f: FormData): number {
   let bytes = 0;
   for (const v of f.values()) if (typeof v !== "string") bytes += v.size;
@@ -136,20 +166,21 @@ export function haccpWait(f: FormData): number {
  */
 export function cleaningWithFallback(
   clientRef: () => string,
-  onKept: (a: OfflineAction | null, kept: boolean) => void,
+  onKept: (a: OfflineAction | null, kept: boolean, sansPhotos: boolean) => void,
 ): (prev: FormState, fd: FormData) => Promise<FormState> {
   return async (prev, fd) => {
-    const keep = (): FormState => {
+    const keep = async (): Promise<FormState> => {
       const a = cleaningFromForm(fd, clientRef, new Date());
-      const ok = !!a && keepOffline(a);
-      onKept(a, ok);
+      const garde = a ? await garderAvecPhotos(a, fd) : "rien";
+      const ok = garde !== "rien";
+      onKept(a, ok, garde === "sans-photos");
       return ok ? { status: "idle", message: null } : { status: "error", message: STOCKAGE_PLEIN };
     };
     try {
       const r = await avecDelai(recordCleaningAction(prev, fd), haccpWait(fd));
-      return r.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
+      return r.status === "error" && r.message === TECHNICAL_FAILURE ? await keep() : r;
     } catch {
-      return keep();
+      return await keep();
     }
   };
 }
@@ -186,6 +217,9 @@ export function remaining(b: OfflineBatch, refused?: { clientRef: string; reason
   const entries = b.entries.filter((e) => refused?.some((r) => r.clientRef === e.clientRef));
   return entries.length ? [{ ...b, entries, error: `${refused![0]!.reason}.` }] : [];
 }
+
+/** Une saisie attend ses photos deux heures au plus quand le stockage de l'appareil ne répond pas. */
+const ATTENTE_PHOTOS_MS = 2 * 3_600_000;
 
 let readingsBusy = false;
 /**
@@ -281,6 +315,7 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
       envoi.enCours = true;
       setEnCours(true);
       let sent = 0;
+      let effacees = false;
       let nonConform = 0;
       let coupe = false;
       try {
@@ -288,12 +323,19 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
         // Une mesure pas encore reçue retient la suite du même refroidissement : la fin partait avant elle, puis la mesure
         // était refusée (« déjà terminé »).
         const retenues = new Set<string>();
-        for (const a of readActions(store())) {
+        for (const a of legeresDabord(readActions(store()))) {
           const suite = suiteDe(a);
           if (a.error || (suite && retenues.has(suite))) continue;
+          const photos = a.photos ? await lirePhotos(a.id) : [];
+          // Stockage qui ne répond pas : nouvel essai plus tard, tant que la limite d'envoi est loin.
+          if (!photos && Date.now() - Date.parse(a.at) < ATTENTE_PHOTOS_MS) continue;
+          const joint = photos?.length ? formulaireDesPhotos(photos) : undefined;
           let r: Awaited<ReturnType<typeof syncOfflineHaccpAction>>;
           try {
-            r = await enFond(() => syncOfflineHaccpAction(a, new Date().toISOString()), HACCP_WAIT_MS);
+            r = await enFond(
+              () => syncOfflineHaccpAction(a, new Date().toISOString(), joint),
+              joint ? haccpWait(joint) : HACCP_WAIT_MS,
+            );
           } catch (e) {
             if (envoiRedirige(e)) return;
             coupe = true;
@@ -306,7 +348,11 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
             store(),
             readActions(store()).flatMap((x) => (x.id !== a.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])),
           );
-          if (r.ok) sent++;
+          if (r.ok) {
+            sent++;
+            effacees ||= !!a.photos && !joint;
+            if (a.photos) void retirerPhotos(a.id);
+          }
           nonConform += r.nonConform ?? 0;
           // Le nombre restant descend à vue pendant un long envoi.
           setQueue(readActions(store()));
@@ -327,7 +373,7 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
         };
         if (sent) {
           setNote(
-            `${pluriel(cumul.current.total, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}${suiteNonConforme(cumul.current.nonConform)}.`,
+            `${pluriel(cumul.current.total, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}${suiteNonConforme(cumul.current.nonConform)}.${effacees ? " Photos introuvables sur l'appareil : la saisie est partie sans elles." : ""}`,
           );
           window.dispatchEvent(new Event(OFFLINE_SENT_EVENT));
         }
@@ -341,6 +387,9 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
     },
     [onReadings, reprise],
   );
+  useEffect(() => {
+    void retirerOrphelines(() => readActions(store()).map((a) => a.id));
+  }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des saisies gardées hors ligne dès l'ouverture (système externe : réseau)
     void flush();
@@ -394,6 +443,7 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
     );
   }
   const drop = () => {
+    if (failed[0]?.photos) void retirerPhotos(failed[0].id);
     writeActions(
       store(),
       // Seule la saisie refusée affichée est retirée : les autres refus s'affichent ensuite un par un.
