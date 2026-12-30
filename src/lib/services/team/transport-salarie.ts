@@ -40,7 +40,7 @@ import {
 async function me(ctx: AccessContext, dbx: DB) {
   // La même fiche que partout dans Mon espace.
   const e = await myEmployee(ctx, dbx);
-  if (!e) throw new TransportError("Votre fiche salarié n'est pas reliée à ce compte.");
+  if (!e) throw new TransportError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   return e;
 }
 
@@ -251,7 +251,7 @@ export async function withdrawMyPass(ctx: AccessContext, passId: string, dbx: DB
         .from(P)
         .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId)));
       if (!there) return;
-      throw new TransportError("Seul un justificatif en vérification peut être retiré.");
+      throw new TransportError("Votre responsable a déjà vérifié ce justificatif : il ne peut plus être retiré.");
     }
     const others = await reopenRequests(tx, p);
     await writeAudit(tx, {

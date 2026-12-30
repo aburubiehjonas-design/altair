@@ -283,8 +283,16 @@ async function writeDraftLines(
   const linesHt = Money.sum(lines.map((l) => Money.of(l.lineHt)));
   let fee = lines.length ? deliveryFee(feeRule(sup!), linesHt) : Money.zero();
   await lockOrder(tx, ctx, id, ["draft"]);
+  const before = data.costCenter === undefined ? await guessedCostCenter(tx, id) : null;
   await tx.delete(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
   if (lines.length) await tx.insert(schema.purchaseOrderLines).values(lines);
+  // Un envoi refusé gardait le poste deviné sur les produits d'alors : le vin remplacé par des légumes restait compté au bar
+  // (C12-398). Le poste suit les produits tant qu'il est celui que les produits donnaient ; choisi autrement, il reste.
+  if (before)
+    await tx
+      .update(schema.purchaseOrders)
+      .set({ costCenter: await guessedCostCenter(tx, id) })
+      .where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.costCenter, before)));
   // Commande groupée : la date de livraison est celle du groupe, les frais sont répartis ensuite sur tous ses bons.
   await tx
     .update(schema.purchaseOrders)
@@ -657,14 +665,20 @@ export function orderCustomerRef(
   return current;
 }
 
-/** Poste deviné d'après les familles des produits du bon (boissons → bar…), enregistré sur le bon. Sans contrôle de droits. */
-async function assignCostCenterUnchecked(ctx: AccessContext, id: string, dbx: DB) {
+/** Poste que donnent les produits du bon ; null sans produit. */
+async function guessedCostCenter(dbx: DB | Tx, id: string) {
   const rows = await dbx
     .select({ family: schema.purchaseItems.family, ht: schema.purchaseOrderLines.lineHt })
     .from(schema.purchaseOrderLines)
     .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
-    .where(eq(schema.purchaseOrderLines.orderId, id));
-  const c = guessCostCenter(rows.map((r) => ({ family: r.family, amountHt: Money.of(r.ht) })));
+    .where(eq(schema.purchaseOrderLines.orderId, id))
+    .orderBy(asc(schema.purchaseOrderLines.position));
+  return rows.length ? guessCostCenter(rows.map((r) => ({ family: r.family, amountHt: Money.of(r.ht) }))) : null;
+}
+
+/** Poste deviné d'après les familles des produits du bon (boissons → bar…), enregistré sur le bon. Sans contrôle de droits. */
+async function assignCostCenterUnchecked(ctx: AccessContext, id: string, dbx: DB) {
+  const c = (await guessedCostCenter(dbx, id)) ?? "cuisine";
   await dbx
     .update(schema.purchaseOrders)
     .set({ costCenter: c })

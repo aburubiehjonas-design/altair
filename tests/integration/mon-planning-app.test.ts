@@ -246,7 +246,7 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
     );
     await expect(
       uploadMyFile(eva, { category: "sante", fileName: "x.txt", bytes: new TextEncoder().encode("texte") }),
-    ).rejects.toThrow(/Format/);
+    ).rejects.toThrow(/prenez une photo ou choisissez un PDF/);
     const id = await uploadMyFile(eva, {
       category: "sante",
       title: "Arrêt du 8 au 12",

@@ -23,6 +23,6 @@ export async function submitQuizAction(quizId: string, choices: number[]): Promi
       return { status: "error", message: e.message };
     }
     console.error("[mon espace qcm]", e);
-    return { status: "error", message: "Erreur technique : vos réponses ne sont pas parties, réessayez." };
+    return { status: "error", message: "ALTAIR a eu un problème : vos réponses ne sont pas parties, réessayez." };
   }
 }

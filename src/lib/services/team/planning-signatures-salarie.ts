@@ -25,7 +25,7 @@ import {
 async function me(ctx: AccessContext, dbx: DB) {
   assertPermission(ctx, "self.view");
   const e = await myEmployee(ctx, dbx);
-  if (!e) throw new PlanningSignatureError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!e) throw new PlanningSignatureError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   return e;
 }
 

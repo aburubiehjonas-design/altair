@@ -69,7 +69,7 @@ describe("pointage depuis le téléphone", () => {
 
   it("coupé par défaut ; réglage par un responsable de l'établissement seulement", async () => {
     await expect(punchPhone(evaCtx, { establishmentId: est, kind: "in", position: HERE }, T0, db, SIG)).rejects.toThrow(
-      /pas activé/,
+      /on ne pointe pas avec son téléphone/,
     );
     await expect(
       setPhoneSettings(evaCtx, est, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false }),
@@ -100,7 +100,7 @@ describe("pointage depuis le téléphone", () => {
     await setPhoneSettings(A.ctx, est2, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false });
     await expect(
       punchPhone(evaCtx, { establishmentId: est2, kind: "in", position: null }, T0, db, SIG),
-    ).rejects.toThrow(/aucune fiche/);
+    ).rejects.toThrow(/vous ne travaill(?:ez|iez) pas ici/);
     // Max n'a pas de compte : le compte d'Eva ne pointe que pour Eva.
     expect((await myPhoneClock(evaCtx, at(1)))[0]).toMatchObject({
       state: "present",
@@ -295,7 +295,7 @@ describe("pointage du téléphone sans réseau (PERF-17, v0.643)", () => {
     expect(ev!.at.toISOString()).toBe("2026-11-25T09:00:00.000Z");
     expect(await punchPhoneOffline(_leoCtx, input, now, db, SIG)).toEqual({ id: r.id, duplicate: true });
     await expect(punchPhoneOffline(evaCtx, { ...input, establishmentId: est2 }, now, db, SIG)).rejects.toThrow(
-      /aucune fiche/,
+      /vous ne travaill(?:ez|iez) pas ici/,
     );
   });
 });
@@ -306,7 +306,7 @@ describe("salarié prêté : pointage par téléphone dans le restaurant du renf
     await setPhoneSettings(A.ctx, est2, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false });
     await expect(
       punchPhone(_leoCtx, { establishmentId: est2, kind: "in", position: null }, DAY, db, SIG),
-    ).rejects.toThrow(/aucune fiche/);
+    ).rejects.toThrow(/vous ne travaill(?:ez|iez) pas ici/);
     await createShift(A.ctx, {
       establishmentId: est2,
       employeeId: leo,
@@ -342,6 +342,6 @@ describe("salarié prêté : pointage par téléphone dans le restaurant du renf
     expect((await myPhoneClock(_leoCtx, next)).map((x) => x.establishmentName)).toEqual(["Bistrot Appli"]);
     await expect(
       punchPhone(_leoCtx, { establishmentId: est2, kind: "in", position: null }, next, db, SIG),
-    ).rejects.toThrow(/aucune fiche/);
+    ).rejects.toThrow(/vous ne travaill(?:ez|iez) pas ici/);
   });
 });
