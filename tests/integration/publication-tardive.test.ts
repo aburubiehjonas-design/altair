@@ -5,10 +5,12 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createShift, deleteShift, updateShift } from "@/lib/services/team/planning";
 import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { weekAnnounced } from "@/lib/services/team/planning-collegue";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { sendForSignature } from "@/lib/services/team/planning-signatures";
 import { myPendingSignatures, signMyPeriod } from "@/lib/services/team/planning-signatures-salarie";
 import { loadAccessContext } from "@/lib/services/core/access";
+import { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -198,5 +200,32 @@ describe("tour 182 : semaine finie, corrigée ou signée", () => {
     await setWeekPublished(A.ctx, est, "2026-06-03", true);
     await move(s.id, "eva", "Salle", "2026-06-03", "10:00", "14:00");
     expect(await runPlanningNotices(at(3 * 24 * 60))).toMatchObject({ notified: 0 });
+  });
+});
+
+describe("tour 243 : ce qui a bougé, et si l'équipe le sait", () => {
+  it("l'alerte et Mon planning disent l'ancien horaire, le dernier lu ; le responsable sait quand c'est parti", async () => {
+    const a = await shift("eva", "Salle", "2026-06-12", "18:00", "23:00");
+    await setWeekPublished(A.ctx, est, MON, true);
+    expect(await weekAnnounced(A.ctx, est, MON)).toEqual({ state: "rien", at: null });
+    await db
+      .update(schema.notifications)
+      .set({ readAt: new Date() })
+      .where(eq(schema.notifications.userId, users.eva!));
+    await move(a.id, "eva", "Salle", "2026-06-12", "17:00", "22:00");
+    const me = (await loadAccessContext(users.eva!, A.org.id))!;
+    // Pas encore annoncé : son écran le montre déjà, avec l'horaire qu'il avait reçu.
+    expect((await myPlanningWeek(me, MON)).myChange!.avant).toEqual({ "2026-06-12": "18:00 – 23:00" });
+    expect(await weekAnnounced(A.ctx, est, MON)).toMatchObject({ state: "attend" });
+    vi.setSystemTime(at(11));
+    await runPlanningNotices(at(11));
+    expect((await last("eva"))!.body).toContain("(17:00 – 22:00, avant 18:00 – 23:00)");
+    expect(await weekAnnounced(A.ctx, est, MON)).toEqual({ state: "dit", at: at(11) });
+    // Changé encore avant qu'elle ait lu : l'« avant » reste l'horaire lu.
+    await move(a.id, "eva", "Salle", "2026-06-12", "16:00", "21:00");
+    await runPlanningNotices(at(25));
+    expect((await last("eva"))!.body).toContain("(16:00 – 21:00, avant 18:00 – 23:00)");
+    expect((await myPlanningWeek(me, MON)).myChange!.avant).toEqual({ "2026-06-12": "18:00 – 23:00" });
+    await expect(weekAnnounced({ ...A.ctx, role: "staff" }, est, MON)).rejects.toThrow();
   });
 });

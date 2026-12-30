@@ -1366,7 +1366,7 @@ export function finalSettlementDoc(em: Employer, p: Person, info: SettlementInpu
     { kind: "space", size: 6 },
     {
       kind: "para",
-      text: `Je ${g(p, "soussigné", "soussignée")} ${displayName(p)}, ${g(p, "employé", "employée")} par la Société ${em.companyName} du ${frDate(info.hiredOn)} au ${frDate(info.endDate)} en qualité ${deNom(info.position)}, au titre d'un contrat de travail ${contract}, reconnais avoir reçu de la Société, pour solde de tout compte, la somme de ${total ? `${eur(total)} (${amountInWords(total)})` : "……………… €"}, en paiement des salaires, accessoires du salaire et indemnités de toute nature dus au titre de l'exécution et de la cessation de mon contrat de travail.`,
+      text: `Je ${g(p, "soussigné", "soussignée")} ${displayName(p)}, ${g(p, "employé", "employée")} par la Société ${em.companyName} du ${frDate(info.hiredOn)} au ${frDate(info.endDate)} en qualité ${deNom(info.position)}, au titre d'un contrat de travail ${contract}, reconnais avoir reçu de la Société, pour solde de tout compte, la somme brute de ${total ? `${eur(total)} (${amountInWords(total)})` : "……………… €"}, en paiement des salaires, accessoires du salaire et indemnités de toute nature dus au titre de l'exécution et de la cessation de mon contrat de travail.`,
     },
     { kind: "heading", text: "DÉTAIL DES SOMMES VERSÉES (MONTANTS BRUTS DU DERNIER BULLETIN)" },
     {

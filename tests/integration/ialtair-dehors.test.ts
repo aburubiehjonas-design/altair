@@ -347,6 +347,10 @@ describe("registres d'hygiène", () => {
       expect((await un(q)).texte, q).toMatch(/hors limite/);
     }
   });
+  it("la crème solaire n'est pas un aliment", async () => {
+    expect((await un("combien de temps garder la crème solaire")).titre).not.toBe("Conserver un produit");
+    expect((await un("combien de temps garder la crème fraîche")).titre).toBe("Conserver un produit");
+  });
   it("les températures relevées, un écart en premier", async () => {
     const b = await un("température des frigos ce matin");
     expect(plat(b.texte)).toBe("2 appareils relevés aujourd'hui sur 2. Derniers relevés : 1 hors limites.");

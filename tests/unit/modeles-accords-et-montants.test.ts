@@ -277,7 +277,7 @@ describe("reçu pour solde de tout compte", () => {
     const t = recu({ salaire: new D("1850.40"), conges: new D("612.35") });
     // 1 850,40 + 612,35 = 2 462,75.
     expect(t).toMatch(
-      /la somme de 2\s462,75\s€ \(deux-mille-quatre-cent-soixante-deux euros et soixante-quinze centimes\)/,
+      /la somme brute de 2\s462,75\s€ \(deux-mille-quatre-cent-soixante-deux euros et soixante-quinze centimes\)/,
     );
     expect(t).toMatch(/Total \| 2\s462,75\s€/);
     expect(t).toMatch(/congés payés \| 612,35\s€/);

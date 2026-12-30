@@ -1,4 +1,5 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -47,6 +48,7 @@ export async function planPhotoLotAction(
   } catch (e) {
     if (e instanceof PermissionDeniedError)
       return { ok: false, message: "Votre accès ne permet pas de changer les produits. Demandez à la direction." };
+    if (e instanceof DomainError) return { ok: false, message: e.message };
     console.error("[photos-en-lot] aperçu", e);
     return { ok: false, message: "Erreur technique : l'aperçu n'a pas pu être préparé. Réessayez dans un instant." };
   }
@@ -97,6 +99,7 @@ export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
   } catch (e) {
     if (e instanceof PermissionDeniedError)
       return { ok: false, message: "Votre accès ne permet pas de changer les produits. Demandez à la direction." };
+    if (e instanceof DomainError) return { ok: false, message: e.message };
     console.error("[photos-en-lot] pose", e);
     return { ok: false, message: "Erreur technique : les photos n'ont pas été posées. Réessayez dans un instant." };
   }

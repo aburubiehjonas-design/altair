@@ -33,7 +33,9 @@ export function PeriodeAcquisition({ p }: { p: Compteurs["periods"][number] }) {
               )}
               {reduced && (
                 <td className="tabular-nums">
-                  {!m.reducedDays || m.reducedDays === "0.00" ? "—" : m.reducedDays.replace(".", ",")}
+                  {!m.reducedDays || m.reducedDays === "0.00"
+                    ? "—"
+                    : m.reducedDays.replace(/\.00$/, "").replace(".", ",")}
                 </td>
               )}
               <td className="tabular-nums">{fmtDays(m.acquired)}</td>
@@ -70,6 +72,12 @@ export function PeriodeAcquisition({ p }: { p: Compteurs["periods"][number] }) {
           {p.capped && <> (plafonné)</>}
           {p.adjustmentsCur !== "0.00" && <> dont reprises {fmtDays(p.adjustmentsCur)}</>}
         </li>
+        {p.keptByWeeks !== "0.00" && (
+          <li>
+            Absences non payées : {fmtDays(p.keptByWeeks)} gardés, car quatre semaines travaillées comptent pour un mois
+            (Code du travail, art. L3141-4). Ils sont déjà comptés dans l&apos;acquis.
+          </li>
+        )}
         <li>
           Solde N-1 disponible pendant la période : {fmtDays(p.availablePrev)}
           {p.adjustmentsPrev !== "0.00" && <> dont reprises {fmtDays(p.adjustmentsPrev)}</>}

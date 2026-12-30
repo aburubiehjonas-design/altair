@@ -1,7 +1,7 @@
 /** Parties de la page d'une publication Instagram ou Facebook. */
 import { facebookTexte } from "@/lib/social/en-ligne";
 import { versionPublication, versionTexte } from "@/lib/marketing/version-vue";
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import { SOCIAL_NETWORKS, LATE_APPROVAL_CONFIRM, networkLabel, parisDay, parisTime } from "@/lib/social/rules";
 import { getPost } from "@/lib/services/marketing/social";
 import { formatOf } from "@/lib/studio/rules";
@@ -189,7 +189,7 @@ function Media({ p }: { p: Post }) {
       data-post-photos={p.mediaIds.length}
     >
       {p.mediaIds.map((id, i) => (
-        <Img
+        <PhotoOuMot
           key={id}
           src={`/media/${id}${p.mediaIds.length > 1 ? "?vignette=1" : ""}`}
           alt={p.mediaIds.length > 1 ? `Photo ${i + 1} du carrousel` : "Photo de la publication"}
@@ -203,7 +203,7 @@ function Media({ p }: { p: Post }) {
       ))}
     </div>
   ) : p.hasImage ? (
-    <Img
+    <PhotoOuMot
       src={`/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}`}
       alt={`Image de la publication ${p.visual?.title ?? ""}`}
       className="max-h-[60vh] w-auto rounded-lg"
@@ -328,7 +328,7 @@ export function EnLigneFacebook({ p }: { p: Post }) {
             dir="auto"
             required
             defaultValue={text}
-            className="min-h-32 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
+            className="min-h-32 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm field-sizing-content"
           />
         </div>
       </ActionForm>
@@ -358,8 +358,8 @@ export function Recopie({ id, targets }: { id: string; targets: Awaited<ReturnTy
       <ActionForm action={copyPostAction} hidden={{ postId: id }} submit="Recopier" pending="Copie…">
         <fieldset className="grid gap-2">
           <legend className="mb-1.5 text-sm text-muted">
-            Le nom et le quartier sont remplacés par ceux de chaque établissement. Les photos rejoignent « Mes photos »
-            de tous vos restaurants.
+            Le nom et le quartier sont remplacés par ceux de chaque établissement. Les photos rejoignent «&nbsp;Mes
+            photos&nbsp;» de tous vos restaurants.
           </legend>
           {targets.map((t) => (
             <label key={t.id} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-0">

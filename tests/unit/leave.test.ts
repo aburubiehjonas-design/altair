@@ -170,7 +170,8 @@ describe("congés payés", () => {
         unit: "ouvrables",
         today: "2026-11-30",
       });
-      expect(r.acquiredCur, kind).toBe("10.00");
+      // 123 jours sous contrat et travaillés depuis juin : 4,39 mois de quatre semaines (L3141-4, C02-324).
+      expect(r.acquiredCur, kind).toBe("10.98");
     }
     const at = computeCp({
       contracts: [cdi("2026-01-01")],
@@ -190,8 +191,14 @@ describe("congés payés", () => {
       unit: "ouvrables",
       today: "2026-11-30",
     });
-    expect(sans.periods.at(-1)!.months.find((m) => m.month === "2026-09")).toBeUndefined();
-    expect(sans.acquiredCur).toBe("10.00");
+    // Septembre entier sans solde : seules les semaines en plus des trois mois d'été restent.
+    expect(sans.periods.at(-1)!.months.find((m) => m.month === "2026-09")).toMatchObject({
+      acquired: "0.71",
+      eligibleDays: "0.00",
+      reducedDays: "30.00",
+    });
+    expect(sans.acquiredCur).toBe("10.98");
+    expect(sans.periods.at(-1)!.keptByWeeks).toBe("0.98");
     const sick = computeCp({
       contracts: [cdi("2026-01-01")],
       absences: days("2026-09-01", 30, "maladie"),

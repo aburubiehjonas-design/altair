@@ -18,7 +18,7 @@ import { FULL_PAGE, listImages, type PageImage } from "./page-objects";
 import { pageByPage } from "./page-by-page";
 import { rasterRgba, renderPage, renderPages, type Raster } from "./page-raster";
 import { centered, pageView } from "./geometry";
-import { tiltedSize } from "./skew";
+import { straightSize, tiltedSize } from "./skew";
 import type { PreparedPdf } from "./prepare";
 import { RULES_DPI, pageRules, ruledTables, tooVast, type Rules } from "./ruled";
 import { searchableScans } from "./hidden-layer";
@@ -295,7 +295,7 @@ export function lookAt(page: Raster | null, b: { x0: number; y0: number; x1: num
  */
 export async function readScans(dir: string, source: PreparedPdf, path: string, pages: { blocks: PlacedWord[][][] }[]) {
   const bare = pages.flatMap((p, i) => (p.blocks.length ? [] : [i + 1]));
-  const words = new Map<number, { width: number; list: OcrWord[] }>();
+  const words = new Map<number, ScanWords>();
   if (bare.length > OCR_MAX_PAGES_PER_JOB) {
     if (bare.length < pages.length) return { path, words };
     throw new PdfEngineError(
@@ -309,11 +309,12 @@ export async function readScans(dir: string, source: PreparedPdf, path: string, 
     reportStep(`Lecture de la page scannée ${i + 1} sur ${bare.length}`);
     const page = await pageForOcr(dir, { ...source, viewPath: path }, n);
     const read = await ocrImageFile(dir, page.path, "fra+eng", n);
-    const { width } = await loadImageSafe(await readFile(page.path));
+    const { width, height } = await loadImageSafe(await readFile(page.path));
     await eraseImages(dir, `ocr-${n}`);
     if (read.words.filter((w) => w.conf >= 60 && /[\p{L}\d]{2}/u.test(w.text)).length < 3) continue;
-    words.set(n, { width, list: read.words });
-    if (page.tilt) leaning.push({ n, turn: page.turn, tilt: page.tilt });
+    const cut = page.tilt ? sameSize(read.words, width, height, page.tilt) : null;
+    words.set(n, cut ?? { width, list: read.words, grown: page.tilt !== 0 });
+    if (page.tilt) leaning.push({ n, turn: page.turn, tilt: page.tilt, grown: !cut });
     else if (page.turn) turns.push(`--rotate=+${page.turn}:${n}`);
   }
   if (!turns.length && !leaning.length) return { path, words };
@@ -323,19 +324,40 @@ export async function readScans(dir: string, source: PreparedPdf, path: string, 
   return { path: out, words };
 }
 
+/** Mots d'une page scannée, dans une image large de `width`. `grown` : la page redressée est plus grande que l'original. */
+interface ScanWords {
+  width: number;
+  list: OcrWord[];
+  grown?: boolean;
+}
+
+/**
+ * Page redressée ramenée à son format de départ, quand aucun mot n'est dans les bords ajoutés : une feuille A4 un peu penchée
+ * donnait une page de 606 points sur 850. `null` si un mot y perdrait. Règle pure.
+ */
+export function sameSize(list: OcrWord[], width: number, height: number, tilt: number): ScanWords | null {
+  const { w, h } = straightSize(width, height, tilt);
+  const [dx, dy] = [(width - w) / 2, (height - h) / 2];
+  const fits = list.every(({ box: b }) => b.x >= dx && b.y >= dy && b.x + b.w <= dx + w && b.y + b.h <= dy + h);
+  if (!fits || w <= 0 || h <= 0) return null;
+  return { width: w, list: list.map((o) => ({ ...o, box: { ...o.box, x: o.box.x - dx, y: o.box.y - dy } })) };
+}
+
 interface Leaning {
   n: number;
   turn: number;
   tilt: number;
+  grown: boolean;
 }
-/** Pages penchées, posées droites sur une page assez grande pour ne rien couper. */
+/** Pages penchées, posées droites sur une page de même format, ou assez grande pour ne rien couper (`grown`). */
 async function levelPages(path: string, pages: Leaning[]) {
   const doc = await openPdf(await readFile(path), { updateMetadata: false });
-  for (const { n, turn, tilt } of pages) {
+  for (const { n, turn, tilt, grown } of pages) {
     const page = doc.getPage(n - 1);
     const { box, rot, shown } = pageView(page);
     const side = turn === 90 || turn === 270;
-    const size = tiltedSize(side ? shown.h : shown.w, side ? shown.w : shown.h, tilt);
+    const [w, h] = side ? [shown.h, shown.w] : [shown.w, shown.h];
+    const size = grown ? tiltedSize(w, h, tilt) : { w, h };
     const { x, y, width, height } = box;
     const whole = await doc.embedPage(page, { left: x, bottom: y, right: x + width, top: y + height });
     doc.removePage(n - 1);
@@ -543,6 +565,8 @@ export async function editableWord(
   for (const [n, words] of scans.words) {
     const page = pages[n - 1]!;
     const seen = await renderPage(dir, p.viewPath, n, SCAN_DPI, false);
+    // Page agrandie pour ne rien couper : sa taille est celle de la page redressée, pas celle du fichier reçu.
+    if (words.grown && seen) [page.w, page.h] = [(seen.width * 72) / SCAN_DPI, (seen.height * 72) / SCAN_DPI];
     const scale = page.w / words.width;
     Object.assign(
       page,

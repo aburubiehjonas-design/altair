@@ -1,9 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
-import { TheoreticalStockError, saveStockPreferences } from "@/lib/services/purchasing/theoretical-stock";
+import { saveStockPreferences } from "@/lib/services/purchasing/theoretical-stock";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 
@@ -34,8 +34,7 @@ export async function saveStockPreferencesAction(_p: FormState, f: FormData): Pr
           : `Enregistré : alerte ${pluriel(r.expiryAlertDays, "jour")} avant la date limite.`,
     };
   } catch (e) {
-    if (e instanceof TheoreticalStockError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[stocks/preferences]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

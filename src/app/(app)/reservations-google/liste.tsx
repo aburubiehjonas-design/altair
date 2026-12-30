@@ -230,10 +230,13 @@ function Trouvees({
   );
 }
 
+/** Même pastille que le choix du restaurant : la vue ouverte se voit à son fond, pas seulement à la couleur du mot. */
+const pastille = "inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-8";
+
 /** Toutes les réservations, ou celles venues de Google. */
 function FiltreSource({ est, onlyGoogle }: { est: { id: string }; onlyGoogle: boolean }) {
   return (
-    <nav className="mb-2 flex gap-1.5 text-xs" aria-label="Filtrer les réservations" data-source-filter>
+    <nav className="mb-2 flex flex-wrap gap-2" aria-label="Filtrer les réservations" data-source-filter>
       {[
         { v: null, label: "Toutes" },
         { v: "google", label: "Venues de Google" },
@@ -245,7 +248,7 @@ function FiltreSource({ est, onlyGoogle }: { est: { id: string }; onlyGoogle: bo
             key={o.label}
             href={`/reservations-google?${q}`}
             aria-current={on ? "page" : undefined}
-            className={`${small} ${on ? "border-accent bg-accent/10 text-accent" : ""}`}
+            className={`${pastille} ${on ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
           >
             {o.label}
           </Link>
@@ -296,7 +299,7 @@ function VenuesNotees({ rows, today }: { rows: AVenir["recorded"]; today: string
       </summary>
       <Card className="mt-3 !p-0">
         <p className="border-b border-border px-5 py-3 text-xs text-muted">
-          Une erreur ? « Corriger » la remet dans les venues à noter.
+          Une erreur ? «&nbsp;Corriger&nbsp;» la remet dans les venues à noter.
         </p>
         <ul className="divide-y divide-border">
           {rows.slice(0, TO_RECORD_SHOWN).map((r) => (

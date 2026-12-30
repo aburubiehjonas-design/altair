@@ -1,7 +1,7 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DirectoryError, PREFILL_LABELS, prefillEstablishmentFromSiret } from "@/lib/services/account/company-autofill";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -29,8 +29,7 @@ export async function prefillFromSiretAction(_p: FormState, f: FormData): Promis
         (r.record.idcc ? " Convention collective à confirmer avec votre expert-comptable." : ""),
     };
   } catch (e) {
-    if (e instanceof DirectoryError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError || e instanceof DirectoryError) return { status: "error", message: e.message };
     console.error("[comptes]", e);
     return { status: "error", message: "Erreur technique : réessayez dans un instant." };
   }

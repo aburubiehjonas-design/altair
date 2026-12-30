@@ -15,6 +15,7 @@ import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "./photo-ou-mot";
 import { requestNow } from "@/lib/request-now";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
@@ -100,7 +101,8 @@ import { dateFr } from "@/lib/format/premier-du-mois";
 type SP = Record<string, string | string[] | undefined>;
 /** Réglages › Connexions (v0.569) : seul endroit où Google, Facebook et Instagram se relient. */
 export const CONNECTIONS_PATH = "/administration/connexions";
-const area = "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const area =
+  "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm field-sizing-content";
 const box = "h-5 w-5 shrink-0";
 
 /** Une publication se programme sans limite de date : au-delà de 60 jours, l'écran la disait « Aucune » (C12-306). */
@@ -472,7 +474,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
         >
           {items.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-xl border border-border bg-surface">
-              <Img
+              <PhotoOuMot
                 src={`${p.url}?vignette=1`}
                 alt={p.title}
                 className="aspect-square w-full object-cover"

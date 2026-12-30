@@ -1,13 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MediaError, setMediaArchived, updateMedia, uploadMedia } from "@/lib/services/marketing/media";
-import {
-  ListingPhotoError,
-  removePhotoFromListing,
-  sendPhotoToListing,
-} from "@/lib/services/marketing/google-listing-photos";
+import { setMediaArchived, updateMedia, uploadMedia } from "@/lib/services/marketing/media";
+import { removePhotoFromListing, sendPhotoToListing } from "@/lib/services/marketing/google-listing-photos";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
@@ -15,8 +11,7 @@ import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown, what: string): FormState {
-  if (e instanceof MediaError || e instanceof ListingPhotoError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[photos Google]", e instanceof Error ? e.name : "erreur");
   return { status: "error", message: `Erreur technique : ${what}` };
 }

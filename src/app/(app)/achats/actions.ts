@@ -11,7 +11,6 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { FinancialInputError } from "@/lib/finance";
-import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 import { cancelInvoice, createInvoice, type InvoiceInput } from "@/lib/services/purchasing/purchases";
 import {
   createSupplier,
@@ -48,7 +47,7 @@ function toError(e: unknown, scope: string): ActionState {
       fieldErrors,
     };
   }
-  if (e instanceof PurchaseError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
+  if (e instanceof DomainError || e instanceof FinancialInputError)
     return { status: "error", message: e.message, fieldErrors: {} };
   console.error(`[${scope}]`, e);
   return {

@@ -39,7 +39,9 @@ export function unreadLines(gray: Uint8Array, w: number, h: number, words: Box[]
     for (let y = Math.max(0, Math.floor(b.y0 * h) - 1); y <= Math.min(h - 1, Math.ceil(b.y1 * h) + 1); y++)
       mark.fill(0, y * w + Math.max(0, Math.floor(b.x0 * w) - 1), y * w + Math.min(w, Math.ceil(b.x1 * w) + 2));
   // Mots d'une même ligne réunis : les blancs plus courts que trois lettres sont comblés.
-  const gap = Math.round(w * 0.016);
+  // Une page en paysage a des lettres de la même taille : c'est son petit côté qui donne l'échelle.
+  const side = Math.min(w, h);
+  const gap = Math.round(side * 0.016);
   for (let y = 0; y < h; y++) {
     let last = -Infinity;
     for (let x = 0; x < w; x++) {
@@ -49,7 +51,7 @@ export function unreadLines(gray: Uint8Array, w: number, h: number, words: Box[]
     }
   }
   const found: Box[] = [];
-  for (const blob of findBlobs({ w, h, ink: mark }, 0, Math.ceil(long * LOW * w))) {
+  for (const blob of findBlobs({ w, h, ink: mark }, 0, Math.ceil(long * LOW * side))) {
     let [x0, x1, y0, y1] = [w, 0, h, 0];
     let [pale, dark] = [0, 255];
     for (let k = 0; k < blob.length; k += 2) {
@@ -61,7 +63,7 @@ export function unreadLines(gray: Uint8Array, w: number, h: number, words: Box[]
     const [bw, bh] = [x1 - x0, y1 - y0];
     // Gris uni d'un bord à l'autre : la table sous une feuille gondolée. Une écriture, même très floue, varie.
     if (bw > 0.7 * w && (pale - dark < EVEN || !y0 || y1 === h)) continue;
-    if (bh >= LOW * w && bh <= HIGH * w && bw >= long * bh && blob.length / 2 > 0.4 * bw * bh)
+    if (bh >= LOW * side && bh <= HIGH * side && bw >= long * bh && blob.length / 2 > 0.4 * bw * bh)
       found.push({ x0: x0 / w, y0: y0 / h, x1: x1 / w, y1: y1 / h });
   }
   return found;

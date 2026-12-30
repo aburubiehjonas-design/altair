@@ -151,7 +151,32 @@ export function bendOf(gray: Uint8Array, w: number, h: number): Bend | null {
   walk(mid, -1);
   if (proof < ENOUGH) return null;
   const most = Math.max(...a.map((s, i) => Math.max(Math.abs(s), Math.abs(s + (b[i]! - 1) * h))));
-  return most > 0.01 * h ? { w, h, a, b } : null;
+  const bend = { w, h, a, b };
+  return most > 0.01 * h && tidier(ink, bend) ? bend : null;
+}
+
+/** Une ligne remise à plat tient en quelques points de haut : la page doit y gagner au moins cela. */
+const TIDIER = 1.5;
+
+/**
+ * Les lignes sont-elles mieux rangées une fois la page remise à plat ? Des colonnes serrées de chiffres faisaient croire à une
+ * feuille courbe : la « mise à plat » d'une page droite décalait ses montants d'une demi-ligne.
+ */
+function tidier(ink: Float32Array, { w, h, a, b }: Bend): boolean {
+  const [asIs, flat] = [new Float64Array(h), new Float64Array(3 * h)];
+  for (let x = 0; x < w; x++) {
+    const s = stripAt((x + 0.5) / w);
+    const [from, per] = [mix(a, s), mix(b, s)];
+    for (let y = 0; y < h; y++) {
+      const v = ink[y * w + x]!;
+      if (!v) continue;
+      asIs[y]! += v;
+      const to = Math.round((y - from) / per) + h;
+      if (to >= 0 && to < flat.length) flat[to]! += v;
+    }
+  }
+  const sharp = (rows: Float64Array) => rows.reduce((n, v, i) => n + (v - (rows[i - 1] ?? 0)) ** 2, 0);
+  return sharp(flat) > TIDIER * sharp(asIs);
 }
 
 /** Rang de bande, à virgule, d'une abscisse en part de la largeur. */

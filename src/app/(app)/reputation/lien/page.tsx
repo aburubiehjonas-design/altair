@@ -91,7 +91,7 @@ export default async function ReviewLinkPage({
                   />
                   <p className="mt-1 text-xs text-muted">
                     Reliez votre fiche dans Réglages › Connexions pour qu&apos;il soit repris tout seul ; sinon, dans
-                    Google : votre fiche, « Demander des avis », puis copier le lien.
+                    Google&nbsp;: votre fiche, «&nbsp;Demander des avis&nbsp;», puis copier le lien.
                   </p>
                 </div>
               )}

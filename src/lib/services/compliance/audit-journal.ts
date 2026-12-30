@@ -15,6 +15,7 @@ import { todayParis } from "@/lib/web/scope";
 import { csvJoin, csvLine } from "@/lib/reports/period";
 import { souffleur } from "@/lib/web/souffleur";
 import { maskPersonalData } from "@/lib/services/core/audit";
+import { ACTIONS_REGLAGES } from "@/lib/compliance/journal-reglages";
 import {
   JOURNAL_MODULES,
   describeAction,
@@ -47,7 +48,8 @@ export interface AuditFilters {
   /** Une seule fiche (v0.462) : identifiant de l'objet, avec son type. */
   entityId?: string | null;
   /** Module (journal lisible, lot 3 Réglages) : HACCP, Achats, RH et Planning… (« autres » = codes non rangés). */
-  module?: JournalModule | null;
+  /** « reglages » : les réglages de tous les modules (C07-296). */
+  module?: JournalModule | "reglages" | null;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -86,7 +88,7 @@ export function parseAuditFilters(sp: Record<string, string | string[] | undefin
     entityId: id("ligne"),
     module: (() => {
       const m = one("module");
-      return isJournalModule(m) ? m : null;
+      return m === "reglages" || isJournalModule(m) ? m : null;
     })(),
     page: Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1,
   };
@@ -97,7 +99,8 @@ export function parseAuditFilters(sp: Record<string, string | string[] | undefin
  * code est comparé à une liste : une expression rationnelle essayait chaque début sur chaque ligne, 1,4 s pour « Autres » sur
  * 54 000 lignes (C10-163).
  */
-function moduleCondition(m: JournalModule): SQL {
+function moduleCondition(m: JournalModule | "reglages"): SQL {
+  if (m === "reglages") return inArray(schema.auditLog.action, [...ACTIONS_REGLAGES]);
   const premier = sql`split_part(${schema.auditLog.action}, '.', 1)`;
   const liste = (prefixes: readonly string[]) => sql`${sql.param([...prefixes])}::text[]`;
   if (m === "autres") return sql`${premier} <> all(${liste(JOURNAL_MODULES.flatMap((x) => x.prefixes))})`;

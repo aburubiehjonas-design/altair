@@ -1,4 +1,5 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
@@ -6,7 +7,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { StockError } from "@/lib/services/purchasing/stock-commun";
 import {
@@ -19,9 +19,8 @@ import {
 } from "@/lib/services/purchasing/stock";
 import { duplicateRecipe, saveRecipe, setRecipeArchived } from "@/lib/services/purchasing/recipes";
 import { type RecipeInput } from "@/lib/services/purchasing/recipes-commun";
-import { ValuationError, setValuationMethod } from "@/lib/services/purchasing/valuation";
+import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import { MediaError, setRecipePhoto } from "@/lib/services/marketing/media";
-import { RecipeCategoryError } from "@/lib/services/purchasing/recipe-categories";
 import { fillProductZones } from "@/lib/services/purchasing/products";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { pluriel } from "@/lib/format/pluriel";
@@ -33,14 +32,7 @@ export type StockState = { status: "idle" | "success" | "error"; message: string
 function toError(e: unknown, scope: string): StockState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (
-    e instanceof StockError ||
-    e instanceof ValuationError ||
-    e instanceof FinancialInputError ||
-    e instanceof PermissionDeniedError ||
-    e instanceof RecipeCategoryError
-  )
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

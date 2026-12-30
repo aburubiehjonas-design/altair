@@ -184,7 +184,7 @@ describe("un geste répété n'enregistre qu'une ligne", () => {
   it("copie de la semaine refaite : aucun shift en double, même à pourvoir", async () => {
     const r = await Promise.all([1, 2].map(() => duplicateWeek(A.ctx, est, MON, NEXT)));
     expect(r.map((x) => x.copied).sort()).toEqual([0, 3]);
-    expect(await duplicateWeek(A.ctx, est, MON, NEXT)).toEqual({ copied: 0, skipped: 3 });
+    expect(await duplicateWeek(A.ctx, est, MON, NEXT)).toMatchObject({ copied: 0, skipped: 3 });
     expect(await nombre(schema.shifts, eq(schema.shifts.date, NEXT))).toBe(3);
     // Un poste pourvu entre-temps reste à compléter une seule fois : seul le manquant revient.
     const [o] = await db

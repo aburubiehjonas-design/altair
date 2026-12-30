@@ -226,7 +226,7 @@ describe("les mêmes chiffres partout", () => {
     };
     const r = await repondre(A.ctx, "Le bilan HACCP du mois", vue, null, NOW);
     const b = r.blocs.find((x) => x.titre === "Bilan HACCP")!;
-    expect(b.texte).toBe("26 contrôles enregistrés, 9 écarts.");
+    expect(b.texte).toBe("26 contrôles enregistrés, dont 9 non conformes.");
     expect(b.portee).toContain("24 décembre 2026");
   });
 
@@ -260,10 +260,10 @@ describe("les mêmes chiffres partout", () => {
     );
     expect(port).toMatch(/^Bilan HACCP : (?!26)/);
     expect(mois).toBe(port);
-    expect(bistrot).toBe("Bilan HACCP : 26 contrôles enregistrés, 9 écarts.");
+    expect(bistrot).toBe("Bilan HACCP : 26 contrôles enregistrés, dont 9 non conformes.");
     // Le même nombre avec l'établissement écrit dans la question.
     expect((await fil("Le bilan HACCP du mois à Bistrot des chiffres"))[0]).toBe(
-      "Bilan HACCP : 26 contrôles enregistrés, 9 écarts.",
+      "Bilan HACCP : 26 contrôles enregistrés, dont 9 non conformes.",
     );
   });
 
@@ -294,7 +294,7 @@ describe("les mêmes chiffres partout", () => {
     // Le taux du mois : 26 contrôles du mois et 2 changements d'huile, sans jamais dire 100 % avec des écarts (C01-453).
     const taux = (await repondre(A.ctx, "Quel est notre taux de conformité ?", vue, null, NOW)).blocs[0]!;
     expect(taux.texte).toMatch(
-      /^\d{2}(?:,\d)? % des contrôles jugés sont conformes : 28 contrôles enregistrés, 9 écarts\.$/,
+      /^\d{2}(?:,\d)? % des contrôles jugés sont conformes : 28 contrôles enregistrés, dont 9 non conformes\.$/,
     );
     const deux = (await repondre(A.ctx, "On est mieux que le mois dernier en hygiène ?", vue, null, NOW)).blocs;
     expect(deux.map((b) => b.titre)).toEqual(["Bilan HACCP", "Bilan HACCP"]);

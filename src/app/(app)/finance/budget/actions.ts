@@ -1,12 +1,12 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { deNom } from "@/lib/format/lieu";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { applyBudgetFromHistory, BudgetError, saveBudget } from "@/lib/services/finance/budget";
+import { applyBudgetFromHistory, saveBudget } from "@/lib/services/finance/budget";
 import { isBudgetBasis } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -76,8 +76,7 @@ export async function saveBudgetAction(_p: FormState, f: FormData): Promise<Form
   } catch (e) {
     if (e instanceof ZodError)
       return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-    if (e instanceof BudgetError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
     console.error("[budget]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -105,8 +104,7 @@ export async function applyHistoryAction(_p: FormState, f: FormData): Promise<Fo
       message: `Objectifs calculés enregistrés pour ${r.written} mois${r.skipped ? ` (${r.skipped} mois sans historique ou trop récent, sans changement)` : ""}.`,
     };
   } catch (e) {
-    if (e instanceof BudgetError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
     console.error("[budget.history]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

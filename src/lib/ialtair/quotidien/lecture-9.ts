@@ -21,7 +21,7 @@ function embaucheEtSalle(texte: string): string | null {
       texte,
     )?.[1];
   if (taux && !/(?<= |^)(?:mois|semaine|ventes?|achats?|factures?|jour|annee|an)(?= |$)/.test(taux))
-    return `tva sur ${/^(?:bieres?|vins?|cocktails?|champagne|whisky|rhum|digestifs?|aperitifs?|spiritueux|alcools?)(?= |$)/.test(taux) ? "l alcool" : taux}`;
+    return `taux de tva sur ${/^(?:bieres?|vins?|cocktails?|champagne|whisky|rhum|digestifs?|aperitifs?|spiritueux|alcools?)(?= |$)/.test(taux) ? "l alcool" : taux}`;
   // « Qui travaille le plus le week-end ? » : les heures faites, et non les horaires à venir.
   if (/^qui (?:travaille|bosse) le (plus|moins)(?= |$)/.test(texte))
     return `qui a fait le ${/^qui \w+ le (plus|moins)/.exec(texte)![1]} d heures ${texte.replace(/^qui \w+ le (?:plus|moins) ?/, "")}`.trim();

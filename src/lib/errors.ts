@@ -49,6 +49,9 @@ export class NotFoundError extends DomainError {
   }
 }
 
+/** Plus de place sur le serveur, ou trop de fichiers en un jour (db/garde-fichiers.ts) : passager, à renvoyer plus tard. */
+export class FichiersEnTropError extends DomainError {}
+
 /**
  * Identifiant qui n'a pas la forme attendue (vide, texte au lieu d'un uuid : envoi fabriqué, K-864) : PostgreSQL refuse la
  * requête (code 22P02). Rien ne peut correspondre, c'est une ressource introuvable, pas une panne.

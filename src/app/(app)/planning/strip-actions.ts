@@ -1,8 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { saveDayBudgets, savePlanningObjectives } from "@/lib/services/team/planning-strip";
 import type { FormState } from "@/components/ui/action-form";
 import { CASES_OBJECTIFS } from "@/lib/finance/planning-objectives";
@@ -13,7 +13,7 @@ type Result = { ok: true } | { ok: false; message: string };
 const fail = (e: unknown, tag: string): Result => {
   if (e instanceof ZodError)
     return { ok: false, message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof PermissionDeniedError) return { ok: false, message: e.message };
+  if (e instanceof DomainError) return { ok: false, message: e.message };
   console.error(tag, e);
   return { ok: false, message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 };

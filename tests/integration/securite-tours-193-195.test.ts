@@ -36,7 +36,7 @@ const extractPdfText = (bytes: Uint8Array) =>
   [
     ...Buffer.from(bytes)
       .toString("latin1")
-      .matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g),
+      .matchAll(/stream\r?\n([\s\S]*?)\nendstream/g),
   ]
     .flatMap((m) => {
       try {

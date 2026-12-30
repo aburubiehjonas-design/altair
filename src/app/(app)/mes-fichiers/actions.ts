@@ -1,12 +1,11 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FileUploadError, putChunk, startUpload, takeUpload } from "@/lib/fichiers/upload-staging";
 import {
-  MarketingFileError,
   addMarketingFile,
   archiveMarketingFile,
   restoreMarketingFile,
@@ -19,8 +18,7 @@ type Result<T> = ({ ok: true } & T) | { ok: false; message: string };
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 function message(e: unknown): string {
-  if (e instanceof FileUploadError || e instanceof MarketingFileError || e instanceof PermissionDeniedError)
-    return e.message;
+  if (e instanceof DomainError || e instanceof FileUploadError) return e.message;
   if (e instanceof z.ZodError)
     return e.issues[0]?.message ?? "Un champ n'a pas pu être lu : rechargez la page, puis recommencez.";
   console.error("[mes-fichiers]", e);

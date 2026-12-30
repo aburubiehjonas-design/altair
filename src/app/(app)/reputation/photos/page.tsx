@@ -1,7 +1,7 @@
 import { trouveMots } from "@/lib/format/sans-accent";
 import { PhotoSearch, photoQuery } from "@/components/social/photo-search";
 import { fr } from "@/lib/site/typo";
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
@@ -34,6 +34,7 @@ import {
   sendToListingAction,
 } from "./actions";
 import { GooglePhotoUpload } from "./upload";
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 import { dateFr, premierDuMois } from "@/lib/format/premier-du-mois";
@@ -42,6 +43,7 @@ export const metadata: Metadata = { title: "Mes photos pour Google" };
 export const dynamic = "force-dynamic";
 const small =
   "inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2";
+const volet = "inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent hover:underline lg:min-h-0";
 const fmt = dateFr({
   day: "numeric",
   month: "long",
@@ -91,7 +93,7 @@ export default async function GooglePhotosPage({
         <div className="mb-4">
           <Alert tone="warning" title="Photos désactivées dans le rythme des actualités.">
             <Link href={`/reputation/actualites/reglages?e=${est.id}`} className="underline">
-              Cocher « Mes photos »
+              Cocher «&nbsp;Mes photos&nbsp;»
             </Link>
           </Alert>
         </div>
@@ -144,10 +146,14 @@ export default async function GooglePhotosPage({
           </EmptyState>
         </div>
       ) : (
-        <ul id="photos" className="mt-4 grid scroll-mt-20 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-google-photos>
+        <ul
+          id="photos"
+          className="mt-4 grid scroll-mt-20 grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4"
+          data-google-photos
+        >
           {items.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-xl border border-border bg-surface">
-              <Img
+              <PhotoOuMot
                 src={`${p.url}?vignette=1`}
                 alt={p.title}
                 className="aspect-[4/3] w-full object-cover"
@@ -160,7 +166,7 @@ export default async function GooglePhotosPage({
                       Utilisée {p.posts} fois · dernière le {premierDuMois(fmt.format(p.lastPostAt!))}
                     </Badge>
                   ) : (
-                    <Badge tone="success">Jamais en actualité</Badge>
+                    <Badge tone="success">Jamais utilisée</Badge>
                   )}
                   {listing.byMedia.get(p.id)?.state === "envoyee" && (
                     <Badge tone="success">
@@ -177,9 +183,7 @@ export default async function GooglePhotosPage({
                     </Badge>
                   )}
                   {p.unusable ? (
-                    <Badge tone="danger" title="Google demande une photo entière, d’au moins 250 × 250 pixels.">
-                      Trop petite ou incomplète
-                    </Badge>
+                    <Badge tone="danger">Trop petite ou incomplète</Badge>
                   ) : (
                     !p.subject && (
                       <Badge
@@ -191,39 +195,14 @@ export default async function GooglePhotosPage({
                     )
                   )}
                 </div>
-                {manage ? (
-                  <>
-                    <ActionForm
-                      action={renameGooglePhotoAction}
-                      submit="Renommer"
-                      buttonClass={small}
-                      className="flex items-end gap-2 space-y-0"
-                      hidden={{ id: p.id }}
-                    >
-                      <OpenedSince />
-                      <Input
-                        name="title"
-                        defaultValue={p.title}
-                        aria-label="Titre de la photo"
-                        maxLength={120}
-                        className="min-w-0 flex-1"
-                      />
-                    </ActionForm>
-                    <ActionForm
-                      action={archiveGooglePhotoAction}
-                      submit="Ne plus utiliser"
-                      buttonClass={small}
-                      hidden={{ id: p.id }}
-                      confirm={
-                        (listing.byMedia.get(p.id)?.state === "envoyee"
-                          ? "Ne plus utiliser cette photo ? Elle reste sur votre fiche Google : vous pourrez l'en retirer en bas de cette page."
-                          : "Retirer cette photo ? Elle ne sera plus proposée. Vous pourrez la remettre en bas de la page.") +
-                        awaitedPhotoWarning(awaited.get(p.id) ?? 0)
-                      }
-                    />
-                  </>
-                ) : (
-                  <p className="text-sm">{p.title}</p>
+                <p className="line-clamp-2 text-sm font-semibold wrap-anywhere" title={p.title}>
+                  {p.title}
+                </p>
+                {p.unusable && (
+                  <p className="text-xs text-muted">
+                    Google demande une photo entière, d&apos;au moins 250 × 250 pixels : ajoutez le fichier
+                    d&apos;origine.
+                  </p>
                 )}
                 {hasPermission(s.ctx, "reviews.manage") && !p.unusable && (
                   <Link
@@ -234,8 +213,13 @@ export default async function GooglePhotosPage({
                     Écrire une actualité avec cette photo
                   </Link>
                 )}
-                {publish && !p.unusable && (
-                  <ListingPhotoForm establishmentId={est.id} mediaId={p.id} sent={listing.byMedia.get(p.id)} />
+                {publish && !p.unusable && <SurLaFiche est={est.id} photo={p.id} sent={listing.byMedia.get(p.id)} />}
+                {manage && (
+                  <ModifierPhoto
+                    p={p}
+                    online={listing.byMedia.get(p.id)?.state === "envoyee"}
+                    awaited={awaited.get(p.id) ?? 0}
+                  />
                 )}
               </div>
             </li>
@@ -260,7 +244,7 @@ export default async function GooglePhotosPage({
           <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {listing.leftOnline.map((p) => (
               <li key={p.id} className="flex items-start gap-3 rounded-xl border border-border bg-surface p-3">
-                <Img
+                <PhotoOuMot
                   src={`/media/${p.id}?vignette=1`}
                   alt={p.title}
                   className="size-20 shrink-0 rounded-lg object-cover"
@@ -290,7 +274,7 @@ export default async function GooglePhotosPage({
           <ul className="mt-2 divide-y divide-border rounded-card border border-border bg-surface px-3">
             {removed.map((p) => (
               <li key={p.id} className="flex items-center gap-3 py-2">
-                <Img
+                <PhotoOuMot
                   src={`/media/${p.id}?vignette=1`}
                   alt=""
                   className="size-14 shrink-0 rounded-lg object-cover"
@@ -314,6 +298,57 @@ export default async function GooglePhotosPage({
   );
 }
 
+/**
+ * Titre et retrait, d'un toucher sous chaque photo : ouverts partout, ils faisaient une page de 12 700 points au
+ * téléphone pour 27 photos (C04-456). Le formulaire de la fiche Google suit la même règle.
+ */
+function ModifierPhoto({ p, online, awaited }: { p: { id: string; title: string }; online: boolean; awaited: number }) {
+  return (
+    <details className="text-sm" data-photo-edit>
+      <summary className={volet}>Modifier</summary>
+      <DansLeVolet>
+        <div className="mt-1 space-y-3">
+          <ActionForm
+            action={renameGooglePhotoAction}
+            submit="Renommer"
+            buttonClass={small}
+            className="space-y-2"
+            hidden={{ id: p.id }}
+          >
+            <OpenedSince />
+            <Input name="title" defaultValue={p.title} aria-label="Titre de la photo" maxLength={120} />
+          </ActionForm>
+          <ActionForm
+            action={archiveGooglePhotoAction}
+            submit="Ne plus utiliser"
+            buttonClass={small}
+            hidden={{ id: p.id }}
+            confirm={
+              (online
+                ? "Ne plus utiliser cette photo ? Elle reste sur votre fiche Google : vous pourrez l'en retirer en bas de cette page."
+                : "Retirer cette photo ? Elle ne sera plus proposée. Vous pourrez la remettre en bas de la page.") +
+              awaitedPhotoWarning(awaited)
+            }
+          />
+        </div>
+      </DansLeVolet>
+    </details>
+  );
+}
+
+/** Fiche Google sous une photo : replié tant que rien n'est à dire ; un envoi refusé ou en cours reste visible. */
+function SurLaFiche({ est, photo, sent }: { est: string; photo: string; sent?: ListingState }) {
+  const form = <ListingPhotoForm establishmentId={est} mediaId={photo} sent={sent} />;
+  if (sent?.error || sent?.state === "envoi") return form;
+  return (
+    <details className="text-sm" data-photo-listing>
+      <summary className={volet}>{sent?.state === "envoyee" ? "Retirer de ma fiche" : "Ajouter à ma fiche"}</summary>
+      <DansLeVolet>{form}</DansLeVolet>
+    </details>
+  );
+}
+
+type ListingState = { state: string; error: string | null; removable: boolean; category: string };
 /** Galerie de la fiche Google : ajouter la photo, ou retirer celle qu'ALTAIR y a mise. */
 function ListingPhotoForm({
   establishmentId,
@@ -322,7 +357,7 @@ function ListingPhotoForm({
 }: {
   establishmentId: string;
   mediaId: string;
-  sent?: { state: string; error: string | null; removable: boolean; category: string };
+  sent?: ListingState;
 }) {
   if (sent?.state === "envoi") return <p className="text-xs text-muted">Envoi sur la fiche en cours…</p>;
   if (sent?.state === "envoyee")

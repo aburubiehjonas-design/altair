@@ -63,7 +63,7 @@ async function pdfText(bytes: Uint8Array) {
   await PDFDocument.load(bytes);
   const raw = Buffer.from(bytes).toString("latin1");
   const out: string[] = [];
-  for (const m of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+  for (const m of raw.matchAll(/stream\r?\n([\s\S]*?)\nendstream/g)) {
     let body: string;
     try {
       body = inflateSync(Buffer.from(m[1]!, "latin1")).toString("latin1");

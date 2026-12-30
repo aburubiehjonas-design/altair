@@ -1,17 +1,13 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { type AccessContext, PermissionDeniedError } from "@/lib/auth/permissions";
+import { type AccessContext } from "@/lib/auth/permissions";
 import { GoogleError, setEstablishmentLocation, syncGoogleReviews } from "@/lib/services/marketing/google-business";
 import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
 import { saveAutopublish } from "@/lib/services/marketing/review-autopublish";
-import {
-  AUTO_REPLY_DELAY_MINUTES,
-  AutopublishError,
-  LEVEL_KEYS,
-  NEVER_AUTO_LEVELS,
-} from "@/lib/services/marketing/avis-auto-commun";
+import { AUTO_REPLY_DELAY_MINUTES, LEVEL_KEYS, NEVER_AUTO_LEVELS } from "@/lib/services/marketing/avis-auto-commun";
 import {
   cancelScheduledReply,
   editScheduledReply,
@@ -30,12 +26,7 @@ import { premierDuMois } from "@/lib/format/premier-du-mois";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
-  if (
-    e instanceof GoogleError ||
-    e instanceof AutopublishError ||
-    e instanceof ReputationPolicyError ||
-    e instanceof PermissionDeniedError
-  )
+  if (e instanceof DomainError || e instanceof GoogleError || e instanceof ReputationPolicyError)
     return { status: "error", message: e.message };
   console.error("[google]", e instanceof Error ? e.name : "erreur");
   return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };

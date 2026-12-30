@@ -1,19 +1,16 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { InventoryFileError, MAX_INVENTORY_FILE_BYTES, readInventoryFile } from "@/lib/imports/inventory-file";
 import {
-  InventoryImportError,
   applyInventoryImport,
   previewInventoryImport,
   type ApplyImportInput,
   type ImportPreviewRow,
 } from "@/lib/services/purchasing/inventory-import";
-import { StockError } from "@/lib/services/purchasing/stock-commun";
-import { ProductError } from "@/lib/services/purchasing/products-commun";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
@@ -31,14 +28,7 @@ export type ApplyState = { status: "idle" | "error"; message: string | null };
 
 const fail = (e: unknown): string => {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
-  if (
-    e instanceof InventoryFileError ||
-    e instanceof InventoryImportError ||
-    e instanceof StockError ||
-    e instanceof ProductError ||
-    e instanceof PermissionDeniedError
-  )
-    return e.message;
+  if (e instanceof DomainError || e instanceof InventoryFileError) return e.message;
   console.error("[import inventaire]", e);
   return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 };

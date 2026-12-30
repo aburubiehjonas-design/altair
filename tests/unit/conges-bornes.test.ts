@@ -62,7 +62,7 @@ describe("jours décomptés et droits à venir", () => {
     expect(cpDaysBetween({ startDate: "2026-09-07", endDate: "2026-09-07", part: "matin" }, "ouvrables")).toBe("0.50");
     expect([maxPerPeriod("ouvrables").toFixed(), maxPerPeriod("ouvres").toFixed()]).toEqual(["30", "25"]);
   });
-  it("embauche le 16 juin : la moitié du mois ; trois jours sans solde en septembre retirés", () => {
+  it("embauche le 16 juin : la moitié du mois ; trois jours sans solde en septembre rattrapés, onze retirés en partie", () => {
     const mois = (o: { unit?: "ouvrables" | "ouvres"; absences?: ReturnType<typeof run> } = {}) =>
       computeCp({
         contracts: [contract("2026-06-16")],
@@ -75,7 +75,9 @@ describe("jours décomptés et droits à venir", () => {
         .periods.at(-1)!
         .months.map((m) => m.acquired);
     expect(mois()).toEqual(["1.25", "2.50", "2.50", "2.50"]);
-    expect(mois({ absences: run("2026-09-01", 3, "sans_solde") })[3]).toBe("2.25");
+    expect(mois({ absences: run("2026-09-01", 3, "sans_solde") })[3]).toBe("2.50");
+    // 107 jours moins 11 : 3,43 mois de quatre semaines au lieu de 3,5.
+    expect(mois({ absences: run("2026-09-01", 11, "sans_solde") })[3]).toBe("2.32");
     expect(mois({ unit: "ouvres" })[1]).toBe("2.08");
   });
 });

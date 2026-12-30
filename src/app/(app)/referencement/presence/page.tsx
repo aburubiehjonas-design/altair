@@ -104,8 +104,8 @@ export default async function PresencePage({
         <p className="text-sm text-muted">
           Apple Plans, Bing, Tripadvisor, TheFork et les annuaires n&apos;ouvrent aucune API aux restaurants : personne
           ne peut y écrire automatiquement sans passer par un revendeur payant. Bing reprend votre fiche Google depuis
-          son espace (« Importer depuis Google »). Pour les autres, ALTAIR vous donne une fiche texte à copier et suit
-          ce que vous avez vérifié, dans{" "}
+          son espace («&nbsp;Importer depuis Google&nbsp;»). Pour les autres, ALTAIR vous donne une fiche texte à copier
+          et suit ce que vous avez vérifié, dans{" "}
           <Link href={`/referencement?e=${est.id}#sites`} className="text-accent underline underline-offset-2">
             Référencement
           </Link>
@@ -186,7 +186,8 @@ async function Comparaison({ ctx, est }: { ctx: AccessContext; est: string }) {
                   aria-hidden
                 />
                 <span className="min-w-0">
-                  <b>{x.label}</b> <Badge tone={TONE[x.kind]}>{ISSUE_LABELS[x.kind]}</Badge>
+                  <b>{x.label}</b> {/* « TheFork à vérifier » le dit déjà. */}
+                  {x.kind !== "a_verifier" && <Badge tone={TONE[x.kind]}>{ISSUE_LABELS[x.kind]}</Badge>}
                   <span className="block text-muted">{fr(x.advice)}</span>
                   {x.external ? (
                     <>

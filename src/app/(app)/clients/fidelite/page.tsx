@@ -107,8 +107,8 @@ export default async function LoyaltyPage({
           <Card>
             <h2 className="mb-1 text-lead font-semibold text-fg">Faire revenir les membres</h2>
             <p className="text-sm text-muted">
-              Dans Marketing, les segments « Récompense de fidélité à offrir » et « À une visite d&apos;une récompense »
-              ciblent ces clients, s&apos;ils ont donné leur accord e-mail.
+              Dans Marketing, les segments «&nbsp;Récompense de fidélité à offrir&nbsp;» et «&nbsp;À une visite
+              d&apos;une récompense&nbsp;» ciblent ces clients, s&apos;ils ont donné leur accord e-mail.
             </p>
             {hasPermission(s.ctx, "marketing.manage") && (
               <Link
