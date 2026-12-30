@@ -14,6 +14,8 @@ describe("Tour 130 : une facture juste n'est pas dite fausse", () => {
   it.each([
     ["Sous-total epicerie 60,00", "160,00"],
     ["S/total épicerie 60,00", "160,00"],
+    ["Sous-tota1 epicerie 60,00", "160,00"],
+    ["Reste du 60,00", "160,00"],
     ["Report 100,00", "200,00"],
     ["A reporter 100,00", "200,00"],
     ["Solde antérieur 250,00", "350,00"],
@@ -22,6 +24,9 @@ describe("Tour 130 : une facture juste n'est pas dite fausse", () => {
   ])("« %s » n'explique pas un total HT faux", (line, ht) => {
     const rows = `Farine T55 3 20,00 60,00\nRiz basmati 2 20,00 40,00\n${line}`;
     expect(checkFinancialText(`${rows}\nTotal HT ${ht}`).verdict).toBe("incoherent");
+  });
+  it("« Location reportage photo » est bien un forfait", () => {
+    expect(check("Farine T55 3 20,00 60,00\nLocation reportage photo 40,00").verdict).toBe("ok");
   });
   it("un montant égal à tout ce qui précède, ou une partie seulement des forfaits, reste à vérifier", () => {
     const rows = "Farine T55 3 20,00 60,00\nRiz basmati 2 20,00 40,00";
