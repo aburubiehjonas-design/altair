@@ -97,11 +97,16 @@ export function GooglePhotoUpload({
     }
     const ok = added.length;
     if (ok) onAdded?.(added);
+    // Au-delà de trois, les autres refus étaient tus : la personne croyait toutes ses photos ajoutées (C04-475).
+    const more = errors.length - 3;
+    const refused = [
+      ...errors.slice(0, 3),
+      ...(more > 0
+        ? [`${more} autre${more > 1 ? "s" : ""} photo${more > 1 ? "s" : ""} non ajoutée${more > 1 ? "s" : ""}.`]
+        : []),
+    ].join(" · ");
     const total = `${ok} photo${ok > 1 ? "s" : ""} ajoutée${ok > 1 ? "s" : ""}.`;
-    noterFichiers(
-      envoi,
-      errors.length ? { error: `${total} ${errors.slice(0, 3).join(" · ")}`, left: rest } : { done: total },
-    );
+    noterFichiers(envoi, errors.length ? { error: `${total} ${refused}`, left: rest } : { done: total });
     // Sans réseau, rafraîchir quittait la page (écran d'erreur du téléphone) et perdait la publication en cours.
     if (ok && !rest.length) router.refresh();
   }

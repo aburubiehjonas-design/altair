@@ -10,8 +10,9 @@ import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
+import { logged } from "@/lib/fallback";
 import { publicOrigin } from "@/lib/http/public-origin";
-import { getPresence } from "@/lib/services/marketing/presence";
+import { getPresence, presenceCorrigee } from "@/lib/services/marketing/presence";
 import { COPY_FIELDS, ISSUE_LABELS, PLATFORM_LABELS } from "@/lib/seo/presence";
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
@@ -119,6 +120,7 @@ export default async function PresencePage({
 /** Note et écarts : Google et Facebook sont relus en direct. */
 async function Comparaison({ ctx, est }: { ctx: AccessContext; est: string }) {
   const p = await getPresence(ctx, est, todayParis(), publicOrigin(await headers()));
+  await presenceCorrigee(ctx, est, p.issues).catch(logged("presence-corrigee", 0));
   const manage = hasPermission(ctx, "marketing.manage");
   return (
     <>

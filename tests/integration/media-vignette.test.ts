@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { listMedia, readMedia, readMediaThumb, uploadMedia } from "@/lib/services/marketing/media";
+import { addMediaUnchecked, listMedia, readMedia, readMediaThumb, uploadMedia } from "@/lib/services/marketing/media";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { pool } from "@/lib/db/pool";
+import { db, pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { GET as mediaRoute } from "@/app/(app)/media/[id]/route";
 
@@ -77,7 +77,13 @@ describe("Vignette d'une photo", () => {
 
   it("rend null pour une image illisible : la route sert alors le fichier entier", async () => {
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 1, 2, 3, 4, 5, 6]);
-    const { id } = await uploadMedia(A.ctx, { bytes, title: "Coupée", establishmentId: est });
+    // Rangée avant que l'envoi refuse une photo coupée (C04-472).
+    const { id } = await addMediaUnchecked(db, A.ctx, {
+      bytes,
+      title: "Coupée",
+      source: "upload",
+      establishmentId: est,
+    });
     expect(await readMediaThumb(A.ctx, id)).toBeNull();
   });
 
@@ -87,7 +93,7 @@ describe("Vignette d'une photo", () => {
     const ask = (route: typeof mediaRoute, id: string, q = "") =>
       route(new Request(`http://localhost/x${q}`), { params: Promise.resolve({ id }) });
     const up = (bytes: Uint8Array, title: string) =>
-      uploadMedia(A.ctx, { bytes, title, establishmentId: est }).then((m) => m.id);
+      addMediaUnchecked(db, A.ctx, { bytes, title, source: "upload", establishmentId: est }).then((m) => m.id);
     const cut = await up(whole.slice(0, 9000), "Coupée en route");
     expect((await ask(mediaRoute, cut, "?vignette=1")).status).toBe(404);
     expect((await ask(mediaRoute, cut)).status).toBe(200);

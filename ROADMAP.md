@@ -1,5 +1,7 @@
 # Feuille de route
 
+**30/12/2026 (v0.32600.0)** : Marketing, tours 202 à 204 : photos abîmées en série, étiquettes au-delà de vingt et alertes réglées qui restaient (C04-470 à C04-476).
+
 **30/12/2026 (v0.3529.0)** : Marketing, tours 199 à 201 : une photo incomplète n'est plus proposée à la publication, « Publiée le » seulement pour ce qui a paru (C04-465 à C04-469).
 
 **30/12/2026 (v0.3523.0)** : Marketing, tours 196 à 198 : photo illisible dite en clair, textes préparés montrés en entier, liste de fidélité plus courte au téléphone (C04-461 à C04-464).

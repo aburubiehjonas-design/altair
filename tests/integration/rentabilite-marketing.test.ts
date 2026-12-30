@@ -38,8 +38,15 @@ aLaDate("2026-12-28T11:00:00Z");
 // v0.164 : tuile Activité, pertes de préparation, photo du plat et médiathèque. Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string, carotte: string, boeuf: string;
+/** Un bloc de six octets, puis la fin du fichier (IEND) : un PNG sans fin est refusé comme coupé (C04-472). */
 const png = (seed: number) =>
-  new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, seed, seed + 1, seed + 2, 7, 7, 7]);
+  new Uint8Array(
+    [
+      [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+      [0, 0, 0, 6, 0x74, 0x45, 0x58, 0x74, seed, seed + 1, seed + 2, 7, 7, 7, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82],
+    ].flat(),
+  );
 const line = (label: string, unit: "kg", quantity: string, price: string) => ({
   label,
   category: "food" as const,
