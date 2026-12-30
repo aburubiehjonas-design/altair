@@ -215,6 +215,69 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^(?:combien de |les )?(?:temperatures?|cuissons?|mesures?) a coeur (hier|aujourd hui|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|cette annee|l annee derniere)$/,
     (m) => `les controles de plats ${m[1]}`,
   ],
+  // Tour 160 (C01-586 à C01-591)
+  [/^(?:un |le |des )?nettoyages? en retard$/, () => "quels nettoyages sont en retard"],
+  [
+    /^(combien de fois )?((?:le |la |mon )?(?:congelateur|congelo|frigo|chambre froide)(?: [a-z]+){0,2}?) (?:est |a ete )?(?:monte|passe)e? (?:au dessus de|a plus de) (.+)$/,
+    (m) =>
+      `combien de fois ${m[2]} a depasse ${m[3]!.replace(/^((?:moins )?\d+(?:,\d+)?)(?: (?:degres?|c)(?= |$))?/, "$1 degres")}`,
+  ],
+  [
+    /^quels? (?:appareils?|frigos?|congelateurs?) (?:n a|n ont|a|ont) pas ete releves? depuis (?:longtemps|un moment|plusieurs jours|quelques jours)$/,
+    () => "les temperatures des frigos",
+  ],
+  [
+    /^(?:a partir de combien|a quelle temperature|a combien) (?:de degres )?(?:je |on |il faut )?(?:refuse|refuser|dois refuser|doit refuser) (?:le |la |les |du |de la |des |un |une )(poissons?|viandes?|volailles?|poulets?|surgeles?|cremes?|lait|fromages?)$/,
+    (m) => `temperature maximum du ${m[1]} a la livraison`,
+  ],
+  [
+    /^(?:il faut |on doit faire |faut il |on fait )?combien de tours? de (?:controles?|releves?)(?: (?:il faut|on doit faire))?(?: par jour)?$/,
+    () => "combien de releves par jour il faut",
+  ],
+  [
+    /^(?:(?:a quelle heure|quand|c est quand) (?:est )?)?(?:le |mon |notre )?prochain (?:releve|controle de temperatures?)(?: (?:est |c est )?(?:a quelle heure|quand))?$/,
+    () => "a quelle heure sont les releves",
+  ],
+  [
+    /^(?:j ai|on a) (?:mis|note|tape|entre|saisi) (?:la |une )(?:mauvaise|fausse) temperature(?! (?:au|a la|de|du|sur)(?= ))(?: .+)?$|^(?:annuler|supprimer|corriger|effacer|modifier) (?:un |le |mon )releve(?: en double)?$/,
+    () => "comment corriger un releve",
+  ],
+  [
+    /^(?:combien de jours pour|quelle dlc (?:je mets |on met |mettre )(?:sur|pour)) (?:une? |la |le |les |l |du |de la )((?:cremes?|sauces?|bechamel|soupes?|veloutes?|fonds?|pates?|mousses?|purees?|mayonnaise|vinaigrette|marinades?|blanquette|ragout|roti|quiches?|tartes?|salades?)(?: [a-z]+){0,2})$/,
+    (m) => `duree de conservation d une ${m[1]}`,
+  ],
+  [
+    /^(?:un |le |mon )fournisseur (?:m appelle pour (?:me )?rappele?r?|me rappelle|rappelle|a rappele) (?:un |le |des |les |mon )(?:lots?|produits?)$/,
+    () => "un produit rappele",
+  ],
+  [
+    /^(?:a qui|ou|comment) (?:on )?(?:declarer?|signaler?) (?:une? |l )?(?:tiac|intoxication(?: alimentaire)?)$/,
+    () => "un client a ete malade",
+  ],
+  [
+    /^(?:notre |la |ma )?derniere (?:inspection|visite de l inspecteur)(?: (?:s est|c est|a ete|etait) .+)?$/,
+    () => "quel est notre niveau alim confiance",
+  ],
+  [
+    /^(?:est ce que )?(?:le |notre )plan de nettoyage est (?:il )?(?:valide|a jour|complet|bon)$/,
+    () => "ou est le plan de nettoyage",
+  ],
+  [
+    /^(?:ajouter|creer|supprimer|modifier|changer) (?:une |la |les |des )?taches? de nettoyage$|^(?:comment )?changer la frequence (?:de |du |des )(?:la |l )?(?:hotte|nettoyages?|friteuse|sols?|frigos?)$/,
+    () => "comment changer le plan de nettoyage",
+  ],
+  [
+    /^(?:est ce que )?(?:le |les )nettoyages? du mois (?:est|sont|a ete|ont ete) (?:il |ils )?faits?$/,
+    () => "les nettoyages de ce mois",
+  ],
+  [
+    /^(?:faire|preparer|sortir) (?:un |le |mon )dossier (?:haccp|hygiene)(?: (?:de |d |du |pour ).+)?$|^(?:l )?(?:inspecteur|inspectrice|le controleur|controleur) (?:demande|veut|reclame) (?:les |le |la )(?:\w+ ){0,3}(?:mois|semaines|dossier)$/,
+    () => "ou est le dossier haccp",
+  ],
+  [
+    /^(?:notre |la |ma )?(?:note|score) (?:globale?|generale?|general) (?:d |de l |en |du )?(?:hygiene|haccp)$/,
+    () => "on est pret pour un controle",
+  ],
   // Tour 157 (C01-581 à C01-585)
   [
     /^(?:le |mon )?(frigo|congelateur)((?: (?!etait|est|ce|hier|cette)[a-z]+){0,3}?) (?:etait |est )?a combien (ce matin|cette nuit|hier(?: matin| soir)?|ce midi)$/,

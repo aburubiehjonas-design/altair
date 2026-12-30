@@ -333,6 +333,14 @@ describe("registres d'hygiène", () => {
       expect(b.titre, q).toBe("Températures : frigo");
     }
   });
+  it("un seuil sous zéro garde son signe", async () => {
+    // « Dépassé −15 degrés » cherchait au-dessus de +15 (C01-586).
+    const b = await un("combien de fois la chambre froide a dépassé -15 degrés en décembre");
+    expect(plat(b.texte)).toMatch(/^\d+ relevés? au-dessus de −15 °C/);
+    expect(plat((await un("combien de fois la chambre froide a dépassé 15 degrés en décembre")).texte)).toMatch(
+      /^Aucun relevé au-dessus de 15 °C/,
+    );
+  });
   it("les températures relevées, un écart en premier", async () => {
     const b = await un("température des frigos ce matin");
     expect(plat(b.texte)).toBe("2 appareils relevés aujourd'hui sur 2. Derniers relevés : 1 hors limites.");

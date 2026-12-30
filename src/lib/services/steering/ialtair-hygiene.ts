@@ -40,8 +40,8 @@ const EXTREME = /(?<= |^)la plus (haute|elevee|chaude|basse|froide)(?= |$)/;
 const objet = (phrase: string) => {
   // « Trop chauds » décrit l'appareil, il ne le nomme pas ; « 4,5 degrés » est la limite et « 2026 » la période.
   const texte = phrase
-    .replace(/(?<= |^)\d+(?:,\d+)? ?(?:degres?|c)(?= |$)|(?<= |^)\d+,\d+(?= |$)|(?<= |^)20\d\d(?= |$)/g, "")
-    .replace(/(?<=(?:depasse\w*|au dessus de|plus de) )\d+(?= |$)/g, "")
+    .replace(/(?<= |^)(?:moins )?\d+(?:,\d+)? ?(?:degres?|c)(?= |$)|(?<= |^)\d+,\d+(?= |$)|(?<= |^)20\d\d(?= |$)/g, "")
+    .replace(/(?<=(?:depasse\w*|au dessus de|plus de) )(?:moins )?\d+(?= |$)/g, "")
     .replace(
       /(?<= |^)(?:(?:trop|assez) (?:chaude?s?|froide?s?)|(?:bien )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|anorma(?:les?|l|ux)|normales?)(?= |$)/g,
       "",
@@ -343,7 +343,7 @@ function relevesDits(
   if (extreme && !seuil && total > 1) return extremeDit(d, par, extreme, total, hors);
   const pire = par.filter((x) => x.lastBadAt).sort((a, b) => Date.parse(b.lastBadAt!) - Date.parse(a.lastBadAt!))[0];
   return seuil
-    ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${nombre(total)}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
+    ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil.replace("-", "−")} °C, sur ${nombre(total)}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
     : total === 1
       ? `${avecSite(d, par.find((x) => x.n)!.establishmentName, par.find((x) => x.n)!.equipmentName)} : ${degres(par.find((x) => x.n)!.max)}, un seul relevé sur cette période. C'est ${hors ? "hors des limites" : "dans les limites"}.`
       : `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites. Le dernier : ${avecSite(d, pire!.establishmentName, pire!.equipmentName)}, ${degres(pire!.lastBad!)}, ${le(new Date(pire!.lastBadAt!))}` : "tous dans les limites"}.${premier ? ` Le plus souvent hors limites : ${avecSite(d, premier.establishmentName, premier.equipmentName)} (${premier.nonConform} fois).` : ""}`;
@@ -378,7 +378,11 @@ const sansReleveCeJour = (d: Demande, lu: Date | string) =>
 /** « Quelle température dans la chambre froide ? » : le dernier relevé de chaque appareil, ou les extrêmes d'une période passée. */
 export async function temperatures(d0: Demande): Promise<Bloc> {
   // « Combien de fois la chambre froide a dépassé 4 degrés » : une limite dite, sur une période passée.
-  const seuil = /(?<= |^)(?:depasse\w*|au dessus|plus de) (?:\w+ ){0,2}(\d+(?:,\d+)?)(?= |$)/.exec(d0.texte)?.[1];
+  // Le signe compte : « a dépassé −15 degrés » cherchait au-dessus de +15, et ne trouvait rien (C01-586).
+  const limite = /(?<= |^)(?:depasse\w*|au dessus|plus de) (?:(?!moins )\w+ ){0,2}(moins )?(\d+(?:,\d+)?)(?= |$)/.exec(
+    d0.texte,
+  );
+  const seuil = limite ? `${limite[1] ? "-" : ""}${limite[2]}` : undefined;
   const compte = seuil || /(?<= |^)depasse\w*(?= |$)/.test(d0.texte);
   // « Quel frigo a le plus de relevés hors limites ? » : un classement se lit sur la durée, pas sur aujourd'hui (C01-436).
   const classe = /(?<= |^)le plus (?:de |souvent )/.test(d0.texte);
