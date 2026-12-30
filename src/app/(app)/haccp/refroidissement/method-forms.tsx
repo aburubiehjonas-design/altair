@@ -34,7 +34,7 @@ export function MethodForm({
 }) {
   // Première méthode ajoutée : le volet se referme sur sa réponse (tour 109).
   const vu = useRef<HTMLDivElement>(null);
-  const [s, action, pending] = useActionGardee(saveCoolingMethodAction, undefined, vu);
+  const [s, action, pending] = useActionGardee(saveCoolingMethodAction, { uneFois: true }, vu);
   const submit = useKeptSubmit(s, action);
   const [kind, setKind] = useState(initial?.method ?? "cellule");
   const p = initial?.id ?? "new";

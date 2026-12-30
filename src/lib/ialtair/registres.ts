@@ -177,7 +177,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « Quels écarts sur les températures ? », « qui traînent depuis plus d'un mois ? » : les anomalies de ventes (C01-435).
     id: "ecarts",
-    dit: /^(?:quels? |les |combien d |liste des |des )ecarts? (?:\w+ ){0,4}(?:frigos?|congelateurs?|chambres? froides?|temperatures?|releves?|sondes?|huiles?|friture|friteuses?|nettoyages?|nuisibles?|refroidissements?|thermometres?|labo\w*|checklists?|listes? de controle)(?: (?:ce mois(?: ci)?|cette semaine|hier|aujourd hui|la semaine derniere|le mois dernier))?$|^(?:quels? |les |combien d )ecarts? (?:\w+ ){0,3}depuis plus (?:de |d )(?:une? |deux |trois |\d+ )(?:jours?|semaines?|mois)$/,
+    dit: /^(?:quels? |les |combien d |liste des |des )ecarts? (?:\w+ ){0,4}(?:frigos?|congelateurs?|chambres? froides?|temperatures?|releves?|sondes?|huiles?|friture|friteuses?|nettoyages?|nuisibles?|refroidissements?|thermometres?|rappels?|labo\w*|checklists?|listes? de controle)(?: (?:ce mois(?: ci)?|cette semaine|hier|aujourd hui|la semaine derniere|le mois dernier))?$|^(?:quels? |les |combien d )ecarts? (?:\w+ ){0,3}depuis plus (?:de |d )(?:une? |deux |trois |\d+ )(?:jours?|semaines?|mois)$/,
     // « Écarts de température » : les relevés hors limites, déjà lus dans leur registre.
     sauf: mot("prix|caisses?|stocks?|ventes?|factures?|budgets?|heures?|comment|pourquoi|si|ecarts? de temperatures?"),
   },
@@ -430,7 +430,7 @@ export function registreDemande(texte: string): Registre | null {
 
 /** « Les écarts de nettoyage de novembre » : l'origine est dite, la date aussi (C01-564). */
 const ECARTS_DE =
-  /^(?:les |combien d |quels )?ecarts? (?:(?:de |du |d |des |sur )(?:le |la |les |l )?)(?:nettoyages?|receptions?|livraisons?|refroidissements?|huiles?|friteuses?|labo(?:ratoire)?|nuisibles?|thermometres?|sondes?|checklists?|frigos?)$/;
+  /^(?:les |combien d |quels )?ecarts? (?:(?:de |du |d |des |sur )(?:le |la |les |l )?)(?:nettoyages?|receptions?|livraisons?|refroidissements?|huiles?|friteuses?|rappels?|labo(?:ratoire)?|nuisibles?|thermometres?|sondes?|checklists?|frigos?)$/;
 
 /** « La traçabilité de novembre » donnait le bilan HACCP (C01-557). */
 const TRACES =

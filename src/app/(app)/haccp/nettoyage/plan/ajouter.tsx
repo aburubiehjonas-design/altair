@@ -14,7 +14,7 @@ export function Ajouter({ active, est }: { active: Awaited<ReturnType<typeof cle
         {!active.length ? (
           <p className="text-sm text-muted">Créez d&apos;abord une zone.</p>
         ) : (
-          <ActionForm action={saveCleaningTaskAction} submit="Ajouter le poste" reset>
+          <ActionForm action={saveCleaningTaskAction} submit="Ajouter le poste" reset uneFois>
             <div>
               <Label htmlFor="ct-zone" required>
                 Zone
@@ -64,7 +64,7 @@ export function Ajouter({ active, est }: { active: Awaited<ReturnType<typeof cle
       </Card>
       <Card>
         <CardTitle>Ajouter une zone</CardTitle>
-        <ActionForm action={saveZoneAction} hidden={{ establishmentId: est.id }} submit="Ajouter la zone" reset>
+        <ActionForm action={saveZoneAction} hidden={{ establishmentId: est.id }} submit="Ajouter la zone" reset uneFois>
           <div>
             <Label htmlFor="cz-name" required>
               Nom

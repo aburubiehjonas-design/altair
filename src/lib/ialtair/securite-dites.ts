@@ -82,7 +82,7 @@ const DITES: readonly (readonly [dit: RegExp, sauf: RegExp | null, entiere: stri
   [/^(?:les |des |mes |nos )?gants? (?:de )?(?:anti )?coupures?$/, null, "qui a recu des gants anti coupure"],
   [
     /(?<= |^)(?:combien|nombre) (?:\w+ ){0,5}(?:brulures?|blessures?|coupures? en cuisine)(?= |$)/,
-    mots("demain|semaine|salle de coupure|horaires?|plannings?|shifts?|soigner|faire"),
+    mots("demain|temps|minutes|semaine|salle de coupure|horaires?|plannings?|shifts?|soigner|faire"),
     (t) =>
       `combien d accidents${/(?<= )(?:cette annee|ce mois(?: ci)?|en 20\d\d)(?= |$)/.exec(t)?.[0].replace(/^/, " ") ?? ""}`,
   ],

@@ -244,6 +244,13 @@ export const LIMITES: readonly {
       "Je lis et je calcule, mais je ne programme aucun rappel. ALTAIR affiche déjà ce qui est à payer et à faire : demandez « Qu'est-ce que j'ai à faire ? » ou « Quelles sont mes prochaines échéances ? ».",
   },
   {
+    mots: /(?<= |^)(?:(?:garder|conserver|se garde|se conserve) (?:\w+ ){0,4}(?:savons?|shampoings?|produits? d entretien|degraissants?|desinfectants?|javel|lessive|creme solaire)|(?:savons?|shampoings?|produits? d entretien|degraissants?|desinfectants?|javel|lessive|creme solaire) (?:\w+ ){0,2}se (?:garden?t?|conserven?t?))(?= |$)/,
+    titre: "Garder un produit non alimentaire",
+    texte:
+      "La durée est sur l'étiquette du fabricant : une date, ou un nombre de mois après ouverture. Laissez le produit dans son emballage d'origine, fermé et rangé loin des aliments.",
+    lien: { href: "/haccp/nettoyage", label: "Ouvrir le nettoyage" },
+  },
+  {
     mots: /^(?:c est quoi |quelle est |quelle )?(?:la )?(?:dlc|duree de (?:conservation|vie)) (?:pour|de|du|des|d|mettre) (?!.*(?<= )(?:videos?|images?|donnees|documents?|factures?|bulletins?|photos?|papiers?)(?= |$))|(?<= |^)(?:date limite|dlc|duree) (?:\w+ ){0,3}(?:yaourts?|lait|creme|beurre|sauces?|fromages?|jambon|viandes?|poissons?|mayonnaise|oeufs?|bouteilles?|jus|produits?|pots?|boites?) (?:\w+ )?(?:ouverte?s?|entamee?s?)(?= |$)|(?<= |^)combien de (?:temps|jours) (?!.*(?<= )(?:videos?|cameras?|videosurveillance|images?|enregistrements?|solaires?|shampoings?|savons?|entretien|javel|lessive)(?= |$))(?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?!(?:\w+ )?(?:videos?|images?|enregistrements?)(?= |$))(?:\w+ ){0,4}(?:combien de (?:temps|jours)|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)(?:a )?(?:quelle temperature|combien) (?:on |je |nous |il faut |faut il )?(?:garde\w*|conserve\w*|stocke\w*) (?:le |la |les |l |mes |nos |un |une )|^(?!.*(?<= )(?:videos?|images?|donnees|documents?|factures?|bulletins?|photos?|papiers?|releves?|registres?|temoins?|contrats?)(?= |$))(?:le |la |les |l |un |une |du |mon |ma )(?:\w+ ){1,5}(?:se |s )(?:garden?t?|conserven?t?) (?:combien de temps|combien de jours|jusqu a quand)$|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
     titre: "Conserver un produit",
     texte:

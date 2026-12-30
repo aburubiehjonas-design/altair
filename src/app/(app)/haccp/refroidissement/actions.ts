@@ -105,35 +105,38 @@ export async function cancelCoolingPointAction(_p: FormState, f: FormData): Prom
 
 export async function saveCoolingMethodAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.manage", async (ctx) => {
-    const id = str(f, "id");
-    const autre = await changedByOther(
-      ctx,
-      { entityType: "cooling_method", entityId: id, action: "cooling_method.update" },
-      f,
-    );
-    if (autre) throw new HaccpError(autre);
-    if (!id)
-      await refuserHomonyme(ctx, {
-        quoi: "methode",
+  const s = await requirePage("haccp.manage");
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run("haccp.manage", async (ctx) => {
+      const id = str(f, "id");
+      const autre = await changedByOther(
+        ctx,
+        { entityType: "cooling_method", entityId: id, action: "cooling_method.update" },
+        f,
+      );
+      if (autre) throw new HaccpError(autre);
+      if (!id)
+        await refuserHomonyme(ctx, {
+          quoi: "methode",
+          establishmentId: str(f, "establishmentId"),
+          name: str(f, "name"),
+        });
+      await saveCoolingMethod(ctx, {
+        id,
         establishmentId: str(f, "establishmentId"),
         name: str(f, "name"),
+        method: str(f, "method") as "cellule",
+        equipmentId: str(f, "equipmentId"),
+        maxQuantityKg: str(f, "maxQuantityKg"),
+        container: str(f, "container"),
+        targetTemp: str(f, "targetTemp"),
+        maxMinutes: str(f, "maxMinutes"),
+        checkEveryMinutes: str(f, "checkEveryMinutes"),
+        steps: str(f, "steps"),
       });
-    await saveCoolingMethod(ctx, {
-      id,
-      establishmentId: str(f, "establishmentId"),
-      name: str(f, "name"),
-      method: str(f, "method") as "cellule",
-      equipmentId: str(f, "equipmentId"),
-      maxQuantityKg: str(f, "maxQuantityKg"),
-      container: str(f, "container"),
-      targetTemp: str(f, "targetTemp"),
-      maxMinutes: str(f, "maxMinutes"),
-      checkEveryMinutes: str(f, "checkEveryMinutes"),
-      steps: str(f, "steps"),
-    });
-    return id ? "Méthode mise à jour." : "Méthode ajoutée.";
-  });
+      return id ? "Méthode mise à jour." : "Méthode ajoutée.";
+    }),
+  );
 }
 
 export async function archiveCoolingMethodAction(_p: FormState, f: FormData): Promise<FormState> {
