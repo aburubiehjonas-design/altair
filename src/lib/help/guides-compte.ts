@@ -284,6 +284,22 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     pages: ["/administration/etablissements/*"],
   },
   {
+    slug: "passer-un-restaurant-dans-une-autre-societe",
+    area: "reglages",
+    title: "Passer un restaurant dans une autre société",
+    steps: [
+      "À côté du restaurant, touchez « Identité », puis descendez à « Changer de société ».",
+      "Choisissez la société, touchez « Changer de société » et confirmez : tout l'historique du restaurant suit.",
+      "Corrigez ensuite le SIRET et les mentions employeur, différents d'une société à l'autre.",
+    ],
+    tip: "Refusé dès qu'un contrat est signé, une embauche déclarée, une paie clôturée ou Pennylane relié. Vente ou reprise : ajoutez le restaurant dans l'autre société, puis transférez les salariés.",
+    href: "/administration",
+    open: "Mes restaurants",
+    needs: ["structure.view", "structure.manage"],
+    words: ["restaurant dans la mauvaise société", "déplacer un restaurant", "rattacher un restaurant à une société"],
+    pages: ["/administration/etablissements/*"],
+  },
+  {
     slug: "changer-la-signature-du-gerant",
     area: "reglages",
     title: "Mettre la signature et le tampon du restaurant",
@@ -551,7 +567,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     area: "reglages",
     title: "Savoir qui a changé ou supprimé quelque chose",
     steps: [
-      "Ouvrez « Filtrer ou exporter ».",
+      "Un réglage a changé ? Touchez « Réglages » au-dessus de la liste. Sinon, ouvrez « Filtrer ou exporter ».",
       "Choisissez les dates, et la personne dans « Auteur » si vous la connaissez.",
       "Touchez « Filtrer » : chaque ligne dit ce qui s'est passé, quand et par qui.",
       "Touchez « Détail » pour lire l'ancienne valeur et la nouvelle. Sur un réglage, « Remettre l'ancienne valeur » annule le changement.",

@@ -14,6 +14,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { photoCoupee } from "@/lib/images/photo-coupee";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { connu } from "@/lib/format/dictionnaire";
 
@@ -120,6 +121,8 @@ export async function uploadMedia(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "marketing.manage");
+  // Les écrans le disent déjà au choix du fichier ; un envoi coupé en route n'entre pas non plus (C04-472).
+  if (photoCoupee(input.bytes)) throw new MediaError("Photo arrivée incomplète. Choisissez-la à nouveau.");
   const est = input.establishmentId || null;
   if (est) await requireEstablishment(ctx, est, dbx);
   return dbx.transaction(async (tx) => {

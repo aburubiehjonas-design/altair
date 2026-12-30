@@ -11,6 +11,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { PagesRegistre, pageDuRegistre } from "../pages-registre";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { archiveChecklistTemplateAction } from "../actions";
@@ -43,6 +44,7 @@ export default async function ChecklistsPage({
     : [[], [], null];
   // Mêmes heures limites et mêmes jours fermés que « À faire maintenant » (C01-146).
   const waiting = new Map(now?.tasks.map((t) => [t.key, t]));
+  const registre = pageDuRegistre(runs, sp.p);
   const active = templates.filter((t) => !t.template.archivedAt);
   return (
     <>
@@ -168,12 +170,12 @@ export default async function ChecklistsPage({
                 ))}
             </div>
           )}
-          <Card>
+          <Card id="registre" className="scroll-mt-20">
             <CardTitle hint="30 derniers jours">Historique</CardTitle>
             {!runs.length ? (
               <EmptyState title="Aucune liste de contrôle remplie">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <PhoneMore count={runs.length} step={10}>
+              <PhoneMore count={registre.lignes.length} step={10}>
                 <div className="overflow-x-auto">
                   <table data-cartes className={tableClass}>
                     <thead>
@@ -187,7 +189,7 @@ export default async function ChecklistsPage({
                     <tbody>
                       <StagedRows
                         first={30}
-                        rows={runs.map(({ run: r, by }) => (
+                        rows={registre.lignes.map(({ run: r, by }) => (
                           <tr key={r.id} className={`hover:bg-surface-2 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
                             <td className="num whitespace-nowrap">
                               {/* Tour 11 : lien de 44 px au doigt (17 px avant) ; pas de lien étendu à la ligne, Safari ignore « relative » sur un <tr>. */}
@@ -233,6 +235,12 @@ export default async function ChecklistsPage({
                 </div>
               </PhoneMore>
             )}
+            <PagesRegistre
+              chemin="/haccp/checklists"
+              etablissement={est.id}
+              page={registre.page}
+              pages={registre.pages}
+            />
           </Card>
         </div>
       )}

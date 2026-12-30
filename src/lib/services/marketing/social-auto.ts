@@ -290,9 +290,14 @@ const approvalForced = async (st: Settings | undefined, dbx: DB) =>
 /** Première photo lisible de la file (jamais publiée d'abord), ou null. `skip` : titres à laisser passer. */
 async function nextPhoto(st: Settings, dbx: DB, skip?: (title: string | null) => boolean) {
   const elsewhere = await namesAnotherPlace(st.organizationId, st.establishmentId, dbx);
-  const queue = (await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTO_LIBRARY_MAX)).filter(
-    (ph) => !elsewhere(ph.title) && !skip?.(ph.title),
+  const all = await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTO_LIBRARY_MAX);
+  // Écartées avant la limite : nombreuses en tête de file, elles arrêtaient toute la préparation (C04-470).
+  const cut = await photosCoupees(
+    st.organizationId,
+    all.map((ph) => ph.id),
+    dbx,
   );
+  const queue = all.filter((ph) => !cut.has(ph.id) && !elsewhere(ph.title) && !skip?.(ph.title));
   for (const ph of queue.slice(0, PHOTOS_ESSAYEES)) {
     const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
     if (m && (await toJpeg(m.data, m.mime))) return ph;

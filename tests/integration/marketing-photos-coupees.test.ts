@@ -2,6 +2,7 @@
  * Audit 360°, chantier 04, tours 199 à 201 : une photo arrivée incomplète reste visible dans « Mes photos », mais n'est
  * plus proposée à la publication (C04-465) et Xiaohongshu ne la prend plus seule (C04-466). Images dessinées ici.
  */
+import { createHash } from "node:crypto";
 import { createCanvas } from "@napi-rs/canvas";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -39,7 +40,23 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Coupées SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot Test" })).id;
   const put = async (title: string, bytes: Uint8Array, establishmentId: string | null = est) => {
-    ids[title] = (await uploadMedia(A.ctx, { bytes, title, establishmentId })).id;
+    // Rangée avant que le serveur refuse une photo coupée (C04-472) : écrite directement.
+    if (title.endsWith("coupée")) {
+      const [m] = await db
+        .insert(schema.mediaAssets)
+        .values({
+          organizationId: A.org.id,
+          establishmentId,
+          title,
+          source: "upload",
+          mime: `image/${title.startsWith("groupe") ? "jpeg" : title.split(" ")[0]}`,
+          data: Buffer.from(bytes),
+          size: bytes.length,
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        })
+        .returning({ id: schema.mediaAssets.id });
+      ids[title] = m!.id;
+    } else ids[title] = (await uploadMedia(A.ctx, { bytes, title, establishmentId })).id;
   };
   let hue = 0;
   // Les coupées d'abord : sans contrôle, elles seraient prises en premier.
