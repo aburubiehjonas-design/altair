@@ -82,7 +82,7 @@ function Changements({ id, d }: { id: string; d: Detail }) {
  * Détail technique replié : code d'origine, identifiant, avant / après, adresse IP. Rien n'est caché, seulement rangé.
  * Audit performance PERF-22 (v0.642) : lu à l'ouverture, plus envoyé avec chacune des lignes de la page.
  */
-export function TechDetail({ id }: { id: string }) {
+export function TechDetail({ id, quoi }: { id: string; quoi: string }) {
   const [d, setD] = useState<Detail | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const load = () => {
@@ -104,7 +104,9 @@ export function TechDetail({ id }: { id: string }) {
         if ((e.currentTarget as HTMLDetailsElement).open) load();
       }}
     >
-      <summary className="cursor-pointer text-accent">Détail</summary>
+      <summary className="cursor-pointer text-accent" aria-label={`Détail : ${quoi}`}>
+        Détail
+      </summary>
       {!d ? (
         <p className="mt-2 text-muted" role="status">
           {state === "error" ? "Détail indisponible : réessayez." : "Chargement…"}

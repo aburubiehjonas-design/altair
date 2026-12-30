@@ -4,11 +4,13 @@
  * changement est refusé : ce n'est plus une erreur de rangement mais un changement d'employeur, qui passe par un nouveau
  * restaurant et le transfert des salariés.
  */
-import { and, count, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { NotFoundError } from "@/lib/errors";
+import { frDate, jourParis } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { addMonths } from "@/lib/ops/rules";
 import { StructureError } from "@/lib/services/account/structure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -23,7 +25,9 @@ async function documentsAuNom(tx: Lecteur, organizationId: string, establishment
     B = schema.payslipBatches,
     K = schema.employeeContracts,
     F = schema.employees,
-    I = schema.integrationConnections;
+    I = schema.integrationConnections,
+    A = schema.auditLog,
+    H = schema.shifts;
   // Une requête après l'autre : dans une transaction, elles passent par la même connexion.
   const compte = async (rows: PromiseLike<{ n: number }[]>) => (await rows)[0]?.n ?? 0;
   const signes = await compte(
@@ -58,7 +62,37 @@ async function documentsAuNom(tx: Lecteur, organizationId: string, establishment
       .from(K)
       .innerJoin(F, eq(F.id, K.employeeId))
       .where(
-        and(eq(K.organizationId, organizationId), eq(F.establishmentId, establishmentId), isNotNull(K.dpaeDeclaredOn)),
+        and(
+          eq(K.organizationId, organizationId),
+          eq(F.establishmentId, establishmentId),
+          // Partie à l'URSSAF au nom de la société, accusé pas encore reçu : `dpaeDeclaredOn` est encore vide.
+          or(
+            isNotNull(K.dpaeDeclaredOn),
+            sql`exists (select 1 from ${A} s where s.organization_id = ${organizationId} and s.entity_type = 'employee_contract'
+              and s.entity_id = ${K.id}::text and s.action = 'dpae.send' and s.after->>'accepted' = 'true'
+              and coalesce(s.after->>'test', 'false') <> 'true'
+              and not exists (select 1 from ${A} r where r.organization_id = s.organization_id
+                and r.entity_type = s.entity_type and r.entity_id = s.entity_id and r.action = 'dpae.ar'
+                and r.created_at >= s.created_at and r.after->>'fluxId' is not distinct from s.after->>'fluxId'))`,
+          ),
+        ),
+      ),
+  );
+  // Même société : un salarié peut dépanner l'autre restaurant. Entre deux sociétés, c'est un prêt de main-d'œuvre (L8241-2),
+  // refusé à la saisie, et la paie ne réunit plus ces heures : à venir, ce mois-ci et le mois d'avant, encore à payer.
+  const depuis = addMonths(`${jourParis().slice(0, 7)}-01`, -1);
+  const prets = await compte(
+    tx
+      .select({ n: count() })
+      .from(H)
+      .innerJoin(F, eq(F.id, H.employeeId))
+      .where(
+        and(
+          eq(H.organizationId, organizationId),
+          gte(H.date, depuis),
+          ne(H.establishmentId, F.establishmentId),
+          or(eq(H.establishmentId, establishmentId), eq(F.establishmentId, establishmentId)),
+        ),
       ),
   );
   const pennylane = await compte(
@@ -79,6 +113,9 @@ async function documentsAuNom(tx: Lecteur, organizationId: string, establishment
     dpae ? pluriel(dpae, "embauche déclarée", "embauches déclarées") : null,
     paies + bulletins ? "des mois de paie clôturés ou des bulletins distribués" : null,
     pennylane ? "un compte Pennylane relié" : null,
+    prets
+      ? `${pluriel(prets, "service prêté", "services prêtés")} entre restaurants depuis le ${frDate(new Date(`${depuis}T12:00:00Z`))} ou à venir`
+      : null,
   ].filter((x): x is string => !!x);
 }
 
@@ -133,7 +170,9 @@ export async function changerDeSociete(
     if (vers.id === de.id) throw new StructureError(`« ${avant.name} » est déjà dans ${vers.legalName}.`);
     const empeche = await documentsAuNom(tx, ctx.organizationId, id);
     if (empeche.length)
-      throw new StructureError(`Changement refusé : ${empeche.join(", ")} au nom de ${de.legalName}. Rien n'a changé.`);
+      throw new StructureError(
+        `Changement refusé : ${empeche.join(", ")}. Tout cela dépend de ${de.legalName}. Rien n'a changé.`,
+      );
     const [e] = await tx
       .update(E)
       .set({ companyId: vers.id })
