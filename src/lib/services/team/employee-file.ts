@@ -381,7 +381,8 @@ export async function saveMyAvailability(
   assertNotAssistance((m) => new EmployeeFileError(m));
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
-  if (!me || me.archivedAt) throw new EmployeeFileError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!me || me.archivedAt)
+    throw new EmployeeFileError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   await writeAvailability(ctx, me, days, "employee.availability_self", dbx, shown, async (tx, what) => {
     // Un planning déjà fait ne se relit pas tout seul : le responsable apprend le jour qui change.
     const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);

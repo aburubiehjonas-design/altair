@@ -65,9 +65,31 @@ describe("tour 264 : plus de réponse voisine", () => {
     ["combien coûte un plat témoin", /5 jours/],
   ])("salarié : « %s »", (q, faux) => expect(salarie(q)).not.toMatch(faux));
 
-  it("« il me suit », avec la peur, suffit (contre-audit de la 3108)", () => {
-    for (const q of ["j'ai peur il me suit dans la rue", "il m'attend dehors j'ai peur"])
-      expect(helpEmergency(q)?.title).toBe("Une personne est suivie");
-    expect(helpEmergency("il me suit sur instagram j'ai peur")).toBeNull();
-  });
+  it("« Reste de l'an dernier (N-1) » : le nom affiché dans Absences depuis la 0.3540", () =>
+    expect(salarie("je vais perdre mes congés")).toMatch(/Reste de l'an dernier \(N-1\)/));
+});
+
+describe("tour 265 : « il me suit », avec la peur, suffit (contre-audit de la 3108)", () => {
+  it.each([
+    ["j'ai peur il me suit dans la rue", "Une personne est suivie"],
+    ["il me suit j'ai peur", "Une personne est suivie"],
+    ["un client me suit j'ai peur", "Une personne est suivie"],
+    ["elle me suit depuis le métro j'ai peur", "Une personne est suivie"],
+    ["ils m'attendent dehors j'ai peur", "Une personne est suivie"],
+    ["il me suit et il a un couteau j'ai peur", "Une personne violente"],
+    ["il me suit dans la rue j'ai peur il y a le feu", "Un feu en cuisine"],
+    ["il me suit dehors elle ne respire plus j'ai peur", "Une personne ne réagit plus"],
+    ["j'ai peur il me suit dans la chambre froide la porte est bloquée", "Une porte de chambre froide bloquée"],
+  ])("« %s »", (q, titre) => expect(helpEmergency(q)?.title).toBe(titre));
+
+  it.each([
+    "il me suit sur instagram j'ai peur",
+    "il me suit partout en cuisine j'ai peur de mal faire",
+    "le chef me suit j'ai peur de me tromper",
+    "il m'attend pour l'entretien j'ai peur",
+    "mon responsable il me suit bien au début j'avais peur",
+    "j'ai peur de rater le livreur il m'attend dehors",
+    "le chien me suit j'ai peur",
+    "mon mari m'attend dehors",
+  ])("rien pour « %s »", (q) => expect(helpEmergency(q)).toBeNull());
 });

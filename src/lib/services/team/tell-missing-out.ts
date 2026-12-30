@@ -119,7 +119,8 @@ async function tell(
   assertPermission(ctx, "self.view");
   const v = inputSchema.parse(input);
   const me = await myEmployee(ctx, dbx);
-  if (!me || me.archivedAt) throw new ClockError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!me || me.archivedAt)
+    throw new ClockError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   await requireOwnEstablishment(ctx, me, dbx);
   const events = await dbx
     .select({ kind: CE.kind, at: CE.at })

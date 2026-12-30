@@ -13,7 +13,9 @@ const mots = (re: string) => new RegExp(`(?:^| )(?:${re})(?: |$)`);
 /** La première famille qui correspond gagne : la cause précise passe avant la forme de la phrase. */
 const FAMILLES: readonly { si: RegExp; dit: RedMessage }[] = [
   {
-    si: mots("reliee? a aucune fiche salarie|votre fiche n est plus active|votre fiche est close"),
+    si: mots(
+      "ne trouve pas votre fiche salarie|reliee? a aucune fiche salarie|votre fiche n est plus active|votre fiche est close",
+    ),
     dit: {
       titre: "Votre compte et votre fiche salarié",
       texte:
@@ -50,7 +52,7 @@ const FAMILLES: readonly { si: RegExp; dit: RedMessage }[] = [
   },
   {
     si: mots(
-      "trop volumineu(?:x|se)|trop (?:lourde?|grande?) (?:\\d+|une fois|pour|a imprimer)|format non pris en charge|(?:doit|doivent) etre (?:une? )?(?:image )?(?:png|jpeg|pdf)|image jpeg png ou webp|(?:fichier|photo|image|pdf|video) (?:\\w+ )?illisible|format (?:accepte|non reconnu)|pdf seulement",
+      "trop volumineu(?:x|se)|trop (?:lourde?|grande?) (?:\\d+|une fois|pour|a imprimer)|format non pris en charge|(?:doit|doivent) etre (?:une? )?(?:image )?(?:png|jpeg|pdf)|image jpeg png ou webp|(?:fichier|photo|image|pdf|video) (?:\\w+ )?illisible|format (?:accepte|non reconnu)|pdf seulement|ce fichier ne convient pas",
     ),
     dit: {
       titre: "Le fichier ne convient pas",
@@ -96,7 +98,7 @@ const FAMILLES: readonly { si: RegExp; dit: RedMessage }[] = [
   },
   {
     si: mots(
-      "http \\d+|erreur technique|(?:indisponible|impossible)(?: \\w+)? pour le moment|pennylane n a pas rendu|reessayez (?:plus tard|demain|dans un instant)|n est pas encore ouvert sur ce serveur",
+      "http \\d+|erreur technique|altair a eu un probleme|(?:indisponible|impossible)(?: \\w+)? pour le moment|pennylane n a pas rendu|reessayez (?:plus tard|demain|dans un instant)|n est pas encore ouvert sur ce serveur",
     ),
     dit: {
       titre: "Cela ne vient pas de vous",

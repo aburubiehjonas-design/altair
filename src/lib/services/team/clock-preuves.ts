@@ -24,7 +24,7 @@ export function punchSignature(bytes: Uint8Array | null | undefined): { data: Bu
   if (!bytes || !bytes.length) return null;
   if (bytes.length > MAX_PUNCH_SIGNATURE) throw new ClockError("Signature trop lourde : 60 Ko au maximum.");
   if (sniffMime(bytes) !== "image/png") throw new ClockError("La signature doit être une image PNG.");
-  if (!pngIntact(bytes)) throw new ClockError("Signature arrivée incomplète : signez à nouveau.");
+  if (!pngIntact(bytes)) throw new ClockError("Votre signature n'est pas bien arrivée. Signez encore une fois.");
   return { data: Buffer.from(bytes), mime: "image/png" };
 }
 
@@ -89,7 +89,7 @@ export function punchPhoto(bytes: Uint8Array | null | undefined): { data: Buffer
   const mime = sniffMime(bytes);
   if (mime !== "image/jpeg" && mime !== "image/webp")
     throw new ClockError("La photo doit être une image JPEG ou WebP.");
-  if (photoCoupee(bytes)) throw new ClockError("Photo arrivée incomplète : reprenez-la.");
+  if (photoCoupee(bytes)) throw new ClockError("La photo n'est pas bien arrivée. Reprenez-la.");
   return { data: Buffer.from(bytes), mime };
 }
 

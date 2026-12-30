@@ -185,11 +185,11 @@ describe("preuve abîmée (C12-134)", () => {
     await shift(a2, omar, "10:00", "15:00");
     const ask = { establishmentId: a2, employeeId: omar, kind: "in" as const };
     await expect(punch(tablet, ask, at("10:00"), undefined, null, { signature: coupee })).rejects.toThrow(
-      /Signature arrivée incomplète/,
+      /signature n'est pas bien arrivée/,
     );
     const photo = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 3, 4, 5, 6, 7, 8]);
     await expect(punch(tablet, ask, at("10:00"), undefined, photo, { signature: PNG })).rejects.toThrow(
-      /Photo arrivée incomplète/,
+      /photo n'est pas bien arrivée/,
     );
     expect(await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.employeeId, omar))).toEqual([]);
   });

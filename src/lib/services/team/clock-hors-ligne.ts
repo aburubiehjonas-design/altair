@@ -41,7 +41,7 @@ export async function recordOfflineEvent(
   if (at.getTime() > now.getTime() + 2 * 60_000)
     throw new ClockError("Heure du pointage dans le futur : vérifiez l'heure de l'appareil.");
   if (now.getTime() - at.getTime() > maxAgeHours * 3600_000)
-    throw new ClockError("Pointage hors ligne trop ancien : à saisir par le responsable.");
+    throw new ClockError("Ce pointage fait sans réseau est trop ancien. Donnez l'heure à votre responsable.");
   const day = await punchDay(ctx, establishmentId, e.id, at, kind, dbx);
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
   return dbx.transaction(async (tx) => {

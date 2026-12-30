@@ -152,7 +152,7 @@ describe("Mon espace : corriger une demande déjà envoyée", () => {
         /^Demande envoyée à votre responsable\. Vous demandez 3\s000 € pour \S+ 2\d{3}\.$/,
       ),
     });
-    expect(await ask("300")).toMatchObject({ status: "error", message: /attend déjà une réponse/ });
+    expect(await ask("300")).toMatchObject({ status: "error", message: /déjà demandé un acompte pour ce mois/ });
     const [wrong] = await advances();
     expect(await cancel(wrong!.id)).toEqual({ status: "success", message: "Demande retirée." });
     // Renvoyé après une coupure de réseau : déjà retirée, confirmé sans deuxième trace (tour 172).

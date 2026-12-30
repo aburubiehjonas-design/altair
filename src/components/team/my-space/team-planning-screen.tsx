@@ -43,7 +43,7 @@ export async function TeamPlanningScreen({
     return (
       <>
         <PageHeader eyebrow="Mon espace" title="Mon planning" />
-        <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
+        <EmptyState title="ALTAIR ne trouve pas votre fiche salarié">
           L&apos;espace salarié affiche le planning publié, les documents et le profil d&apos;un salarié. Votre
           responsable ouvre cet accès depuis votre fiche (Équipe › fiche › Accès salarié).
         </EmptyState>

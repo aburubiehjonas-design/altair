@@ -30,7 +30,7 @@ export async function GET() {
     });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
-    return new Response(raisonLisible(e, "Erreur technique : réessayez dans un instant."), {
+    return new Response(raisonLisible(e, "ALTAIR a eu un problème : réessayez dans un instant."), {
       status: 422,
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });

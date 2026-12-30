@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.33600.0 (30/12) : audit 360°, Aide, tour 264 : 9 423 phrases rejouées, réponses à côté resserrées, dix-sept nouvelles réponses (PR à venir).
+- [x] v0.33600.0 (30/12) : audit 360°, Aide, tours 264 et 265 : 9 423 phrases rejouées, réponses à côté resserrées, dix-sept nouvelles réponses (PR à venir).
 - [x] v0.32900.0 (30/12/2026) : aide, tours 262 et 263 : deux dangers dans la même phrase, nouveautés 0.3528 à 0.3539 expliquées.
 - [x] v0.32800.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
 - [x] v0.3537.0 : Marketing, tours 202 à 204, photos abîmées en série, étiquettes, alertes réglées (C04-470 à C04-476).
@@ -27,6 +27,7 @@
 - [x] v0.3473.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 264 à 266. Rapports de contrôle : négation loin du mot (C06-478), constats courants et cases cochées (C06-479), date de visite et « dans 6 mois » (C06-481). Factures d'artisan : montant avant HT ou TTC, jour du paiement écarté (C06-480).
 - [x] v0.3475.0 (audit 360°, chantier 11, tour 162) : bande de l'heure claire dans les applis Android 15, même téléphone en mode sombre (C11-200).
 - [x] v0.3518.0 (30/12/2026) : appli Planning, tours 241 à 243 : écran du responsable gardé sans réseau, publication arrêtée une fois après les gestes d'un collègue, ancien horaire dit à côté du nouveau, état de l'annonce. Tours 238 à 240 : congé demandé longtemps avant comparé au solde prévu ce mois-là, shifts d'une personne en longue absence rendus à pourvoir d'un geste, très gros caractères et lecteur d'écran. Tours 235 à 237 : durée juste à la saisie les nuits du changement d'heure, semaines à cheval sur deux mois ou deux années relues, copie d'une autre semaine avec les raisons et une annulation.
+- [x] v0.3540.0 (30/12/2026) : appli Planning, tours 250 à 252 : 14 rôles vérifiés dans l'appli, textes et messages d'erreur de Mon espace réécrits simplement, affichage du restaurant sans « À compléter » pour le salarié.
 - [x] v0.3533.0 (30/12/2026) : appli Planning, tours 244 à 249 : salarié planifié dans deux restaurants (jour, lieu et horaires visibles, contrôle à la saisie, copie de semaine), heures de l'autre restaurant comptées dans les heures majorées du budget, « Annuler la copie » garde un shift corrigé, 80 salariés et un an d'historique mesurés. Tours 247 à 249 : du planning à la paie (heures d'un autre restaurant à confirmer, contrat d'avant l'avenant, fériés et absences dans « Ma paie »).
 - [x] v0.3504.0 (30/12/2026) : appli Planning, tours 232 à 234 : extras et saisonniers (horaires et heures validées à partager, accès rouvert à la réembauche, lien d'invitation gardé), erreurs de saisie d'un shift dites avant l'enregistrement.
 - [x] v0.3497.0 (30/12/2026) : appli Planning, tours 229 à 231 : autorisations refusées puis accordées (notifications, appareil photo), mise à jour pendant un service essayée, émargement et vue Jour raccourcis pour une grande équipe.
