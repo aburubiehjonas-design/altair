@@ -150,6 +150,9 @@ export function longBreakSince(last: ClockEventLite | null, now: Date): string |
 export const missesBreakEnd = (s: ClockSession) =>
   !!s.breakUnended && !!s.end && s.breaks.at(-1)?.end.getTime() === s.end.getTime();
 
+/** Fin du message d'un départ ou d'une pause sans arrivée avant : ces heures ne sont dans aucune période. */
+export const NO_ARRIVAL = " sans arrivée";
+
 /**
  * Regroupe les pointages d'une journée en périodes de travail (arrivée → départ), pauses déduites.
  * Les pointages incohérents (départ sans arrivée, double arrivée) sont signalés, jamais inventés.
@@ -203,7 +206,7 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
       }
       cur = { start: e.at, breakMinutes: 0, breakStart: null, breaks: [] };
     } else if (!cur) {
-      issues.push(`${CLOCK_KIND_LABEL[e.kind]} à ${parisHHMM(e.at)} sans arrivée`);
+      issues.push(`${CLOCK_KIND_LABEL[e.kind]} à ${parisHHMM(e.at)}${NO_ARRIVAL}`);
     } else if (e.kind === "break_start") {
       if (cur.breakStart) issues.push(`Deux débuts de pause (${parisHHMM(e.at)})`);
       else cur.breakStart = e.at;
