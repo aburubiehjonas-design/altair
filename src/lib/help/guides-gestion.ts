@@ -2793,7 +2793,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "marketing",
     title: "Ne plus utiliser une photo",
     steps: [
-      "Sous la photo, touchez « Ne plus utiliser ».",
+      "Sous la photo, touchez « Modifier », puis « Ne plus utiliser ».",
       "Lisez le message : il prévient si des publications à venir l'utilisent encore.",
       "Elle ne doit plus paraître ? Annulez aussi ces publications.",
       "Une erreur ? En bas de la page, touchez « Remettre ».",
@@ -4035,7 +4035,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Mettre une photo sur votre fiche Google",
     steps: [
       "Touchez « Ajouter des photos » si la photo n'est pas encore dans ALTAIR.",
-      "Votre fiche Google est reliée ? Sous la photo, choisissez sa catégorie, puis touchez « Ajouter à ma fiche ».",
+      "Votre fiche Google est reliée ? Sous la photo, touchez « Ajouter à ma fiche », sa catégorie, puis de nouveau « Ajouter à ma fiche ».",
       "Confirmez : la photo devient visible de tous sur Google.",
     ],
     tip: "Vous changez d'avis ? Touchez « Retirer de ma fiche ». Pour en faire une annonce, touchez « Écrire une actualité avec cette photo ».",

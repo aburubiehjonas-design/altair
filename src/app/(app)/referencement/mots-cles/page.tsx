@@ -88,6 +88,10 @@ export default async function MotsClesPage({
               <span key={src}>{SOURCE_LABELS[src]}</span>
             ))}
           </p>
+          <p className="mt-1 text-xs text-muted">
+            {whereText(kw, months.length > 0)}
+            {kw.matchedSearch && kw.matchedSearch !== kw.keyword && <> Suivi sur « {kw.matchedSearch} ».</>}
+          </p>
         </div>
         {manage && !kw.chosen && full ? (
           <span className="text-xs text-muted">Retirez un mot-clé pour en ajouter un</span>
@@ -134,10 +138,6 @@ export default async function MotsClesPage({
           })}
         </dl>
       )}
-      <p className="mt-2 text-xs text-muted">
-        {whereText(kw, months.length > 0)}
-        {kw.matchedSearch && kw.matchedSearch !== kw.keyword && <> Suivi sur « {kw.matchedSearch} ».</>}
-      </p>
     </li>
   );
   return (

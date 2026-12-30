@@ -78,7 +78,7 @@ export default async function MesFichiersPage({
               href={href(k.code)}
               aria-current={k.code === kind ? "page" : undefined}
               data-files-kind={k.code ?? "tous"}
-              className={`${chip} ${k.code === kind ? "border-accent bg-accent text-white" : "border-border bg-surface hover:bg-surface-2"}`}
+              className={`${chip} ${k.code === kind ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:bg-surface-2"}`}
             >
               {k.label}
               <span className="num text-xs opacity-80">{count(k.code)}</span>
@@ -141,7 +141,7 @@ export default async function MesFichiersPage({
                   href={`/mes-fichiers/${f.id}`}
                   target="_blank"
                   rel="noopener"
-                  className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden bg-surface-2 sm:aspect-[4/3] sm:h-auto sm:w-auto"
+                  className="relative grid min-h-32 w-24 shrink-0 place-items-center overflow-hidden bg-surface-2 sm:aspect-[4/3] sm:min-h-0 sm:w-auto"
                   aria-label={`${f.mime.startsWith("image/") ? "Ouvrir" : "Ouvrir le PDF"} ${f.title}`}
                 >
                   {f.mime.startsWith("image/") ? (
@@ -149,7 +149,7 @@ export default async function MesFichiersPage({
                       src={`/mes-fichiers/${f.id}?vignette=1`}
                       alt=""
                       loading="lazy"
-                      className="h-full w-full object-contain"
+                      className="absolute inset-0 h-full w-full object-contain"
                     />
                   ) : (
                     <span className="flex flex-col items-center gap-1 text-muted">
