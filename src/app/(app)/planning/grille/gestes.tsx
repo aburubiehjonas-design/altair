@@ -36,8 +36,7 @@ export function PlanningToast() {
       role="status"
       data-planning-toast
       className={cn(
-        // La réponse à « Publier » prend la même place : elle passe devant.
-        "[body:has([data-publish-result])_&]:hidden fixed bottom-[calc(var(--tabbar-h)+0.75rem)] left-1/2 z-50 flex w-max max-w-[min(28rem,calc(100vw-2rem))] lg:bottom-5 -translate-x-1/2 items-center gap-3 rounded-xl border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop",
+        "fixed bottom-[calc(var(--tabbar-h)+0.75rem)] left-1/2 z-50 flex w-max max-w-[min(28rem,calc(100vw-2rem))] lg:bottom-5 -translate-x-1/2 items-center gap-3 rounded-xl border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop",
         msg.ok ? "border-success/30 text-success" : "border-danger/30 text-danger",
       )}
     >

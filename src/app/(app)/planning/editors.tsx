@@ -360,8 +360,9 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
         <div
           data-publish-result
           className={cn(
-            // Au-dessus de la barre d'onglets du téléphone, qui cachait la réponse.
-            "fixed bottom-[calc(var(--tabbar-h)+0.75rem)] left-1/2 z-50 flex w-max max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2 rounded-xl border bg-surface py-1 pl-4 pr-1 text-meta font-medium shadow-pop lg:bottom-5",
+            // Au-dessus de la barre d'onglets du téléphone, qui cachait la réponse. Elle reste jusqu'à sa fermeture : le message
+            // d'un geste fait ensuite (« Shift ajouté », refus, « Annuler ») prend la même place et passe devant, quelques secondes.
+            "[body:has([data-planning-toast])_&]:hidden fixed bottom-[calc(var(--tabbar-h)+0.75rem)] left-1/2 z-50 flex w-max max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2 rounded-xl border bg-surface py-1 pl-4 pr-1 text-meta font-medium shadow-pop lg:bottom-5",
             ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger",
           )}
         >
