@@ -176,10 +176,10 @@ export async function stopCampaignAction(_p: FormState, f: FormData): Promise<Fo
 export async function resendCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
-  let n: number;
+  let r: Awaited<ReturnType<typeof resendCampaign>>;
   const heldUntil = departNewsletter(new Date());
   try {
-    n = (await resendCampaign(s.ctx, str(f, "id"))).requeued;
+    r = await resendCampaign(s.ctx, str(f, "id"));
   } catch (e) {
     return fail(e);
   }
@@ -187,6 +187,6 @@ export async function resendCampaignAction(_p: FormState, f: FormData): Promise<
   revalidatePath("/marketing", "layout");
   return {
     status: "success",
-    message: `${pluriel(n, "e-mail remis", "e-mails remis")} en file. ${heldUntil ? "Ils partent à 9 h." : "Ils partent par lots de 50."}`,
+    message: `${pluriel(r.requeued, "e-mail remis", "e-mails remis")} en file. ${heldUntil ? "Départ à 9 h." : "Départ par lots de 50."}${r.left ? ` Limite de Gmail atteinte pour aujourd'hui : renvoyez ${r.left > 1 ? `les ${r.left} autres` : "le dernier"} demain.` : ""}`,
   };
 }

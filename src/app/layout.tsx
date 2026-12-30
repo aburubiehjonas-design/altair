@@ -1,6 +1,7 @@
 import { grandTexteScript } from "@/lib/web/grand-texte";
 import { hauteurEcranScript } from "@/lib/web/hauteur-ecran";
 import { barreEtatScript } from "@/lib/web/barre-etat";
+import { vieuxNavigateurScript } from "@/lib/web/vieux-navigateur";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { FRAME_COLOR } from "@/lib/pwa/module-apps";
 import type { Metadata, Viewport } from "next";
@@ -83,7 +84,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="fr" data-theme="light" style={police} suppressHydrationWarning>
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript + vieillesTeintesScript }} />
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: vieuxNavigateurScript + themeInitScript + vieillesTeintesScript }}
+        />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: toucherPrecoceScript }} />
         {storeApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: barreEtatScript }} />}

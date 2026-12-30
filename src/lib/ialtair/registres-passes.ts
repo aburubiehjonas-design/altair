@@ -20,6 +20,7 @@ const DECONGELES =
   /^(?:qu est ce qu(?: on|e l on)? a (?:mis a )?decongele(?:r)?|on a decongele quoi|(?:les |quels )produits? (?:mis a )?decongele(?:r|s))$/;
 const HUILES =
   /^(?:(?:combien de|quels|les|mes) )?(?:controles?|mesures?|tests?) (?:de l |d |des |de la |de )(?:huiles?|fritures?|friteuses?)$|^(?:combien de fois )?(?:on a|a t on) (?:controle|teste|mesure) (?:l )?(?:huile|friteuse)(?: combien de fois)?$|^(?:l )?huile a ete (?:controlee|testee|mesuree)$/;
+const FRITURE = /^(?:(?:les|mes) )?(?:huiles|huile de friture|huile)$/;
 const NUISIBLES =
   /^(?:(?:combien de|quels|les) )?(?:passages?|visites?) (?:(?:du|de|des|contre|les|la|le|l|societe|anti) )*(?:nuisibles?|deratis\w*|desinsectis\w*)$|^(?:est ce que )?(?:le |la )?(?:deratis\w*|desinsectis\w*) est (?:passee?|venue?)$/;
 const ECARTS = new RegExp(
@@ -52,7 +53,7 @@ export function registrePasse(texte: string): Passe | null {
   if (!date) return null;
   if (DECONGELES.test(sujet) || (DECONGELATIONS.test(sujet) && !DECONGELATIONS.exec(sujet)?.[1]))
     return { quoi: "decongelations", nom: null };
-  if (HUILES.test(sujet)) return { quoi: "huiles", nom: null };
+  if (HUILES.test(sujet) || FRITURE.test(sujet)) return { quoi: "huiles", nom: null };
   if (NUISIBLES.test(sujet)) return { quoi: "nuisibles", nom: null };
   return null;
 }

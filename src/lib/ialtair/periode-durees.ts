@@ -33,6 +33,8 @@ export function depuisOuJusqua({ today, futur, has, plage, moisNomme, relire }: 
       }
       return plage(from, today);
     }
+    // « Les écarts depuis hier » oubliait ceux d'aujourd'hui (C01-567).
+    if (/^hier(?: (?:matin|midi|soir))?$/.test(m[1]!)) return plage(addDaysIso(today, -1), today);
     if (/^(?:la )?rentree(?: |$)/.test(m[1]!)) return plage(moisNomme("septembre").from, today);
     if (!/^(?:hier|quand|combien|toujours|l ouverture|le debut(?= |$)(?! (?:de|du|d) )|que|qu) ?/.test(m[1]!)) {
       const de = relire(m[1]!);

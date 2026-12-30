@@ -101,7 +101,12 @@ export default async function StatementsPage({
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {[7, 30, 90, 365].map((h) => (
-          <Link key={h} href={link({ h: String(h) })} className={pill(h === horizon)}>
+          <Link
+            key={h}
+            href={link({ h: String(h) })}
+            aria-current={h === horizon ? "true" : undefined}
+            className={pill(h === horizon)}
+          >
             {h === 365 ? "1 an" : `${h} jours`}
           </Link>
         ))}

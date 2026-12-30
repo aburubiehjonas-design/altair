@@ -350,7 +350,8 @@ function relevesDits(
 
 /** La période passée à relire ; `null` : le dernier relevé répond. */
 function periodePassee(d: Demande, extreme: string | null) {
-  const lue = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
+  // À 1 h du matin, « hier » est la journée qui se termine : ses relevés, pas le tout dernier (contre-audit de la PR 3035).
+  const lue = d.periode && d.periode.entiere.from < d.today ? d.periode : null;
   const jourMeme = extreme && !/(?<= |^)ce (?:matin|midi|soir)(?= |$)/.test(d.texte) ? d.periode : null;
   // « Cette semaine » va jusqu'à maintenant : un frigo trop chaud ce matin compte (CA15-28).
   return jourMeme

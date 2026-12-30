@@ -40,6 +40,7 @@ export function NewAbsenceForm({ cell, onDone }: { cell: CellInfo; onDone: () =>
       <button
         type="button"
         onClick={() => choose(k.code)}
+        aria-pressed={kind === k.code}
         className={cn(
           "w-full rounded-md px-3 py-2 text-left text-meta hover:bg-surface-2",
           kind === k.code && "bg-accent-soft text-accent",

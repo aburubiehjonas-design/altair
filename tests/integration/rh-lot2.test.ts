@@ -92,7 +92,8 @@ describe("Fin de mois : valider d'un coup ce qui colle (R-17)", () => {
     const now = at("2026-11-26", "10:00");
     const items = await matchingShifts(A.ctx, est, "2026-11-23", "2026-11-29", now);
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ actualStart: "10:55", actualEnd: "15:10" });
+    expect(items[0]).toMatchObject({ actualStart: "10:55", actualEnd: "15:10", date: DAY });
+    expect(items[0]!.name).toBeTruthy();
     await expect(validateMatching(as("staff"), est, "2026-11-23", "2026-11-29", now)).rejects.toThrow(
       PermissionDeniedError,
     );

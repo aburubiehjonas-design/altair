@@ -5,6 +5,8 @@ import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { validateMatchingAction } from "../actions";
 import type { FinDeMois } from "./fin-donnees";
 
+const hm = (t: string) => t.slice(0, 5);
+
 const TONE = {
   rouge: { row: "bg-ko-softer", dot: "bg-ko-bright" },
   orange: { row: "bg-wait-soft-2", dot: "bg-wait" },
@@ -47,6 +49,19 @@ export function AVerifier({ m }: { m: FinDeMois }) {
             className="shrink-0 space-y-0"
             hidden={{ establishmentId: est.id, from: v.extras.from, to: v.extras.to }}
           />
+          <details className="w-full" data-matching-list>
+            <summary className="flex min-h-11 w-fit cursor-pointer items-center font-semibold">
+              <span>Voir les journées avant de valider</span>
+            </summary>
+            <ul className="mt-1 max-h-72 space-y-1 overflow-y-auto text-xs">
+              {matching.map((x) => (
+                <li key={x.shiftId}>
+                  <b>{x.name}</b>, {x.date.slice(8, 10)}/{x.date.slice(5, 7)} : pointé {hm(x.actualStart)}-
+                  {hm(x.actualEnd)}, prévu {hm(x.planned.start)}-{hm(x.planned.end)}
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
       )}
       {!v.checks.length ? (

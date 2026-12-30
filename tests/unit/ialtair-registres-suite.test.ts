@@ -10,7 +10,7 @@ describe("IA.LTAIR : la suite d'une question sur un registre HACCP (tour 137)", 
   it.each([
     ["Quelles réceptions hier ?", "et jeudi ?", "quelles receptions recues jeudi"],
     ["Quelles réceptions hier ?", "et du 21 au 24 décembre ?", "quelles receptions recues du 21 au 24 decembre"],
-    ["Quelles réceptions hier ?", "lesquelles étaient non conformes ?", "quelles livraisons ont ete refusees"],
+    ["Quelles réceptions hier ?", "lesquelles étaient non conformes ?", "quelles livraisons ont ete refusees hier"],
     ["Le nettoyage est-il fait ?", "et hier ?", "qu est ce qu on a nettoye hier"],
     [
       "Combien d'étiquettes imprimées aujourd'hui ?",
