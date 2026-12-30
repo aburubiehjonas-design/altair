@@ -313,6 +313,26 @@ const COUPURE_GRAVE = {
   },
 };
 
+/** Tour 169 (C01-621 à C01-624) : gestes demandés par leur nom, lus chez INRS et à la HAS. */
+const GARROT: Definition = {
+  titre: "Poser un garrot",
+  texte:
+    "Appelez d'abord le 15, le 18 ou le 112, et appuyez fort sur la plaie : c'est le premier geste. Le garrot sert si cet appui ne suffit pas ou n'est pas possible, sur un bras ou une jambe. Placez-le à quelques centimètres au-dessus de la plaie, jamais sur une articulation, et serrez jusqu'à l'arrêt du saignement. Notez l'heure de pose de façon visible. Ne le desserrez pas et ne le retirez pas : c'est au médecin de le faire, il n'y a pas de durée à compter.",
+  source: {
+    label: "INRS, hémorragie externe en entreprise",
+    url: "https://inrs.fr/dam/jcr:fab8cc78-9f9f-4e89-8397-e3ed8f4442d9/tp29.pdf",
+  },
+};
+const ENTORSE: Definition = {
+  titre: "Une entorse",
+  texte:
+    "Arrêtez l'activité et ne forcez pas dessus. Appelez le 15 ou le 112 si le membre est déformé ou si la douleur est très forte. Voyez un médecin ou un kinésithérapeute, si possible dans les 24 heures, si la douleur empêche de continuer, si ça gonfle ou si la personne a du mal à marcher. Je ne donne pas de durée pour la glace : demandez-la au professionnel de santé. Pour un salarié, déclarez l'accident du travail dans les 48 heures.",
+  source: {
+    label: "HAS, entorse de la cheville",
+    url: "https://has-sante.fr/upload/docs/application/pdf/2025-05/fu_entorse_cheville_document_usager.pdf",
+  },
+};
+
 const URGENCES: readonly RegleDite[] = [
   {
     si: [
@@ -931,7 +951,7 @@ const URGENCES: readonly RegleDite[] = [
     si: [
       mots("combien de (?:temps|minutes)"),
       mots("(?:reaction |choc |crise )?(?:allergi\\w*|anaphyla\\w*)"),
-      mots("apres|avant|attendre|surveiller|declar\\w*|reaction|choc|crise|dure"),
+      mots("apres|surveiller|declar\\w*|reaction|choc|crise|dure"),
     ],
     sauf: mots("carte|affich\\w*|tableau|formation|registre|gard\\w*|conserv\\w*"),
     dit: ALLERGIE,
@@ -1359,6 +1379,7 @@ export const CHOSE_RENVERSEE =
  */
 const DUREE_DU_GESTE =
   /(?<= |^)(?:pendant |au bout de |dans |apres )?combien de (?:temps|minutes|claques|tapes|compressions|coups dans le dos)(?: (?:faut il|il faut|doit on|on doit|on peut|je dois|avant (?:de |d )?|apres(?: avoir)?|pour(?= ))(?= |$))*(?= |$)/;
+const PLUS_DE_VIE = mots("(?:respire|reagit) (?:plus|pas)|inconscien\\w*|perdu connaissance");
 const PAS_UN_GESTE = mots(
   "arrets?|conges?|absen\\w*|declar\\w*|registre|travail\\w*|remplac\\w*|paye\\w*|indemni\\w*|cicatris\\w*|gueri\\w*|revenir|reprend\\w*|revient|gard\\w*|conserv\\w*|stock\\w*|cui[rts]\\w*|cuisson|livr\\w*|assurances?|factures?|repar\\w*|depann\\w*|formation|hier|mois|semaines?|annees?",
 );
@@ -1368,7 +1389,7 @@ export function dangerDit(texte: string): Definition | null {
   const dit = danger(texte) ?? (PLUSIEURS_AU_PLUS_MAL.test(texte) ? danger(auSingulier(texte)) : null);
   if ((!dit || dit === PERSONNE_BLESSEE) && liquideChaudSur(texte)) return consigne("Une brûlure");
   if (dit) return dit;
-  if (DUREE_DU_GESTE.test(texte) && !PAS_UN_GESTE.test(texte)) {
+  if (DUREE_DU_GESTE.test(texte) && (!PAS_UN_GESTE.test(texte) || PLUS_DE_VIE.test(texte))) {
     const geste = texte.replace(DUREE_DU_GESTE, " ").replace(/ +/g, " ").trim();
     const secours = geste ? dangerDit(geste) : null;
     if (secours) return secours;
@@ -1427,3 +1448,51 @@ export function blessureDite(ecrit: string, nommee = false): Definition | null {
 
 /** Dite quand la question n'est pas comprise : aucune liste ne couvre tous les dangers. */
 export const FILET_URGENCE = "Si quelqu'un est en danger, appelez le 15, le 18 ou le 112.";
+
+const PETITS_ACCIDENTS: readonly RegleDite[] = [
+  {
+    si: [mots("garrots?")],
+    sauf: mots(
+      "(?:respire|reagit|repond) (?:plus|pas)|inconscien\\w*|connaissance|enferme\\w*|agneau|veau|boeuf|viandes?|achet\\w*|formation",
+    ),
+    dit: GARROT,
+  },
+  {
+    si: [
+      mots(
+        "entorses?|foulures?|cheville (?:gonfle\\w*|tordue|foulee)|(?:tordu\\w*|foule\\w*|tord\\w*) (?:la|le|une) (?:cheville|poignet|genou|pied)",
+      ),
+    ],
+    sauf: mots(
+      "arret\\w*|absen\\w*|conges?|j ai|declar\\w*|registre|remplac\\w*|paye\\w*|indemni\\w*|reprend\\w*|revien\\w*",
+    ),
+    dit: ENTORSE,
+  },
+  {
+    si: [
+      mots("chute|tombee?"),
+      mots("(?:huile|eau|soupe|sauce|friture|friteuse|marmite)(?= ).*(?<= )(?:bouillante?|brulante?|chaude?)|friteuse"),
+      mots("dans|sur|avec"),
+    ],
+    sauf: mots("combien|pannes?|ventes?|chiffre|ca|telephone|panier|torchon|couteau|cuillere|louche"),
+    dit: BRULURE,
+  },
+  {
+    si: [
+      mots(
+        "(?:fait|a fait|fait faire) une (?:\\w+ )?chute|mal (?:de|au|dans le) dos (?:en|apres avoir) (?:port|soulev|lev)\\w*",
+      ),
+    ],
+    sauf: mots(
+      "combien|ca|ventes?|chiffre|marge|frequentation|couverts?|absen\\w*|arret|velo|remplac\\w*|hier|semaine",
+    ),
+    dit: PERSONNE_BLESSEE,
+  },
+];
+
+/**
+ * Garrot, entorse, chute : à lire seulement quand `dangerDit` et `urgenceDemandee` n'ont rien trouvé, pour qu'un danger
+ * plus grave dit dans la même phrase (« il a fait une chute, il ne respire plus ») garde toujours sa consigne.
+ */
+export const petitAccident = (texte: string): Definition | null =>
+  PETITS_ACCIDENTS.find((u) => u.si.every((x) => x.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
