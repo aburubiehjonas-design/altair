@@ -91,6 +91,7 @@ describe("feuille de présence", () => {
           daysPresent: 21,
           daysEmarged: 19,
           daysMissing: 2,
+          daysIncomplete: 0,
           signature: { status: "a_signer", label: "Non signé", signedAt: null, png: null, detail: "" },
           days: [
             {
@@ -103,6 +104,7 @@ describe("feuille de présence", () => {
               workedMin: null,
               breakMin: null,
               validated: false,
+              incomplete: false,
               proof: "manquant",
               ...jour,
             },

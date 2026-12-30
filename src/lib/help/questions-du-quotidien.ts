@@ -97,10 +97,55 @@ export const QUOTIDIENNES: readonly Answer[] = [
     text: "Appelez le client, attendez un quart d'heure, puis redonnez la table. Dans Réservations, touchez « Non venue » : vous le verrez la prochaine fois. ALTAIR ne prend ni acompte ni carte bancaire à la réservation.",
     guide: "changer-ou-annuler-une-reservation",
   },
+  {
+    // service-public.fr F31707 : un mois après l'ordre de payer d'un commissaire de justice ; le juge peut accorder des délais.
+    words: ["loyer impayé", "loyers impayés", "retard de loyer"],
+    when: (asked) => / loyer\w* /.test(asked) && / (?:peux?|peut|pouvon\w*|arrive) (?:pas|plu) /.test(asked),
+    unless: ["client", "salarié", "note", "noter", "saisir"],
+    gerant: true,
+    text: "Écrivez au propriétaire avant la date et proposez un paiement en plusieurs fois. Un ordre de payer apporté par un commissaire de justice laisse un mois : passé ce délai, vous pouvez perdre le bail. Demandez vite des délais au juge, avec votre comptable.",
+    guide: "suivre-la-tresorerie",
+  },
+  {
+    words: [
+      "refuser une augmentation",
+      "demande une augmentation",
+      "veut une augmentation",
+      "augmentation à un salarié",
+    ],
+    unless: ["smic", "prix", "fournisseur", "loyer"],
+    gerant: true,
+    text: "Rien ne vous oblige, tant qu'il gagne au moins le minimum de sa catégorie. Recevez-le, dites votre raison et une date pour en reparler. Vous dites oui ? Écrivez-le dans un avenant et prévenez votre comptable.",
+    guide: "faire-un-avenant",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:inspecteur|inspectrice|inspection|controleur) du travail /.test(asked) &&
+      / (?:est la|arrive\w*|vient|passe|debarque\w*|demande|devant|controle) /.test(asked),
+    unless: ["numéro", "affichage", "appeler"],
+    gerant: true,
+    text: "Laissez-le entrer : il peut venir sans prévenir, et lui faire barrage est puni. Demandez à voir sa carte. Montrez le registre du personnel, les horaires de l'équipe et les contrats. Il manque un papier ? Dites-le, et notez la date à laquelle vous l'enverrez.",
+    guide: "preparer-un-controle-urssaf",
+  },
 ];
 
 /** Du côté du salarié. */
 export const MES_QUOTIDIENNES: readonly Answer[] = [
+  {
+    // Code du travail, L3244-1 : les pourboires vont à ceux qui servent les clients.
+    words: [],
+    when: (asked) =>
+      / pourboire /.test(asked) && / (?:vole\w*|garde\w*|prend\w*|pri|donne pas|rend pas|confisque\w*) /.test(asked),
+    text: "Les pourboires vont à ceux qui servent les clients : ni un collègue ni le patron ne peut les garder pour lui. Notez les dates et les montants, puis parlez-en à votre responsable. C'est lui qui les garde ? L'inspection du travail répond gratuitement.",
+  },
+  {
+    words: ["sans être pointé", "sans être pointée", "sans pointer", "sans que je pointe"],
+    when: (asked) => / (?:pointer|depointer) .*(?:continue\w*|rester|avant d avoir fini) /.test(asked),
+    unless: ["comment", "oublié", "parti", "partie"],
+    text: "Toute heure travaillée doit être comptée et payée. Pointez votre vraie arrivée et votre vrai départ. On vous l'interdit ? Notez vos heures chaque jour et gardez les messages. L'inspection du travail vous renseigne gratuitement.",
+    guide: "voir-mes-heures",
+  },
   {
     // alcool-info-service.fr et sante.fr, lus le 30/12/2026.
     words: [
@@ -180,7 +225,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   {
     words: [],
     when: (asked) => / (?:collegue|cuisinier|serveur|serveuse|plongeur|chef) (?:sent|pue) /.test(asked),
-    unless: ["alcool", "vin", "gaz", "brûlé", "client"],
+    unless: ["alcool", "vin", "gaz", "brûlé", "client", "cannabis", "drogue", "shit", "joint"],
     text: "Dites-le-lui seul à seul, avec gentillesse, ou demandez à votre responsable de le faire. Pas devant l'équipe : il ne le sait peut-être pas, ou il est malade.",
   },
   {

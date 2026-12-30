@@ -16,6 +16,7 @@ import { awayAtStart, expectedShift } from "@/lib/services/team/expected-shifts"
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   buildSessions,
+  nextArrival,
   parisHHMM,
   serviceDay,
   parisDate,
@@ -384,11 +385,19 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
       photo: hasPhoto.has(e.id),
       signature: hasSign.has(e.id),
     });
+    // Départ oublié, puis une autre arrivée : la période s'arrête là. Sans cela, le midi prenait le départ du soir (tour 36).
+    // Deux arrivées de suite sur le même service : la personne est encore au travail, rien n'est oublié pour l'instant.
+    const forgotten = (list: ClockSession[]) => {
+      const last = list.at(-1);
+      return !!last && list.some((x) => !x.end) && !!(last.end ?? nextArrival(last, sessions));
+    };
     const within = (list: ClockSession[]) => {
       if (!list.length) return [] as typeof ev;
-      const from = list[0]!.start.getTime(),
-        to = (list[list.length - 1]!.end ?? now).getTime();
-      return ev.filter((e) => e.at.getTime() >= from && e.at.getTime() <= to);
+      const last = list[list.length - 1]!,
+        from = list[0]!.start,
+        before = nextArrival(last, sessions),
+        to = last.end ?? now;
+      return ev.filter((e) => e.at >= from && (before ? e.at < before : e.at <= to));
     };
     const build = (s: (typeof shifts)[number] | null, list: ClockSession[], evs: typeof ev): EmargementRow => {
       const valid = evs.filter((e) => e.status !== "annule");
@@ -435,6 +444,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
           sessions: list,
           pending: evs.some((e) => e.status === "a_valider"),
           cancelled: evs.length > 0 && !valid.length,
+          forgotOut: forgotten(list),
           day: d,
           today,
           now,

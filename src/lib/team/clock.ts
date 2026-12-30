@@ -290,6 +290,17 @@ export function sessionRange(
   return { start, end: Math.max(start, end) };
 }
 
+/** Départ oublié, puis une autre arrivée : heure de cette arrivée ; null si la période a son départ, ou si rien ne la suit. */
+export const nextArrival = (x: ClockSession, sessions: readonly ClockSession[]): Date | null =>
+  x.end ? null : (sessions.find((y) => y.start > x.start)?.start ?? null);
+
+/**
+ * Comme `sessionRange`, parmi les périodes de la journée : une période sans départ s'arrête à l'arrivée suivante (tour 36).
+ * Étirée jusqu'à maintenant, celle du midi recouvrait le soir et changeait de service.
+ */
+export const periodRange = (x: ClockSession, sessions: readonly ClockSession[], openEnd: number, day?: string) =>
+  sessionRange({ start: x.start, end: x.end ?? nextArrival(x, sessions) }, openEnd, day);
+
 /** Rang de la période → rang du shift qu'elle recouvre le plus ; sans recouvrement, celui dont le début est le plus proche. */
 export function bestShift(range: { start: number; end: number }, shifts: { start: number; end: number }[]): number {
   let best = 0,
@@ -419,12 +430,12 @@ export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: 
   // Avant, un départ normal à 15 h après le midi s'affichait « Départ 480 min avant la fin prévue ».
   const worn = sessions
     .map((x) => {
-      const r = sessionRange(x, nowMinutes, day);
-      return { ...r, open: !x.end, best: bestShift(r, ordered) };
+      const r = periodRange(x, sessions, nowMinutes, day);
+      return { ...r, open: !x.end, cut: !!nextArrival(x, sessions), best: bestShift(r, ordered) };
     })
     .sort((a, b) => a.start - b.start);
   const services = ordered.map((x, i): ServiceGap => {
-    const mine = worn.filter((w) => w.best === i || (w.start < x.end && w.end > x.start));
+    const mine = worn.filter((w) => w.best === i || (!w.cut && w.start < x.end && w.end > x.start));
     if (!mine.length) return { startTime: x.startTime, lateMinutes: null, earlyMinutes: null, unclocked: true };
     return {
       startTime: x.startTime,
