@@ -1,5 +1,6 @@
 # Feuille de route
 
+v0.33600.0 (30/12) : audit 360°, Aide, tour 264 : 9 423 phrases rejouées, réponses à côté resserrées, dix-sept nouvelles réponses (PR à venir).
 v0.32900.0 (30/12/2026) : aide, tours 262 et 263 : deux dangers dans la même phrase, nouveautés 0.3528 à 0.3539 expliquées.
 
 v0.32800.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
