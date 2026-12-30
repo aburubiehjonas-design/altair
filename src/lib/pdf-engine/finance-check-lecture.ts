@@ -27,6 +27,11 @@ import {
   matchLine,
   matchPlainDiscount,
   unglued,
+  rateAsQuantity,
+  rateColumns,
+  writtenDiscount,
+  type Matched,
+  type Num,
   type Lu,
 } from "./finance-check-commun";
 
@@ -196,8 +201,8 @@ function ligneFausse(lu: Lu, src: string, n: number, clean: string, nums: Return
 
 /** « 32:07 » au bout d'une ligne d'article n'est pas une heure si 32,07 la rend juste : virgule lue deux-points, à relire. */
 function deuxPoints(lu: Lu, src: string, n: number): boolean {
-  const fixed = src.replace(/(\d{1,3}):(\d{2})(?=\s*€?\s*$)/, "$1,$2");
-  const found = fixed !== src && matchLine(fixed, numbersOf(unglued(fixed)), lu.left);
+  const fixed = unglued(src).replace(/(\d{1,3}):(\d{2})(?=\s*€?\s*$)/, "$1,$2");
+  const found = fixed !== unglued(src) && matchLine(fixed, numbersOf(fixed), lu.left);
   if (!found) return false;
   lu.articles++;
   lu.articleSum = lu.articleSum.plus(found.amount);
@@ -225,6 +230,21 @@ function ligneSansCalcul(lu: Lu, src: string, n: number, nums: ReturnType<typeof
   lu.bare.push({ value: amount.value, line: n, half, running });
 }
 
+/** La remise écrite dans sa colonne doit être celle qui rend la ligne juste ; `forgotten` : elle n'est pas déduite. */
+function avecRemise(lu: Lu, line: string, nums: Num[], found: Matched | null) {
+  const wrong = found && rateAsQuantity(line, nums, found, lu.rateColumns);
+  if (wrong) {
+    const others = nums.filter((x) => x !== wrong);
+    return { matched: matchLine(line, others, lu.left, [wrong.value]), forgotten: null };
+  }
+  const written = found && writtenDiscount(line, nums, found, lu.rateColumns);
+  if (!written || found.discount?.eq(written.value.abs())) return { matched: found, forgotten: null };
+  const rate = written.value.abs();
+  const others = nums.filter((x) => x !== written);
+  const matched = matchLine(line, others, lu.left, [rate]) ?? (found.discount ? null : found);
+  return { matched, forgotten: matched === found ? rate : null };
+}
+
 /** Ligne d'article : quantité × prix (− remise) = montant. */
 function lireArticle(lu: Lu, src: string, n: number) {
   const { findings, lines, left } = lu;
@@ -240,10 +260,10 @@ function lireArticle(lu: Lu, src: string, n: number) {
   const found =
     matchLine(clean, nums, left) ??
     matchBeforeVat(clean, nums, left) ??
-    (lu.discountColumn ? matchPlainDiscount(clean, nums, left) : null);
+    (lu.rateColumns ? matchPlainDiscount(clean, nums, left) : null);
   // « 10 % » est ici la colonne de TVA, pas une remise : la ligne ne tombe juste que par erreur.
   const vatRate = !lu.discounts && VAT_RATES.some((v) => found?.discount?.eq(v));
-  const matched = vatRate ? null : found;
+  const { matched, forgotten } = avecRemise(lu, clean, nums, vatRate ? null : found);
   // Numéro de SIRET, de GLN ou code-barres : ni une quantité, ni un prix. Sans montant au bout, ce n'est pas un article.
   const long = nums.slice(-3).some((x) => /^\d{8,}$/.test(x.raw));
   const noAmount = amount.value.isZero() || (long && !/[.,]\d{2}$/.test(amount.raw));
@@ -258,6 +278,12 @@ function lireArticle(lu: Lu, src: string, n: number) {
       amount: matched.amount.toFixed(2),
       discountPct: matched.discount ? matched.discount.toString() : null,
     });
+    if (forgotten) {
+      const due = matched.amount.times(toDecimal(100).minus(forgotten)).dividedBy(100).toDecimalPlaces(2);
+      const message = `Remise de ${String(forgotten).replace(".", ",")} % écrite mais pas déduite : ${fr(due)} attendu au lieu de ${fr(matched.amount)}`;
+      findings.push({ kind: "ligne", status: "a_verifier", line: n, source: src, message });
+      return;
+    }
     findings.push({ kind: "ligne", status: "ok", line: n, source: src, message: "Quantité × prix = montant" });
     return;
   }
@@ -296,11 +322,10 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     misread: [],
     vatAlone: [],
     vatTable: false,
-    discountColumn: rows.some(
-      (r) => /(?:^|\s)(?:rem(?:ises?|\.)?|r[ée]duc\S{0,5})(?:\s|%|$)/i.test(r) && /qt[ée]|quantit|prix|p\.?u/i.test(r),
-    ),
+    rateColumns: null,
     discounts: !/\btva\b/i.test(text) || /\brem(?:ise|\.|\s*%)|rabais|ristourne|r[ée]duc|promo|\bdisc/i.test(text),
   };
+  for (const row of rows) if ((lu.rateColumns = rateColumns(row))) break;
   const taken = new Set<number>();
   const pair = (name: string, amount: string, at: number) =>
     lireLigne(lu, `${LABEL.tva.test(name) && !RATE.test(name) ? "Total TVA" : name} ${amount}`, at + 1);

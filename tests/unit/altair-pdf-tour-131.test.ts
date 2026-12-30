@@ -23,8 +23,44 @@ describe("Tour 131 : factures aux colonnes plus riches", () => {
     expect(lines[0]!.discountPct).toBe("20");
   });
   it("remise d'une colonne « Rem. » écrite sans son signe", () => {
-    expect(check("Beurre doux 3 25,00 20 5,5 60,00\nRiz 2 20,00 20 40,00", HEAD).verdict).toBe("ok");
-    expect(check("Beurre doux 3 25,00 20 5,5 61,00\nRiz 2 20,00 20 40,00", HEAD).verdict).toBe("incoherent");
+    expect(check("Beurre doux 3 25,00 20 5,5 60,00\nRiz 2 20,00 5,5 40,00", HEAD).verdict).toBe("ok");
+    expect(check("Beurre doux 3 25,00 20 5,5 61,00\nRiz 2 20,00 5,5 40,00", HEAD).verdict).toBe("incoherent");
+  });
+  it("remise écrite mais pas déduite : à vérifier, avec le montant attendu", () => {
+    const head = "Désignation  Qté  PU HT  Rem. %  Montant HT";
+    for (const rate of ["10 %", "10", "-10 %"]) {
+      const { verdict, findings } = check(`Tomate 10 6,00 ${rate} 60,00\nRiz 2 20,00 40,00`, head);
+      expect(verdict).toBe("a_verifier");
+      expect(findings.map((f) => f.message).join()).toContain("54,00 attendu au lieu de 60,00");
+    }
+    expect(check("Tomate 10 6,00 10 5,5 60,00\nRiz 2 20,00 40,00", HEAD).verdict).toBe("a_verifier");
+    expect(check("Tomate 10 6,00 remise 10 % 60,00\nRiz 2 20,00 40,00").verdict).toBe("a_verifier");
+  });
+  it("TVA, remise nulle, prix net ou autre colonne : rien n'est oublié", () => {
+    const riz = "\nRiz 2 20,00 40,00";
+    expect(check(`Tomate 10 6,00 0 5,5 60,00${riz}`, HEAD).verdict).toBe("ok");
+    expect(check(`Tomate 10 6,00 10 % 60,00${riz}`, HEAD).verdict).toBe("ok");
+    expect(check(`Tomate 10 6,00 5,9 60,00${riz}`, HEAD).verdict).toBe("ok");
+    expect(check(`Tomate 10 6,00 0 6,00 60,00${riz}`, "Article  Qté  PU brut  Rem.  PU net  Montant").verdict).toBe(
+      "ok",
+    );
+    expect(check(`Tomate 10 8,00 25 6,00 60,00${riz}`, "Article  Qté  PU brut  Rem.  PU net  Montant").verdict).toBe(
+      "ok",
+    );
+    expect(check(`Tomate 10 6,00 12 60,00${riz}`, "Article  Qté  PU  Colis  Rem.  Montant").verdict).toBe("ok");
+  });
+  it("un taux, ou le nombre d'un nom, ne sert jamais de quantité", () => {
+    for (const row of ["Beurre 82 % 5kg 10,00 6 % 60,00", "Crème 30 % 5 2,00 60,00", "Oeufs 30  29u  2,00  60,00"])
+      expect(check(`${row}\nRiz 2 20,00 40,00`, HEAD).verdict).not.toBe("ok");
+  });
+  it("la remise n'est pas prise pour la quantité", () => {
+    const head = "Désignation  Qté  PU HT  Rem.  Montant HT";
+    expect(check("Tomate  24 kg  3,00  20  60,00\nRiz 2 20,00 40,00", head).verdict).not.toBe("ok");
+    expect(check("Tomate  1,25  48,00  60,00\nRiz 2 20,00 40,00", head).verdict).toBe("ok");
+  });
+  it("le taux de TVA d'une ligne n'est pas sa remise", () => {
+    expect(check("Tomate 10 6,00 25 % 0 % 60,00\nRiz 2 20,00 40,00", HEAD).verdict).toBe("a_verifier");
+    expect(check("Vin 4 20,00 15 % 10 % 72,00\nRiz 2 14,00 28,00", HEAD).verdict).not.toBe("ok");
   });
   it("une virgule lue « : », ou perdue, est à relire", () => {
     expect(check("Farine 3 20,00 60:00\nRiz 2 20,00 40,00").verdict).toBe("a_verifier");
