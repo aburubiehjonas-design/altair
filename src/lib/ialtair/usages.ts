@@ -632,6 +632,20 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 196. Aucune source officielle lue : ni oui ni non, et jamais les paiements par carte.
+  {
+    si: [
+      mots("(?:garde\\w*|conserve\\w*|prendre|confisqu\\w*|retenir)"),
+      mots("(?:carte|piece)s? d identite|passeports?"),
+    ],
+    sauf: mots("salariee?s?|embauch\\w*|employee?s?|serveu\\w+|cuisini\\w+|extras?|dossier|contrat"),
+    dit: {
+      titre: "La pièce d'identité d'un client",
+      texte:
+        "Je n'ai pas lu de règle officielle sur ce point : je ne vous dis donc ni oui ni non. Pour une note impayée, demandez plutôt un papier signé avec son nom, son adresse et une date. En cas de doute, demandez à votre avocat ou à votre assurance de protection juridique.",
+      certitude: "partielle",
+    },
+  },
   // Tour 192. « Un salarié part vendredi », puis « et ses congés pas pris ? ».
   {
     si: [/^conges non pris d un salarie qui part$/],
@@ -9027,7 +9041,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "accidents? (?:d[eu] travail|au travail|en cuisine)|accidents? vient d arriver|(?:il y a eu|on a eu|je viens d avoir|on vient d avoir) un accident(?! de (?:trajet|voiture))|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?|ouverte?|entaillee?|cassee?|foulee?|electrocutee?|ebouillantee?)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|ebouillantee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
+        "accidents? (?:d[eu] travail|au travail|en cuisine)|accidents? vient d arriver|(?:il y a eu|on a eu|je viens d avoir|on vient d avoir) un accident(?! de (?:trajet|voiture))|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?|ouverte?|entaillee?|cassee?|foulee?|electrocutee?|ebouillantee?)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur|amoureu\\w+|a court|en panne))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|ebouillantee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
       ),
     ],
     sauf: mots(

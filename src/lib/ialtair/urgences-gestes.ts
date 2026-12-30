@@ -16,7 +16,7 @@ const TOMBE = mots(
   `(?:${QUI})(?: qui)? (?:est |suis |sont |a |ai |vient de |viens de )(?:\\w+ )?(?:tombee?s?|tomber|glissee?s?|glisser|chutee?|chuter)`,
 );
 const UNE_CHOSE = mots(
-  "cheveux|ongles?|barbe|la parole|courant|tombee? (?:en panne|enceinte|malade|amoureu\\w+|d accord|sur (?:un |une )?(?:os|avis|prix|promo|facture))|cassee? la tete|combien",
+  "cheveux|ongles?|barbe|la parole|(?:le|du) courant|tombee?s? (?:en (?:panne|rade|rupture)|enceintes?|malades?|amoureu\\w+|a (?:court|pic|zero|l eau)|d accord|sur (?:un|une|des|le|la|les|l) (?!tete|dos|bras|mains?|genoux?|sol|carrelage|coude|cote|poignet|hanche|epaule|visage|marche|escaliers?|trottoir|flaque|plaque)\\w+)|glissee?s? (?:un|une|des|le|la|les|l|du|que|quelque) \\w+|cassee? la tete|combien",
 );
 
 /** « Je me suis coupé en nettoyant la trancheuse » : « je me suis coupé », ou rien si la phrase dit autre chose. */
