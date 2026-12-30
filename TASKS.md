@@ -56,6 +56,7 @@
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
+- [x] v0.30400.0 (audit 360°, chantier 20, tour 127) : AltairPDF, « Supprimer des pages » garde une page annotée dans la marge ; « PDF en Excel » sépare les textes et les titres qui se touchent (CA20-292 à CA20-295)
 - [x] v0.3467.0 (audit 360°, chantier 20, tour 126) : AltairPDF, « PDF en Excel » et « PDF en Word » gardent les colonnes d'un relevé d'une page à l'autre et les lignes d'un tableau serré (CA20-287 à CA20-291)
 - [x] v0.3433.0 (audit 360°, chantier 20, tour 125) : AltairPDF, « Modifier » déplace une image sans rien cacher et propose celles écrites dans la page ; « Caviarder » masque un nom à la main très mal lu (CA20-282 à CA20-286)
 - [x] v0.3407.0 (audit 360°, chantier 20, tour 124) : AltairPDF, « Excel en PDF » refait les totaux d'un modèle rempli par un autre logiciel, ou dit qu'ils datent (CA20-280, CA20-281)
