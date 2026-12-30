@@ -38,7 +38,7 @@ export function Modifier({
       )}
       <div className="space-y-6">
         <Card>
-          <CardTitle hint="Rangée aussi dans la médiathèque">Photo du plat</CardTitle>
+          <CardTitle hint="Rangée aussi dans « Mes photos »">Photo du plat</CardTitle>
           <RecipePhoto recipeId={r.id} name={r.name} photoUrl={photoId ? `/media/${photoId}` : null} canManage />
         </Card>
         <Card>

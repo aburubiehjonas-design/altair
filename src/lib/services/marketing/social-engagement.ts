@@ -8,7 +8,7 @@
  */
 import { facebookTexte } from "@/lib/social/en-ligne";
 import { ordreNom } from "@/lib/db/contient";
-import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { deLieu } from "@/lib/format/lieu";
 import { randomBytes } from "node:crypto";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -373,7 +373,8 @@ export async function replyToPostComment(
 /**
  * Recopie une publication photo vers d'autres établissements : une copie « à valider » par établissement (jamais
  * publiée sans sa validation), même date si elle est à venir, sinon demain à la même heure ; texte adapté (nom,
- * quartier). Seules les photos partagées (sans établissement) se recopient. Une copie déjà faite n'est pas refaite.
+ * quartier). Les photos rangées dans cet établissement deviennent communes à tous : chacun doit pouvoir voir et publier la
+ * sienne, et aucun écran ne permettait de les partager avant (C04-449). Une copie déjà faite n'est pas refaite.
  */
 export async function copyPostToEstablishments(
   ctx: AccessContext,
@@ -396,20 +397,20 @@ export async function copyPostToEstablishments(
   for (const t of targets)
     if (!canAccessEstablishment(ctx, t))
       throw new SocialError("Établissement non accessible.", { code: "introuvable" });
-  const shared = await dbx
-    .select({ id: M.id })
+  const photos = await dbx
+    .select({ id: M.id, title: M.title, establishmentId: M.establishmentId })
     .from(M)
     .where(
       and(
         eq(M.organizationId, ctx.organizationId),
         inArray(M.id, p.mediaIds),
         isNull(M.archivedAt),
-        isNull(M.establishmentId),
+        or(isNull(M.establishmentId), eq(M.establishmentId, src.id)),
       ),
     );
-  if (shared.length !== p.mediaIds.length)
+  if (photos.length !== new Set(p.mediaIds).size)
     throw new SocialError(
-      "Une photo de cette publication appartient à cet établissement seulement : partagez-la dans la photothèque (« Tous les établissements ») avant de recopier.",
+      "Une photo de cette publication n'est plus dans « Mes photos » : remettez-la avant de recopier.",
     );
   const ests = await dbx
     .select({ id: E.id, name: E.name, city: E.city, postalCode: E.postalCode })
@@ -506,6 +507,24 @@ export async function copyPostToEstablishments(
         from: `Copie d'une publication ${deLieu(from.name)}${shut.has(t) ? ", prévue un jour où votre restaurant est noté fermé" : ""}`,
       });
     }
+    const own = photos.filter((m) => m.establishmentId);
+    if (created.length)
+      for (const m of own) {
+        await tx
+          .update(M)
+          .set({ establishmentId: null })
+          .where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          establishmentId: src.id,
+          action: "media.share",
+          entityType: "media_asset",
+          entityId: m.id,
+          before: { establishmentId: m.establishmentId },
+          after: { title: m.title, establishmentId: null },
+        });
+      }
     return { created: created.length, skipped, closed, scheduledAt: at };
   });
 }

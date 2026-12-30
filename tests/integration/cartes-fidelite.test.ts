@@ -18,9 +18,11 @@ import {
   publicCard,
   publicSignup,
   redeemCard,
+  refreshCard,
   signupInfo,
   stampCard,
 } from "@/lib/services/marketing/loyalty-cards";
+import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -444,9 +446,24 @@ describe("carte rangée dans Google Wallet puis supprimée dans ALTAIR (C21-127)
       .update(schema.loyaltyCards)
       .set({ googleWalletAt: new Date("2026-12-01T10:00:00Z") })
       .where(eq(schema.loyaltyCards.id, old.card));
-    await mergeCustomers(A.ctx, old.id, kept.id);
+    const { googleCards } = await mergeCustomers(A.ctx, old.id, kept.id);
+    // Rien n'est demandé à Google pendant la fusion : la désactivation suit la réponse (C10-187).
+    expect(patches).toHaveLength(0);
+    expect(googleCards).toEqual([old.card]);
+    await closeGoogleCards({ organizationId: A.ctx.organizationId, userId: A.ctx.userId }, googleCards);
     expect(patches.map((p) => p.url.endsWith(old.card.replace(/-/g, "")))).toEqual([true]);
     expect(await publicCard(kept.code, TODAY)).not.toBeNull();
+  });
+
+  it("tampon : enregistré sans attendre Google, puis la copie du téléphone suit (C10-187)", async () => {
+    fakeGoogle(200);
+    const c = await inWallet("Tampon");
+    expect((await stampCard(A.ctx, c.code, TODAY)).progress).toBe(1);
+    expect(patches).toHaveLength(0);
+    await refreshCard(B.ctx.organizationId, c.code, TODAY);
+    expect(patches).toHaveLength(0);
+    await refreshCard(A.ctx.organizationId, c.code, TODAY);
+    expect(patches.map((p) => p.url.endsWith(c.card.replace(/-/g, "")))).toEqual([true]);
   });
 
   it("compte fermé : toutes ses cartes Google sont désactivées", async () => {

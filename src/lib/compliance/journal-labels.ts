@@ -303,6 +303,7 @@ const EXACT: Record<string, string> = {
   "google_photo.gone": "Photo de la fiche Google : disparue de Google",
   "google_post.autopublish_on": "Publication Google : publication automatique activée",
   "google_post.autopublish_off": "Publication Google : publication automatique désactivée",
+  "media.share": "Photo rendue commune à tous les restaurants",
   "media.reuse": "Photothèque : photo déjà présente réutilisée",
   "seo.public_page.online": "Page publique : mise en ligne",
   "seo.public_page.offline": "Page publique : retirée",
