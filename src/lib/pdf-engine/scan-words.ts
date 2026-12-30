@@ -143,12 +143,12 @@ export function seated(words: OcrWord[]): PlacedWord[] {
     const foot = median(line.map((w) => w.box.y + w.box.h - below(w.text) * 0.9 * high));
     const size = median(line.map((w) => w.box.h / (above(w.text) + below(w.text))));
     const pt = Math.abs(size - usual) < usual * 0.25 ? usual : size;
-    return line.map(({ box, text }) => ({
+    return line.map(({ box, text, headless }) => ({
       x0: box.x,
       x1: box.x + box.w,
       y0: foot - pt * 0.9,
       y1: foot + pt * 0.22,
-      text,
+      text: headless ? `?${text}` : text,
     }));
   });
   // Les deux morceaux d'un nombre sont parfois lus dans deux lignes, l'une par colonne : ils sont réunis à hauteur égale.
@@ -211,7 +211,7 @@ export function scanLayout(
       y0: foot - pt * 0.9,
       y1: foot + pt * 0.22,
       // Une puce ronde est souvent lue « ¢ ».
-      text: !i && line.length > 1 && /^[¢©°®]$/.test(w.text) ? "•" : w.text,
+      text: !i && line.length > 1 && /^[¢©°®]$/.test(w.text) ? "•" : w.headless ? `?${w.text}` : w.text,
     }));
     // « 11 610,60 » : l'encre d'un « 1 » est étroite, l'espace des milliers paraît alors plus large qu'elle ne l'est.
     row.forEach((w, i) => {

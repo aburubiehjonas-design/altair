@@ -246,6 +246,8 @@ export interface OcrWord {
   box: { x: number; y: number; w: number; h: number };
   /** Nombre court lu seul, après la page. */
   alone?: true;
+  /** Montant dont les milliers, devant lui, n'ont pas pu être lus. */
+  headless?: true;
 }
 
 /** Sortie TSV de Tesseract → texte par lignes + mots avec confiance. Règle pure. */
@@ -631,12 +633,15 @@ export async function uprightForOcr(
     return { ...(await quarterTurned(dir, flat)), tilt: little };
   }
   if (!img || !tilt) return { ...(await quarterTurned(dir, path)), tilt: 0 };
-  await writeFile(flat, await straighten(img, tilt).encode("png"));
+  const straight = straighten(img, tilt);
+  await writeFile(flat, await straight.encode("png"));
   // Encore gondolée une fois redressée : ses lignes ne penchent pas toutes pareil, la mise à plat s'en charge mieux.
   if (!added && Math.abs(tilt) <= 6 && (await flattenFile(flat, null).catch(logged("altair-pdf-plat", null))))
     return { ...(await quarterTurned(dir, path)), tilt: 0 };
   const level = await quarterTurned(dir, flat);
-  if (added) return { ...level, tilt };
+  // Bien droite une fois redressée. Tesseract lit autant de mots sur la page penchée : les comparer gardait un tableau dont
+  // les montants passent d'une ligne à l'autre.
+  if (added || (slight && !slightTilt(straight))) return { ...level, tilt };
   const plain = await quarterTurned(dir, path);
   const better = (await worth(dir, level.path)) > (await worth(dir, plain.path));
   return better ? { ...level, tilt } : { ...plain, tilt: 0 };

@@ -168,6 +168,7 @@ async function bookChecks({
   tables,
   odd,
   scanned,
+  headless,
 }: {
   lost: number;
   sheets: number;
@@ -176,6 +177,7 @@ async function bookChecks({
   tables: number;
   odd: string[];
   scanned: number;
+  headless: number;
 }): Promise<QcCheck[]> {
   const checks: QcCheck[] = [
     {
@@ -208,6 +210,12 @@ async function bookChecks({
       label: "Pages scannées",
       status: "attention",
       detail: `${pluriel(scanned, "page lue", "pages lues")} par OCR : vérifiez les chiffres avant de les utiliser.`,
+    });
+  if (headless)
+    checks.push({
+      label: "Milliers illisibles",
+      status: "attention",
+      detail: `${pluriel(headless, "montant commence", "montants commencent")} par « ? » : le chiffre des milliers n'a pas pu être lu.`,
     });
   return checks;
 }
@@ -340,6 +348,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     tables,
     odd,
     scanned: scanned.length,
+    headless: pages.reduce((n, words) => n + words.filter((w) => /^\?\d/.test(w.text)).length, 0),
   });
   checks.push(...unreadCheck(unread));
   return {

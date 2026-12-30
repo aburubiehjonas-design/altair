@@ -3,7 +3,7 @@ import { createCanvas, type Canvas } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
 import { eraseRule, withoutRules } from "@/lib/pdf-engine/bare-lines";
 import type { OcrWord } from "@/lib/pdf-engine/helpers";
-import { figureSpots } from "@/lib/pdf-engine/lone-figures";
+import { agreedFigure, figureSpots, inkBefore, swallowed } from "@/lib/pdf-engine/lone-figures";
 import { isMachine, isStack, seated, wholeFigures } from "@/lib/pdf-engine/scan-words";
 import { slightTilt, straighten } from "@/lib/pdf-engine/skew";
 import { sameSize } from "@/lib/pdf-engine/word";
@@ -134,5 +134,39 @@ describe("mots d'un scan posés comme ceux d'un PDF", () => {
     expect(isStack(column)).toBe(true);
     expect(isStack([0, 1, 2, 3].map((i) => word("mot", i * 60, 100, 50, 20, 7)))).toBe(false);
     expect(seated([...column, word("Total", 10, 40, 60, 19, 8)]).map((w) => w.text)).toEqual(["Total"]);
+  });
+});
+
+describe("milliers devant un montant", () => {
+  const read = (text: string, conf: number) => ({ text, conf });
+  it("trois lectures d'un même chiffre : la sûre est crue si aucune ne la contredit", () => {
+    expect(agreedFigure([read("Af", 63), read("17", 97), read("", 0)])).toEqual(read("17", 97));
+    expect(agreedFigure([read("30", 50), read("35", 62), read("33", 77)])).toBeNull();
+    expect(agreedFigure([read("2", 85), read("3", 97)])).toBeNull();
+    expect(agreedFigure([read("€", 95)])).toBeNull();
+  });
+
+  it("un montant bien plus large que les autres cache un chiffre", () => {
+    const usual = [0, 1, 2, 3, 4].map((i) => word("970,58", 200, i * 50, 120, 30, i));
+    expect(swallowed([...usual, word("361,88", 160, 300, 160, 30, 9)]).map((s) => s.word.text)).toEqual(["361,88"]);
+    expect(swallowed(usual)).toEqual([]);
+  });
+
+  it("l'encre laissée devant un montant est vue, un tiret ou un mot déjà lu ne comptent pas", () => {
+    const [w, h] = [300, 100];
+    const draw = (x: number, y: number, dx: number, dy: number) => {
+      const bare = new Uint8Array(w * h).fill(255);
+      for (let j = y; j < y + dy; j++) bare.fill(0, j * w + x, j * w + x + dx);
+      return { bare, w, per: 1 };
+    };
+    const amount = word("361,88", 150, 40, 120, 30);
+    expect(inkBefore(amount, [amount], draw(118, 41, 17, 27))).toEqual({ x: 118, y: 41, w: 17, h: 27 });
+    expect(inkBefore(amount, [amount], draw(118, 54, 12, 3))).toBeNull();
+    expect(inkBefore(amount, [amount, word("7", 118, 41, 17, 27)], draw(118, 41, 17, 27))).toBeNull();
+  });
+
+  it("le montant aux milliers illisibles porte un « ? »", () => {
+    const [w] = seated([{ ...word("361,88", 150, 40, 120, 30), headless: true }]);
+    expect(w!.text).toBe("?361,88");
   });
 });

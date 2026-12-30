@@ -2,7 +2,7 @@
  * AltairPDF : page scannée posée de travers. Tesseract lit un texte penché de 3° au plus ; à 5° il perd quatre mots sur dix, à
  * 7° presque tous. L'inclinaison est mesurée sur la page entière, puis la page est redressée avant lecture.
  */
-import { createCanvas, type Image } from "@napi-rs/canvas";
+import { createCanvas, type Canvas, type Image } from "@napi-rs/canvas";
 
 /** En dessous, la lecture n'y gagne rien. */
 export const TILT_MIN = 2;
@@ -70,16 +70,20 @@ export function slightTiltOf(points: Int32Array): number {
     : at;
 }
 
-export function slightTilt(img: Image): number {
-  const all = inkPoints(img, SLIGHT_SIDE);
+export function slightTilt(img: Image | Canvas): number {
+  return slightTiltOf(thinned(inkPoints(img, SLIGHT_SIDE)));
+}
+
+/** Assez de points pour mesurer une pente, sans dépasser `SLIGHT_POINTS`. */
+function thinned(all: Int32Array): Int32Array {
   const every = Math.ceil(all.length / 2 / SLIGHT_POINTS);
-  return slightTiltOf(every > 1 ? all.filter((_, i) => (i >> 1) % every === 0) : all);
+  return every > 1 ? all.filter((_, i) => (i >> 1) % every === 0) : all;
 }
 
 /** Inclinaison d'une image de page ; seuls les traits fins comptent, ni une ombre ni le bord d'une table. */
 export const tiltOfImage = (img: Image) => tiltOfPoints(inkPoints(img));
 
-function inkPoints(img: Image, side = SIDE): Int32Array {
+function inkPoints(img: Image | Canvas, side = SIDE): Int32Array {
   const stroke = (STROKE * side) / SIDE;
   const k = Math.min(1, side / Math.max(img.width, img.height));
   const [w, h] = [Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k))];

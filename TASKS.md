@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.30500.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 128 : relevés et listes de prix scannés un peu de travers vers Excel et Word (CA20-296 à CA20-299).
+- [x] v0.30500.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 128 : relevés et listes de prix scannés un peu de travers vers Excel et Word (CA20-296 à CA20-303).
 - [x] v0.3503.0 : Marketing, tours 187 à 189, recopie d'une publication et conseils impossibles à suivre (C04-449 à C04-451).
 - [x] v0.3495.0 : Marketing, tours 184 à 186, photo d'une campagne du groupe et listes coupées (C04-445 à C04-448).
 - [x] v0.3486.0 : Marketing, tours 181 à 183, limites qui bloquaient un usage normal (C04-439 à C04-444).
