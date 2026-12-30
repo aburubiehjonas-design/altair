@@ -214,6 +214,14 @@ const UN_SEUL_JOUR = new RegExp(
 const PERIME = /(?<= |^)(?:perim\w*|dlc|dates? limites?|dates? courtes?)(?= |$)/;
 
 const SUITES: readonly Suite[] = [
+  // Tour 193. « Je prépare quoi pour demain ? », puis « y aura du monde ? » : le même jour, et non la semaine suivante.
+  {
+    mots: seule("(?:et )?(?:il )?(?:y )?(?:aura|va y avoir|y aura t il) (?:du|beaucoup de) (?:monde|clients)"),
+    apres: ["stock", "equipe_jour", "reservations"],
+    ecrite: true,
+    dite: /(?<= |^)demain(?= |$)/,
+    question: () => "couverts prevus demain",
+  },
   // Tour 192. « Mon plus gros problème ? », puis « je règle ça comment ? » : la suite des points à regarder.
   {
     mots: seule("(?:et )?(?:comment )?(?:je |on )?(?:regle|corrige|resous|arrange) (?:ca|cela)(?: comment)?"),
@@ -4337,6 +4345,51 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:huiles?|friture|friteuse)(?= |$)/,
     question: "comment savoir si l huile est usee",
   },
+  // Tour 193. « Le frigo est à 9 », puis « et si je le répare aujourd'hui ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:si )?(?:je |on )(?:le |la )(?:repare|fais reparer|fait reparer)(?: (?:aujourd hui|demain|ce soir|vite|moi meme))?",
+    ),
+    dite: /(?<= |^)(?:frigos?|chambre froide|congelateur|refrigerateur|frigo trop chaud)(?= |$)/,
+    question: "remettre des produits dans un frigo repare",
+  },
+  // « Je veux ouvrir le lundi », puis « faut combien de clients pour que ça vaille le coup ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:il )?(?:me |nous )?(?:faut|faudrait) combien de (?:clients?|couverts?|monde)(?: pour (?:que ca vaille le coup|que ce soit rentable|etre rentable|rentrer dans (?:mes|les) frais|que ca marche))?",
+    ),
+    dite: /(?<= |^)ouvrir(?= |$)/,
+    question: "combien de couverts par jour pour ne pas perdre d argent",
+  },
+  // « Le client veut une facture avec la TVA », puis « je mets quel taux ? », « et s'il prend de l'alcool ? ».
+  {
+    mots: seule("(?:et )?(?:je |on )?(?:mets?|met|applique|compte)? ?(?:quel|c est quel) taux(?: de tva)?"),
+    dite: /(?<= |^)(?:factures?|notes?|tva)(?= |$)/,
+    question: "taux de tva au restaurant",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:s il |si il |si elle |si on |si le client )(?:prend|boit|commande|prennent) (?:de l alcool|du vin|une biere|un verre|un aperitif)",
+    ),
+    dite: /(?<= |^)(?:taux de tva|tva|factures?)(?= |$)/,
+    question: "quel taux de tva sur l alcool",
+  },
+  // « J'ai trop de stock », puis « je le passe comment ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:comment )?(?:je |on )(?:le |l |les )?(?:passe|passer|ecoule|ecouler|vide|liquide)(?: comment)?",
+    ),
+    dite: /(?<= |^)(?:stocks?|surstock)(?= |$)/,
+    question: "que faire de mon stock en trop",
+  },
+  // « Mes salariés veulent être augmentés », puis « si je donne 50 euros à chacun, ça fait combien ? ».
+  {
+    mots: seule(
+      "(?:et )?si (?:je |on )(?:leur )?(?:donne|mets|rajoute|ajoute) (\\d{1,3}) euros(?: de plus)?(?: (?:a chacun|chacun|a tous|a tout le monde|par personne|par tete))?(?: (?:ca (?:fait|coute|me coute) combien|combien ca (?:fait|coute)))?",
+    ),
+    dite: /(?<= |^)(?:augmentations?|augmenter)(?= |$)/,
+    question: (m) => `augmenter tous les salaries de ${m[1]} euros`,
+  },
   // Tour 192. « Passer mes plats à 1 euro de plus », puis « ça rapporte combien ? », « les clients vont râler ».
   {
     mots: seule(
@@ -6095,7 +6148,7 @@ const APRES_UNE_REGLE: readonly {
   // « J'ai un groupe de 40 personnes samedi », puis « combien de personnel en plus ? ».
   {
     mots: seule(
-      "(?:il (?:me |nous )?faut |je (?:mets|prevois|prends) )?combien (?:de |d )(?:personnel|monde|personnes|serveu\\w+|extras?|gens)(?: (?:en plus|de plus|il (?:me |nous )?faut|je (?:mets|prevois|prends)))*",
+      "(?:(?:il )?(?:me |nous )?faut |je (?:mets|prevois|prends) )?combien (?:de |d )(?:personnel|monde|personnes|serveu\\w+|extras?|gens)(?: (?:en plus|de plus|il (?:me |nous )?faut|je (?:mets|prevois|prends)))*",
     ),
     dite: /(?<= |^)(?:groupe|table|reservation|mariage|banquet|anniversaire)(?= |$).*\d{2}|\d{2,3} (?:personnes|couverts|clients)/,
     question: "combien de personnel en plus pour un groupe",

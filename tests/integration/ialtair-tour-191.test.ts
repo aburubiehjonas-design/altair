@@ -117,3 +117,45 @@ describe("IA.LTAIR, tour 192", () => {
     expect(b?.portee).toContain("dimanche 20 décembre 2026");
   });
 });
+
+describe("IA.LTAIR, tour 193", () => {
+  it.each([
+    [["J'ai deux tables de 15 samedi"], "Un groupe à recevoir"],
+    [["J'ai deux tables de 15 samedi", "Faut combien de serveurs"], "L'équipe pour un groupe"],
+    [["J'ai deux tables de 15 samedi", "Je leur demande un acompte"], "Demander un acompte à un groupe"],
+    [["Mes salariés veulent être augmentés"], "Un salarié demande une augmentation"],
+    [
+      ["Mes salariés veulent être augmentés", "Si je donne 50 euros à chacun ça fait combien"],
+      "Coût d'une augmentation",
+    ],
+    [["Quel taux de tva sur les plats"], "Taux de TVA"],
+    [["Quel taux de tva sur les desserts"], "Taux de TVA"],
+    [["Le client veut une facture avec tva", "Je mets quel taux"], "Taux de TVA"],
+    [["Le client veut une facture avec tva", "Je mets quel taux", "Et s'il prend de l'alcool"], "Taux de TVA"],
+    [["Le frigo est à 9 depuis ce matin", "Et si je le répare aujourd'hui"], "Un appareil froid à vérifier"],
+    [["Je veux ouvrir le lundi", "Faut combien de clients pour que ça vaille le coup"], "Seuil de rentabilité"],
+    [["J'ai trop de stock", "Je le passe comment"], "Stock en trop"],
+  ])("%j : %s", async (questions, titre) => {
+    expect((await suite(...questions))[0]?.titre).toBe(titre);
+  });
+
+  it("« combien de temps mon serveur a travaillé hier » donne des heures, et non les ventes", async () => {
+    const [b] = await poser("Combien de temps mon serveur a travaillé hier");
+    expect(b?.titre).toMatch(/^Heures de travail/);
+    expect(b?.portee).toContain("mercredi 23 décembre 2026");
+  });
+
+  it("le taux de TVA change avec l'alcool", async () => {
+    expect((await poser("Quel taux de tva sur les plats"))[0]?.texte).toContain("10 %");
+    expect((await poser("Quel taux de tva sur le vin"))[0]?.texte).toContain("20 %");
+  });
+
+  it("« y aura du monde » après « préparer pour demain » parle de demain, et non de la semaine suivante", async () => {
+    const [b] = await suite("Qu'est-ce que je dois préparer pour demain", "Y aura du monde");
+    expect(b?.portee).toContain("vendredi 25 décembre 2026");
+  });
+
+  it("« combien de TVA sur les ventes » reste un montant", async () => {
+    expect((await poser("Combien de TVA sur les ventes"))[0]?.titre).toBe("TVA des ventes");
+  });
+});

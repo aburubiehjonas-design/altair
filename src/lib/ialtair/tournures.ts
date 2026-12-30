@@ -2446,6 +2446,19 @@ const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septem
   " ",
 );
 const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => string)])[] = [
+  // Tour 193. « J'ai deux tables de 15 samedi » : un groupe à recevoir, et non les couverts du samedi passé.
+  [
+    /^(?:j ai |on a |il y a |y a )(?:deux|2|trois|3|quatre|4) (?:grandes? )?(?:tables|groupes) de ([1-9]\d)(?: personnes| couverts)?( .+)?$/,
+    (m) => `j ai un groupe de ${m[1]} personnes${m[2] ?? ""}`,
+  ],
+  [
+    /^(?:mes |les |des |tous mes |tous les )(?:salaries?|employes?|serveurs?|gars|equipiers?) (?:veulent|demandent|reclament|voudraient) (?:a )?(?:etre (?:augmentes?|mieux payes?)|(?:une |des )augmentations?|plus d argent)$/,
+    "des salaries demandent une augmentation",
+  ],
+  [
+    /^(?:combien (?:de temps|d heures) )(?:mon |ma |mes |le |la |les )(serveu(?:r|se)|cuisini(?:er|ere)|plongeur|commis|barman)s? (?:a|ont) (?:travaille|bosse|fait)( .+)?$/,
+    (m) => `combien d heures travaillees par les ${m[1]}s${m[2] ?? ""}`,
+  ],
   // Tour 192. « Je paie les congés à quelqu'un qui part ? ».
   [
     /^(?:est ce que )?(?:je (?:dois )?|on (?:doit )?|il faut |faut il )?(?:paie|payer|paye|verser) (?:les |ses )conges (?:non pris |pas pris |restants )?(?:a|d) (?:un |une )?(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|quelqu un|employee?) qui (?:part|s en va|quitte)$/,
