@@ -23,7 +23,16 @@ import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finan
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
 import { dayHalves, onDayRate } from "@/lib/team/day-rate";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
-import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosition } from "@/lib/team/hr";
+import { returnToFollow } from "@/lib/services/team/avenant-temporaire";
+import {
+  CATEGORIES,
+  HCR_LEVELS,
+  HCR_STEPS,
+  MEAL_BENEFITS,
+  CDD_REASONS,
+  hcrPosition,
+  returnedTerms,
+} from "@/lib/team/hr";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
@@ -547,6 +556,9 @@ export async function rectifyContract(
       (m) => new EmployeeFileError(m),
     );
   const { reason, ...fields } = d;
+  // Le retour d'un avenant temporaire reprend ce contrat : il suit sa rectification.
+  const all = await dbx.select().from(C).where(eq(C.employeeId, c.employeeId));
+  const follows = returnToFollow(c, all);
   return dbx
     .transaction(async (tx) => {
       // Même ordre que la correction et la suppression d'un contrat : salarié, demandes de signature, contrat (C12-365).
@@ -563,6 +575,11 @@ export async function rectifyContract(
         })
         .where(eq(C.id, c.id))
         .returning();
+      if (follows)
+        await tx
+          .update(C)
+          .set({ ...returnedTerms(row!), updatedAt: new Date() })
+          .where(eq(C.id, follows.id));
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,

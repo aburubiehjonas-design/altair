@@ -1,7 +1,7 @@
 /** Tous les contrats et avenants, avec la DPAE de chacun. */
 
 import Link from "next/link";
-import { amendmentNumber, temporaryUntil } from "@/lib/team/hr";
+import { amendmentNumber, isReturn, temporaryUntil } from "@/lib/team/hr";
 import { FileText, History } from "lucide-react";
 import { Badge } from "@/components/ui/primitives";
 import { EmptyRows, KeyValues, Section } from "./fiche-parts";
@@ -10,7 +10,7 @@ import { DpaeBlock } from "./contrats-dpae";
 /** Avenant temporaire et retour aux conditions d'avant se lisent comme tels (tour 167). */
 function versionLabel(versions: Contract[], i: number) {
   if (i === 0) return "Nouveau contrat";
-  if (temporaryUntil(versions[i - 1]!, versions)) return "Retour aux conditions d'avant l'avenant temporaire";
+  if (isReturn(versions[i]!, versions)) return "Retour aux conditions d'avant l'avenant temporaire";
   const until = temporaryUntil(versions[i]!, versions);
   const n = amendmentNumber(versions, i);
   return until ? `Avenant temporaire n° ${n}, jusqu'au ${longDay(until)}` : `Avenant n° ${n}`;

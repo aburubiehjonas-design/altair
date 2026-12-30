@@ -17,6 +17,7 @@ import {
   partTimeChanges,
   partTimeClause,
   temporaryClause,
+  type Temporary,
   trialRenewalBlocked,
   type ContractData,
   type Employer,
@@ -884,7 +885,7 @@ export function hoursAmendmentDoc(
   prev: ContractData,
   next: ContractData,
   now: Date,
-  until: string | null = null,
+  until: Temporary | null = null,
 ): Block[] {
   const pp = monthlyPay(prev),
     np = monthlyPay(next);

@@ -206,9 +206,12 @@ export const isPartTime = (c: Pick<ContractData, "kind" | "weeklyHours">) =>
 export const partTimeClause = (c: Pick<ContractData, "partTimeSchedule">, who: string) =>
   `La durée du travail est répartie entre les jours de la semaine comme suit : ${c.partTimeSchedule?.trim() || "____________"}. ${partTimeChanges(who)}`;
 
+/** Dernier jour de l'avenant temporaire, et premier jour du provisoire (un changement peut survenir en cours de route). */
+export type Temporary = { until: string; since: string };
+
 /** Avenant temporaire : sa fin et le retour aux conditions d'avant, écrits dans l'avenant lui-même (un seul document à signer). */
-export const temporaryClause = (from: string, until: string) =>
-  `Le présent avenant est temporaire : il s'applique du ${frDate(from)} au ${frDate(until)} inclus. Le lendemain, les conditions antérieures du contrat de travail s'appliquent de nouveau, sans autre formalité.`;
+export const temporaryClause = (from: string, { until, since }: Temporary) =>
+  `Le présent avenant est temporaire : il s'applique du ${frDate(from)} au ${frDate(until)} inclus. Le lendemain, les conditions du contrat de travail en vigueur avant le ${frDate(since)} s'appliquent de nouveau, sans autre formalité.`;
 
 /** L'avenant change-t-il la durée, ou la répartition, d'un temps partiel ? */
 const partTimeAmended = (prev: ContractData, next: ContractData) =>
@@ -526,7 +529,7 @@ export function amendmentDoc(
   prev: ContractData,
   next: ContractData,
   index: number,
-  until: string | null = null,
+  until: Temporary | null = null,
 ): Block[] {
   const changes = amendmentChanges(prev, next);
   return [

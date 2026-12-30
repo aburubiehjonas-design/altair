@@ -3,7 +3,7 @@ import { type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { type Block } from "@/lib/documents/pdf";
 import { cdiDoc, extraDoc, hoursAmendmentDoc, titleAmendmentDoc, workAttestationDoc } from "@/lib/team/templates";
-import { amendmentNumber, categoryLabel, chainToday, temporaryUntil, versionToday } from "@/lib/team/hr";
+import { amendmentNumber, categoryLabel, chainToday, temporary, versionToday } from "@/lib/team/hr";
 import {
   NOT_GENERATED,
   amendmentDoc,
@@ -46,7 +46,7 @@ function amendmentBlocks(
   i: number,
 ): Block[] {
   const v = chain.versions[i]!;
-  const until = temporaryUntil(v, chain.versions);
+  const until = temporary(v, chain.versions);
   const prev = toData(chain.versions[i - 1]!),
     // Fin d'un avenant temporaire : celle de l'avenant, pas un nouveau terme du contrat.
     next = until ? { ...toData(v), endDate: prev.endDate } : toData(v);

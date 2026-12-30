@@ -2,7 +2,7 @@
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { trialNotice } from "@/lib/team/templates";
-import { amendmentNumber, chainToday, leavingChains, temporaryUntil } from "@/lib/team/hr";
+import { amendmentNumber, chainToday, isReturn, leavingChains, temporaryUntil } from "@/lib/team/hr";
 import { HR_DOC_LABELS, NOT_GENERATED, missingFor, trialRenewalBlocked, type HrDocKind } from "@/lib/team/documents";
 import { trameMissing } from "@/lib/team/contract-trames";
 import { extensionText } from "@/lib/team/trial-extension";
@@ -63,7 +63,7 @@ export async function availableDocuments(
       });
     versions.slice(1).forEach((v, i) => {
       // Retour d'un avenant temporaire : déjà écrit dans cet avenant, rien de plus à signer.
-      if (temporaryUntil(versions[i]!, versions)) return;
+      if (isReturn(v, versions)) return;
       const until = temporaryUntil(v, versions);
       out.push({
         kind: "avenant",
