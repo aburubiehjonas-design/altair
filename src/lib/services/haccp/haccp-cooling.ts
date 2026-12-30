@@ -166,6 +166,8 @@ export async function saveCoolingMethod(
         .from(M)
         .where(and(eq(M.id, d.id), eq(M.organizationId, ctx.organizationId), eq(M.establishmentId, d.establishmentId)));
       if (!before) throw new HaccpError("Méthode introuvable.", { code: "introuvable" });
+      if (before.archivedAt)
+        throw new HaccpError("Cette méthode a été retirée de la liste : remettez-la avant de la modifier.");
       const [row] = await tx.update(M).set(values).where(eq(M.id, d.id)).returning();
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
