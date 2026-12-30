@@ -368,6 +368,41 @@ describe("Émargement", () => {
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
   });
 
+  it("tour 36 : départ du midi oublié, le midi ne prend ni l'arrivée ni le départ du soir", async () => {
+    const JOUR = "2026-11-27";
+    const [midi, soir] = [
+      await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: cyd,
+        date: JOUR,
+        startTime: "10:00",
+        endTime: "15:00",
+      }),
+      await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: cyd,
+        date: JOUR,
+        startTime: "18:00",
+        endTime: "23:00",
+      }),
+    ];
+    for (const [kind, time] of [
+      ["in", "10:00"],
+      ["break_start", "12:00"],
+      ["break_end", "12:20"],
+      ["in", "18:00"],
+      ["out", "23:00"],
+    ] as const)
+      await addManualEvent(A.ctx, { employeeId: cyd, kind, day: JOUR, time, reason: "Borne en panne" });
+    const { rows } = await emargementDay(A.ctx, est, JOUR, new Date(`${JOUR}T23:30:00+01:00`));
+    const of = (id: string) => rows.find((r) => r.shiftId === id)!;
+    // Le soir même : le midi n'est plus « En cours », son départ est à compléter.
+    expect(of(midi!.id).status).toBe("a_traiter");
+    expect(of(midi!.id).clocked).toMatchObject({ in: { time: "10:00" }, out: null, open: true });
+    expect(of(midi!.id).punches.map((x) => x.time)).toEqual(["10:00", "12:00", "12:20"]);
+    expect(of(soir!.id).clocked).toMatchObject({ in: { time: "18:00" }, out: { time: "23:00" }, open: false });
+  });
+
   it("fin de pause oubliée : la journée attend le responsable, puis repart une fois l'heure ajoutée (tours 130 à 132)", async () => {
     const JOUR = "2026-11-18";
     const shift = await createShift(A.ctx, {

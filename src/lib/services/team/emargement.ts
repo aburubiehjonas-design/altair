@@ -384,11 +384,15 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
       photo: hasPhoto.has(e.id),
       signature: hasSign.has(e.id),
     });
+    // Départ oublié, puis une autre arrivée : la période s'arrête là. Sans cela, le midi prenait le départ du soir (tour 36).
+    const nextIn = (x: ClockSession) => sessions.find((y) => y.start > x.start)?.start ?? null;
     const within = (list: ClockSession[]) => {
       if (!list.length) return [] as typeof ev;
-      const from = list[0]!.start.getTime(),
-        to = (list[list.length - 1]!.end ?? now).getTime();
-      return ev.filter((e) => e.at.getTime() >= from && e.at.getTime() <= to);
+      const last = list[list.length - 1]!,
+        from = list[0]!.start,
+        before = last.end ? null : nextIn(last),
+        to = last.end ?? now;
+      return ev.filter((e) => e.at >= from && (before ? e.at < before : e.at <= to));
     };
     const build = (s: (typeof shifts)[number] | null, list: ClockSession[], evs: typeof ev): EmargementRow => {
       const valid = evs.filter((e) => e.status !== "annule");
@@ -435,6 +439,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
           sessions: list,
           pending: evs.some((e) => e.status === "a_valider"),
           cancelled: evs.length > 0 && !valid.length,
+          forgotOut: list.some((x) => !x.end && nextIn(x)),
           day: d,
           today,
           now,
