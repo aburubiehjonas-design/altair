@@ -15,6 +15,7 @@ import {
   isUuid,
   ClockError,
   myEmployeeFor,
+  refusPasIci,
   dayEvents,
   dayShiftsOf,
   punchMoment,
@@ -141,7 +142,11 @@ async function qrContext(ctx: AccessContext, establishmentId: string, token: str
   // Même règle que la borne et le téléphone : sa fiche, ou une fiche prêtée ici ce jour-là.
   const found = await myEmployeeFor(ctx, establishmentId, now, dbx);
   if (!found)
-    throw new ClockError("D'après le planning, vous ne travaillez pas ici aujourd'hui. Voyez votre responsable.");
+    throw await refusPasIci(
+      ctx,
+      new ClockError("D'après le planning, vous ne travaillez pas ici aujourd'hui. Voyez votre responsable."),
+      dbx,
+    );
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)

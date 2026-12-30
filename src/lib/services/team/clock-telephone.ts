@@ -27,6 +27,7 @@ import {
   hasLoanShift,
   kindSchema,
   myEmployeeFor,
+  refusPasIci,
   record,
 } from "@/lib/services/team/clock-commun";
 import { offlinePunchSignature, punchSignature } from "@/lib/services/team/clock-preuves";
@@ -327,7 +328,11 @@ export async function punchPhone(
   if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
   const found = await myEmployeeFor(ctx, v.establishmentId, now, dbx);
   if (!found)
-    throw new ClockError("D'après le planning, vous ne travaillez pas ici aujourd'hui. Voyez votre responsable.");
+    throw await refusPasIci(
+      ctx,
+      new ClockError("D'après le planning, vous ne travaillez pas ici aujourd'hui. Voyez votre responsable."),
+      dbx,
+    );
   const e = found.e;
   const settings = phoneSettingsOf(await qrSettings(ctx.organizationId, v.establishmentId, dbx));
   if (!settings.phoneEnabled)
@@ -396,7 +401,11 @@ export async function punchPhoneOffline(
   // Salarié prêté : le shift du jour du geste, pas du jour où le téléphone retrouve le réseau.
   const found = await myEmployeeFor(ctx, v.establishmentId, at, dbx);
   if (!found)
-    throw new ClockError("D'après le planning, vous ne travailliez pas ici ce jour-là. Voyez votre responsable.");
+    throw await refusPasIci(
+      ctx,
+      new ClockError("D'après le planning, vous ne travailliez pas ici ce jour-là. Voyez votre responsable."),
+      dbx,
+    );
   const e = found.e;
   const settings = phoneSettingsOf(await qrSettings(ctx.organizationId, v.establishmentId, dbx));
   if (!settings.phoneEnabled)

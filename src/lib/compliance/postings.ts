@@ -564,7 +564,8 @@ export const filledLines = (lines: readonly string[]): string[] =>
         .filter((x, i, all) => x || all.length === 1)
         .join("\n"),
     )
-    .filter(Boolean);
+    // Un titre dont la suite est partie (« Contacts : ») n'annonce plus rien : il part avec elle.
+    .filter((l, i, all) => l && !(l.endsWith(" :") && i + 1 < all.length && !all[i + 1]));
 
 /** Aperçu sur une ligne : « SAMU : 15 Police secours : 17 » se lisait d'un trait, chaque ligne est maintenant séparée (C06-441). */
 export const postingLine = (model: PostingModel, values: Record<string, string | undefined>) =>
