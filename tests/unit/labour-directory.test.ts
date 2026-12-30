@@ -52,6 +52,9 @@ it("annuaire muet : on ne l'attend pas, un seul appel part et sa r√©ponse sert √
   const deux = Promise.all([findLabourInspection("33000", lent), findLabourInspection("33000", lent)]);
   await vi.advanceTimersByTimeAsync(PATIENCE_ANNUAIRE);
   expect(await deux).toEqual([null, null]);
+  const suivante = findLabourInspection("33000", lent);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(await suivante).toBeNull();
   expect(appels).toBe(1);
   repondre();
   await vi.advanceTimersByTimeAsync(0);
