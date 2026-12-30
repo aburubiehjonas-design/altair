@@ -9,7 +9,9 @@ describe("appli HACCP, tour 7 : registres sur tablette et téléphone couché", 
     "%s : la liste du téléphone et le tableau de la tablette se replient ensemble",
     (page) => {
       const src = lire(`src/app/(app)/haccp/${page}/page.tsx`);
-      const bloc = /<PhoneMore count=\{\w+\.length\} tablet partout>([\s\S]*?)<\/PhoneMore>/.exec(src)?.[1] ?? "";
+      const bloc =
+        /<PhoneMore (?:key=\{page\} )?count=\{\w+\.length\} tablet partout>([\s\S]*?)<\/PhoneMore>/.exec(src)?.[1] ??
+        "";
       expect(bloc).toContain("<ul");
       expect(bloc).toContain("<table");
     },

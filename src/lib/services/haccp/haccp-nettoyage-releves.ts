@@ -13,6 +13,7 @@ import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 import { type OfflineMark, offlineTime } from "@/lib/haccp/offline-time";
 import { activeAt } from "@/lib/haccp/corrective-text";
+import { MAX_LIGNES_PAR_ENVOI } from "@/lib/services/haccp/haccp-commun";
 import { isUuid, optText, scopeAll, cancelRow } from "@/lib/services/haccp/haccp-routines-commun";
 
 /**
@@ -98,7 +99,7 @@ export async function recordCleaning(
   const data = z
     .object({
       establishmentId: z.string().uuid("Établissement obligatoire"),
-      taskIds: z.array(z.string().uuid("Poste invalide")).max(200),
+      taskIds: z.array(z.string().uuid("Poste invalide")).max(MAX_LIGNES_PAR_ENVOI),
       comment: optText(500),
     })
     .parse(input);
@@ -223,12 +224,33 @@ export async function recordCleaning(
   });
 }
 
+/** Nombre de nettoyages d'une période (annulés compris) : pages de l'historique. */
+export async function countCleaningRecords(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const r = schema.cleaningRecords;
+  return dbx.$count(
+    r,
+    and(
+      eq(r.organizationId, ctx.organizationId),
+      eq(r.establishmentId, establishmentId),
+      serviceDayBetween(r.doneAt, period.from, period.to),
+    ),
+  );
+}
+
 export async function listCleaningRecords(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
   limit = 5000,
+  offset = 0,
 ) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
@@ -256,8 +278,9 @@ export async function listCleaningRecords(
         serviceDayBetween(r.doneAt, period.from, period.to),
       ),
     )
-    .orderBy(desc(r.doneAt))
-    .limit(limit);
+    .orderBy(desc(r.doneAt), desc(r.id))
+    .limit(limit)
+    .offset(offset);
 }
 
 /** Photo d'un poste nettoyé : servie seulement si l'établissement du nettoyage est accessible. */

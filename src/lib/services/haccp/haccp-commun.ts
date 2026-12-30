@@ -44,3 +44,9 @@ export async function loadEquipment(ctx: AccessContext, id: string, dbx: DB) {
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
+
+/**
+ * Lignes d'un même envoi (relevés d'une tournée, postes de nettoyage cochés). La page montre tout dans un seul formulaire :
+ * à 200, une très grande cuisine qui cochait tout lisait « Trop d'éléments » et ne pouvait plus valider (tour 243).
+ */
+export const MAX_LIGNES_PAR_ENVOI = 1000;
