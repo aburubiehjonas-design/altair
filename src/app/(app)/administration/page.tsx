@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Building2, Columns2, Plus, Store } from "lucide-react";
+import { Building2, CalendarOff, Columns2, Plus, Store } from "lucide-react";
 import { currentBilling, requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/account/structure";
 import { coversCompany } from "@/lib/services/core/scope";
 import { employerOf } from "@/lib/services/team/hr-documents";
-import { contractsOffered, viewOf } from "@/lib/modules/packs";
+import { contractsOffered, pathHidden, viewOf } from "@/lib/modules/packs";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { LongList } from "@/components/ui/long-list";
@@ -84,6 +84,15 @@ export default async function AdminPage({
           </p>
         )}
         {/* Avant la liste : avec dix restaurants, elle fait plusieurs écrans de téléphone. */}
+        {ests.length > 0 && hasPermission(s.ctx, "haccp.manage") && (
+          <SettingsLink
+            href={pathHidden("/haccp/heures", viewOf(s.org)) ? "/administration/jours" : "/haccp/heures"}
+            icon={CalendarOff}
+            tone="reglages"
+            label="Jours de fermeture"
+            hint="Jours de repos et congés"
+          />
+        )}
         {ests.length > 1 && (
           <SettingsLink
             href="/administration/comparer"

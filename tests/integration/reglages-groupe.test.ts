@@ -1,9 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import * as schema from "@/lib/db/schema";
+import { db, pool } from "@/lib/db/pool";
+import { listMembers } from "@/lib/services/account/members";
 import type { AccessContext } from "@/lib/auth/permissions";
+import { createUser } from "@/lib/services/core/auth";
 import { comparerReglages } from "@/lib/services/account/comparer-reglages";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { adminCalendar } from "@/lib/services/finance/admin-calendar";
+import { cashPosition, saveCashSettings } from "@/lib/services/finance/cash-position";
+import { calendarNotes } from "@/lib/services/finance/goal-pace";
+import { saveClosedWeekdays, saveHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
+import { closedDeliveryDays } from "@/lib/services/purchasing/orders-lecture";
 import { alertingPriceRises } from "@/lib/services/purchasing/price-rise-alerts";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
@@ -87,6 +95,75 @@ describe("C07-289 : le seuil de hausse d'un restaurant sert aussi à la page des
   });
 });
 
+describe("C07-292 à C07-294 : un même réglage lu pareil par tous les modules", () => {
+  it("jour de repos : la livraison qui y tombe est signalée, l'objectif du mois ne lui donne rien", async () => {
+    // 2026-12-28 est un lundi.
+    expect(await closedDeliveryDays(A.ctx, paris, "2026-12-28")).toEqual([]);
+    await saveClosedWeekdays(A.ctx, paris, [0]);
+    expect(await closedDeliveryDays(A.ctx, paris, "2026-12-28")).toContain("2027-01-04");
+    const est = await requireEstablishment(A.ctx, paris);
+    const notes = await calendarNotes(A.ctx, est, "2027-01-01", "2027-01-31", db);
+    expect(notes.get("2027-01-04")).toMatchObject({ closed: true, labels: [] });
+    expect(notes.get("2027-01-05")!.closed).toBe(false);
+    await saveClosedWeekdays(A.ctx, paris, null);
+  });
+
+  it("jour de repos comparé même sans HACCP, avec la page qui s'ouvre alors", async () => {
+    const [l] = await comparerReglages(A.ctx, { a: paris, b: lyon }, ["rh"]);
+    expect(l).toMatchObject({ code: "fermeture", a: { href: `/administration/jours?e=${paris}` } });
+  });
+
+  it("TVA : une déclaration par société, reprise par l'autre restaurant, écart signalé, une seule échéance", async () => {
+    const tresorerie = (id: string) => cashPosition(A.ctx, id, "2026-12-28", 60);
+    const regle = (id: string, vatDueDay: string) =>
+      saveCashSettings(A.ctx, id, { vatRegime: "monthly", vatDueDay } as never);
+    await regle(paris, "19");
+    expect(await tresorerie(lyon)).toMatchObject({
+      settings: { vatRegime: "monthly", vatDueDay: 19 },
+      vatShared: true,
+      vatDiffers: false,
+    });
+    const tva = async () =>
+      (await adminCalendar(A.ctx, "2026-12-28", 1)).deadlines.filter((d) => d.kind === "tva").map((d) => d.date);
+    expect(await tva()).toEqual(["2027-01-19"]);
+    await regle(lyon, "21");
+    expect(await tresorerie(lyon)).toMatchObject({ settings: { vatDueDay: 21 }, vatShared: false, vatDiffers: true });
+    expect(await tva()).toEqual(["2027-01-19", "2027-01-21"]);
+  });
+});
+
+describe("C07-295 : un accès qui ne couvre pas le restaurant de la fiche salarié est signalé", () => {
+  it("dit où est la fiche, se tait dès que l'accès la couvre, ne nomme pas un restaurant qu'on ne gère pas", async () => {
+    const userId = await createUser({
+      email: "camille-c07295@test.local",
+      displayName: "Camille",
+      password: "MotDePasseTest-123",
+    });
+    const organizationId = A.ctx.organizationId;
+    const [m] = await db
+      .insert(schema.memberships)
+      .values({ userId, organizationId, role: "manager", allEstablishments: false })
+      .returning({ id: schema.memberships.id });
+    await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: paris });
+    const vu = async (ctx = A.ctx) => (await listMembers(ctx)).find((x) => x.id === m!.id)!.ficheAilleurs;
+    expect(await vu()).toBeNull();
+    await db.insert(schema.employees).values({
+      organizationId,
+      establishmentId: lyon,
+      userId,
+      team: "salle",
+      registryNumber: 1,
+      birthName: "Test",
+      firstName: "Camille",
+      lastName: "Test",
+    } as never);
+    expect(await vu()).toBe("Lyon");
+    expect(await vu(limite(paris))).toBe("un autre restaurant");
+    await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: lyon });
+    expect(await vu()).toBeNull();
+  });
+});
+
 describe("C07-290 : comparer les réglages de deux restaurants", () => {
   const compare = async (ctx = A.ctx, packs: readonly (typeof PACKS)[number][] = PACKS) =>
     new Map((await comparerReglages(ctx, { a: paris, b: lyon }, packs)).map((l) => [l.code, l]));
@@ -121,7 +198,7 @@ describe("C07-290 : comparer les réglages de deux restaurants", () => {
   });
 
   it("chacun voit ce que ses droits et ses modules ouvrent, jamais un restaurant hors de son accès", async () => {
-    expect([...(await compare(A.ctx, ["achats"])).keys()]).toEqual(["seuils"]);
+    expect([...(await compare(A.ctx, ["achats"])).keys()]).toEqual(["fermeture", "seuils"]);
     await expect(comparerReglages(limite(paris), { a: paris, b: lyon }, PACKS)).rejects.toThrow();
     await expect(comparerReglages(A.ctx, { a: paris, b: ailleurs }, PACKS)).rejects.toThrow();
     await expect(comparerReglages(A.ctx, { a: paris, b: paris }, PACKS)).rejects.toThrow("deux restaurants différents");
