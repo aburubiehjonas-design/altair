@@ -17,6 +17,9 @@ import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { readPdfSandboxed } from "@/lib/files/pdf-sandbox";
+import { HELP_GUIDES } from "@/lib/help";
+import { viewOf } from "@/lib/modules/packs";
+import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import {
   CLEAN_HEAD,
@@ -97,6 +100,17 @@ describe("import de l'historique HACCP", () => {
     const f = { establishmentId: est, fileName: "nettoyage.csv", bytes: csv([CLEAN_HEAD, ...CLEAN_ROWS]) };
     const r = await Promise.all([commitHaccpImport(A.ctx, f, NOW), commitHaccpImport(A.ctx, f, NOW)]);
     expect(r.map((x) => x.added).sort()).toEqual([0, 2]);
+  });
+
+  it("IA.LTAIR dit que l'historique importé n'est pas dans son compte (C01-556)", async () => {
+    const vue = { view: viewOf({ modulePacks: ["haccp"] }), isDemo: false, guides: async () => HELP_GUIDES };
+    const dire = async (q: string) => (await repondre(A.ctx, q, vue, null, NOW)).blocs[0]!;
+    const releves = await dire("Les relevés de température de novembre");
+    expect(releves.texte).toContain("Aucune température n'a été relevée");
+    expect(releves.aSavoir?.join(" ")).toContain("4 autres lignes viennent de votre ancien logiciel");
+    const nettoyages = await dire("Les nettoyages de novembre");
+    expect(nettoyages.aSavoir?.join(" ")).toContain("2 autres lignes viennent de votre ancien logiciel");
+    expect((await dire("Les nettoyages de décembre")).aSavoir?.join(" ") ?? "").not.toContain("ancien logiciel");
   });
 
   it("deux lignes identiques d'un fichier sont deux enregistrements ; un fichier vide le dit", async () => {

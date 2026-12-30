@@ -6,7 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { bulkQueued, stopBulkReplies } from "@/lib/services/marketing/avis-auto-arret";
 import { cancelScheduledReply, editScheduledReply, publishNow } from "@/lib/services/marketing/avis-auto-actions";
-import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
+import { oldReviewsPreview, oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const P = schema.reviewPublications;
@@ -123,5 +123,18 @@ describe("arrêter un envoi groupé de réponses", () => {
     await db.update(P).set({ status: "scheduled", nextAttemptAt: MATIN }).where(eq(P.reviewId, id));
     expect(await stopBulkReplies(A.ctx, est, "anciens", NUIT)).toEqual({ stopped: 1 });
     expect(await etat(id)).toMatchObject({ status: "cancelled" });
+  });
+
+  it("avis retenus ou confiés à quelqu'un : la page ne dit pas que tout est répondu (C04-432)", async () => {
+    const apercu = () => oldReviewsPreview(A.ctx, autre);
+    await db.update(schema.reviews).set({ replyText: "Merci !" }).where(eq(schema.reviews.establishmentId, autre));
+    expect(await apercu()).toMatchObject({ total: 0, waiting: 0, anyRead: true });
+    await enFile({ est: autre, status: "blocked", next: null });
+    const confie = await enFile({ est: autre, status: "cancelled", next: null });
+    await db.update(schema.reviews).set({ assignedBy: A.ctx.userId }).where(eq(schema.reviews.id, confie));
+    expect(await apercu()).toMatchObject({ total: 0, waiting: 2 });
+    // Avis supprimé chez Google : plus personne ne l'attend.
+    await db.update(P).set({ status: "skipped" }).where(eq(P.reviewId, confie));
+    expect(await apercu()).toMatchObject({ waiting: 1 });
   });
 });

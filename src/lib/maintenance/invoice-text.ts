@@ -70,6 +70,34 @@ function lastAmountAfter(text: string, labels: string): string | null {
 }
 
 /**
+ * « Total 120,00 € TTC », « 100,00 € HT » : le libellé suit le montant (C06-480). La ligne du total, sinon le seul montant écrit
+ * ainsi : le prix d'une pièce ou de l'heure ne passe pas pour celui de la facture.
+ */
+const UNIT = /horaire|\bheure|\btaux\b|unitaire|\bp\.?u\b|d[ée]placement/iu;
+function amountBefore(text: string, label: string): string | null {
+  const all = [
+    ...text.matchAll(
+      new RegExp(
+        String.raw`(?<![\d.,])${AMOUNT}(?: ?(?:€|euros?|EUR))? ?${label}\b(?! ?\/| ?par\b| ?l['’]heure)`,
+        "giu",
+      ),
+    ),
+  ]
+    .map((m) => {
+      const line = text.slice(text.lastIndexOf("\n", m.index) + 1, m.index);
+      return {
+        v: parseFrenchAmount(m[1]!),
+        total: /\b(?:total|montant|net|somme|prix)\b/iu.test(line),
+        unit: UNIT.test(line),
+      };
+    })
+    .filter((a) => !a.unit);
+  const totals = all.filter((a) => a.total);
+  if (totals.length) return totals.at(-1)!.v;
+  return new Set(all.map((a) => a.v)).size === 1 ? all[0]!.v : null;
+}
+
+/**
  * TVA du document : le total s'il est écrit, sinon la somme des taux (C06-124). « TVA 20 % 100,00 20,00 » donne la base puis
  * la taxe : la taxe est toujours le plus petit des deux. Un taux répété (détail puis récapitulatif) compte une fois.
  */
@@ -193,7 +221,7 @@ const datesEnChiffres = (text: string): string =>
 const DATE_DITE = String.raw`(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})(?!\d)`;
 /** Le jour du paiement ou de la fin de validité n'est jamais la date de la pièce. */
 const AUTRE_JOUR =
-  /[ée]ch[ée]ance|valable|validit[ée]|jusqu|avant\s+le|limite|r[èe]glement|paiement|payable|garantie/iu;
+  /[ée]ch[ée]ance|valable|validit[ée]|jusqu|avant\s+le|limite|r[èe]glement|r[ée]gl[ée]e?s?|paiement|pay[ée]e?s?|encaiss|payable|garantie/iu;
 /** Un jour de travail, de commande ou de livraison : seulement faute de mieux. */
 const JOUR_DE_TRAVAIL = /intervention|commande|livraison|devis\s|bon\s|rendez/iu;
 
@@ -293,14 +321,15 @@ export function parseInvoiceText(input: string): ReadDocument {
         .replace(/\s{4,}/g, "\n\n"),
     ),
   );
-  const totalHt = lastAmountAfter(
+  const labelledHt = lastAmountAfter(
     text,
-    String.raw`(?:total|montant|base)\s*(?:net\s*)?h\.?t\.?(?!\w)(?:\s*(?:net|remis[ée]|apr[èe]s\s*remise))?|\bnet\s*h\.?t\.?(?!\w)|total\s*hors\s*taxes?|sous[-\s]?total\s*h\.?t\.?`,
+    String.raw`(?:total|montant|base)\s*(?:g[ée]n[ée]ral\s*)?(?:net\s*)?h\.?t\.?(?!\w)(?:\s*(?:net|remis[ée]|apr[èe]s\s*remise))?|\bnet\s*h\.?t\.?(?!\w)|total\s*hors\s*taxes?|sous[-\s]?total\s*h\.?t\.?`,
   );
+  const totalHt = labelledHt ?? amountBefore(text, "h\\.?t");
   const totalVat = readVat(text);
   const fullTtc = lastAmountAfter(
     text,
-    String.raw`total\s*t\.?t\.?c\.?|montant\s*t\.?t\.?c\.?|\bnet\s*t\.?t\.?c\.?|total\s*toutes\s*taxes\s*comprises`,
+    String.raw`total\s*(?:g[ée]n[ée]ral\s*)?t\.?t\.?c\.?|montant\s*t\.?t\.?c\.?|\bnet\s*t\.?t\.?c\.?|total\s*toutes\s*taxes\s*comprises`,
   );
   // « Net à payer » est le total, sauf quand un acompte en est déjà déduit : le prix de la réparation ne baisse pas parce
   // qu'une partie est déjà payée, et une facture soldée (0,00 €) n'est pas gratuite (C06-123). « Reste à payer » n'est jamais lu.
@@ -315,7 +344,7 @@ export function parseInvoiceText(input: string): ReadDocument {
       : totalHt
         ? toDecimal(net, "Montant").gte(toDecimal(totalHt, "Montant"))
         : toDecimal(net, "Montant").gt("0") && !/acompte|d[ée]j[àa]\s*(?:r[ée]gl|pay|vers)/iu.test(text));
-  const totalTtc = fullTtc ?? (netIsTotal ? net : null);
+  const totalTtc = fullTtc ?? (netIsTotal ? net : null) ?? amountBefore(text, "t\\.?t\\.?c");
   const exempt = withoutVat(text, totalHt, totalVat, totalTtc);
   const siret = text.match(/\b(\d{3}\s?\d{3}\s?\d{3}\s?\d{5})\b/u)?.[1]?.replace(/\s/g, "") ?? null;
   const firstLine =

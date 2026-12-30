@@ -66,13 +66,22 @@ export default async function KioskSettingsPage({
               ) : (
                 report.byName && <p className="mt-1 text-sm text-muted">Activé par {report.byName}.</p>
               )}
-              {canReport && report.stopped && (
-                <ActionForm
-                  action={setAutoReportAction}
-                  hidden={{ establishmentId: est.id, enabled: "1" }}
-                  submit="Reprendre à mon nom"
-                  className="mt-3"
-                />
+              {report.stopped && (
+                <div className="mt-3 flex flex-wrap gap-3">
+                  {canReport && (
+                    <ActionForm
+                      action={setAutoReportAction}
+                      hidden={{ establishmentId: est.id, enabled: "1" }}
+                      submit="Reprendre à mon nom"
+                    />
+                  )}
+                  <ActionForm
+                    action={setAutoReportAction}
+                    hidden={{ establishmentId: est.id }}
+                    submit="Couper le report"
+                    buttonClass="inline-flex min-h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 pointer-coarse:min-h-12"
+                  />
+                </div>
               )}
               {!report.stopped && (canReport || report.enabled) && (
                 <ActionForm

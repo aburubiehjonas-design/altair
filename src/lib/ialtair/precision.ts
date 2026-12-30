@@ -107,6 +107,16 @@ export function correspond(nom: string | null, demande: string): boolean {
   return voulus.length > 0 && voulus.every((w) => mots.has(w));
 }
 
+/**
+ * Le nom cherché dans une étiquette tapée à la main : chaque mot entier, ou son début (« tira » pour « Tiramisu »). La base cherche au
+ * milieu des mots : « œufs » y trouvait « Bœuf haché », et « ail » la volaille (C01-545).
+ */
+export function commence(nom: string, demande: string): boolean {
+  const mots = racines(normaliser(nom));
+  const voulus = racines(normaliser(demande));
+  return voulus.length > 0 && voulus.every((w) => mots.some((m) => m === w || (w.length > 3 && m.startsWith(w))));
+}
+
 /** « hier soir », « le midi » : le service demandé. Les deux ensemble demandent une comparaison, pas un filtre. */
 export function serviceDemande(texte: string): "midi" | "soir" | null {
   // « Formule midi », « plat du soir » : le nom d'un produit, et non le service.
