@@ -92,7 +92,7 @@ export function CatalogueImport({ canReplace }: { canReplace: boolean }) {
       } else if (r.status === "error" && reading.current === turn) setFailure(r.message);
     });
   };
-  if (state.status === "done") return <CatalogueDone result={state.result} logos={state.logos} />;
+  if (state.status === "done") return <CatalogueDone result={state.result} />;
   return (
     <div className="space-y-5">
       <CatalogueDrop onFiles={add} />

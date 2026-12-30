@@ -1,5 +1,7 @@
 # Feuille de route
 
+**30/12/2026 (v0.3503.0)** : Marketing, tours 187 à 189 : textes relus un par un, une publication se recopie enfin vers un autre restaurant avec sa photo, conseils qui menaient au mauvais endroit (C04-449 à C04-451).
+
 **30/12/2026 (v0.3495.0)** : Marketing, tours 184 à 186 : campagne du groupe avec photo enfin possible, newsletters par pages, tous les plats lus pour les mots-clés, listes coupées annoncées (C04-445 à C04-448).
 
 **30/12/2026 (v0.3486.0)** : Marketing, tours 181 à 183 : chaque limite relue ; inscription à la fidélité d'une grande table, renvoi d'une newsletter en plusieurs jours, chiffres entiers d'un client très fidèle, copie d'une suite (C04-439 à C04-444).
