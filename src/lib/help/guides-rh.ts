@@ -1151,7 +1151,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez « Dupliquer cette semaine ». Les personnes laissées de côté sont nommées, avec la raison.",
       "Mauvaise semaine ? Touchez « Annuler la copie » avant de quitter la page.",
     ],
-    tip: "Les jours de congé, les personnes parties et les shifts déjà posés ne sont jamais recouverts.",
+    tip: "Les jours de congé, les personnes parties et les shifts déjà posés ne sont jamais recouverts. Annuler garde un shift corrigé ou validé depuis la copie.",
     href: "/planning",
     open: "Planning",
     needs: ["team.view", "team.manage"],
