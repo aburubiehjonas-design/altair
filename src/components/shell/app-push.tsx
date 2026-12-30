@@ -4,6 +4,15 @@ import { BellRing, X } from "lucide-react";
 import { saveNativePushAction } from "@/app/(app)/notifications/actions";
 import { saveTabletPushAction } from "@/app/tablette/actions";
 import { registerDevice } from "@/lib/notify/android-channels";
+import {
+  annoncerIssue,
+  attendreIssue,
+  proposerNotifications,
+  RECUES,
+  REFUSEES,
+  SANS_REPONSE,
+  type PermissionApp,
+} from "@/lib/notify/app-permission";
 import { safeNotificationHref, withNotice } from "@/lib/notify/notification-href";
 
 /**
@@ -17,10 +26,9 @@ import { safeNotificationHref, withNotice } from "@/lib/notify/notification-href
  *  - ouvre la bonne page quand on touche une notification.
  * Sans le module (ancienne version de l'application, ou notifications pas encore configurées) : rien ne s'affiche.
  */
-type Perm = "granted" | "denied" | "prompt" | "prompt-with-rationale";
 interface PushPlugin {
-  checkPermissions(): Promise<{ receive: Perm }>;
-  requestPermissions(): Promise<{ receive: Perm }>;
+  checkPermissions(): Promise<{ receive: PermissionApp }>;
+  requestPermissions(): Promise<{ receive: PermissionApp }>;
   register(): Promise<void>;
   createChannel?: (channel: object) => Promise<void>;
   addListener(event: string, fn: (data: unknown) => void): Promise<{ remove: () => Promise<void> }>;
@@ -33,6 +41,8 @@ interface CapacitorGlobal {
   registerPlugin?: (name: string) => unknown;
 }
 
+/** Le téléphone peut ne jamais répondre à la demande de jeton : un nouvel essai reste possible après ce délai. */
+const ENTRE_ESSAIS_MS = 30_000;
 const ASKED = "altair.notifications-app.proposees";
 
 function plugin(): { push: PushPlugin; platform: string } | null {
@@ -50,10 +60,21 @@ export async function activateNativePush(): Promise<string> {
   const p = plugin();
   if (!p) return "Cette version de l'application ne reçoit pas encore de notifications.";
   const { receive } = await p.push.requestPermissions();
-  if (receive !== "granted")
-    return "Notifications refusées : autorisez-les pour cette application dans les réglages du téléphone.";
+  if (receive !== "granted") return REFUSEES;
+  // La réponse du serveur, pas seulement l'accord de la personne : sans réseau, « recevra » était faux (tour 229).
+  const issue = attendreIssue();
   await registerDevice(p.push, p.platform);
-  return "Ce téléphone recevra les notifications.";
+  return (await issue).message;
+}
+
+/** Les notifications sont-elles bloquées dans les réglages du téléphone ? null : pas dans l'application, ou sans réponse. */
+export async function nativePushPermission(): Promise<PermissionApp | null> {
+  return (
+    plugin()
+      ?.push.checkPermissions()
+      .then((x) => x.receive)
+      .catch(() => null) ?? null
+  );
 }
 
 /**
@@ -64,19 +85,38 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
   const [ask, setAsk] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const ref = useRef<ReturnType<typeof plugin>>(null);
+  /** Refus affiché : à remplacer par la bonne nouvelle quand la personne revient des réglages. */
+  const refus = useRef(false);
 
   useEffect(() => {
     const p = plugin();
     ref.current = p;
     if (!p) return;
+    let enregistre = false;
+    let enCours = 0;
+    const issue = (ok: boolean, message: string) => {
+      enregistre = ok;
+      enCours = 0;
+      annoncerIssue({ ok, message });
+      if (ok && refus.current) {
+        refus.current = false;
+        setMsg(message);
+      }
+    };
     const handles: Promise<{ remove: () => Promise<void> }>[] = [
       p.push.addListener("registration", (t) => {
         const token = (t as { value?: string }).value;
-        if (token)
-          void (tablette ? saveTabletPushAction : saveNativePushAction)({ platform: p.platform, token }).then((r) => {
+        if (!token) return;
+        void (tablette ? saveTabletPushAction : saveNativePushAction)({ platform: p.platform, token }).then(
+          (r) => {
+            issue(r.status !== "error", r.status === "error" ? (r.message ?? SANS_REPONSE) : RECUES);
             if (r.status === "error") setMsg(r.message);
-          });
+          },
+          // Réseau coupé : nouvel essai au prochain retour dans l'application.
+          () => issue(false, SANS_REPONSE),
+        );
       }),
+      p.push.addListener("registrationError", () => issue(false, SANS_REPONSE)),
       p.push.addListener("pushNotificationActionPerformed", (a) => {
         const data = (a as { notification?: { data?: { href?: unknown; notice?: unknown } } }).notification?.data;
         const href = safeNotificationHref(data?.href);
@@ -97,27 +137,45 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
         });
       }),
     ];
-    void p.push
-      .checkPermissions()
-      .then(({ receive }) => {
-        if (receive === "granted") return registerDevice(p.push, p.platform);
-        let asked = false;
-        try {
-          asked = window.localStorage.getItem(ASKED) === "1";
-        } catch {
-          /* stockage indisponible */
+    /** Lue à l'ouverture, puis à chaque retour : la personne a pu tout autoriser dans les réglages du téléphone. */
+    const verifier = async (ouverture: boolean) => {
+      if (enregistre || Date.now() - enCours < ENTRE_ESSAIS_MS) return;
+      try {
+        const { receive } = await p.push.checkPermissions();
+        if (receive === "granted") {
+          setAsk(false);
+          enCours = Date.now();
+          await registerDevice(p.push, p.platform);
+          return;
         }
-        if (receive !== "denied" && !asked) setAsk(true);
-      })
-      .catch(() => undefined);
+        if (!ouverture) return;
+        let garde: string | null = "1";
+        try {
+          garde = window.localStorage.getItem(ASKED);
+        } catch {
+          /* stockage indisponible : rien n'est proposé, la question reviendrait à chaque page */
+        }
+        if (proposerNotifications(receive, garde, Date.now())) setAsk(true);
+      } catch {
+        enCours = 0;
+      }
+    };
+    void verifier(true);
+    const revenir = () => {
+      if (document.visibilityState === "visible") void verifier(false);
+    };
+    document.addEventListener("visibilitychange", revenir);
+    window.addEventListener("online", revenir);
     return () => {
+      document.removeEventListener("visibilitychange", revenir);
+      window.removeEventListener("online", revenir);
       for (const h of handles) void h.then((x) => x.remove()).catch(() => undefined);
     };
   }, [tablette]);
 
   const later = () => {
     try {
-      window.localStorage.setItem(ASKED, "1");
+      window.localStorage.setItem(ASKED, String(Date.now()));
     } catch {
       /* rien */
     }
@@ -130,7 +188,10 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
     try {
       const { receive } = await p.push.requestPermissions();
       if (receive === "granted") await registerDevice(p.push, p.platform);
-      else setMsg("Notifications refusées : vous pourrez les autoriser plus tard dans les réglages du téléphone.");
+      else {
+        refus.current = true;
+        setMsg(REFUSEES);
+      }
     } catch {
       setMsg("Les notifications n'ont pas pu être activées sur ce téléphone.");
     }

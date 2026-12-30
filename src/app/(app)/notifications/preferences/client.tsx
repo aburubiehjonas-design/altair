@@ -6,7 +6,8 @@ import { useClientValue } from "@/lib/react/use-client-value";
 import { pushPublicKeyAction, savePushAction, togglePreferenceAction } from "../actions";
 import { deviceLabel } from "@/lib/notify/device-label";
 import { freshSubscription, webPushInput } from "@/lib/notify/web-push-client";
-import { activateNativePush, nativePushAvailable } from "@/components/shell/app-push";
+import { activateNativePush, nativePushAvailable, nativePushPermission } from "@/components/shell/app-push";
+import { REFUSEES, type PermissionApp } from "@/lib/notify/app-permission";
 
 /** Interrupteur d'un canal pour un sujet (enregistré tout de suite). */
 export function PrefToggle({
@@ -103,6 +104,15 @@ export function PushActivate({
       .then(async (reg) => setState(reg && (await reg.pushManager.getSubscription()) ? "on" : "ready"))
       .catch(() => setState("ready"));
   }, [known]);
+  // Application des stores : accord ou refus du téléphone, relu au retour de ses réglages (tour 229).
+  const [permission, setPermission] = useState<PermissionApp | null>(null);
+  useEffect(() => {
+    if (known !== "native") return;
+    const lire = () => void nativePushPermission().then(setPermission);
+    lire();
+    document.addEventListener("visibilitychange", lire);
+    return () => document.removeEventListener("visibilitychange", lire);
+  }, [known]);
   const activate = () =>
     start(async () => {
       setMsg(null);
@@ -145,7 +155,12 @@ export function PushActivate({
           mise à jour sur l&apos;App Store et Google Play.
         </p>
       )}
-      {state === "native" && (
+      {state === "native" && (permission === "denied" || permission === "granted") && (
+        <p className="text-muted" data-push-permission={permission}>
+          {permission === "denied" ? REFUSEES : "Les notifications sont autorisées sur ce téléphone."}
+        </p>
+      )}
+      {state === "native" && permission !== "denied" && (
         <button
           type="button"
           disabled={pending}
@@ -154,6 +169,7 @@ export function PushActivate({
               setMsg(null);
               try {
                 setMsg(await activateNativePush());
+                setPermission(await nativePushPermission());
               } catch {
                 setMsg("Activation impossible sur ce téléphone.");
               }
@@ -161,7 +177,11 @@ export function PushActivate({
           }
           className="inline-flex h-10 pointer-coarse:h-11 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
-          {pending ? "Activation…" : "Activer sur ce téléphone"}
+          {pending
+            ? "Activation…"
+            : permission === "granted"
+              ? "Réenregistrer ce téléphone"
+              : "Activer sur ce téléphone"}
         </button>
       )}
       {state === "unsupported" && (

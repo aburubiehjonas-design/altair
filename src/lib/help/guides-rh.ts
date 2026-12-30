@@ -625,6 +625,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Un oubli de pointage ? Touchez « Saisir les heures » et indiquez les vraies heures.",
       "La personne n'est pas venue ? Touchez « Pas venu ? ».",
       "Cochez les lignes justes, ou « Tout sélectionner », puis touchez « Valider ». Sans ligne cochée, le bouton reste gris.",
+      "Grande équipe, au téléphone : « À regarder » garde seulement les lignes à vérifier, « Ouvrir » montre une ligne en entier.",
     ],
     tip: "Départ ou reprise de pause oubliés, et indiqués par le salarié ? Ajoutez-les d'un toucher, page « Pointeuse ». Seules les heures validées partent vers la paie.",
     href: "/pointeuse/emargement",

@@ -1690,6 +1690,25 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },
   {
+    words: ["devise", "dollar", "franc suisse", "changer de monnaie"],
+    unless: ["facture", "fournisseur", "virement", "client", "pourboire", "caisse", "avis"],
+    text: "ALTAIR compte en euros, avec les formats français. Il n'y a pas d'autre monnaie à choisir.",
+  },
+  {
+    words: ["fuseau horaire", "changer l'heure d'altair", "heure d'altair"],
+    text: "ALTAIR est à l'heure de Paris, été comme hiver : pointages, relevés, rappels et rapports. Il n'y a rien à régler.",
+  },
+  {
+    words: [
+      "papier à en-tête",
+      "logo sur les documents",
+      "logo sur mes documents",
+      "logo sur les contrats",
+      "logo sur les pdf",
+    ],
+    text: "Vos contrats et vos bons de commande portent le nom et l'adresse de votre société, repris de vos réglages. Votre logo s'ajoute seulement sur la carte d'avis Google.",
+  },
+  {
     // « publier en chinois » parle de Xiaohongshu : seule la langue d'ALTAIR est visée ici.
     words: ["altair en chinois", "site en chinois", "appli en chinois", "application en chinois"],
     text: FRENCH_ONLY,

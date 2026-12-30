@@ -7,6 +7,7 @@
 import { PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
 import { SUMMARY_MAX } from "@/lib/google-posts/rules";
 import { texteTropLong } from "@/lib/format/trop-long";
+import { PICKER_MAX } from "@/lib/social/photo-order";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -376,18 +377,19 @@ export async function listGroupCampaigns(ctx: AccessContext, limit = 20, dbx: DB
 export async function sharedCampaignPhotos(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const M = schema.mediaAssets;
-  return dbx
-    .select({ id: M.id, title: M.title })
-    .from(M)
-    .where(
-      and(
-        eq(M.organizationId, ctx.organizationId),
-        isNull(M.establishmentId),
-        isNull(M.archivedAt),
-        inArray(M.mime, ["image/jpeg", "image/png", "image/webp"]),
-        ne(M.source, "produit"),
-      ),
-    )
-    .orderBy(desc(M.createdAt))
-    .limit(48);
+  const mine = and(
+    eq(M.organizationId, ctx.organizationId),
+    isNull(M.establishmentId),
+    isNull(M.archivedAt),
+    inArray(M.mime, ["image/jpeg", "image/png", "image/webp"]),
+    ne(M.source, "produit"),
+  );
+  const [photos, [all]] = await Promise.all([
+    dbx.select({ id: M.id, title: M.title }).from(M).where(mine).orderBy(desc(M.createdAt)).limit(PICKER_MAX),
+    dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(M)
+      .where(mine),
+  ]);
+  return { photos, total: all!.n };
 }

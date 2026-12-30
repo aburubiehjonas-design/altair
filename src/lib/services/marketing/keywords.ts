@@ -77,8 +77,7 @@ export async function getKeywordPlan(
           isNull(RC.archivedAt),
           inArray(RC.course, ["entree", "plat", "dessert"]),
         ),
-      )
-      .limit(300),
+      ),
     dbx
       .select({
         recent: sql<number>`count(*)::int`,
