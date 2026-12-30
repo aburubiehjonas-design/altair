@@ -3,7 +3,8 @@ import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { Bus, Plus, ShieldPlus } from "lucide-react";
 import { contractKindLabel } from "@/lib/team/hr";
-import { DISPENSE_REASONS, periodOf, transportLabel } from "@/lib/services/team/employee-file";
+import { DISPENSE_REASONS, employerShareLow } from "@/lib/team/coverage";
+import { periodOf, transportLabel } from "@/lib/services/team/employee-file";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -128,6 +129,11 @@ export function Mutuelle({ v }: { v: DonneesContrats }) {
                       Employeur : {eur(c.employerShare) ?? "Non renseigné"}
                       <br />
                       Salarié : {eur(c.employeeShare) ?? "Non renseigné"}
+                      {employerShareLow(c) && (
+                        <span className="mt-1 block text-warning">
+                          Part employeur sous la moitié : à vérifier avec votre comptable.
+                        </span>
+                      )}
                     </>
                   ) : (
                     <span className="text-muted">{canManage || canSeePay ? "Non renseigné" : "Réservé à la paie"}</span>

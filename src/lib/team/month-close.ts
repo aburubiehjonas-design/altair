@@ -6,6 +6,7 @@
  * n'empêche l'envoi ni la modification du planning après l'envoi : une modification est seulement tracée et montrée.
  */
 import { pluriel } from "@/lib/format/pluriel";
+import { reasonInWords } from "@/lib/team/coverage";
 import { names, type MonthCheck } from "@/lib/team/month-checks";
 
 export { monthChecks, type MonthCheck } from "@/lib/team/month-checks";
@@ -154,7 +155,7 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
       // Mois envoyé avant que les jours d'un forfait soient comptés (C02-263).
       if (f.key === "joursForfait" && b && !(f.key in b.values)) continue;
       // Mois envoyé quand la mutuelle était encore réclamée pour un stagiaire (C02-257).
-      if (f.key === "mutuelle" && x === "Non renseignée" && y === EMPTY) continue;
+      if (f.key === "mutuelle" && ((x === "Non renseignée" && y === EMPTY) || reasonInWords(x) === y)) continue;
       if ((f.key === "heures" || f.key === "joursForfait") && sansAVenir(x) === sansAVenir(y)) continue;
       if (f.key === "primes" && primesSansOrdre(x) === primesSansOrdre(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
