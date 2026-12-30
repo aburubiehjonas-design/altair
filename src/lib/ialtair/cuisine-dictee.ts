@@ -273,7 +273,8 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     (m) => `les receptions haccp${m[1]}`,
   ],
   [
-    /^(?:j ai |on a )(?:refuse|renvoye) (?:un |une |des |le |la |les |du |de la )(?!client|salarie|employe|reservation|conge)(?:.+ )?(?:je |on )?(?:note|ecris|marque|declare)(?:r)? (?:ca |cela )?ou$/,
+    // Seulement une marchandise : une facture, un devis ou une candidature se refusent ailleurs.
+    /^(?:j ai |on a )(?:refuse|renvoye) (?:un |une |des |le |la |les |l |du |de la |de l )(?:livraisons?|colis|cartons?|caisses?|cagettes?|palettes?|produits?|marchandises?|viandes?|poissons?|poulets?|volailles?|boeuf|veau|porc|agneau|saumon|thon|crevettes?|moules|huitres|legumes?|salades?|fruits?|cremes?|lait|beurre|fromages?|oeufs?|yaourts?|surgeles?|glaces?|pains?|sauces?)(?: (?!facture|devis|commande)[a-z]+){0,5}? (?:je |on )?(?:le |la |les )?(?:note|ecris|marque|declare)(?:r)? (?:ca |cela )?ou$/,
     () => "comment noter une livraison refusee",
   ],
   [

@@ -20,6 +20,20 @@ describe("IA.LTAIR et le HACCP, tour 156", () => {
     expect(enClair(clair, true)).toBeNull();
   });
 
+  it.each([
+    "j ai refuse une facture je note ca ou",
+    "on a refuse un devis on marque ca ou",
+    "j ai refuse une candidature je le note ou",
+    "on a refuse une offre je note ou",
+  ])("« %s » n'ouvre pas les livraisons", (q) => {
+    expect(enClair(q, true)).not.toBe("comment noter une livraison refusee");
+  });
+
+  it("une marchandise refusée ouvre la réception", () => {
+    for (const q of ["on a refuse la livraison on marque ca ou", "j ai refuse du saumon trop chaud je le note ou"])
+      expect(enClair(q, true)).toBe("comment noter une livraison refusee");
+  });
+
   it("la hotte garde sa société de nettoyage", () => {
     expect(enClair("qui nettoie la hotte", true)).toBeNull();
   });
