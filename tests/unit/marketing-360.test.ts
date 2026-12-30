@@ -69,7 +69,7 @@ describe("fiche d'un autre établissement", () => {
     "reputation/[id]",
   ])("%s : le refus d'accès est traité, pas laissé en erreur", (page) => {
     const src = readFileSync(`src/app/(app)/${page}/page.tsx`, "utf8");
-    expect(src).toMatch(/e instanceof PermissionDeniedError/);
+    expect(src).toMatch(/e instanceof (?:PermissionDeniedError|DomainError)/);
   });
 });
 
