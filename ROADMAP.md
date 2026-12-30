@@ -1,6 +1,6 @@
 # Feuille de route
 
-**30/12/2026 (v0.32300.0)** : HACCP, tours 164 à 166 : consignes de secours sur la durée du rinçage, envoi repris après une coupure, guides ouverts sur « modifier le PMS » ou « ajouter une sonde », questions parlées de cuisine, obligation du HACCP, rappels comptés par période (C01-603 à C01-614).
+**30/12/2026 (v0.3531.0)** : HACCP, tours 164 à 166 : consignes de secours sur la durée du rinçage, envoi repris après une coupure, guides ouverts sur « modifier le PMS » ou « ajouter une sonde », questions parlées de cuisine, obligation du HACCP, rappels comptés par période (C01-603 à C01-614).
 
 **30/12/2026 (v0.3523.0)** : Marketing, tours 196 à 198 : photo illisible dite en clair, textes préparés montrés en entier, liste de fidélité plus courte au téléphone (C04-461 à C04-464).
 v0.3525.0 (30/12/2026) : aide, tours 255 à 257 : quelqu'un qui a trop bu, drogue sur place, huit réponses de tous les jours. Tour 256 : horaires Facebook, publication recopiée. Tour 257 : coup de chaleur, 16 réponses à côté corrigées.
