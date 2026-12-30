@@ -1,17 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  PennylaneCategoryError,
-  setPennylaneCategorySpread,
-  setPennylaneCategoryTarget,
-} from "@/lib/services/finance/pennylane-categories";
-import {
-  PennylaneMatchError,
-  decidePennylaneMatch,
-  undoPennylaneMatch,
-} from "@/lib/services/finance/pennylane-matches";
+import { setPennylaneCategorySpread, setPennylaneCategoryTarget } from "@/lib/services/finance/pennylane-categories";
+import { decidePennylaneMatch, undoPennylaneMatch } from "@/lib/services/finance/pennylane-matches";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -27,8 +19,7 @@ export async function setCategoryTargetAction(_p: FormState, f: FormData): Promi
     revalidatePath("/", "layout");
     return { status: "success", message: "Enregistré : les résultats sont recalculés." };
   } catch (e) {
-    if (e instanceof PennylaneCategoryError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[categories-pennylane]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -46,8 +37,7 @@ export async function setCategorySpreadAction(_p: FormState, f: FormData): Promi
     revalidatePath("/", "layout");
     return { status: "success", message: "Enregistré : les résultats sont recalculés." };
   } catch (e) {
-    if (e instanceof PennylaneCategoryError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[categories-pennylane]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -70,8 +60,7 @@ export async function decideMatchAction(_p: FormState, f: FormData): Promise<For
     revalidatePath("/", "layout");
     return { status: "success", message: "Enregistré : les résultats sont recalculés." };
   } catch (e) {
-    if (e instanceof PennylaneMatchError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[categories-pennylane]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -86,8 +75,7 @@ export async function undoMatchAction(_p: FormState, f: FormData): Promise<FormS
     revalidatePath("/", "layout");
     return { status: "success", message: "Décision annulée." };
   } catch (e) {
-    if (e instanceof PennylaneMatchError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[categories-pennylane]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

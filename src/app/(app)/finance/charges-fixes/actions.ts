@@ -1,12 +1,11 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { quietAction } from "@/lib/actions/quiet";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError, fixedChargeKind, FIXED_FREQUENCIES } from "@/lib/finance";
 import { createExpense, deleteExpense } from "@/lib/services/finance/expenses";
-import { PeriodClosedError } from "@/lib/services/finance/period-guard";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -34,8 +33,7 @@ export async function createFixedChargeAction(_prev: FormState, form: FormData):
     });
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
-    if (e instanceof FinancialInputError || e instanceof PermissionDeniedError || e instanceof PeriodClosedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
     console.error("[charges-fixes] création", e);
     return {
       status: "error",

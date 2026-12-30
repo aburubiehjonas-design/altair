@@ -1,10 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { HrDocumentError } from "@/lib/services/team/hr-documents";
-import { SignatureError } from "@/lib/services/team/signatures-commun";
 import { cancelSignature, resendSignature } from "@/lib/services/team/signatures";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
@@ -12,11 +10,7 @@ import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const known = (e: unknown) =>
-  e instanceof SignatureError || e instanceof HrDocumentError || e instanceof PermissionDeniedError
-    ? e.message
-    : e instanceof ZodError
-      ? e.issues.map((i) => i.message).join(" · ")
-      : null;
+  e instanceof DomainError ? e.message : e instanceof ZodError ? e.issues.map((i) => i.message).join(" · ") : null;
 
 async function run(fn: () => Promise<unknown>, ok: string, employeeId: string): Promise<FormState> {
   try {

@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { creerGarde, FichiersEnTropError, MAX_PAR_JOUR, RESERVE_DISQUE } from "@/lib/db/garde-fichiers";
 import { exitCell, registerCsv } from "@/lib/team/register-csv";
@@ -31,6 +32,57 @@ describe("Garde-fou des fichiers en base (chantier 13, tour 18)", () => {
     libre = null;
     t = 60_000;
     expect(() => garde("a", 10)).not.toThrow();
+  });
+});
+
+describe("Refus montrés par les écrans (C12-394)", () => {
+  // Une liste fermée de classes oublie les refus communs à tous (serveur plein) : ils passaient pour « Erreur technique ».
+  const LISTE = /if \(\s*(e instanceof \w+(?:\s*\|\|\s*e instanceof \w+)+)\s*\)\s*\{?\s*return [^;]*?e\.message/g;
+  const fermees = (code: string) =>
+    [...code.matchAll(LISTE)].filter((m) => m[1]!.includes("PermissionDeniedError") && !/\bDomainError\b/.test(m[1]!));
+
+  it("une action reconnaît un refus par `DomainError`, jamais par une liste de classes", () => {
+    expect(
+      fermees("if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { message: e.message };"),
+    ).toHaveLength(1);
+    const fichiers = globSync("src/app/(app)/**/*.{ts,tsx}");
+    expect(fichiers.length).toBeGreaterThan(500);
+    expect(fichiers.filter((f) => fermees(readFileSync(f, "utf8")).length)).toEqual([]);
+  });
+
+  // Un refus plus précis testé APRÈS `DomainError`, sa classe mère, n'est jamais atteint : son message est perdu.
+  it("un refus précis est reconnu avant `DomainError`, jamais après", () => {
+    const mere = new Map<string, string>();
+    for (const f of globSync("src/**/*.{ts,tsx}"))
+      for (const m of readFileSync(f, "utf8").matchAll(/class (\w+) extends (\w+)/g)) mere.set(m[1]!, m[2]!);
+    const estRefus = (classe: string): boolean => {
+      const m = mere.get(classe);
+      return m === "DomainError" || (m !== undefined && m !== classe && estRefus(m));
+    };
+    expect(estRefus("PermissionDeniedError")).toBe(true);
+    const perdus = (code: string) => {
+      const lignes = code.split("\n");
+      return lignes.flatMap((l, i) => {
+        const debut = /^(\s*)if \([^&]*\be instanceof DomainError\b[^&]*$/.exec(l);
+        if (!debut) return [];
+        const trouves: string[] = [];
+        for (const suite of lignes.slice(i + 1)) {
+          if (suite.trim() && suite.search(/\S/) < debut[1]!.length) break;
+          const m = /^(\s*)if \(e instanceof (\w+)/.exec(suite);
+          if (m && m[1] === debut[1] && estRefus(m[2]!)) trouves.push(m[2]!);
+        }
+        return trouves;
+      });
+    };
+    expect(
+      perdus(
+        '  if (e instanceof DomainError) return e.message;\n  if (e instanceof PermissionDeniedError) return "x";',
+      ),
+    ).toEqual(["PermissionDeniedError"]);
+    const fautes = globSync("src/app/**/*.{ts,tsx}").flatMap((f) =>
+      perdus(readFileSync(f, "utf8")).map((c) => `${f} : ${c}`),
+    );
+    expect(fautes).toEqual([]);
   });
 });
 

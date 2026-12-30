@@ -1,20 +1,18 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SpaceError, describeRequest } from "@/lib/services/team/employee-commun";
+import { describeRequest } from "@/lib/services/team/employee-commun";
 import { cancelAbsenceRequest, requestAbsence, requestProfileCorrection } from "@/lib/services/team/employee-demandes";
 import { updateMyContact } from "@/lib/services/team/employee-space";
-import { ClockError } from "@/lib/services/team/clock-commun";
 import { tellLate } from "@/lib/services/team/annonce-retard";
 import { tellMissingBreakEnd, tellMissingOut } from "@/lib/services/team/tell-missing-out";
 import { CONTACT_FIELDS, readShownContact } from "@/lib/team/contact-shown";
 import { readShownAvailability } from "@/lib/team/availability";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { SELF_FILL_FIELDS, completeMyFile } from "@/lib/services/account/onboarding";
-import { TeamError } from "@/lib/services/team/team-commun";
-import { EmployeeFileError, saveMyAvailability } from "@/lib/services/team/employee-file";
+import { saveMyAvailability } from "@/lib/services/team/employee-file";
 import type { FormState } from "@/components/ui/action-form";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import { asForm, asText } from "@/lib/web/action-args";
@@ -36,14 +34,7 @@ async function run(fn: () => Promise<unknown>, ok: string, path: string): Promis
           .slice(0, 3)
           .join(" · "),
       };
-    if (
-      e instanceof SpaceError ||
-      e instanceof ClockError ||
-      e instanceof TeamError ||
-      e instanceof EmployeeFileError ||
-      e instanceof PermissionDeniedError
-    )
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[mon espace]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

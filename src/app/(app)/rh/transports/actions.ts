@@ -1,10 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
-import { TransportError } from "@/lib/services/team/transport-commun";
 import { addPass, deletePass, reviewPass } from "@/lib/services/team/transport";
 import { sendTransportRequests } from "@/lib/services/team/transport-relances";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
@@ -22,8 +21,7 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
     message = await fn(s.ctx);
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
-    if (e instanceof TransportError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[rh/transports]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

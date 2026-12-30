@@ -1,4 +1,5 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
@@ -32,6 +33,7 @@ export async function addLibraryPhotosAction(f: FormData): Promise<LibraryAddSta
     return { ok: true, ...r };
   } catch (e) {
     if (e instanceof PlatformAccessError) return { ok: false, message: "Réservé à l'administration ALTAIR." };
+    if (e instanceof DomainError) return { ok: false, message: e.message };
     console.error("[phototheque]", e);
     return { ok: false, message: "Erreur technique, envoi arrêté. Relancez : les photos déjà ajoutées sont gardées." };
   }

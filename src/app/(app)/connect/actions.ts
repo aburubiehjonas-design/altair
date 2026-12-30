@@ -1,27 +1,20 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { ConnectError, disconnectConnector, setAutoSync, syncNow } from "@/lib/services/account/connect";
-import { PennylaneError } from "@/lib/pennylane/client";
+import { disconnectConnector, setAutoSync, syncNow } from "@/lib/services/account/connect";
 import { intervalText } from "@/lib/integrations/health";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
 import type { FormState } from "@/components/ui/action-form";
-import { CASHPAD_PROVIDER, CashpadError, syncCashpad } from "@/lib/services/finance/cashpad";
+import { CASHPAD_PROVIDER, syncCashpad } from "@/lib/services/finance/cashpad";
 import { cashpadSummary } from "@/lib/cashpad/summary";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PROVIDER_RE = /^[a-z_]{2,40}$/;
 function fail(e: unknown): FormState {
-  if (
-    e instanceof ConnectError ||
-    e instanceof PennylaneError ||
-    e instanceof CashpadError ||
-    e instanceof PermissionDeniedError
-  )
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[connect]", e);
   return { status: "error", message: "Erreur technique : réessayez dans un instant." };
 }

@@ -1,10 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError } from "@/lib/services/team/planning-commun";
 import {
   EMPLOYEE_ACCESS_KINDS,
   type EmployeeAccessKind,
@@ -29,8 +28,7 @@ import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { asForm } from "@/lib/web/action-args";
 
 function fail(e: unknown): FormState {
-  if (e instanceof SpaceError || e instanceof PlanningError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[équipe, espace salarié]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

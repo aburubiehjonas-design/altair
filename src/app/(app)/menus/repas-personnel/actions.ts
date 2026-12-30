@@ -1,19 +1,18 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError, formatEUR } from "@/lib/finance";
-import { StaffMealError, cancelStaffMeal, mealPeople, recordStaffMeals } from "@/lib/services/haccp/staff-meals";
+import { cancelStaffMeal, mealPeople, recordStaffMeals } from "@/lib/services/haccp/staff-meals";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm, asText } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof StaffMealError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error("[repas-personnel]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

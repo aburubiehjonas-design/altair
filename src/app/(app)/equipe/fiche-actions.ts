@@ -1,14 +1,13 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { readShownAvailability } from "@/lib/team/availability";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import {
-  EmployeeFileError,
   addCoverage,
   addTransport,
   deleteCoverage,
@@ -20,9 +19,7 @@ import {
   saveAvailability,
   setManager,
 } from "@/lib/services/team/employee-file";
-import { HrDocumentError, DOC_OPTION_KEYS } from "@/lib/services/team/hr-documents";
-import { SpaceError } from "@/lib/services/team/employee-commun";
-import { SignatureError } from "@/lib/services/team/signatures-commun";
+import { DOC_OPTION_KEYS } from "@/lib/services/team/hr-documents";
 import { requestSignature } from "@/lib/services/team/signatures";
 import { sendSheetWithContract } from "@/lib/services/administratif/administratif-postes";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -35,14 +32,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (
-    e instanceof EmployeeFileError ||
-    e instanceof PermissionDeniedError ||
-    e instanceof HrDocumentError ||
-    e instanceof SpaceError ||
-    e instanceof SignatureError
-  )
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[fiche salarié]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
