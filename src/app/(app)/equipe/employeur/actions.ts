@@ -1,11 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  HrDocumentError,
   deleteEmployerSignature,
   deleteEmployerStamp,
   saveEmployerInitials,
@@ -14,7 +13,6 @@ import {
   updateEmployer,
 } from "@/lib/services/team/hr-documents";
 import {
-  DpaeLoginError,
   acceptDpaeMandate,
   deleteDpaeLogin,
   revokeDpaeMandate,
@@ -71,8 +69,7 @@ export async function updateEmployerAction(_p: ActionState, f: FormData): Promis
       for (const i of e.issues) fieldErrors[i.path.join(".")] ??= i.message;
       return { status: "error", message: Object.values(fieldErrors).join(" · "), fieldErrors };
     }
-    if (e instanceof HrDocumentError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message, fieldErrors: {} };
+    if (e instanceof DomainError) return { status: "error", message: e.message, fieldErrors: {} };
     console.error("[employeur]", e);
     return {
       status: "error",
@@ -86,8 +83,7 @@ async function runSig(fn: () => Promise<void>, ok: string): Promise<FormState> {
   try {
     await fn();
   } catch (e) {
-    if (e instanceof HrDocumentError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[employeur] signature", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -159,8 +155,7 @@ export async function saveDpaeLoginAction(_p: FormState, f: FormData): Promise<F
     };
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
-    if (e instanceof DpaeLoginError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[employeur] urssaf", e instanceof Error ? e.message : "erreur");
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -230,7 +225,7 @@ export async function testDpaeLinkAction(_p: FormState, f: FormData): Promise<Fo
 
 function dpaeFail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
-  if (e instanceof DpaeLoginError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[employeur] urssaf", e instanceof Error ? e.message : "erreur");
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

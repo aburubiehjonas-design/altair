@@ -31,7 +31,10 @@ type Valeur = string | Element[];
 type Partie = {
   code: string;
   label: string;
-  pack: PackCode;
+  /** Absent : réglage suivi par tous les modules. */
+  pack?: PackCode;
+  /** Sa page quand HACCP n'est pas ouvert. */
+  sansPack?: string;
   permission: Permission;
   href: string;
   /** Nom d'un élément de liste, pour le compte (« 3 horaires »). */
@@ -41,6 +44,8 @@ type Partie = {
 
 const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 const VIDE = "Non réglé";
+/** Rappel appliqué tant que personne n'a rien choisi (minutes). */
+const RAPPEL_HABITUEL = 30;
 
 /** Range des lignes de base par restaurant, chacune devenue un élément de liste. */
 function parRestaurant<R extends { establishmentId: string }>(rows: R[], element: (r: R) => Element) {
@@ -65,24 +70,28 @@ const PARTIES: readonly Partie[] = [
     href: "/haccp/heures",
     lire: async (ctx, ids, dbx) =>
       new Map(
-        (await journee(ctx, ids, dbx)).map((r) => [
-          r.establishmentId,
-          [
-            r.readingTimes.join(", "),
-            r.defaultDueBy && `nettoyage avant ${r.defaultDueBy}`,
-            r.alertAfterMinutes === null ? "sans rappel" : `rappel après ${r.alertAfterMinutes} min`,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        ]),
+        // Une fiche créée par les seuls jours de fermeture n'a aucune heure : « Non réglé », comme sans fiche.
+        (await journee(ctx, ids, dbx))
+          .filter((r) => r.readingTimes.length || r.defaultDueBy || r.alertAfterMinutes !== RAPPEL_HABITUEL)
+          .map((r) => [
+            r.establishmentId,
+            [
+              r.readingTimes.join(", "),
+              r.defaultDueBy && `nettoyage avant ${r.defaultDueBy}`,
+              r.alertAfterMinutes === null ? "sans rappel" : `rappel après ${r.alertAfterMinutes} min`,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          ]),
       ),
   },
   {
     code: "fermeture",
     label: "Jours de fermeture",
-    pack: "haccp",
     permission: "haccp.manage",
     href: "/haccp/heures",
+    // Suivi par tous les modules : réglable aussi sans HACCP (C07-293).
+    sansPack: "/administration/jours",
     lire: async (ctx, ids, dbx) =>
       new Map(
         (await journee(ctx, ids, dbx)).flatMap((r) =>
@@ -286,7 +295,7 @@ export async function comparerReglages(
   const a = await requireEstablishment(ctx, input.a, dbx);
   const b = await requireEstablishment(ctx, input.b, dbx);
   if (a.id === b.id) throw new DomainError("Choisissez deux restaurants différents.");
-  const permises = PARTIES.filter((p) => packs.includes(p.pack) && hasPermission(ctx, p.permission));
+  const permises = PARTIES.filter((p) => (!p.pack || packs.includes(p.pack)) && hasPermission(ctx, p.permission));
   return Promise.all(
     permises.map(async (p): Promise<LigneComparee> => {
       const v = await p.lire(ctx, [a.id, b.id], dbx);
@@ -295,7 +304,8 @@ export async function comparerReglages(
         ? compareListes((x as Element[] | undefined) ?? [], (y as Element[] | undefined) ?? [], a.name, b.name)
         : [];
       const [ta, tb] = [texte(x, p.mot), texte(y, p.mot)];
-      const lien = (id: string) => lienOuvrable(ctx, `${p.href}?e=${id}`);
+      const lien = (id: string) =>
+        lienOuvrable(ctx, `${p.sansPack && !packs.includes("haccp") ? p.sansPack : p.href}?e=${id}`);
       return {
         code: p.code,
         label: p.label,

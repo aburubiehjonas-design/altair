@@ -475,7 +475,7 @@ async function preparedWarnings(
   dbx: DB,
 ): Promise<string> {
   const period = { from: r.expectedDate, to: r.expectedDate };
-  const closed = await enteredClosuresUnchecked(ctx, [t.establishmentId], period, dbx);
+  const closed = await enteredClosuresUnchecked(ctx, [t.establishmentId], period, dbx, true);
   return [
     r.left.length ? `Attention, non repris car archivé : ${shownNames(r.left)}. ` : "",
     closed.length

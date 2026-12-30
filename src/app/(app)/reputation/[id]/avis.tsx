@@ -1,5 +1,5 @@
 /** Avis client : la note, le texte, les photos et les thèmes. */
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import Link from "next/link";
 import {
   reviewAlertsEnabled,
@@ -66,7 +66,7 @@ export function AvisRecu({
         <ul className="mt-3 flex flex-wrap gap-2" data-review-photos>
           {r.photos.map((p, i) => (
             <li key={i}>
-              <Img
+              <PhotoOuMot
                 src={`/reputation/${r.id}/photo/${i}`}
                 alt={p.label ?? `${p.video ? "Vidéo" : "Photo"} du client ${i + 1}`}
                 width={128}

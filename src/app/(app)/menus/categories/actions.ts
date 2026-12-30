@@ -1,9 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  RecipeCategoryError,
   deleteRecipeCategory,
   moveRecipeCategory,
   saveRecipeCategory,
@@ -12,8 +11,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
 function fail(e: unknown): FormState {
-  if (e instanceof RecipeCategoryError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[catégories fiches]", e);
   return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
 }

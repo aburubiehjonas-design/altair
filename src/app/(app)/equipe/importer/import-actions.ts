@@ -1,8 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AutofillError, importEmployeesFile } from "@/lib/services/account/setup-autofill";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { SetupFileError } from "@/lib/imports/setup-files";
@@ -12,7 +12,7 @@ import { asForm } from "@/lib/web/action-args";
 
 function message(e: unknown): string {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
-  if (e instanceof AutofillError || e instanceof SetupFileError || e instanceof PermissionDeniedError) return e.message;
+  if (e instanceof DomainError || e instanceof SetupFileError) return e.message;
   console.error("[import équipe]", e);
   return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 }

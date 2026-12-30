@@ -12,7 +12,7 @@ import { Pager } from "@/components/ui/pager";
 import { listArchivedMarketingFiles, listMarketingFiles } from "@/lib/services/marketing/marketing-files";
 import { FILE_KINDS, frSize, isFileKind, kindLabel, matchesSearch } from "@/lib/fichiers/rules";
 import { ActionForm } from "@/components/ui/action-form";
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import { Badge, Card, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -145,7 +145,7 @@ export default async function MesFichiersPage({
                   aria-label={`${f.mime.startsWith("image/") ? "Ouvrir" : "Ouvrir le PDF"} ${f.title}`}
                 >
                   {f.mime.startsWith("image/") ? (
-                    <Img
+                    <PhotoOuMot
                       src={`/mes-fichiers/${f.id}?vignette=1`}
                       alt=""
                       loading="lazy"

@@ -43,15 +43,16 @@ export function AccesAOuvrir() {
           Créer un projet sur Google Cloud (console.cloud.google.com) et noter son <strong>numéro de projet</strong>.
         </li>
         <li>
-          Demander l&apos;accès aux API Business Profile avec le formulaire « Application for Basic API Access » (fiche
-          Google vérifiée et active depuis plus de 60 jours, site web renseigné sur la fiche). Tant que Google n&apos;a
-          pas répondu, le quota est de 0 ; il passe à 300 requêtes par minute une fois l&apos;accès accordé.
+          Demander l&apos;accès aux API Business Profile avec le formulaire «&nbsp;Application for Basic API
+          Access&nbsp;» (fiche Google vérifiée et active depuis plus de 60 jours, site web renseigné sur la fiche). Tant
+          que Google n&apos;a pas répondu, le quota est de 0 ; il passe à 300 requêtes par minute une fois l&apos;accès
+          accordé.
         </li>
         <li>
           Activer les API (My Business Account Management, Business Information, Google My Business) dans
-          l&apos;application Google d&apos;ALTAIR (la même que pour « Se connecter avec Google », URI de redirection{" "}
-          <code className="break-all rounded-md bg-surface-2 px-1.5 py-0.5 text-meta">{redirectUri}</code>) et
-          renseigner ses identifiants sur le serveur (docs/exploitation/DEPLOYMENT.md : GOOGLE_OAUTH_CLIENT_ID,
+          l&apos;application Google d&apos;ALTAIR (la même que pour «&nbsp;Se connecter avec Google&nbsp;», URI de
+          redirection <code className="break-all rounded-md bg-surface-2 px-1.5 py-0.5 text-meta">{redirectUri}</code>)
+          et renseigner ses identifiants sur le serveur (docs/exploitation/DEPLOYMENT.md : GOOGLE_OAUTH_CLIENT_ID,
           GOOGLE_OAUTH_CLIENT_SECRET).
         </li>
       </ol>
@@ -71,9 +72,9 @@ function DemandeApi() {
       </p>
       <ol className="list-decimal space-y-2 pl-5">
         <li>
-          Dans la console Google Cloud (console.cloud.google.com), ouvrez le projet de l&apos;application « Se connecter
-          avec Google » d&apos;ALTAIR et notez son <strong>numéro de projet</strong> (carte « Informations sur le projet
-          » du tableau de bord).
+          Dans la console Google Cloud (console.cloud.google.com), ouvrez le projet de l&apos;application «&nbsp;Se
+          connecter avec Google&nbsp;» d&apos;ALTAIR et notez son <strong>numéro de projet</strong> (carte
+          «&nbsp;Informations sur le projet&nbsp;» du tableau de bord).
         </li>
         <li>
           Ouvrez le formulaire Google{" "}
@@ -85,18 +86,18 @@ function DemandeApi() {
           >
             support.google.com/business/contact/api_default
           </a>{" "}
-          et choisissez « Application for Basic API Access ».
+          et choisissez «&nbsp;Application for Basic API Access&nbsp;».
         </li>
         <li>
           Remplissez-le avec l&apos;adresse e-mail propriétaire ou gérante de la fiche (celle du restaurant), le numéro
-          de projet et une description claire : « ALTAIR, logiciel de gestion de mon restaurant : lecture des avis,
-          réponses aux avis et publications sur ma fiche ». Conditions de Google : fiche vérifiée et active depuis plus
-          de 60 jours, site web renseigné sur la fiche.
+          de projet et une description claire : «&nbsp;ALTAIR, logiciel de gestion de mon restaurant : lecture des avis,
+          réponses aux avis et publications sur ma fiche&nbsp;». Conditions de Google : fiche vérifiée et active depuis
+          plus de 60 jours, site web renseigné sur la fiche.
         </li>
         <li>
           Attendez l&apos;e-mail de Google (quelques jours, sans délai garanti). Pour vérifier : console Google Cloud ›
-          API et services › « My Business Account Management API » › Quotas. <strong>0</strong> requête par minute = pas
-          encore accordé ; <strong>300</strong> = accordé.
+          API et services › «&nbsp;My Business Account Management API&nbsp;» › Quotas. <strong>0</strong> requête par
+          minute = pas encore accordé ; <strong>300</strong> = accordé.
         </li>
         <li>
           Une fois accordé, activez dans ce même projet : My Business Account Management API, My Business Business
@@ -104,8 +105,8 @@ function DemandeApi() {
         </li>
       </ol>
       <p className="mt-2 text-xs text-muted">
-        Visible par l&apos;administration ALTAIR seulement. Source : documentation Google Business Profile APIs, «
-        Prerequisites » (vérifiée le 08/12/2026).
+        Visible par l&apos;administration ALTAIR seulement. Source : documentation Google Business Profile APIs,
+        «&nbsp;Prerequisites&nbsp;» (vérifiée le 08/12/2026).
       </p>
     </div>
   );

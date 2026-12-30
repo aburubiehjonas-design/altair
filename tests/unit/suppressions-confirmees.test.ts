@@ -10,7 +10,7 @@ describe("une suppression sans retour demande confirmation", () => {
     expect(code.slice(code.indexOf("export function DeleteTemplateButton"))).toMatch(/^[\s\S]{0,600}confirmSubmit\(/);
   });
   it("fermeture exceptionnelle du HACCP", () => {
-    expect(lit("src/app/(app)/haccp/heures/page.tsx")).toMatch(
+    expect(lit("src/app/(app)/haccp/heures/jours.tsx")).toMatch(
       /action=\{removeClosureAction\}\s*submit="Retirer"\s*confirm=/,
     );
   });

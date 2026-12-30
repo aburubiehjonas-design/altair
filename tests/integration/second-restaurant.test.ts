@@ -47,6 +47,8 @@ const VUES_DU_VIDE: Record<string, string> = {
   "account/establishment-deletion.ts previewEstablishmentDeletion": "dernier restaurant de la société ou non",
   "account/reprise-reglages.ts sourcesReprise": "restaurants dont on peut reprendre les réglages",
   "compliance/compliance-postings.ts listPostings": "effectif de la société",
+  "core/alerts.ts listAlerts": "échéance de TVA de la société, réglée chez un voisin (C07-294)",
+  "finance/cash-position.ts cashPosition": "déclaration de TVA de la société, reprise du voisin (C07-294)",
   "marketing/marketing.ts segmentCounts": "un client venu seulement chez le voisin n'est pas à démarcher ici",
   "marketing/monthly-report.ts marketingMonthlyReport": "nombre de restaurants qui partagent les fiches clients",
   "marketing/social-engagement.ts copyTargets": "la liste des autres restaurants",

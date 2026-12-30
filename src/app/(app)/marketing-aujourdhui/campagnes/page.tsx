@@ -92,7 +92,7 @@ export default async function GroupCampaignsPage({
                 <fieldset className="mt-2" data-campaign-photo>
                   <legend className="mb-1 text-meta font-medium">Photo pour Instagram / Facebook</legend>
                   <p className="mb-2 text-xs text-muted">
-                    La même pour tous. Une photo ajoutée ici rejoint « Mes photos » de tous vos restaurants.
+                    La même pour tous. Une photo ajoutée ici rejoint «&nbsp;Mes photos&nbsp;» de tous vos restaurants.
                   </p>
                   {/* Photos communes : ajoutées sans restaurant. Aucun écran ne le permettait, et la campagne en exige une (C04-445). */}
                   <PhotoPicker

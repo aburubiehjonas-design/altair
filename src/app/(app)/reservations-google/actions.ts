@@ -1,11 +1,12 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { JOUR_TROP_LOIN, jourTropLoin } from "@/lib/format/date-lointaine";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { hasPermission } from "@/lib/auth/permissions";
 import { GoogleError } from "@/lib/google/business";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { fitPlacesToGroups } from "@/lib/services/reservations/reservations-groupes";
@@ -44,8 +45,7 @@ const PATH = "/reservations-google";
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof ReservationError || e instanceof GoogleError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof GoogleError) return { status: "error", message: e.message };
   console.error("[réservations google]", e);
   return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
 }

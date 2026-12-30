@@ -1,11 +1,11 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import {
-  FamilySettingsError,
   createFamily,
   deleteFamily,
   renameFamily,
@@ -28,7 +28,7 @@ async function run(label: string, task: () => Promise<string | void>): Promise<F
     if (e instanceof SharedSettingError) return { ok: false, message: e.message };
     if (e instanceof PermissionDeniedError)
       return { ok: false, message: "Votre accès ne permet pas de changer les catégories. Demandez à la direction." };
-    if (e instanceof FamilySettingsError) return { ok: false, message: e.message };
+    if (e instanceof DomainError) return { ok: false, message: e.message };
     if (e instanceof ZodError)
       return { ok: false, message: "Une case n'a pas pu être lue : rechargez la page, puis recommencez." };
     console.error(`[categories] ${label}`, e);

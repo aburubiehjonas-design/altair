@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import { Input } from "@/components/ui/primitives";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { carouselCrops } from "@/lib/social/rules";
@@ -158,7 +158,7 @@ export function PhotoPicker({
                 }}
                 className={`relative block min-w-0 rounded-lg border p-1 text-left disabled:opacity-50 ${on ? "border-accent ring-2 ring-accent" : "border-border hover:border-border-strong"}`}
               >
-                <Img src={p.url} alt="" className="aspect-square w-full rounded object-cover" loading="lazy" />
+                <PhotoOuMot src={p.url} alt="" className="aspect-square w-full rounded object-cover" loading="lazy" />
                 {on && (
                   <span className="absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-white">
                     {multiple ? rank + 1 : "✓"}

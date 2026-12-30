@@ -1,9 +1,9 @@
+import { DomainError } from "@/lib/errors";
 import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { GroupBookingError, getGroupBooking } from "@/lib/services/marketing/group-bookings";
+import { getGroupBooking } from "@/lib/services/marketing/group-bookings";
 import { changeText, paidPax, serviceLabel, stateLabel, totalMismatch, vatSummary } from "@/lib/groups/club";
 import { closedAmong } from "@/lib/services/reservations/reservations-fermetures";
 import { todayParis } from "@/lib/web/scope";
@@ -137,7 +137,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
   try {
     d = await getGroupBooking(s.ctx, (await params).id);
   } catch (e) {
-    if (e instanceof GroupBookingError || e instanceof PermissionDeniedError)
+    if (e instanceof DomainError)
       return (
         <EmptyState
           title={e.message}
@@ -199,7 +199,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
       {g.toValidate && !d.over && g.state !== "annulee" && (
         <div className="mb-4">
           <Alert tone="warning" title="Fiche à valider sous 48 h sur le site du Club">
-            Validez-la avec le bouton « OK » du site du Club.
+            Validez-la avec le bouton «&nbsp;OK&nbsp;» du site du Club.
           </Alert>
         </div>
       )}

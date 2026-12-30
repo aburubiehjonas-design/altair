@@ -3,7 +3,8 @@ import { type CopyField } from "@/lib/seo/directories";
 
 export const btn =
   "inline-flex h-11 items-center justify-center rounded-btn px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
-export const area = "w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+export const area =
+  "w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm field-sizing-content";
 export const FIELD_LABELS: Record<CopyField, string> = {
   name: "Nom",
   address: "Adresse",

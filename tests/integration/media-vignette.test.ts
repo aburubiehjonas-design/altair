@@ -1,10 +1,18 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { listMedia, readMedia, readMediaThumb, uploadMedia } from "@/lib/services/marketing/media";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { GET as mediaRoute } from "@/app/(app)/media/[id]/route";
+
+const session = vi.hoisted(() => ({ ctx: null as unknown }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth/session", async (orig) => ({
+  ...(await orig<typeof import("@/lib/auth/session")>()),
+  routeSession: async () => session,
+}));
 
 // Vignettes de la photothèque (appli MARKETING, audit du 23/12) : images dessinées ici, aucune photo réelle.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -71,5 +79,20 @@ describe("Vignette d'une photo", () => {
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 1, 2, 3, 4, 5, 6]);
     const { id } = await uploadMedia(A.ctx, { bytes, title: "Coupée", establishmentId: est });
     expect(await readMediaThumb(A.ctx, id)).toBeNull();
+  });
+
+  it("photo coupée : la grille reçoit un refus et le dit, au lieu d'un cadre blanc ; le fichier s'ouvre toujours (C04-461)", async () => {
+    session.ctx = A.ctx;
+    const whole = await jpeg(900, 700);
+    const ask = (route: typeof mediaRoute, id: string, q = "") =>
+      route(new Request(`http://localhost/x${q}`), { params: Promise.resolve({ id }) });
+    const up = (bytes: Uint8Array, title: string) =>
+      uploadMedia(A.ctx, { bytes, title, establishmentId: est }).then((m) => m.id);
+    const cut = await up(whole.slice(0, 9000), "Coupée en route");
+    expect((await ask(mediaRoute, cut, "?vignette=1")).status).toBe(404);
+    expect((await ask(mediaRoute, cut)).status).toBe(200);
+    // « Photo animée » d'Android : entière, suivie d'autres données. Elle reste visible.
+    const animee = await up(new Uint8Array([...whole, 1, 2, 3, 4]), "Animée");
+    expect((await ask(mediaRoute, animee, "?vignette=1")).status).toBe(200);
   });
 });

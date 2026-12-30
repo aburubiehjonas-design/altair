@@ -1,9 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { ReviewError } from "@/lib/services/marketing/reputation-commun";
 import { assignReview } from "@/lib/services/marketing/reputation-attribution";
 import { deleteReview, saveNote, saveReply } from "@/lib/services/marketing/reputation-reponses";
 import { saveSettings } from "@/lib/services/marketing/reputation-reglages";
@@ -17,8 +16,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof ReviewError || e instanceof ReputationPolicyError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof ReputationPolicyError) return { status: "error", message: e.message };
   console.error("[réputation]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

@@ -1,9 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
-import { TheoreticalStockError, saveRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
+import { saveRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { asForm } from "@/lib/web/action-args";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 
@@ -28,8 +28,7 @@ export async function saveRotationAction(_p: FormState, f: FormData): Promise<Fo
           : `Réglages enregistrés : alerte quand un produit a plus de ${r.overstockDays} jours de stock.`,
     };
   } catch (e) {
-    if (e instanceof TheoreticalStockError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[stocks/rotation]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

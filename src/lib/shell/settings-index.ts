@@ -25,6 +25,8 @@ export type SettingEntry = {
   owner?: boolean;
   /** Concerne un restaurant : rien à montrer dans la console d'ALTAIR. */
   restaurant?: boolean;
+  /** Module qui a déjà ce réglage chez lui : rien à montrer deux fois quand il est ouvert. */
+  sans?: string;
 };
 
 /** Page qui rassemble les réglages de chaque module. */
@@ -213,6 +215,25 @@ export const SETTINGS: readonly SettingEntry[] = [
     ],
     permissions: ["structure.view"],
     restaurant: true,
+  },
+  {
+    href: "/administration/jours",
+    label: "Jours de fermeture",
+    where: "Mes restaurants",
+    words: [
+      "jours d'ouverture",
+      "horaires d'ouverture",
+      "fermer le restaurant",
+      "fermer un jour",
+      "fermer pour travaux",
+      "vacances du restaurant",
+      "conges du restaurant",
+      "fermeture annuelle",
+      "jour de repos",
+    ],
+    permissions: ["haccp.manage"],
+    restaurant: true,
+    sans: "haccp",
   },
   {
     href: "/administration/comparer",
@@ -467,7 +488,11 @@ export function settingsFor(
   opts: { console?: boolean; owner?: boolean } = {},
 ): SettingEntry[] {
   const general = SETTINGS.filter(
-    (e) => e.permissions.every(can) && (!e.owner || opts.owner === true) && !(opts.console && e.restaurant === true),
+    (e) =>
+      e.permissions.every(can) &&
+      (!e.owner || opts.owner === true) &&
+      !(opts.console && e.restaurant === true) &&
+      !(e.sans && visible(e.sans)),
   );
   if (opts.console) return general;
   const modules = moduleSettingsFor(visible, can).flatMap((c) =>

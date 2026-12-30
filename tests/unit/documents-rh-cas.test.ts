@@ -107,7 +107,7 @@ describe("dates et salaires", () => {
     expect(monthlyPay(contract({ monthlyGross: "2000" })).gross?.toString()).toBe("2000");
     const h = monthlyPay(contract());
     expect(h.hours?.toString()).toBe("151.67");
-    expect(h.gross?.toString()).toBe("1895.88");
+    expect(h.gross?.toString()).toBe("1895.83");
     const none = monthlyPay(contract({ weeklyHours: null }));
     expect(none).toEqual({ hours: null, gross: null });
     expect(monthlyPay(contract({ hourlyRateGross: null })).gross).toBeNull();

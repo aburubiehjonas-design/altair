@@ -53,6 +53,16 @@ const CHALEUR_EN_CUISINE = {
 
 /** Un client qui dit avoir été malade, avec ses mots. */
 const SYMPTOMES = "malades?|intoxi\\w*|tiac|vomi\\w*|diarrhees?|nausees?|mal (?:au|a l) (?:ventre|estomac)|mal digere";
+/** Une arnaque possible, par message ou par téléphone. */
+const MESSAGE_SUSPECT: Definition = {
+  titre: "Un message suspect",
+  texte:
+    "Ne répondez pas, ne cliquez sur aucun lien et ne donnez ni RIB, ni code, ni mot de passe. Appelez l'organisme au numéro que vous connaissez déjà, jamais à celui du message. Vous pouvez signaler le message sur signal-spam.fr. Si vous avez déjà donné vos coordonnées bancaires, faites opposition tout de suite auprès de votre banque, gardez le message comme preuve et portez plainte si de l'argent est parti. Conseil gratuit : Info Escroqueries, 0 805 805 817.",
+  source: {
+    label: "Cybermalveillance.gouv.fr, fiche hameçonnage",
+    url: "https://www.cybermalveillance.gouv.fr/medias/2026/02/260129_FicheReflexe_Hameconnage.pdf",
+  },
+};
 const CONTROLE_HYGIENE: Definition = {
   titre: "Lors d'un contrôle d'hygiène",
   texte:
@@ -619,6 +629,21 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Je ne compte pas vos heures. Notez-les une semaine, tâche par tâche. Rayez ce qui ne sert à rien, confiez ce qu'un autre sait faire, et gardez les chiffres, l'équipe et la qualité. Bloquez ensuite un jour entier de repos au planning, comme pour un salarié.",
       page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 192. « Un salarié part vendredi », puis « et ses congés pas pris ? ».
+  {
+    si: [/^conges non pris d un salarie qui part$/],
+    dit: {
+      titre: "Les congés non pris au départ",
+      texte:
+        "Ils se paient. Si la personne n'a pas pris tous ses congés à la fin du contrat, vous lui versez une indemnité pour les jours qui restent, avec sa dernière paie. Regardez son solde dans les congés et donnez-le à votre cabinet de paie : c'est lui qui calcule la somme.",
+      source: {
+        label: "Code du travail numérique, indemnité de congés payés",
+        url: "https://code.travail.gouv.fr/fiche-service-public/indemnite-compensatrice-de-conges-payes",
+      },
+      page: { href: "/equipe/conges", label: "Voir les congés" },
       certitude: "partielle",
     },
   },
@@ -3326,15 +3351,7 @@ const USAGES: readonly RegleDite[] = [
     sauf: mots(
       "salariee?s?|fournisseurs?|proprietaire|bailleur|altair|oublie|perdu|combien|wifi|wi fi|promos?|promotion|reduction|tablette|caisse|appli|application|clients?|clientes?|reservation|porte|alarme|cadenas|postal|coffre",
     ),
-    dit: {
-      titre: "Un message suspect",
-      texte:
-        "Ne répondez pas, ne cliquez sur aucun lien et ne donnez ni RIB, ni code, ni mot de passe. Appelez l'organisme au numéro que vous connaissez déjà, jamais à celui du message. Vous pouvez signaler le message sur signal-spam.fr. Si vous avez déjà donné vos coordonnées bancaires, faites opposition tout de suite auprès de votre banque, gardez le message comme preuve et portez plainte si de l'argent est parti. Conseil gratuit : Info Escroqueries, 0 805 805 817.",
-      source: {
-        label: "Cybermalveillance.gouv.fr, fiche hameçonnage",
-        url: "https://www.cybermalveillance.gouv.fr/medias/2026/02/260129_FicheReflexe_Hameconnage.pdf",
-      },
-    },
+    dit: MESSAGE_SUSPECT,
   },
   {
     // « Le patron d'à côté fait des happy hours, j'ai le droit ? » (tour 190).
@@ -7690,11 +7707,11 @@ const USAGES: readonly RegleDite[] = [
         "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz|confitures?|compotes?|gateaux?|tomates?|champignons?",
       ),
       mots(
-        "(?:drole d|mauvaise|sale) ?e? ?(?:couleur|odeur|tete|aspect|mine)|change de couleur|(?:devient|devenue?s?|est|sont) (?:tout )?(?:grise?s?|verte?s?|verdatres?|noiratres?)|(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?|qui sent(?:ent)?(?! (?:bon|tres bon|delicieu))|pue(?:nt)?|sent(?:ent)?$",
+        "(?:drole d|mauvaise|sale) ?e? ?(?:couleur|odeur|tete|aspect|mine)|change de couleur|(?:devient|devenue?s?|est|sont) (?:tout )?(?:grise?s?|verte?s?|verdatres?|noiratres?)|(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?|qui sent(?:ent)?(?! (?:bon|tres bon|delicieu))|pue(?:nt)?|sent(?:ent)?$|(?:est|sont|semble(?:nt)?|a l air|lots? de \\w+) (?:tres |un peu )?(?:suspecte?s?|douteu(?:x|ses?)|bizarres?|louches?)",
       ),
     ],
     sauf: mots(
-      "combien|sent(?:ent)? (?:rien|pas mauvais)|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge",
+      "combien|sent(?:ent)? (?:rien|pas mauvais)|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge|stocks?|factures?|chiffres?|commandes?",
     ),
     dit: {
       titre: "Un produit douteux",
@@ -12264,6 +12281,20 @@ const USAGES: readonly RegleDite[] = [
         "Allez le voir vous-même, tout de suite, et laissez-le parler sans le couper. Excusez-vous pour la gêne, même si vous n'êtes pas en tort. Dites ce que vous faites maintenant et en combien de temps, puis revenez vérifier. Si l'erreur vient de vous, faites un geste simple et tapez-le en « offert » sur la caisse. Après le service, notez la cause pour qu'elle ne revienne pas.",
       certitude: "partielle",
     },
+  },
+  {
+    // « Mail suspect de la banque », « on me demande de payer par sms, arnaque ? » (tour 191). En dernier : un produit
+    // douteux ou un appareil passe avant, et « j'appelle le fournisseur » n'est pas un appel reçu.
+    si: [
+      mots(
+        "mails?|e mails?|messages?|sms|textos?|courriels?|coup de fil|lien|(?<!j |l |d |mon |leur )appels?|un appel|l appel|(?:m|nous|qui) (?:a |ont )?appel\\w*",
+      ),
+      mots("bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux|faux|fausse|phishing|hameconnage|escroquerie"),
+    ],
+    sauf: mots(
+      "salariee?s?|clients?|clientes?|avis|faux numero|combien|tablettes?|ecrans?|caisses?|tpe|imprimantes?|reservations?|tables?|appareils?|sondes?|thermometres?|alarmes?|odeurs?|gout|couleurs?|bruits?|lots?|produits?|viandes?|poissons?|altair|appli|application",
+    ),
+    dit: MESSAGE_SUSPECT,
   },
 ];
 

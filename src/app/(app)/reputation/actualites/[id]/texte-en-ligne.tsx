@@ -21,7 +21,7 @@ export function TexteEnLigne({ text: initial }: { text: string }) {
         required
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="min-h-40 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
+        className="min-h-40 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm field-sizing-content"
       />
       <p className={`mt-1 text-xs ${over ? "text-danger" : "text-muted"}`}>
         {text.length} / {SUMMARY_LIMIT} caractères{over ? " : trop long pour Google" : ""}

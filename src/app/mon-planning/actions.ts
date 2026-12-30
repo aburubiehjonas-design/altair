@@ -1,4 +1,5 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -45,7 +46,7 @@ export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<Fo
         sickTo: String(f.get("arretAu") ?? ""),
       });
     } catch (e) {
-      if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+      if (e instanceof DomainError) return { status: "error", message: e.message };
       console.error("[mon planning, dépôt]", e);
       return {
         status: "error",
@@ -89,8 +90,7 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
         note: String(f.get("note") ?? ""),
       });
     } catch (e) {
-      if (e instanceof PayrollDeductionError || e instanceof PermissionDeniedError)
-        return { status: "error", message: e.message };
+      if (e instanceof DomainError) return { status: "error", message: e.message };
       if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
       console.error("[mon planning, acompte]", e);
       return {
@@ -169,8 +169,7 @@ export async function saveMySignatureAction(_p: FormState, f: FormData): Promise
   try {
     await saveMySignature(s.ctx, { drawing, initials: String(f.get("initials") ?? "") }, await requestMeta());
   } catch (e) {
-    if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[mon planning, ma signature]", e);
     return {
       status: "error",
@@ -260,8 +259,7 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
         message: `Envoyé à votre responsable. ${corrected ? "Lu sur le PDF : " : ""}${sent}.`,
       };
     } catch (e) {
-      if (e instanceof TransportError || e instanceof PermissionDeniedError)
-        return { status: "error", message: e.message };
+      if (e instanceof DomainError) return { status: "error", message: e.message };
       console.error("[mon planning, transport]", e);
       return {
         status: "error",
@@ -297,8 +295,7 @@ export async function declareNoPassAction(_p: FormState, f: FormData): Promise<F
   try {
     await declareNoPass(s.ctx, String(f.get("month") ?? ""));
   } catch (e) {
-    if (e instanceof TransportError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[mon planning, transport]", e);
     return {
       status: "error",

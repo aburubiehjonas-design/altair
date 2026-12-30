@@ -1,9 +1,8 @@
 "use server";
 /** Réseaux sociaux, lot 4 du Marketing complet (v0.699) : réponses aux commentaires, recopie, comptes comparés. */
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
   copyPostToEstablishments,
   replyToPostComment,
@@ -16,7 +15,7 @@ import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
-  if (e instanceof SocialError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[réseaux sociaux]", e);
   return { status: "error", message: "Erreur technique : rien n'a été envoyé. Réessayez dans un instant." };
 }

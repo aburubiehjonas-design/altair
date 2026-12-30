@@ -13,7 +13,8 @@ type C = {
   preferences: string | null;
   notes: string | null;
 };
-const area = "min-h-20 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
+const area =
+  "min-h-20 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm field-sizing-content";
 
 /** Champs d'une fiche client (création et modification). */
 export function CustomerFields({ c, knownTags = [] }: { c?: C; knownTags?: string[] }) {

@@ -10,13 +10,13 @@
  * La prévision et la TVA estimée ne sont jamais des résultats comptables (statut « forecast » / « estimated »).
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
 import { projectBalance, type Flow } from "@/lib/bank/rules";
-import { type VatRegime } from "@/lib/bank/cash-rules";
+import { vatInCompany, type VatRegime, type VatSetting } from "@/lib/bank/cash-rules";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { garder } from "@/lib/web/saisie-fusion";
@@ -77,6 +77,19 @@ export async function getCashSettings(ctx: AccessContext, establishmentId: strin
     alertThreshold: r?.alertThreshold ?? null,
     updatedAt: r?.updatedAt ?? null,
   };
+}
+
+/** Déclaration de TVA des autres restaurants de la même société (C07-294). L'appelant a vérifié le droit et l'établissement. */
+async function companyVatSettings(ctx: AccessContext, establishmentId: string, companyId: string, dbx: DB) {
+  const T = schema.treasurySettings,
+    E = schema.establishments;
+  return (await dbx
+    .select({ vatRegime: T.vatRegime, vatDueDay: T.vatDueDay })
+    .from(T)
+    .innerJoin(E, eq(E.id, T.establishmentId))
+    .where(
+      and(eq(T.organizationId, ctx.organizationId), eq(E.companyId, companyId), ne(T.establishmentId, establishmentId)),
+    )) as VatSetting[];
 }
 
 export async function saveCashSettings(
@@ -145,8 +158,9 @@ export async function cashPosition(
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const horizon = (CASH_HORIZONS as readonly number[]).includes(horizonIn) ? horizonIn : 30;
   const end = addDays(today, horizon - 1);
-  const [settings, pl, isDemoRow] = await Promise.all([
+  const [saved, others, pl, isDemoRow] = await Promise.all([
     getCashSettings(ctx, establishmentId, dbx),
+    companyVatSettings(ctx, establishmentId, est.companyId, dbx),
     getPennylaneSettings(ctx, establishmentId, dbx),
     dbx
       .select({ d: schema.organizations.isDemo })
@@ -154,6 +168,8 @@ export async function cashPosition(
       .where(eq(schema.organizations.id, ctx.organizationId)),
   ]);
   const isDemo = !!isDemoRow[0]?.d;
+  const { shared, differs, ...vatHere } = vatInCompany(saved, others);
+  const settings = { ...saved, ...vatHere };
   const synced = (k: "supplier_invoice" | "customer_invoice" | "transaction" | "bank_account") =>
     !!pl.lastSync[k] && !pl.lastSync[k]!.error;
   const connected = pl.hasToken && pl.status !== "disabled";
@@ -262,6 +278,8 @@ export async function cashPosition(
     connected,
     pennylane: pl,
     settings,
+    vatShared: shared,
+    vatDiffers: differs,
     balanceSource,
     accounts,
     figures,
