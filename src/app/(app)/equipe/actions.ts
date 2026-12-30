@@ -24,7 +24,8 @@ import { gearToReturn } from "@/lib/services/administratif/administratif-rendus"
 import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
-import { employeeAccess } from "@/lib/services/team/employee-acces";
+import { employeeAccess, grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { SpaceError } from "@/lib/services/team/employee-commun";
 import type { ExitOutcome } from "@/lib/services/team/employee-exit";
 import { parseWorkPermitsField } from "@/lib/team/work-permits";
 import { quickHire } from "@/lib/services/account/onboarding";
@@ -272,7 +273,21 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
     // Son accès a été retiré à son départ et n'est pas rendu d'office : sans ce rappel, personne ne le rouvrait (tour 94).
     if (row.rehired) {
       const access = await employeeAccess(s.ctx, employeeId);
-      impact += `&ok=reembauche${access.linked && !access.active ? "&acces=a-rouvrir" : ""}`;
+      const ferme = access.linked && !access.active;
+      // Contrat déjà enregistré : un accès refusé (droits, compte ailleurs) se dit, il n'annule rien.
+      const rouvert =
+        ferme &&
+        f.get("rouvrirAcces") === "on" &&
+        (await grantEmployeeAccess(s.ctx, employeeId, undefined, ["planning"]).then(
+          () => true,
+          (e) => {
+            if (!(e instanceof SpaceError) && !(e instanceof PermissionDeniedError))
+              console.error("[équipe] accès rouvert à la réembauche", e);
+            return false;
+          },
+        ));
+      if (rouvert) deliverAfterResponse(s.ctx.organizationId);
+      impact += `&ok=reembauche${rouvert ? "&acces=rouvert" : ferme ? "&acces=a-rouvrir" : ""}`;
     }
   } catch (e) {
     return toError(e);

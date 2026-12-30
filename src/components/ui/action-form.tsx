@@ -1,6 +1,7 @@
 "use client";
 import { ChampsLus } from "@/components/ui/champs-lus";
 import { tonReponse } from "@/lib/haccp/ton-reponse";
+import { ShareButton } from "@/components/ui/share-button";
 import { copyText } from "@/components/ui/copy-text";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "./primitives";
@@ -117,6 +118,7 @@ function CopyLink({
         >
           Copier
         </button>
+        <ShareButton url={url} className="h-8 rounded-md bg-accent px-2 font-semibold text-white" />
       </div>
     </div>
   );

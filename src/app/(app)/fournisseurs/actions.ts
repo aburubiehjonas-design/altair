@@ -6,13 +6,13 @@ import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-cust
 import type { FormState } from "@/components/ui/action-form";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  fetchSupplierLogos,
   importCatalogue,
   previewCatalogue,
   readCatalogue,
   type CataloguePreview,
   type CatalogueImportResult,
 } from "@/lib/services/purchasing/supplier-import";
+import { logosApresReponse } from "@/lib/web/logos-after";
 import { DomainError } from "@/lib/errors";
 import { todayParis } from "@/lib/web/scope";
 import {
@@ -111,7 +111,7 @@ export type CatalogueState =
   | { status: "idle" }
   | { status: "error"; message: string }
   | { status: "preview"; preview: CataloguePreview; fileNames: string[] }
-  | { status: "done"; result: CatalogueImportResult; logos: { candidates: number; found: number } };
+  | { status: "done"; result: CatalogueImportResult };
 
 async function filesOf(f: FormData) {
   const list = f
@@ -142,7 +142,7 @@ export async function previewCatalogueAction(f: FormData): Promise<CatalogueStat
   }
 }
 
-/** Crée les fournisseurs cochés, leurs produits et leurs prix, puis cherche leurs logos. */
+/** Crée les fournisseurs cochés, leurs produits et leurs prix ; leurs logos sont cherchés une fois la réponse partie. */
 export async function importCatalogueAction(f: FormData): Promise<CatalogueState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
@@ -155,14 +155,11 @@ export async function importCatalogueAction(f: FormData): Promise<CatalogueState
       only,
       replace: f.get("replace") === "1",
     });
-    const logos = await fetchSupplierLogos(s.ctx, result.supplierIds).catch((e) => {
-      console.error("[fournisseurs] logos", e);
-      return { candidates: 0, tried: 0, found: 0 };
-    });
+    logosApresReponse(s.ctx, result.supplierIds);
     revalidatePath("/fournisseurs", "layout");
     revalidatePath("/achats", "layout");
     revalidatePath("/stocks", "layout");
-    return { status: "done", result, logos };
+    return { status: "done", result };
   } catch (e) {
     const state = importError(e);
     // Chaque fournisseur est enregistré l'un après l'autre : une panne au milieu laisse les premiers en place (C03-331).

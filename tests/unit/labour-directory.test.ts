@@ -1,6 +1,6 @@
 /** Annuaire public des affiches obligatoires : une panne ne retire pas des coordonnées déjà trouvées (C05-152). Données fictives. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { findLabourInspection, type DirectoryFetcher } from "@/lib/structure/labour-directory";
+import { findLabourInspection, PATIENCE_ANNUAIRE, type DirectoryFetcher } from "@/lib/structure/labour-directory";
 
 const HOUR = 3_600_000;
 const office = {
@@ -39,4 +39,24 @@ it("sans réponse connue, rien n'est inventé ; un service retiré de l'annuaire
   expect(await findLabourInspection("69001", answers([office]))).not.toBeNull();
   vi.advanceTimersByTime(8 * 24 * HOUR);
   expect(await findLabourInspection("69001", answers([]))).toBeNull();
+});
+it("annuaire muet : on ne l'attend pas, un seul appel part et sa réponse sert à la lecture suivante (C10-189)", async () => {
+  let repondre = () => {};
+  let appels = 0;
+  const lent: DirectoryFetcher = () => {
+    appels++;
+    return new Promise((r) => {
+      repondre = () => r({ ok: true, status: 200, json: async () => ({ results: [office] }) });
+    });
+  };
+  const deux = Promise.all([findLabourInspection("33000", lent), findLabourInspection("33000", lent)]);
+  await vi.advanceTimersByTimeAsync(PATIENCE_ANNUAIRE);
+  expect(await deux).toEqual([null, null]);
+  const suivante = findLabourInspection("33000", lent);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(await suivante).toBeNull();
+  expect(appels).toBe(1);
+  repondre();
+  await vi.advanceTimersByTimeAsync(0);
+  expect((await findLabourInspection("33000", down))?.name).toBe("DDETS Exemple");
 });

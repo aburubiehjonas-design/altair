@@ -7,6 +7,7 @@ import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { NIGHT_SERVICE_MAX_MS } from "@/lib/team/clock";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { openFromSettings } from "@/lib/haccp/opening";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
@@ -110,8 +111,9 @@ export async function weeksToPublish(
 
 export interface ClockToFix {
   establishmentId: string;
-  /** Départs non pointés, et pointages faits sans réseau à accepter. */
+  /** Départs non pointés, départs sans arrivée (tour 35), et pointages faits sans réseau à accepter. */
   missing: number;
+  arrivals: number;
   offline: number;
   /** Première journée concernée. */
   day: string;
@@ -119,8 +121,8 @@ export interface ClockToFix {
 }
 
 /**
- * Pointages à corriger des 31 derniers jours : une arrivée sans départ depuis plus de 16 h (sauf si les heures du jour sont
- * déjà validées), ou un pointage fait sans réseau encore à accepter. Un mois verrouillé ne se corrige plus : rien à faire.
+ * Pointages à corriger des 31 derniers jours : une arrivée sans départ depuis plus de 16 h ou un départ sans arrivée (sauf si
+ * toutes les heures du jour sont déjà validées : un midi validé ne cache pas l'oubli du soir), ou un pointage fait sans réseau encore à accepter. Un mois verrouillé ne se corrige plus : rien à faire.
  */
 export async function clockToFix(
   ctx: AccessContext,
@@ -149,6 +151,11 @@ export async function clockToFix(
       >`lead(${C.kind}) over (partition by ${C.establishmentId}, ${C.employeeId}, ${C.day} order by ${C.at})`.as(
         "following",
       ),
+      before: sql<
+        string | null
+      >`lag(${C.kind}) over (partition by ${C.establishmentId}, ${C.employeeId}, ${C.day} order by ${C.at})`.as(
+        "before",
+      ),
     })
     .from(C)
     .where(
@@ -161,6 +168,7 @@ export async function clockToFix(
     )
     .as("ev");
   const offline = sql<boolean>`${ev.status} = 'a_valider'`;
+  const orphan = sql<boolean>`(${ev.kind} <> 'in' and (${ev.before} is null or ${ev.before} = 'out'))`;
   const rows = await dbx
     .select({
       establishmentId: ev.establishmentId,
@@ -169,15 +177,17 @@ export async function clockToFix(
       firstName: E.firstName,
       lastName: E.lastName,
       offline,
+      orphan,
     })
     .from(ev)
     .innerJoin(E, eq(E.id, ev.employeeId))
     .where(
       and(
-        sql`(${offline} or (${ev.kind} <> 'out' and (${ev.following} is null or ${ev.following} = 'in')
+        sql`(${offline} or ${orphan} or (${ev.kind} <> 'out' and (${ev.following} is null or ${ev.following} = 'in')
           and ${ev.at} < ${new Date(now.getTime() - NIGHT_SERVICE_MAX_MS).toISOString()}::timestamptz))`,
         sql`not exists (select 1 from ${S} where ${S.establishmentId} = ${ev.establishmentId}
-          and ${S.employeeId} = ${ev.employeeId} and ${S.date} = ${ev.day} and ${S.validatedAt} is not null)`,
+          and ${S.employeeId} = ${ev.employeeId} and ${S.date} = ${ev.day} and ${expectedShift()}
+          having bool_and(${S.validatedAt} is not null))`,
         sql`not exists (select 1 from ${P} where ${P.establishmentId} = ${ev.establishmentId}
           and ${P.month} = to_char(${ev.day}, 'YYYY-MM'))`,
       ),
@@ -187,11 +197,14 @@ export async function clockToFix(
     const mine = rows.filter((r) => r.establishmentId === id);
     if (!mine.length) return [];
     // Un départ manquant se corrige une fois par personne et par jour, même avec deux arrivées de suite.
-    const missing = new Set(mine.filter((r) => !r.offline).map((r) => `${r.employeeId}|${r.day}`));
+    const key = (r: (typeof mine)[number]) => `${r.employeeId}|${r.day}`;
+    const missing = new Set(mine.filter((r) => !r.offline && !r.orphan).map(key));
+    const arrivals = new Set(mine.filter((r) => !r.offline && r.orphan && !missing.has(key(r))).map(key));
     return [
       {
         establishmentId: id,
         missing: missing.size,
+        arrivals: arrivals.size,
         offline: mine.filter((r) => r.offline).length,
         day: mine[0]!.day,
         names: [...new Set(mine.map((r) => `${r.firstName} ${r.lastName}`.trim()))],

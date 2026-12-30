@@ -36,7 +36,7 @@ export async function setRecipePhotoAction(_p: FormState, f: FormData): Promise<
     status: "success",
     message:
       String(f.get("remove") ?? "") === "1"
-        ? "Photo retirée de la fiche (elle reste dans la médiathèque)."
-        : "Photo du plat enregistrée : elle est aussi dans la médiathèque et proposée par le Studio.",
+        ? "Photo retirée de la fiche (elle reste dans « Mes photos »)."
+        : "Photo du plat enregistrée : elle est aussi dans « Mes photos », pour vos publications.",
   };
 }

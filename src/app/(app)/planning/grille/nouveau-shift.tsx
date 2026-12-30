@@ -1,5 +1,6 @@
 "use client";
 /** Formulaire « Nouveau shift » du volet. */
+import { ControleSaisie } from "../controle-saisie";
 import { MealStepper } from "./repas";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
@@ -189,6 +190,7 @@ function Hours({
           className={cn(field, "h-9 w-28")}
         />
       </div>
+      <ControleSaisie v={{ employeeId: null, date: "", startTime: start, endTime: end, pause: "" }} />
       <SecondService split={split} setSplit={setSplit} />
     </div>
   );

@@ -169,6 +169,9 @@ async function personnelParJour(d: Demande) {
 const TROP_HAUTE =
   /(?<= |^)trop (?:haute?|elevee?|chere?|forte?|lourde?|grosse?|importante?|de (?:personnel|salaires?|masse salariale))(?= |$)/;
 
+/** « Je suis dans les clous sur le personnel ? » : « oui » veut dire sous le repère, à l'inverse de « trop haute ? ». */
+const DANS_LES_CLOUS = /(?<= |^)dans les clous(?= |$)/;
+
 type Resultat = Awaited<ReturnType<typeof resultats>>["r"];
 
 /** Ce qui dépasse le repère, en euros. */
@@ -191,8 +194,13 @@ function faceAuRepere(r: Resultat, seuil: D, lequel: string, evolue: string | nu
 
 /** « Ma masse salariale est trop haute ? » : le verdict d'abord, puis le montant (C15-960). */
 function tropHaute(texte: string, r: Resultat, seuil: D) {
-  if (r.laborCostRatio.value === null || !TROP_HAUTE.test(texte)) return "";
+  const clous = DANS_LES_CLOUS.test(texte);
+  if (r.laborCostRatio.value === null || !(clous || TROP_HAUTE.test(texte))) return "";
   const dit = `le repère de ${seuil.toString().replace(".", ",")} %`;
+  if (clous)
+    return toDecimal(r.laborCostRatio.value).lte(seuil)
+      ? `Oui, vous êtes sous ${dit}. `
+      : `Non, vous dépassez ${dit}. Pour y revenir avec ce CA : ${formatEUR(auDessus(r, seuil))} de moins. `;
   return toDecimal(r.laborCostRatio.value).lte(seuil)
     ? `Non, elle est sous ${dit} : rien n'oblige à la baisser. `
     : `Oui, elle dépasse ${dit}. Pour y revenir avec ce CA : ${formatEUR(auDessus(r, seuil))} de moins. `;

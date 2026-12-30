@@ -18,7 +18,11 @@ import {
   saveProgram,
 } from "@/lib/services/marketing/loyalty";
 import { createCardForCustomer, ensureSignupCode, isCode } from "@/lib/services/marketing/loyalty-cards";
-import { refreshCardsAfterResponse, refreshProgramAfterResponse } from "@/lib/web/cartes-after";
+import {
+  closeCardsAfterResponse,
+  refreshCardsAfterResponse,
+  refreshProgramAfterResponse,
+} from "@/lib/web/cartes-after";
 import { todayParis } from "@/lib/web/scope";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -122,6 +126,7 @@ export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<F
   } catch (e) {
     return fail(e);
   }
+  closeCardsAfterResponse({ organizationId: s.ctx.organizationId, userId: s.ctx.userId }, r.googleCards);
   // Après la réponse, comme partout : Apple ou Google muets faisaient patienter devant une fusion déjà faite (C04-419).
   refreshCardsAfterResponse(s.ctx.organizationId, str(f, "id"));
   revalidatePath("/clients", "layout");

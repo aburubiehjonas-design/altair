@@ -136,20 +136,19 @@ function RangeeSalarie({
         {e.team ? ` / ${e.team}` : ""}
       </td>
       <td className="py-3.5 pl-3 pr-6">
-        {account ? (
-          account.accepted ? (
-            <Badge tone="success" className="text-xs font-medium">
-              Acceptée
-            </Badge>
-          ) : (
-            <Badge tone="info" className="text-xs font-medium">
-              Envoyée
-            </Badge>
-          )
+        {account?.accepted ? (
+          <Badge tone="success" className="text-xs font-medium">
+            Acceptée
+          </Badge>
         ) : (
-          <span className="inline-flex items-center gap-1">
-            <Badge className="text-xs font-medium">Non envoyée</Badge>
-            {canManage && !e.archivedAt && e.email && <InviteButton employeeId={e.id} name={name} />}
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <Badge tone={account ? "info" : undefined} className="text-xs font-medium">
+              {account ? "Envoyée" : "Non envoyée"}
+            </Badge>
+            {/* Toujours là après l'envoi : la ligne se rafraîchit, et le lien à transmettre disparaissait (tour 232). */}
+            {canManage && !e.archivedAt && e.email && (
+              <InviteButton employeeId={e.id} name={name} envoyee={!!account} />
+            )}
           </span>
         )}
       </td>

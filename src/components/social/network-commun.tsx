@@ -1,8 +1,13 @@
 /** Morceaux communs aux écrans Instagram et Facebook. */
 import { Img } from "@/components/ui/img";
+import { facebookTexte } from "@/lib/social/en-ligne";
 import { requestNow } from "@/lib/request-now";
 import type { listPosts } from "@/lib/services/marketing/social";
 import { addDaysIso, type SocialNetwork } from "@/lib/social/rules";
+
+/** Texte tel qu'il est sur ce réseau : celui de Facebook a pu être corrigé après la parution. */
+export const texteSur = (p: Parameters<typeof facebookTexte>[0], n: string) =>
+  n === "facebook" ? facebookTexte(p) : p.caption;
 
 export const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
 export const base = (n: SocialNetwork) => `/${n}`;

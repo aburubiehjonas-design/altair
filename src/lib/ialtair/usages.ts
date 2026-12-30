@@ -3301,6 +3301,56 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    // « Un mail du comptable demande le RIB » : c'est peut-être vrai, à vérifier avant de répondre.
+    si: [
+      mots("mails?|e mails?|messages?|sms|courriel"),
+      mots("ribs?|iban|coordonnees bancaires"),
+      mots("demand\\w*|reclam\\w*|veu(?:t|lent)"),
+      mots("comptables?|cabinet|associe|assureur|assurance|banquier|collegue|fournisseurs?|grossiste"),
+    ],
+    sauf: mots("salariee?s?|chang\\w*|nouve\\w*|bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux"),
+    dit: {
+      titre: "Un message qui demande votre RIB",
+      texte:
+        "C'est peut-être une vraie demande, mais un message se copie facilement. Avant de répondre, appelez cette personne au numéro que vous avez déjà, et non à celui du message. Si elle confirme, envoyez le RIB seul, jamais un code ni un mot de passe. Si elle ne confirme pas, ne répondez pas et signalez le message sur signal-spam.fr.",
+      certitude: "partielle",
+    },
+  },
+  {
+    // « J'ai reçu un mail bizarre qui demande mon RIB » (tour 190) : une arnaque possible, et non les anomalies de caisse.
+    si: [
+      mots("mails?|e mails?|messages?|sms|courriel|appels?|appelle\\w*|telephone|coup de fil|lien"),
+      mots("ribs?|iban|coordonnees bancaires|carte bancaire|numero de carte|codes?|mots? de passe|identifiants?"),
+      mots("demand\\w*|reclam\\w*|veu(?:t|lent)|bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux"),
+    ],
+    sauf: mots(
+      "salariee?s?|fournisseurs?|proprietaire|bailleur|altair|oublie|perdu|combien|wifi|wi fi|promos?|promotion|reduction|tablette|caisse|appli|application|clients?|clientes?|reservation|porte|alarme|cadenas|postal|coffre",
+    ),
+    dit: {
+      titre: "Un message suspect",
+      texte:
+        "Ne répondez pas, ne cliquez sur aucun lien et ne donnez ni RIB, ni code, ni mot de passe. Appelez l'organisme au numéro que vous connaissez déjà, jamais à celui du message. Vous pouvez signaler le message sur signal-spam.fr. Si vous avez déjà donné vos coordonnées bancaires, faites opposition tout de suite auprès de votre banque, gardez le message comme preuve et portez plainte si de l'argent est parti. Conseil gratuit : Info Escroqueries, 0 805 805 817.",
+      source: {
+        label: "Cybermalveillance.gouv.fr, fiche hameçonnage",
+        url: "https://www.cybermalveillance.gouv.fr/medias/2026/02/260129_FicheReflexe_Hameconnage.pdf",
+      },
+    },
+  },
+  {
+    // « Le patron d'à côté fait des happy hours, j'ai le droit ? » (tour 190).
+    si: [mots("happy hours?"), mots("droit|legal|autorise\\w*|interdit\\w*|obligatoire|regles?|peux|peut")],
+    dit: {
+      titre: "Faire un happy hour",
+      texte:
+        "Oui, à une condition : pendant ces heures, vous devez aussi proposer des boissons sans alcool à prix réduit, et l'annoncer de la même façon que pour l'alcool. C'est obligatoire (code de la santé publique, article L3323-1) ; sinon, l'amende est de 750 €. Il vous faut aussi la licence qui convient. Choisissez un moment calme, et vérifiez la marge de chaque verre avant de fixer le prix.",
+      source: {
+        label: "GHR, la réglementation des happy hours",
+        url: "https://www.ghr.fr/reglementation-fiscalite/les-obligations-dans-les-debits-de-boissons-et-les-discotheques/la-reglementation-des-happy-hours",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
     si: [
       mots("ribs?|iban|coordonnees bancaires|compte bancaire"),
       mots("fournisseurs?|grossiste|faux|arnaque|fraude|escroquerie|proprietaire|bailleur"),
@@ -4423,9 +4473,11 @@ const USAGES: readonly RegleDite[] = [
   // Tour 120. « Le contrôle est annoncé à l'avance ? » : non, et non la liste des papiers.
   {
     si: [
-      mots("controles?|inspections?|inspecteurs?"),
       mots(
-        "(?:est|sont|sera) (?:\\w+ )?(?:prevue?s?|annoncee?s?)|a l avance|previennent|prevenus?|quand (?:\\w+ ){0,3}(?:controle|inspecteur)",
+        "controles?|inspections?|inspecteurs?|(?:mec|gars|type|monsieur|dame|gens|service) (?:de |d )?(?:l )?hygiene",
+      ),
+      mots(
+        "(?:est|sont|sera) (?:\\w+ )?(?:prevue?s?|annoncee?s?)|a l avance|previennent|prevenus?|quand (?:\\w+ ){0,3}(?:controle|inspecteur)|(?:passe|vient|a lieu|arrive|debarque) (?:quand|a quel moment)|tous les combien|frequence",
       ),
       mots("sanitaires?|hygiene|haccp|ddpp|veterinaires?"),
     ],
@@ -7127,8 +7179,30 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    // « Un client a été malade », puis « je lui réponds quoi ? » (tour 190).
+    si: [
+      mots("clients?|clientes?|tables?"),
+      mots(SYMPTOMES),
+      mots(
+        "(?:que |quoi )(?:lui |leur )?(?:repondre|dire|ecrire)|(?:reponds?|dis) quoi|comment (?:lui |leur )?repondre",
+      ),
+    ],
+    dit: {
+      titre: "Répondre à un client malade",
+      texte:
+        "Répondez vite et sans promettre ni nier : « Bonjour, merci de nous avoir prévenus, nous sommes désolés que vous ayez été malade. Quel jour êtes-vous venu, qu'avez-vous mangé, et quand les signes ont-ils commencé ? D'autres personnes à table sont-elles malades ? Nous vérifions de notre côté. » Conseillez-lui de voir un médecin si cela dure. Ne reconnaissez pas une faute avant d'avoir vérifié, et prévenez votre assurance. C'est un usage du métier, pas une règle.",
+      page: { href: "/haccp/historique", label: "Voir l'historique HACCP" },
+      certitude: "partielle",
+    },
+  },
+  {
     // Sans exiger « que faire ? » : la phrase seule suffit (CA15-57).
-    si: [mots("clients?|clientes?|personnes?|tables?|intoxi\\w*|tiac"), mots(SYMPTOMES)],
+    si: [
+      mots(
+        "clients?|clientes?|personnes?|tables?|dames?|monsieur|messieurs|couple|famille|groupe|gens|intoxi\\w*|tiac",
+      ),
+      mots(SYMPTOMES),
+    ],
     sauf: mots("equipe|salarie\\w*|serveu\\w*|cuisini\\w*|arrets?|combien|quels?|maladie|qui"),
     dit: {
       titre: "Un client a été malade",
@@ -7218,7 +7292,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("expert comptable|comptable|cabinet(?: comptable)?"),
       mots(
-        "besoin de quoi|a besoin de|quoi (?:lui )?(?:envoyer|donner|transmettre|preparer)|(?:envoyer|donner|transmettre|preparer) quoi|quels? documents?",
+        "besoin de quoi|a besoin de|quoi (?:lui )?(?:envoyer|donner|transmettre|preparer)|(?:envoyer|donner|transmettre|preparer) quoi|quels? documents?|(?:il |elle )?(?:veut|demande|attend|reclame) quoi|qu est ce qu (?:il|elle) (?:veut|demande|attend)|que preparer",
       ),
     ],
     sauf: mots("combien|cout\\w*|coute|paye\\w*|chang\\w*"),
@@ -7270,9 +7344,9 @@ const USAGES: readonly RegleDite[] = [
       mots(
         "salariee?s?|employee?s?|serveu\\w*|cuisinier\\w*|plongeu\\w*|commis|chefs?|barm\\w*|apprentie?s?|extras?|runners?",
       ),
-      mots("en retard|retards?|absente?s?|absences?"),
+      mots("en retard|retards?|absente?s?|absences?|(?:jamais|pas)(?: \\w+)? a l heure"),
       mots(
-        "tous les (?:jours|matins|soirs)|tout le temps|toujours|souvent|sans arret|encore et encore|chaque (?:jour|matin|soir)|a repetition|repetes?|chaque fois|regulierement",
+        "jamais|tous les (?:jours|matins|soirs)|tout le temps|toujours|souvent|sans arret|encore et encore|chaque (?:jour|matin|soir)|a repetition|repetes?|chaque fois|regulierement",
       ),
     ],
     sauf: mots("combien|qui|quels?|liste|livraison\\w*|fournisseurs?"),
@@ -10089,7 +10163,9 @@ const USAGES: readonly RegleDite[] = [
       mots(
         "\\d+ ?(?:euros?|€)(?: net| brut)? (?:de |en )?plus|\\d+ ?(?:euros?|€) d augmentation|augmentation de \\d+ ?(?:euros?|€)",
       ),
-      mots("par mois|mensuels?|sur (?:son |le )?salaire|d augmentation|augmentation|(?:€|euros?) (?:net|brut)"),
+      mots(
+        "par mois|mensuels?|sur (?:son |le )?salaire|d augmentation|augmentation|(?:€|euros?) (?:net|brut)|(?:chefs?|second|cuisiniere?s?|cuistots?|commis|serveurs?|serveuses?|barmans?|barmaids?|plongeurs?|employee?s?|salariee?s?) (?:il |elle )?(?:me )?(?:veut|demande|voudrait|reclame)",
+      ),
     ],
     sauf: mots("loyer|proprietaire|fournisseurs?|clients?|heure|smic"),
     dit: {

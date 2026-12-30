@@ -136,6 +136,11 @@ describe("score de référencement nourri par la fiche Google (MKX-10)", () => {
   it("téléphone, site et horaires présents sur Google comptent", () => {
     const before = auditChecks(ctx);
     expect([ok(before, "phone"), ok(before, "website"), ok(before, "hours")]).toEqual([false, false, false]);
+    // « Ma fiche Google » ne fait qu'afficher les horaires : le conseil mène là où ils s'écrivent (C04-450).
+    const heures = (googleLinked: boolean) => auditChecks({ ...ctx, googleLinked }).find((c) => c.code === "hours")!;
+    expect(heures(true).advice).toContain("« Horaires sur Google »");
+    expect(heures(true).href).toBeUndefined();
+    expect(heures(false).href).toBe("/administration/connexions");
     const after = auditChecks({
       ...ctx,
       google: { phone: "01 23 45 67 89", website: "https://exemple.fr", description: null, hasHours: true },
