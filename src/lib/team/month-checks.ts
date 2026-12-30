@@ -45,6 +45,8 @@ export type CheckInput = {
   withoutHours: { id: string; name: string }[];
   /** Sous contrat dans le mois, sans aucune heure ni absence (RH-04) : la ligne est gardée, à vérifier. */
   idle?: { id: string; name: string }[];
+  /** Semaines finies sous contrat, sans heure ni absence, alors que le reste du mois en a (tour 255). */
+  emptyWeeks?: { name: string; days: string[] }[];
   pendingAdvances: number;
   /** Acomptes accordés sur ce mois sans date de versement : ils sont pourtant déduits dans l'export (C02-122). */
   unpaidAdvances?: { month: string; people: { name: string }[] };
@@ -317,6 +319,18 @@ function absenceChecks(i: CheckInput): MonthCheck[] {
       detail: `${names(i.idle)} : rien au planning, aucun pointage ni absence ce mois-ci ; la ligne part quand même à la comptable`,
       href: i.idle.length === 1 ? `/equipe/${i.idle[0]!.id}` : `/planning${e}&vue=mois&mois=${i.month}`,
       action: i.idle.length === 1 ? "Fiche" : "Planning",
+    });
+  const empty = (i.emptyWeeks ?? []).filter((x) => x.days.length);
+  if (empty.length)
+    out.push({
+      key: "semaines-vides",
+      severity: "orange",
+      title: "Semaine sans heure ni absence",
+      detail: `${six(empty)
+        .map((x) => `${x.name} (semaine du ${x.days.map(fr).join(", ")})`)
+        .join(", ")}${andMore(empty)} : sous contrat, mais 0 h comptée. Si la personne a travaillé, ajoutez ses shifts`,
+      href: `/planning${e}&semaine=${empty.flatMap((x) => x.days).sort()[0]}`,
+      action: "Planning",
     });
   if (i.pendingAdvances > 0)
     out.push({
