@@ -205,7 +205,6 @@ async function saveCashpadAccessUneFois(
     throw new CashpadError(
       "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
     );
-  const old = cfgOf(existing);
   // Une installation = une caisse = un restaurant, comme pour Pennylane : reliée deux fois, ses ventes comptaient double (C07-216).
   // Caisse en erreur qui a déjà lu des ventes : ALTAIR la réessaie seul, elle reprendrait en double (C07-234).
   const [twin] = await dbx
@@ -242,19 +241,19 @@ async function saveCashpadAccessUneFois(
     }
   }
   // Autre installation : on repart de zéro (curseur, unité, journal).
-  const same = old.installationId === installationId && old.baseUrl === baseUrl;
-  const config: CashpadConfig = {
+  const meme = (c: Partial<CashpadConfig>) => c.installationId === installationId && c.baseUrl === baseUrl;
+  const configDepuis = (old: Partial<CashpadConfig>): CashpadConfig => ({
     baseUrl,
     installationId,
     email,
     tokenHint: keep ? (old.tokenHint ?? "") : token.slice(-4),
     connectedBy: ctx.userId,
     savedAt: parisDay(new Date()),
-    sample: same ? (old.sample ?? null) : null,
-    lastSequentialId: same ? (old.lastSequentialId ?? null) : null,
-    closures: same ? (old.closures ?? []) : [],
-  };
-  const values = {
+    sample: (meme(old) ? old.sample : null) ?? null,
+    lastSequentialId: (meme(old) ? old.lastSequentialId : null) ?? null,
+    closures: (meme(old) ? old.closures : null) ?? [],
+  });
+  const acces = {
     status: "pending_verification" as const,
     secretEnc: keep ? existing!.secretEnc : seal(token),
     lastError: null,
@@ -262,10 +261,25 @@ async function saveCashpadAccessUneFois(
     autoSync: true,
     syncIntervalHours: 1,
     nextSyncAt: null,
-    publicConfig: config,
   };
-  await dbx.transaction(async (tx) => {
-    if (existing) await tx.update(IC).set(values).where(eq(IC.id, existing.id));
+  const same = await dbx.transaction(async (tx) => {
+    // Relu une fois tenu (C12-392) : un collègue a pu déconnecter la caisse ou changer sa clé pendant l'essai, l'ancienne clé ne
+    // revient pas ; les clôtures lues entre-temps restent au journal.
+    const [enPlace] = existing
+      ? await tx
+          .select()
+          .from(IC)
+          .where(and(eq(IC.id, existing.id), eq(IC.organizationId, ctx.organizationId)))
+          .for("update")
+      : [];
+    if (keep && enPlace?.secretEnc !== existing!.secretEnc)
+      throw new CashpadError(
+        "Quelqu'un vient de changer ou de retirer cet accès : rechargez la page, puis recommencez.",
+      );
+    const lu = cfgOf(enPlace ?? null);
+    const config = configDepuis(lu);
+    const values = { ...acces, publicConfig: config };
+    if (enPlace) await tx.update(IC).set(values).where(eq(IC.id, enPlace.id));
     else
       await tx
         .insert(IC)
@@ -278,6 +292,7 @@ async function saveCashpadAccessUneFois(
       entityId: existing?.id ?? null,
       after: { establishmentId, baseUrl, installationId, tokenHint: config.tokenHint },
     });
+    return meme(lu);
   });
   const tested = await testCashpad(ctx, establishmentId, dbx, fetcher);
   return { ...tested, anciennes: same ? 0 : await importedClosures(ctx, establishmentId, dbx) };
