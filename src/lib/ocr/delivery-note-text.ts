@@ -233,7 +233,7 @@ function debutDeLigne(line: string) {
 function quantiteEnTete(rest: string, reference: string | null): { line: TextNoteLine; deduced: boolean } | null {
   // Quantité en tête (« 10 Salade batavia 1,20 12,00 ») : lue seulement si quantité × prix = montant.
   const lead = rest.match(
-    /^(\d{1,3}(?:[.,]\d{1,3})?)\s+(?:([A-Za-zÀ-ÿ]{1,10})\s+)?(.*[A-Za-zÀ-ÿ].*?)\s+((?:\d{1,3}[ \u00a0](?=\d{3}[.,]))?\S+)\s*€?\s+((?:\d{1,3}[ \u00a0](?=\d{3}[.,]))?\S+)\s*€?$/,
+    /^(\d{1,3}(?:[.,]\d{1,3})?)\s+(?:([A-Za-zÀ-ÿ]{1,10})\s+)?([^A-Za-zÀ-ÿ\n]*[A-Za-zÀ-ÿ].*?)\s+((?:\d{1,3}[ \u00a0](?=\d{3}[.,]))?\S+)\s*€?\s+((?:\d{1,3}[ \u00a0](?=\d{3}[.,]))?\S+)\s*€?$/,
   );
   if (lead && /[a-zà-ÿ]{3}/i.test(lead[3]!) && hasCents(lead[4]!) && hasCents(lead[5]!)) {
     const [q0, p0, m0] = [toDec(lead[1]!), toDec(lead[4]!), toDec(lead[5]!)];

@@ -1,16 +1,23 @@
 /** Suite des réponses d'IA.LTAIR sur les registres HACCP (tour 135) : réceptions, analyses, thermomètres, listes, étiquettes. */
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { formatTemperature, productTempKindLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
+import {
+  cleaningFrequencyLabel,
+  formatTemperature,
+  productTempKindLabel,
+  receptionGoodsLabel,
+} from "@/lib/haccp/rules";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
+import { commence } from "@/lib/ialtair/precision";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
 import { recalledLots } from "@/lib/services/haccp/haccp-alerts";
 import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
-import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
-import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
+import { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
+import { cleaningDueOn, listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { listThermometerChecks, listThermometers } from "@/lib/services/haccp/haccp-thermometers";
 import { listProductTemperatures } from "@/lib/services/haccp/haccp-trace-temperatures";
 import { listTraces } from "@/lib/services/haccp/haccp-trace-lecture";
 import { UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
@@ -18,7 +25,7 @@ import { listSorties, sortiesNotees } from "@/lib/services/haccp/haccp-sorties";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
-import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
+import { LUES_MAX, lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
 import { todayParis } from "@/lib/web/scope";
 
 const jour = (iso: string) => iso.split("-").reverse().join("/");
@@ -29,13 +36,14 @@ const chacun = async <T>(d: Demande, lire: (id: string) => Promise<T>) =>
 /** « La dernière réception », « les réceptions d'hier » : le registre des réceptions, sur 30 jours sans date écrite. */
 export async function receptions(d: Demande): Promise<Bloc> {
   const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -30), to: d.today };
-  const xs = (
-    await listReceptionControls(
-      d.ctx,
-      lus(d).map((s) => s.id),
-      p,
-    )
-  ).filter((x) => !x.control.cancelledAt);
+  const lues = await listReceptionControls(
+    d.ctx,
+    lus(d).map((s) => s.id),
+    p,
+    undefined,
+    LUES_MAX,
+  );
+  const xs = lues.filter((x) => !x.control.cancelledAt);
   const derniere = xs[0]?.control;
   const mauvaises = xs.filter((x) => !x.control.conform).length;
   return blocChiffres("haccp", d, null, {
@@ -56,7 +64,10 @@ export async function receptions(d: Demande): Promise<Bloc> {
       ["Fournisseur", "Reçue le", "Marchandises", "Résultat"],
       "réceptions",
     ),
-    aSavoir: ["Le contrôle note la famille (frais, surgelé, sec), pas chaque produit livré.", ...nonLus(d)],
+    aSavoir: [
+      "Le contrôle note la famille (frais, surgelé, sec), pas chaque produit livré.",
+      ...nonLus(d, lues.length),
+    ],
     liens: [lienSite(d, "/haccp/receptions", "Voir les réceptions")],
   });
 }
@@ -122,7 +133,95 @@ export async function analyses(d: Demande): Promise<Bloc> {
 
 const FIABLE = { a_jour: "À jour", bientot: "Bientôt", a_verifier: "À vérifier", non_fiable: "Non fiable" } as const;
 /** « Mes thermomètres sont vérifiés ? » : l'état de chacun, et la date de la prochaine vérification. */
+/** Les heures de relevé réglées dans HACCP, sans en proposer d'autres. */
+export async function heures(d: Demande): Promise<Bloc> {
+  const xs = await chacun(d, (id) => getHaccpDaySettings(d.ctx, id));
+  const regles = xs.filter(({ r }) => r.readingTimes.length);
+  return blocChiffres("haccp", d, null, {
+    titre: "Heures des relevés",
+    texte: regles.length
+      ? `Relevés de température prévus à : ${regles.map(({ s, r }) => avecSite(d, s.name, r.readingTimes.map((t) => t.replace(":", " h ")).join(", "))).join(" ; ")}.`
+      : "Aucune heure de relevé n'est réglée : le relevé se fait quand vous voulez dans la journée.",
+    chiffres: [],
+    certitude: regles.length ? "sure" : "absente",
+    sources: ["HACCP › heures et jours"],
+    aSavoir: [
+      ...(regles.length && regles.length < xs.length
+        ? [`Sans heure réglée : ${xs.flatMap(({ s, r }) => (r.readingTimes.length ? [] : [s.name])).join(", ")}.`]
+        : []),
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/haccp/heures", "Voir les heures et jours")],
+  });
+}
+
+const SEMAINE = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+/** Les nettoyages dus demain, ou le prochain jour nommé, d'après la fréquence de chaque poste et son dernier passage noté. */
+export async function aNettoyer(d: Demande): Promise<Bloc> {
+  const nomme = SEMAINE.findIndex((x) => d.texte.endsWith(x));
+  const ecart = nomme < 0 ? 1 : (nomme - new Date(`${d.today}T12:00:00Z`).getUTCDay() + 7) % 7;
+  const demain = addDaysIso(d.today, ecart);
+  const dit = nomme < 0 ? "demain" : SEMAINE[nomme]!;
+  const xs = (await chacun(d, (id) => cleaningDueOn(d.ctx, id, demain))).flatMap(({ s, r }) =>
+    r.filter((x) => x.due).map((x) => ({ s, x })),
+  );
+  return blocChiffres("haccp", d, null, {
+    titre: nomme < 0 ? "Nettoyages de demain" : `Nettoyages de ${dit}`,
+    texte: xs.length
+      ? `${pluriel(xs.length, "nettoyage à faire", "nettoyages à faire")} ${dit}, le ${jour(demain)}.`
+      : `Aucun nettoyage n'est dû ${dit}, le ${jour(demain)}, d'après votre plan.`,
+    chiffres: [],
+    certitude: xs.length ? "sure" : "absente",
+    sources: ["HACCP › plan de nettoyage"],
+    ...lignesDe(
+      xs.map(({ s, x }) => [avecSite(d, s.name, x.task.name), x.zone, cleaningFrequencyLabel(x.task.frequency)]),
+      ["Poste", "Zone", "Fréquence"],
+      "nettoyages",
+    ),
+    aSavoir: [
+      "Un nettoyage encore à faire aujourd'hui est compté. Un jour de fermeture n'est pas retiré.",
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/haccp/nettoyage", "Voir le nettoyage")],
+  });
+}
+
+/** « Les vérifications de thermomètres de novembre » : le registre à ces dates, pas l'état du jour (C01-558). */
+async function verifies(d: Demande, p: { from: string; to: string }): Promise<Bloc> {
+  const xs = (
+    await listThermometerChecks(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      p,
+      { limit: LUES_MAX },
+    )
+  ).filter((x) => !x.cancelledAt);
+  const faux = xs.filter((x) => !x.conform).length;
+  const nom = (id: string) => d.sites.find((s) => s.id === id)?.name ?? "";
+  return blocChiffres("haccp", d, null, {
+    titre: "Vérifications des thermomètres",
+    texte: `${xs.length ? pluriel(xs.length, "vérification notée", "vérifications notées") : "Aucune vérification n'est notée"} : ${periodeTexte(p)}${faux ? `, dont ${faux} non conforme${faux > 1 ? "s" : ""}` : ""}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › thermomètres"],
+    ...lignesDe(
+      xs.map((x) => [
+        avecSite(d, nom(x.establishmentId), x.thermometer),
+        quand(x.checkedAt),
+        x.conform ? "Conforme" : "Non conforme",
+      ]),
+      ["Thermomètre", "Vérifié le", "Résultat"],
+      "vérifications",
+    ),
+    aSavoir: nonLus(d, xs.length),
+    liens: [lienSite(d, "/haccp/thermometres", "Voir les thermomètres")],
+  });
+}
+
 export async function thermometres(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere;
+  if (p && p.from <= d.today && !/(?<= |^)(?:quand|prochaines?|doit|dois|faut)(?= |$)/.test(d.texte))
+    return verifies(d, p);
   const xs = (await chacun(d, (id) => listThermometers(d.ctx, id, d.now))).flatMap(({ s, r }) =>
     r.map((t) => ({ s, t })),
   );
@@ -165,6 +264,8 @@ async function listesPassees(d: Demande, p: { from: string; to: string }): Promi
       d.ctx,
       lus(d).map((s) => s.id),
       p,
+      undefined,
+      LUES_MAX,
     )
   ).filter((x) => !x.run.cancelledAt && vise(x.run.templateName));
   const vues = new Set(faites.map((x) => x.run.templateId));
@@ -173,9 +274,10 @@ async function listesPassees(d: Demande, p: { from: string; to: string }): Promi
       .filter((x) => vise(x.template.name) && !vues.has(x.template.id) && serviceDay(x.template.createdAt) <= p.to)
       .map((x) => avecSite(d, s.name, x.template.name)),
   );
+  const non = faites.filter((x) => x.run.noCount > 0).length;
   return blocChiffres("haccp", d, null, {
     titre: "Listes de contrôle",
-    texte: `${faites.length ? pluriel(faites.length, "liste remplie", "listes remplies") : "Aucune liste remplie"} : ${periodeTexte(p)}.${sans.length ? ` Sans aucun passage noté : ${sans.slice(0, 5).join(", ")}${sans.length > 5 ? ` et ${pluriel(sans.length - 5, "autre")}` : ""}.` : ""}`,
+    texte: `${faites.length ? pluriel(faites.length, "liste remplie", "listes remplies") : "Aucune liste remplie"} : ${periodeTexte(p)}${non ? `, dont ${non} avec un point non conforme` : ""}.${sans.length ? ` Sans aucun passage noté : ${sans.slice(0, 5).join(", ")}${sans.length > 5 ? ` et ${pluriel(sans.length - 5, "autre")}` : ""}.` : ""}`,
     chiffres: [],
     certitude: faites.length || sans.length ? "sure" : "absente",
     sources: ["HACCP › listes de contrôle"],
@@ -277,7 +379,9 @@ export async function temoins(d: Demande): Promise<Bloc> {
   const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -6), to: d.today };
   const jours = Math.round((d.now.getTime() - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000) + 2;
   const xs = (
-    await chacun(d, (id) => listKitchenLabels(d.ctx, id, { kind: "temoin", days: Math.max(2, jours) }, d.now))
+    await chacun(d, (id) =>
+      listKitchenLabels(d.ctx, id, { kind: "temoin", days: Math.max(2, jours), limit: LUES_MAX }, d.now),
+    )
   ).flatMap(({ s, r }) =>
     r
       .filter((x) => !x.cancelledAt && serviceDay(x.producedAt) >= p.from && serviceDay(x.producedAt) <= p.to)
@@ -305,11 +409,13 @@ export async function temoins(d: Demande): Promise<Bloc> {
 export async function etiquettes(d: Demande): Promise<Bloc> {
   const p = d.periode?.entiere ?? { from: serviceDay(d.now), to: serviceDay(d.now) };
   const jours = Math.round((d.now.getTime() - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000) + 2;
-  const xs = (await chacun(d, (id) => listKitchenLabels(d.ctx, id, { days: Math.max(2, jours) }, d.now))).flatMap(
-    ({ s, r }) =>
-      r
-        .filter((x) => !x.cancelledAt && serviceDay(x.producedAt) >= p.from && serviceDay(x.producedAt) <= p.to)
-        .map((x) => ({ s, x })),
+  const lues = await chacun(d, (id) =>
+    listKitchenLabels(d.ctx, id, { days: Math.max(2, jours), limit: LUES_MAX }, d.now),
+  );
+  const xs = lues.flatMap(({ s, r }) =>
+    r
+      .filter((x) => !x.cancelledAt && serviceDay(x.producedAt) >= p.from && serviceDay(x.producedAt) <= p.to)
+      .map((x) => ({ s, x })),
   );
   return blocChiffres("haccp", d, null, {
     titre: "Étiquettes imprimées",
@@ -324,8 +430,39 @@ export async function etiquettes(d: Demande): Promise<Bloc> {
       ["Produit", "Faite le", "Date limite", "Exemplaires"],
       "étiquettes",
     ),
-    aSavoir: nonLus(d),
+    aSavoir: nonLus(d, ...lues.map(({ r }) => r.length)),
     liens: [lienSite(d, "/haccp/etiquettes", "Voir les étiquettes")],
+  });
+}
+
+/** « La traçabilité de novembre » : les étiquettes photographiées et les produits notés sur ces dates (C01-557). */
+export async function traces(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -29), to: d.today };
+  const lues = await listTraces(
+    d.ctx,
+    lus(d).map((s) => s.id),
+    p,
+    { limit: LUES_MAX },
+  );
+  const xs = lues.filter((t) => !t.cancelledAt);
+  const inconnus = xs.filter((t) => t.productLabel === UNIDENTIFIED_TRACE_LABEL).length;
+  return blocChiffres("haccp", d, null, {
+    titre: "Traçabilité",
+    texte: `${xs.length ? pluriel(xs.length, "produit tracé", "produits tracés") : "Aucun produit tracé"} : ${periodeTexte(p)}${inconnus ? `, dont ${inconnus} à identifier` : ""}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › traçabilité"],
+    ...lignesDe(
+      xs.map((t) => [
+        avecSite(d, t.establishmentName, t.productLabel),
+        quand(t.takenAt),
+        t.lotNumber ?? "Donnée manquante",
+      ]),
+      ["Produit", "Noté le", "Lot"],
+      "produits",
+    ),
+    aSavoir: nonLus(d, lues.length),
+    liens: [lienSite(d, "/haccp/tracabilite", "Voir la traçabilité")],
   });
 }
 
@@ -333,13 +470,15 @@ export async function etiquettes(d: Demande): Promise<Bloc> {
 export async function aIdentifier(d: Demande): Promise<Bloc> {
   const p = { from: addDaysIso(d.today, -29), to: d.today };
   const sansLot = /(?<= )lot$/.test(d.texte);
-  const xs = (
-    await listTraces(
-      d.ctx,
-      lus(d).map((s) => s.id),
-      p,
-    )
-  ).filter((t) => !t.cancelledAt && (sansLot ? !t.lotNumber : t.productLabel === UNIDENTIFIED_TRACE_LABEL));
+  const lues = await listTraces(
+    d.ctx,
+    lus(d).map((s) => s.id),
+    p,
+    { limit: LUES_MAX },
+  );
+  const xs = lues.filter(
+    (t) => !t.cancelledAt && (sansLot ? !t.lotNumber : t.productLabel === UNIDENTIFIED_TRACE_LABEL),
+  );
   const quoi = sansLot ? "sans numéro de lot" : "à identifier";
   return blocChiffres("haccp", d, null, {
     titre: sansLot ? "Étiquettes sans lot" : "Étiquettes à identifier",
@@ -352,7 +491,7 @@ export async function aIdentifier(d: Demande): Promise<Bloc> {
       ["Produit", "Enregistrée le", "Date limite"],
       "étiquettes",
     ),
-    aSavoir: nonLus(d),
+    aSavoir: nonLus(d, lues.length),
     liens: [lienSite(d, "/haccp/tracabilite", "Voir la traçabilité")],
   });
 }
@@ -361,14 +500,13 @@ export async function aIdentifier(d: Demande): Promise<Bloc> {
 export async function plats(d: Demande): Promise<Bloc> {
   // Sans date écrite : les 7 derniers jours, pour que « le dernier plat contrôlé » ait une réponse.
   const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -6), to: d.today };
-  const xs = (
-    await listProductTemperatures(
-      d.ctx,
-      lus(d).map((s) => s.id),
-      p,
-      { excludeKind: "refroidissement" },
-    )
-  ).filter((x) => !x.row.cancelledAt);
+  const lues = await listProductTemperatures(
+    d.ctx,
+    lus(d).map((s) => s.id),
+    p,
+    { excludeKind: "refroidissement", limit: LUES_MAX },
+  );
+  const xs = lues.filter((x) => !x.row.cancelledAt);
   const mauvais = xs.filter((x) => x.row.conform === false).length;
   return blocChiffres("haccp", d, null, {
     titre: "Contrôles de plats",
@@ -388,7 +526,7 @@ export async function plats(d: Demande): Promise<Bloc> {
       ["Plat", "Contrôle", "Noté le", "Résultat"],
       "contrôles",
     ),
-    aSavoir: nonLus(d),
+    aSavoir: nonLus(d, lues.length),
     liens: [lienSite(d, "/haccp/temperatures-produit", "Voir les contrôles")],
   });
 }
@@ -396,13 +534,14 @@ export async function plats(d: Demande): Promise<Bloc> {
 /** « Qu'est-ce qu'on a nettoyé hier ? » : les nettoyages notés à cette date. */
 export async function nettoyes(d: Demande): Promise<Bloc> {
   const p = (d.periode ?? lirePeriode("hier", d.today)!).entiere;
-  const xs = (
-    await listCleaningRecords(
-      d.ctx,
-      lus(d).map((s) => s.id),
-      p,
-    )
-  ).filter((x) => !x.record.cancelledAt);
+  const lues = await listCleaningRecords(
+    d.ctx,
+    lus(d).map((s) => s.id),
+    p,
+    undefined,
+    LUES_MAX,
+  );
+  const xs = lues.filter((x) => !x.record.cancelledAt);
   return blocChiffres("haccp", d, null, {
     titre: "Nettoyages notés",
     texte: xs.length
@@ -418,7 +557,7 @@ export async function nettoyes(d: Demande): Promise<Bloc> {
     ),
     aSavoir: [
       "Je lis ce qui a été noté dans HACCP. Le nom de la personne est dans l'historique, pas ici.",
-      ...nonLus(d),
+      ...nonLus(d, lues.length),
     ],
     liens: [lienSite(d, "/haccp/historique?m=nettoyage", "Voir l'historique")],
   });
@@ -467,9 +606,9 @@ export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" |
       d.ctx,
       sites.map((s) => s.id),
       depuis,
-      { search: nom, limit: 200 },
+      { search: nom, limit: LUES_MAX },
     ),
-    chacun(d, (id) => listKitchenLabels(d.ctx, id, { search: nom, days: 90 }, d.now)),
+    chacun(d, (id) => listKitchenLabels(d.ctx, id, { search: nom, days: 90, limit: LUES_MAX }, d.now)),
   ]);
   // Une étiquette imprimée depuis une photo est dans les deux registres : une seule ligne.
   const imprimees = new Set(faites.flatMap(({ r }) => r.map((x) => x.traceLabelId)));
@@ -501,7 +640,9 @@ export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" |
           lot: x.supplierLot ?? x.lotNumber,
         })),
     ),
-  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+  ]
+    .filter((x) => commence(x.nom, nom))
+    .sort((a, b) => b.at.getTime() - a.at.getTime());
   // Sans étiquette, « le restaurant est ouvert quand ? » n'est pas un produit et « quelle DLC pour la mayonnaise ? » demande
   // une règle : la question suit son chemin habituel.
   if (!xs.length && quoi !== "lot" && !(quoi === "date" && /(?:^| )quand /.test(d.texte))) return null;

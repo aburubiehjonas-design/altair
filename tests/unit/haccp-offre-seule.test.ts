@@ -9,7 +9,7 @@ describe("HACCP sans les autres modules", () => {
   });
   it("C01-185 : les jours fermés ne se cochent que si « Jours fixes » est choisi", () => {
     const s = page("heures/page.tsx");
-    expect(s).toMatch(/className="hidden [^"]*\[value=fixe\]:checked[^"]*:block" data-jours-fermes/);
+    expect(s).toMatch(/className="hidden [^"]*\[data-choix=fixe\]:checked[^"]*:block" data-jours-fermes/);
     expect(s).toContain('sansPlanning ? "Tous les jours" : "Selon le planning"');
   });
 });

@@ -66,8 +66,15 @@ export function SelectionBar() {
 /** Recherche d'un collaborateur : masque les autres lignes (filtre CSS, aucun rechargement). */
 export function EmployeeSearch() {
   const [q, setQ] = useState("");
+  // La lettre s'affiche d'abord, les lignes suivent une fois la main levée : avec 100 salariés, les masquer ou les remontrer
+  // prenait jusqu'à 0,3 s à un téléphone, à chaque lettre (C10-182).
+  const [cherche, setCherche] = useState("");
+  useEffect(() => {
+    const id = setTimeout(() => setCherche(q), 120);
+    return () => clearTimeout(id);
+  }, [q]);
   // Chaque mot, dans n'importe quel ordre : « Dupont Marie » garde « Marie Dupont » (C11-163).
-  const mots = motsTapes(sansAccent(q).replace(/["\\]/g, ""));
+  const mots = motsTapes(sansAccent(cherche).replace(/["\\]/g, ""));
   return (
     <>
       <input

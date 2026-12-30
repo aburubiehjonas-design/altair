@@ -44,7 +44,12 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
           pending="Enregistrement…"
           buttonClass="inline-flex h-11 items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"
         >
-          <CampaignFields c={c} establishments={scope.establishments} counts={counts} bookingLinks={bookingLinks} />
+          <CampaignFields
+            c={c}
+            establishments={scope.establishments}
+            counts={{ ...counts, [c.segment]: c.audienceCount ?? 0 }}
+            bookingLinks={bookingLinks}
+          />
         </ActionForm>
       </Card>
     </>

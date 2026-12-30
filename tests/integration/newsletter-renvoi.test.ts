@@ -195,7 +195,7 @@ describe("newsletter suivante", () => {
       const c = await suivante("Soirée jazz");
       const nuit = new Date("2026-12-29T23:40:00Z");
       const r = await sendCampaign(A.ctx, c.id, TODAY, db, undefined, nuit);
-      expect(r).toEqual({ recipients: 4, heldUntil: new Date("2026-12-30T08:00:00Z") });
+      expect(r).toEqual({ recipients: 4, heldUntil: new Date("2026-12-30T08:00:00Z"), left: 0 });
       const partis = await db
         .select()
         .from(O)

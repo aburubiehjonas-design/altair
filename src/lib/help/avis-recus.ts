@@ -36,6 +36,12 @@ export const MY_NOTICES: readonly Notice[] = [
     from: `${S}team/rappel-service.ts`,
   },
   {
+    titles: ["Votre pause dure depuis"],
+    label: "Votre pause dure depuis…",
+    text: "Votre pause dure plus longtemps que prévu. Vous avez repris ? Pointez la fin de pause, sinon tout le reste de votre service compte en pause. Encore en pause ? Il n'y a rien à faire.",
+    from: `${S}team/pause-oubliee.ts`,
+  },
+  {
     titles: ["Votre départ du … n'est pas pointé", "Départ du … non pointé"],
     label: "Départ non pointé",
     text: "Vous avez pointé votre arrivée, mais pas votre départ. Dites l'heure dans Mes heures : votre responsable corrigera.",
@@ -372,6 +378,13 @@ const MANAGER: readonly Notice[] = [
     text: "La personne qui avait activé le report du matin n'a plus les droits. Dans les réglages de la borne, touchez « Reprendre à mon nom » : les journées manquantes partent au planning.",
     guide: "reporter-les-heures-pointees",
     from: `${S}team/report-pointages.ts`,
+  },
+  {
+    titles: ["arrivera en retard"],
+    label: "Un salarié annonce son retard",
+    text: "Il vous donne lui-même son heure d'arrivée. Son planning ne change pas : ses heures partent de son pointage. L'oubli de pointage n'est signalé qu'un quart d'heure après l'heure annoncée.",
+    from: `${S}team/annonce-retard.ts`,
+    courant: true,
   },
   {
     titles: ["indique … son départ", "indique … sa reprise après la pause"],
@@ -1496,7 +1509,7 @@ function quotes(asked: string, title: string): boolean {
 const RECEIVED =
   / (?:notif\w*|alerte|e mail|email|mail|message|recu|recue|recoi\w*|cloche|sonne|veut dire|signifie|c est quoi) /;
 /** « Je n'ai pas reçu ma livraison » parle de la chose, pas d'un message. */
-const NOT_RECEIVED = / (?:pas|jamais|rien) (?:encore )?(?:recu\w*|recoi\w*) /;
+const NOT_RECEIVED = / (?:pas|jamais?|rien) (?:encore )?(?:recu\w*|recoi\w*) /;
 
 /** Ce que veut dire la notification recopiée, et quoi faire ; `null` si la question parle d'autre chose. */
 export function noticeAsked(written: string, notices: readonly Notice[] = NOTICES): StatesAsked | null {

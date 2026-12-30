@@ -15,6 +15,7 @@ import { phoneClockOpen } from "@/lib/services/team/clock-telephone";
 import { mustChangePassword } from "@/lib/services/team/own-password";
 import Link from "next/link";
 import { logoutAction } from "../login/actions";
+import { AppareilAncien } from "./appareil-ancien";
 import { MyAppTabs } from "./tabs";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OfflinePlanning } from "@/components/pwa/offline-planning";
@@ -36,6 +37,7 @@ import { RefusalNotice } from "@/components/shell/refusal-notice";
 import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
 import { CompanySwitch } from "@/components/team/my-space/company-switch";
 import { KeptPunches } from "@/components/team/my-space/kept-punches";
+import { ClosedAccount } from "@/components/team/my-space/closed-account";
 import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
@@ -85,6 +87,9 @@ async function EspacePrincipal({
       </Suspense>
       {/* Connexion expirée ou réseau coupé pendant un envoi : la saisie revient dans son formulaire (tour 33). */}
       <RefusalNotice name={REFUSAL_COOKIE} value={(await cookies()).get(REFUSAL_COOKIE)?.value ?? null} />
+      {ctx && s && (
+        <ClosedAccount key={`${s.user.id}:${ctx.organizationId}`} owner={`${s.user.id}:${ctx.organizationId}`} />
+      )}
       {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
       <OfflinePlanning savedAt={savedAt} />
       {ctx && s && <CompanySwitch key={ctx.organizationId} orgs={s.orgs} current={ctx.organizationId} />}
@@ -173,58 +178,62 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       >
         <LogOut className="h-4 w-4" aria-hidden />
         {/* Très grand texte ou téléphone de moins de 376 px : l'icône seule, sinon le bouton sortait de l'écran. */}
-        <span className="@max-[21.5rem]:hidden">Déconnexion</span>
+        {/* Cachée d'origine : un Chrome d'avant 2022 ne lit pas cette règle et le bouton sortait de l'écran (tour 221). */}
+        <span className="hidden @min-[21.5rem]:inline md:inline">Déconnexion</span>
       </button>
     </form>
   );
   // Gris, orange, vert et rouge plus foncés que dans ALTAIR : lu debout, en plein soleil ou en cuisine, chaque texte atteint 7 pour 1 (tour 207).
   return (
-    <div className="min-h-dvh bg-canvas [--danger:#932b07] [--success:#134d2d] [--text-muted:#434b5c] [--warning:#6e4100] md:flex">
-      <ManifestSync prefix="/mon-planning" />
-      {/* Tablette et ordinateur : menu à gauche. Il défile sur un téléphone tourné : Déconnexion sortait de l'écran. */}
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-border md:bg-bg md:px-3 md:pb-5 md:pt-[max(var(--encoche-haut,env(safe-area-inset-top)),1.25rem)] lg:w-60">
-        <div className="mb-6 flex items-center gap-2 px-2">
-          <AltairMark className="h-8 w-8" title="ALTAIR" />
-          <span className="whitespace-nowrap font-display text-base font-bold tracking-[-0.01em] text-fg">
-            Mon espace
-          </span>
-          <span className="-mr-2 ml-auto">{bell}</span>
-        </div>
-        <MyAppTabs variant="rail" toSign={toSign} otherTools={other} showPointer={showPointer} />
-        <div className="mt-auto">
-          {self && (
-            <MyHelpLink className="flex h-11 items-center gap-1.5 rounded-btn px-3 text-xs font-medium text-muted hover:bg-surface hover:text-fg">
-              <CircleHelp className="h-4 w-4" aria-hidden />
-              Aide
-            </MyHelpLink>
-          )}
-          {logout}
-        </div>
-      </aside>
-      <div className="min-w-0 flex-1">
-        {/* Téléphone : bandeau en haut, onglets en bas. */}
-        <header className="@container sticky top-0 z-20 flex h-[calc(3.5rem+var(--encoche-haut,env(safe-area-inset-top)))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[var(--encoche-haut,env(safe-area-inset-top))] backdrop-blur md:hidden">
-          {/* Petit téléphone ou très grand texte : la cloche, l'aide et la déconnexion restent à l'écran, le nom puis le logo laissent la place. */}
-          <AltairMark className="h-7 w-7 shrink-0 @max-[12rem]:hidden" title="ALTAIR" />
-          <span className="whitespace-nowrap font-display text-body font-bold tracking-[-0.01em] text-fg @max-[17rem]:hidden">
-            Mon espace
-          </span>
-          <div className="ml-auto flex shrink-0 items-center">
-            {bell}
+    <>
+      <AppareilAncien ua={ua} />
+      <div className="min-h-dvh bg-canvas [--danger:#932b07] [--success:#134d2d] [--text-muted:#434b5c] [--warning:#6e4100] md:flex">
+        <ManifestSync prefix="/mon-planning" />
+        {/* Tablette et ordinateur : menu à gauche. Il défile sur un téléphone tourné : Déconnexion sortait de l'écran. */}
+        <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-border md:bg-bg md:px-3 md:pb-5 md:pt-[max(var(--encoche-haut,env(safe-area-inset-top)),1.25rem)] lg:w-60">
+          <div className="mb-6 flex items-center gap-2 px-2">
+            <AltairMark className="h-8 w-8" title="ALTAIR" />
+            <span className="whitespace-nowrap font-display text-base font-bold tracking-[-0.01em] text-fg">
+              Mon espace
+            </span>
+            <span className="-mr-2 ml-auto">{bell}</span>
+          </div>
+          <MyAppTabs variant="rail" toSign={toSign} otherTools={other} showPointer={showPointer} />
+          <div className="mt-auto">
             {self && (
-              <MyHelpLink
-                label="Aide"
-                className="grid h-11 w-11 place-items-center rounded-full text-muted hover:text-fg"
-              >
-                <CircleHelp className="h-5 w-5" aria-hidden />
+              <MyHelpLink className="flex h-11 items-center gap-1.5 rounded-btn px-3 text-xs font-medium text-muted hover:bg-surface hover:text-fg">
+                <CircleHelp className="h-4 w-4" aria-hidden />
+                Aide
               </MyHelpLink>
             )}
             {logout}
           </div>
-        </header>
-        {await EspacePrincipal({ self, ctx, s, savedAt, storeApp, ownPassword, children })}
+        </aside>
+        <div className="min-w-0 flex-1">
+          {/* Téléphone : bandeau en haut, onglets en bas. */}
+          <header className="@container sticky top-0 z-20 flex h-[calc(3.5rem+var(--encoche-haut,env(safe-area-inset-top)))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[var(--encoche-haut,env(safe-area-inset-top))] backdrop-blur md:hidden">
+            {/* Petit téléphone ou très grand texte : la cloche, l'aide et la déconnexion restent à l'écran, le nom puis le logo laissent la place. */}
+            <AltairMark className="h-7 w-7 shrink-0 @max-[12rem]:hidden" title="ALTAIR" />
+            <span className="whitespace-nowrap font-display text-body font-bold tracking-[-0.01em] text-fg @max-[17rem]:hidden">
+              Mon espace
+            </span>
+            <div className="ml-auto flex shrink-0 items-center">
+              {bell}
+              {self && (
+                <MyHelpLink
+                  label="Aide"
+                  className="grid h-11 w-11 place-items-center rounded-full text-muted hover:text-fg"
+                >
+                  <CircleHelp className="h-5 w-5" aria-hidden />
+                </MyHelpLink>
+              )}
+              {logout}
+            </div>
+          </header>
+          {await EspacePrincipal({ self, ctx, s, savedAt, storeApp, ownPassword, children })}
+        </div>
+        <MyAppTabs variant="bar" toSign={toSign} otherTools={other} showPointer={showPointer} />
       </div>
-      <MyAppTabs variant="bar" toSign={toSign} otherTools={other} showPointer={showPointer} />
-    </div>
+    </>
   );
 }

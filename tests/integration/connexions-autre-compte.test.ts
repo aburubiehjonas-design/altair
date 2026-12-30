@@ -8,6 +8,9 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { disconnectCashpad, saveCashpadAccess, syncCashpad } from "@/lib/services/finance/cashpad";
 import { createAsset } from "@/lib/services/finance/fixed-assets";
 import { disconnectPennylane, savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
+import { syncPennylane } from "@/lib/services/finance/pennylane";
+import { setPennylaneCategorySpread, setPennylaneCategoryTarget } from "@/lib/services/finance/pennylane-categories";
+import { setPayDecision } from "@/lib/services/finance/payables";
 import { createSupplierInPennylane } from "@/lib/services/finance/pennylane-write-creation";
 import { disconnectMeta, saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
@@ -202,6 +205,103 @@ describe("Pennylane", () => {
     await disconnectPennylane(A.ctx, est);
     await relier(1);
     expect(await lien()).toBe(await facture("101"));
+  });
+
+  it("C07-280 : même société reliée de nouveau, les choix faits dans ALTAIR reviennent une seule fois", async () => {
+    const [M, S, X, I] = [
+      schema.pennylaneCategoryMappings,
+      schema.pennylaneCategorySpreads,
+      schema.pennylaneMatchDecisions,
+      schema.maintenanceInvoices,
+    ];
+    const org = { organizationId: A.org.id };
+    const ici = { ...org, establishmentId: est };
+    await setPennylaneCategoryTarget(A.ctx, { label: "Énergie", target: "none" });
+    await setPennylaneCategorySpread(A.ctx, { label: "Loyer", months: 3 });
+    await setPayDecision(A.ctx, await facture("101"), "hold", "Livraison jamais reçue");
+    const [s] = await db.select({ id: schema.suppliers.id }).from(schema.suppliers).limit(1);
+    const [achat] = await db
+      .insert(schema.purchaseInvoices)
+      .values({
+        ...ici,
+        supplierId: s!.id,
+        invoiceNumber: "S1-2 bis",
+        invoiceDate: addDays(TODAY, -22),
+        totalHt: "100",
+        totalVat: "20",
+        totalTtc: "120",
+        createdBy: A.userId,
+      })
+      .returning();
+    await db.insert(X).values({
+      ...ici,
+      pennylaneRecordId: await facture("102"),
+      purchaseInvoiceId: achat!.id,
+      decision: "distinct",
+      decidedBy: A.userId,
+    });
+    const [four] = await db
+      .insert(schema.equipment)
+      .values({ ...ici, name: "Four", kind: "autre", createdBy: A.userId })
+      .returning();
+    const reparation = async (externalId: string, detachee: boolean) =>
+      db.insert(I).values({
+        ...ici,
+        equipmentId: four!.id,
+        source: "pennylane",
+        pennylaneRecordId: await facture(externalId),
+        invoiceNumber: `S1-${externalId.slice(-1)}`,
+        invoiceDate: addDays(TODAY, -21),
+        amountTtc: "120",
+        linkedBy: A.userId,
+        ...(detachee ? { cancelledAt: new Date(), cancelledBy: A.userId, cancelReason: "Pas la bonne" } : {}),
+      });
+    await reparation("101", false);
+    await reparation("102", true);
+    const etat = async () => ({
+      postes: (await db.select({ k: M.label, t: M.target }).from(M)).map((x) => [x.k, x.t]),
+      etalements: (await db.select({ k: S.label, m: S.months }).from(S)).map((x) => [x.k, x.m]),
+      payer: (
+        await db.select({ e: R.externalId, d: R.payDecision, m: R.payDecisionReason }).from(R).orderBy(R.externalId)
+      ).map((x) => [x.e, x.d, x.m]),
+      jumelles: (
+        await db
+          .select({ e: R.externalId, d: X.decision, p: X.purchaseInvoiceId })
+          .from(X)
+          .innerJoin(R, eq(R.id, X.pennylaneRecordId))
+      ).map((x) => [x.e, x.d, x.p]),
+      reparations: (
+        await db
+          .select({ n: I.invoiceNumber, e: R.externalId, a: I.cancelReason, le: I.cancelledAt })
+          .from(I)
+          .innerJoin(R, eq(R.id, I.pennylaneRecordId))
+          .orderBy(I.invoiceNumber)
+      ).map((x) => [x.n, x.e, x.a, !!x.le]),
+    });
+    const avant = await etat();
+    expect(avant).toMatchObject({
+      postes: [["Énergie", null]],
+      etalements: [["Loyer", 3]],
+      jumelles: [["102", "distinct", achat!.id]],
+      reparations: [
+        ["S1-1", "101", null, false],
+        ["S1-2", "102", "Pas la bonne", true],
+      ],
+    });
+    // Une autre société n'en reçoit rien.
+    await disconnectPennylane(A.ctx, est);
+    await relier(2);
+    expect(await etat()).toMatchObject({ postes: [], etalements: [], jumelles: [], reparations: [] });
+    expect((await etat()).payer.every((x) => x[1] === null)).toBe(true);
+    await disconnectPennylane(A.ctx, est);
+    await relier(1);
+    expect(await etat()).toEqual(avant);
+    // Un choix retiré ensuite ne revient pas à la lecture suivante.
+    await setPennylaneCategoryTarget(A.ctx, { label: "Énergie", target: "auto" });
+    await setPayDecision(A.ctx, await facture("101"), null, null);
+    await syncPennylane(A.ctx, est, db, penny);
+    expect((await etat()).postes).toEqual([]);
+    expect((await etat()).payer.every((x) => x[1] === null)).toBe(true);
   });
 
   it("C07-214 : le numéro d'une fiche créée chez l'ancienne société n'est pas repris chez la nouvelle", async () => {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { StaffSearch, nomCherche, parNom } from "../../pointeuse/staff-search";
 import Link from "next/link";
 import { ActiveTabInView } from "@/components/ui/active-tab-in-view";
 import { ChevronLeft, ChevronRight, FileDown } from "lucide-react";
@@ -50,7 +51,11 @@ export default async function RhPresencePage({
   const view: PresenceView = isPresenceView(sp.vue) ? sp.vue : "mois";
   const anchor = typeof sp.d === "string" && isCalendarDay(sp.d) ? sp.d : today;
   const [sheet, phone] = await Promise.all([presenceSheet(s.ctx, est.id, view, anchor), estTelephone()]);
-  const href = (v: PresenceView, d: string) => `/rh/presence?e=${est.id}&vue=${v}&d=${d}`;
+  // La recherche filtre les lignes affichées ; les totaux et le PDF pour un contrôle gardent toute l'équipe (C02-318).
+  const cherche = nomCherche(sp.q);
+  const vus = parNom(sheet.rows, cherche);
+  const href = (v: PresenceView, d: string) =>
+    `/rh/presence?e=${est.id}&vue=${v}&d=${d}${cherche ? `&q=${encodeURIComponent(cherche)}` : ""}`;
   const label = presencePeriodLabel(view, sheet.start, sheet.end);
   const pdf = `/rh/presence/pdf?e=${est.id}&vue=${view}&d=${sheet.start}`;
   const totals = sheet.rows.reduce(
@@ -152,11 +157,21 @@ export default async function RhPresencePage({
               </Card>
             ))}
           </div>
+          <div id="liste-presence" className="mb-4">
+            <StaffSearch
+              action="/rh/presence"
+              ancre="#liste-presence"
+              keep={{ e: est.id, vue: view, d: anchor }}
+              q={cherche}
+              total={sheet.rows.length}
+              found={vus.length}
+            />
+          </div>
           {/* Téléphone : une fiche par salarié (C02-016). Tablette et ordinateur : le tableau complet. */}
-          {phone ? (
+          {!vus.length ? null : phone ? (
             <PresencePhone
               view={view}
-              rows={sheet.rows}
+              rows={vus}
               dates={sheet.dates}
               today={sheet.today}
               proof={sheet.canSeeProof}
@@ -166,7 +181,7 @@ export default async function RhPresencePage({
             <>
               {view === "mois" && (
                 <MonthTable
-                  rows={sheet.rows}
+                  rows={vus}
                   dates={sheet.dates}
                   today={sheet.today}
                   dayHref={(d) => href("jour", d)}
@@ -174,14 +189,9 @@ export default async function RhPresencePage({
                 />
               )}
               {view === "semaine" && (
-                <WeekTable
-                  rows={sheet.rows}
-                  dates={sheet.dates}
-                  dayHref={(d) => href("jour", d)}
-                  proof={sheet.canSeeProof}
-                />
+                <WeekTable rows={vus} dates={sheet.dates} dayHref={(d) => href("jour", d)} proof={sheet.canSeeProof} />
               )}
-              {view === "jour" && <DayTable rows={sheet.rows} date={sheet.start} proof={sheet.canSeeProof} />}
+              {view === "jour" && <DayTable rows={vus} date={sheet.start} proof={sheet.canSeeProof} />}
             </>
           )}
           <Legend />

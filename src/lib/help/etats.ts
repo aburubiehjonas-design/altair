@@ -137,7 +137,7 @@ const PLACES: readonly Place[] = [
   },
   {
     where: "Avis de paiement au fournisseur",
-    about: /fournisseur|paiement|avis/,
+    about: /fournisseur|paiement|avis?/,
     from: "src/lib/services/purchasing/supplier-payment-notices.ts",
     states: [
       [
@@ -228,6 +228,7 @@ const PLACES: readonly Place[] = [
         "accepter-les-pointages-hors-ligne",
       ],
       ["Absence validée", "Un responsable a confirmé que la personne n'est pas venue."],
+      ["Pointage annulé", "Pointage fait par erreur, annulé par un responsable. Il n'y a plus rien à faire."],
       ["En retard", "Le service a commencé depuis plus de cinq minutes et la personne n'a pas pointé."],
     ],
   },
@@ -582,12 +583,12 @@ export const MY_STATES = flat(MY_PLACES);
 const MEANING =
   / (?:veut dire|veulent dire|signifie\w*|c est quoi|qu est ce que|pourquoi|marquee?|ecrit|ecrite|affichee?|indique|statut|etat|badge|pastille|mention) /;
 /** « Ma facture est en écart » : le mot finit la phrase, après l'objet dont on parle. */
-const IS = / (?:e?st|sont|reste|toujours|encore|passee?|note|notee|en) $/;
-const ENDS = /^ ?(?:pourquoi|depuis .*|dans altair|que faire|quoi faire|je fais quoi)?$/;
+const IS = / (?:e?st|sont|reste|toujours?|encore|passee?|note|notee|en) $/;
+const ENDS = /^ ?(?:pourquoi|depuis? .*|dans? altair|que faire|quoi faire|je fais? quoi)?$/;
 
 /** Mots qui entourent la question sans rien dire du lieu : « ça veut dire quoi, le badge … en orange ». */
 const TALK =
-  /^(?:|ca|cela|c|est|quoi|qu|que|ce|qui|veu[tl]?|veulent|dire|signifie\w*|pourquoi|il|y|a|on|m|me|le|la|les|l|un|une|de|du|des|d|en|sur|dan|statut|etat|badge|etiquette|pastille|mention|mot|marquee?|ecrite?|affichee?|indique|rouge|orange|vert|gris|bleu|jaune|et|ou|toujours|encore|reste|altair|exactement)$/;
+  /^(?:|ca|cela|c|est|quoi|qu|que|ce|qui|veu[tl]?|veulent|dire|signifie\w*|pourquoi|il|y|a|on|m|me|le|la|les|l|un|une|de|du|des|d|en|sur|dan|statut|etat|badge|etiquette|pastille|mention|mot|marquee?|ecrite?|affichee?|indique|rouge|orange|vert|gris?|bleu|jaune|et|ou|toujours?|encore|reste|altair|exactement)$/;
 /** « Mon salarié est en retard » parle d'une personne, pas d'une étiquette. */
 const ORDINARY = new Set(["en retard", "en pause", "en cour"]);
 

@@ -331,7 +331,7 @@ function titlePiece(body: string): string | null {
 const CONTROLS = new Set(["avis", "alarme", "secu", "ext", "hotte", "gaz", "elec", "nuis", "huile", "bio", "med"]);
 const ACT =
   "(?:verification|visite|controle|entretien|passage|intervention|prestation|maintenance|inspection|ramonage|degraissage|nettoyage|enlevement|collecte|examen)s?";
-const DONE = String.raw`\bdates?(?:\(s\))? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s?(?: par [a-z.' -]{2,30})? (?:le|les|du)\b|\bprocede (?:au|aux|a la|a l'|a)\b|\bvisite d'information et de prevention (?:du|le)\b|\bexamen medical (?:d'[a-z]{5,12} )?du\b|\b${ACT}(?: [a-z]{5,}){0,2} (?:n ?[°o] ?\d+ )?(?:du|le)\b`;
+const DONE = String.raw`\bdates?(?:\(s\))? (?:de |du |d'|des )?(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute|intervenu|passe)e?s?(?: par [a-z.' -]{2,30})? (?:le|les|du)\b|\bprocede (?:au|aux|a la|a l'|a)\b|\bvisite d'information et de prevention (?:du|le)\b|\bexamen medical (?:d'[a-z]{5,12} )?du\b|\b${ACT}(?: [a-z]{5,}){0,2} (?:n ?[°o] ?\d+ )?(?:du|le)\b`;
 /** « Dernière vérification : 12/03/2025 », « prochain passage le … » : ni l'une ni l'autre n'est la date du contrôle. */
 const OTHER_VISIT = new RegExp(String.raw`\b(?:derni|preced|prochain)[a-z]*\b${GAP}${DATE}`, "g");
 function controlDate(body: string, raw: string): string | null {
@@ -423,9 +423,13 @@ const OTHERS_RIGHT = new RegExp(
   String.raw`\b(?:titre de sejour|carte de (?:sejour|resident)|agrement|recepisse prefectoral|certification)(?: (?!valable|valide|expirant)[a-z]{3,}){0,3}(?: n ?[°o]? ?[\w /-]{1,20})?,? (?:valable|valide|expirant)${GAP}${DATE}`,
   "g",
 );
+/** « Prochain dégraissage dans 6 mois » : compté depuis la visite (C06-481). */
+const NEXT_IN = new RegExp(
+  String.raw`\b(?:${NEXT})(?: a (?:prevoir|effectuer|realiser|faire))? ?:? ?(?:dans|sous|d'ici) (\d{1,2}|une?|${NUMBERS.join("|")}) (ans?|mois)\b`,
+);
 function endOfDuration(body: string, issuedOn: string | null, yearly: boolean): string | null {
   if (/tacite|reconduction|\bdevis\b|\boffre\b|proposition/.test(body)) return null;
-  const m = body.match(VALID_FOR);
+  const m = (yearly ? body.match(NEXT_IN) : null) ?? body.match(VALID_FOR);
   if (!m) return null;
   // « … à compter du 14/04/2027 » : la durée part de là, pas de la signature.
   const from = dateOf(m, 3) ?? issuedOn;

@@ -471,6 +471,32 @@ export async function listImportedRecords(
     .limit(opts.limit);
 }
 
+/** Combien de lignes importées, tous établissements confondus, sur une période. */
+export async function countImportedRecords(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  kind: ImportKind,
+  dbx: DB = defaultDb,
+): Promise<number> {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return 0;
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const [n] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        inArray(R.establishmentId, establishmentIds),
+        isNull(R.cancelledAt),
+        eq(R.kind, kind),
+        dayIn(period),
+      ),
+    );
+  return n?.n ?? 0;
+}
+
 /** Lignes montrées par une recherche de lot. Au-delà, `incomplete` le dit : un rappel n'oublie rien en silence. */
 const MAX_IMPORTED_LOTS = 1000;
 /** Lignes importées qui citent un lot ou un produit (rappel produit : l'historique d'avant ALTAIR compte aussi). */

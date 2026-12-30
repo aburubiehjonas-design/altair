@@ -90,7 +90,7 @@ export default async function SignPage({
                     data-period-signed
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden />
-                    Signé le {at(p.signedAt!)}
+                    <span>Signé le {at(p.signedAt!)}</span>
                   </p>
                 ) : (
                   <SignPeriodForm period={p.period} start={p.start} hash={p.hash} onFile={onFile?.dataUrl ?? null} />

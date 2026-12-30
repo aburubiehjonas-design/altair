@@ -524,25 +524,29 @@ const GESTES: readonly { fr: string; si: Phrases }[] = [
 
 /** Reconnu, mais la suite se lit en français. */
 const COMPRIS: Record<Langue, (fr: string) => string> = {
-  en: (fr) => `We understood: « ${fr} ». The answer below is in French: your browser menu can translate the page.`,
+  en: (fr) =>
+    `We understood: « ${fr} ». The answer below is in French: open altair.paris in Chrome, its menu can translate the page.`,
   es: (fr) =>
-    `Hemos entendido: « ${fr} ». La respuesta de abajo está en francés: el menú del navegador puede traducir la página.`,
-  pt: (fr) => `Percebemos: « ${fr} ». A resposta em baixo está em francês: o menu do navegador pode traduzir a página.`,
-  ar: (fr) => `فهمنا: « ${fr} ». الجواب أدناه بالفرنسية: يمكنك ترجمة الصفحة من قائمة المتصفح.`,
-  zh: (fr) => `我们的理解是：« ${fr} »。下面的回答是法语：可以用浏览器菜单翻译网页。`,
-  bn: (fr) => `আমরা বুঝেছি: « ${fr} »। নিচের উত্তর ফরাসি ভাষায়: ব্রাউজারের মেনু থেকে পাতাটি অনুবাদ করা যায়।`,
-  ta: (fr) => `எங்களுக்குப் புரிந்தது: « ${fr} ». கீழே உள்ள பதில் பிரெஞ்சில் உள்ளது: உலாவியின் மெனுவில் பக்கத்தை மொழிபெயர்க்கலாம்.`,
+    `Hemos entendido: « ${fr} ». La respuesta de abajo está en francés: abra altair.paris en Chrome, su menú puede traducir la página.`,
+  pt: (fr) =>
+    `Percebemos: « ${fr} ». A resposta em baixo está em francês: abra altair.paris no Chrome, o menu dele pode traduzir a página.`,
+  ar: (fr) => `فهمنا: « ${fr} ». الجواب أدناه بالفرنسية: افتح altair.paris في Chrome، ويمكنك ترجمة الصفحة من قائمته.`,
+  zh: (fr) => `我们的理解是：« ${fr} »。下面的回答是法语：用 Chrome 打开 altair.paris，在菜单里可以翻译网页。`,
+  bn: (fr) =>
+    `আমরা বুঝেছি: « ${fr} »। নিচের উত্তর ফরাসি ভাষায়: Chrome-এ altair.paris খুলুন, মেনু থেকে পাতাটি অনুবাদ করা যায়।`,
+  ta: (fr) =>
+    `எங்களுக்குப் புரிந்தது: « ${fr} ». கீழே உள்ள பதில் பிரெஞ்சில் உள்ளது: Chrome-இல் altair.paris திறந்து, மெனுவில் பக்கத்தை மொழிபெயர்க்கலாம்.`,
 };
 
 /** La langue seule est reconnue (à son écriture) : dire quoi faire, plutôt que « rien trouvé » en français. */
 const PAS_COMPRIS: Record<Langue, string> = {
-  en: "We did not understand your question. ALTAIR is in French: your browser menu can translate the page, or ask your manager. If someone is in danger, call 112.",
-  es: "No hemos entendido su pregunta. ALTAIR está en francés: el menú del navegador puede traducir la página, o pregunte a su responsable. Si alguien está en peligro, llame al 112.",
-  pt: "Não percebemos a sua pergunta. O ALTAIR está em francês: o menu do navegador pode traduzir a página, ou pergunte ao seu responsável. Se alguém estiver em perigo, ligue para o 112.",
-  ar: "لم نفهم سؤالك. تطبيق ALTAIR بالفرنسية: يمكنك ترجمة الصفحة من قائمة المتصفح، أو اسأل مسؤولك. إذا كان أحد في خطر، اتصل بالرقم 112.",
-  zh: "我们没有看懂您的问题。ALTAIR 是法语的：可以用浏览器菜单翻译网页，或者问您的负责人。如果有人有危险，请拨打 112。",
-  bn: "আমরা আপনার প্রশ্ন বুঝতে পারিনি। ALTAIR ফরাসি ভাষায়: ব্রাউজারের মেনু থেকে পাতাটি অনুবাদ করুন, অথবা আপনার ম্যানেজারকে জিজ্ঞাসা করুন। কেউ বিপদে থাকলে 112 নম্বরে ফোন করুন।",
-  ta: "உங்கள் கேள்வி எங்களுக்குப் புரியவில்லை. ALTAIR பிரெஞ்சில் உள்ளது: உலாவியின் மெனுவில் பக்கத்தை மொழிபெயர்க்கவும், அல்லது உங்கள் மேலாளரிடம் கேளுங்கள். யாராவது ஆபத்தில் இருந்தால் 112-ஐ அழைக்கவும்.",
+  en: "We did not understand your question. ALTAIR is in French: open altair.paris in Chrome, its menu can translate the page, or ask your manager. If someone is in danger, call 112.",
+  es: "No hemos entendido su pregunta. ALTAIR está en francés: abra altair.paris en Chrome, su menú puede traducir la página, o pregunte a su responsable. Si alguien está en peligro, llame al 112.",
+  pt: "Não percebemos a sua pergunta. O ALTAIR está em francês: abra altair.paris no Chrome, o menu dele pode traduzir a página, ou pergunte ao seu responsável. Se alguém estiver em perigo, ligue para o 112.",
+  ar: "لم نفهم سؤالك. تطبيق ALTAIR بالفرنسية: افتح altair.paris في Chrome، ويمكنك ترجمة الصفحة من قائمته، أو اسأل مسؤولك. إذا كان أحد في خطر، اتصل بالرقم 112.",
+  zh: "我们没有看懂您的问题。ALTAIR 是法语的：用 Chrome 打开 altair.paris，在菜单里可以翻译网页，或者问您的负责人。如果有人有危险，请拨打 112。",
+  bn: "আমরা আপনার প্রশ্ন বুঝতে পারিনি। ALTAIR ফরাসি ভাষায়: Chrome-এ altair.paris খুলে মেনু থেকে পাতাটি অনুবাদ করুন, অথবা আপনার ম্যানেজারকে জিজ্ঞাসা করুন। কেউ বিপদে থাকলে 112 নম্বরে ফোন করুন।",
+  ta: "உங்கள் கேள்வி எங்களுக்குப் புரியவில்லை. ALTAIR பிரெஞ்சில் உள்ளது: Chrome-இல் altair.paris திறந்து, மெனுவில் பக்கத்தை மொழிபெயர்க்கவும், அல்லது உங்கள் மேலாளரிடம் கேளுங்கள். யாராவது ஆபத்தில் இருந்தால் 112-ஐ அழைக்கவும்.",
 };
 const ECRITURES: readonly [Langue, RegExp][] = [
   ["ar", /\p{Script=Arabic}{2}/u],

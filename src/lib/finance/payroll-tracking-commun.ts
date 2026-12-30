@@ -19,8 +19,10 @@ export interface TrackingRow {
   contractWeeklyMinutes?: number | null;
   /** Forfait en jours ou dirigeant : heures au taux normal, jamais majorées (C02-215). */
   flatRate?: boolean;
-  /** Stagiaire : part du taux soumise aux cotisations ; sa présence dit aussi « pas de congés payés » (C02-311). */
+  /** Stagiaire : part du taux soumise aux cotisations (C02-311). */
   internCharged?: string;
+  /** Stagiaire ou dirigeant non salarié : aucun congé payé provisionné (C02-315). */
+  noLeave?: boolean;
   /** Heure de début (ordre des heures dans la semaine pour les majorations). */
   startTime?: string;
   /** Poste du contrat ce jour-là (v0.386, regroupement « par poste » de RH › Masse salariale) ; absent : « Poste non renseigné ». */
@@ -46,8 +48,8 @@ export interface ExtraItem {
   date: string;
   kind: "prime" | "repas";
   gross: string;
-  /** Prime d'un stagiaire : aucun congé payé provisionné (C02-314). */
-  intern?: boolean;
+  /** Stagiaire ou dirigeant non salarié : aucun congé payé provisionné (C02-315). */
+  noLeave?: boolean;
   label?: string;
   position?: string | null;
 }
@@ -155,7 +157,7 @@ export interface PayrollTracking {
 /** Libellé du regroupement des heures sans poste de contrat (extra sans contrat, contrat sans poste). */
 export const NO_POSITION = "Poste non renseigné";
 export const TRACKING_NOT_INCLUDED =
-  "Inclus : provision de congés payés de 10 % (sauf stagiaires, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.";
+  "Inclus : provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés, même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, indemnités de fin de contrat, intérimaires.";
 export const PREMIUM_NOTE =
   "Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.";
 

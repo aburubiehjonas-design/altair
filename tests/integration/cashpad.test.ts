@@ -240,4 +240,33 @@ describe("Caisse Cashpad", () => {
     expect((await connectorDetail(A.ctx, "cashpad"))!.held).toHaveLength(1);
     await expect(syncCashpad(A.ctx, est, db, fake)).rejects.toThrow(/pas relié/);
   });
+
+  it("C07-279 : reliée après plus de 60 jours, la lecture reprend au dernier jour déjà venu", async () => {
+    const clot = (n: number, day: string, ticket: number, ttc: number) => {
+      closures = [...closures, { sequential_id: n, range_begin_date: `${day}T10:00:00+01:00` }];
+      archives[String(n)] = {
+        sequential_id: n,
+        range_begin_date: `${day}T10:00:00+01:00`,
+        total: { total_with_taxes: k(ttc) },
+        receipts: [{ ...receipt(ticket, ttc), date_closed: `${day}T12:31:00+01:00` }],
+      };
+    };
+    const avant = (await salesOf(est)).length;
+    clot(50, "2026-12-20", 500, 40);
+    clot(51, "2027-03-20", 510, 50);
+    await saveCashpadAccess(A.ctx, est, access, db, fake);
+    const [c] = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.establishmentId, est));
+    const r = await runCashpadSync(
+      c!,
+      { userId: A.ctx.userId, trigger: "manual" },
+      db,
+      fake,
+      new Date("2027-04-01T09:00:00Z"),
+    );
+    expect(r).toMatchObject({ error: null, imported: 2 });
+    expect((await salesOf(est)).length).toBe(avant + 2);
+  });
 });
