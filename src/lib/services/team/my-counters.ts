@@ -101,7 +101,13 @@ export interface MyMonthHours {
    * Heures au-delà du contrat des semaines finies de la paie, dans tous les restaurants de la société (tour 166) : même calcul que
    * la préparation de paie. Null avec la bande d'heures (son compteur les suit), en forfait jours, ou sans semaine finie.
    */
-  beyond: { complementary: number; overtime: number; asRest: boolean } | null;
+  beyond: {
+    complementary: number;
+    overtime: number;
+    asRest: boolean;
+    /** Une partie des heures de ces semaines n'est que prévue : ni pointée, ni validée (tour 247). */
+    unconfirmed: boolean;
+  } | null;
   /** Semaines du mois pas encore publiées (leurs heures prévues ne sont pas comptées). */
   unpublished: number;
   /**
@@ -114,7 +120,7 @@ export interface MyMonthHours {
 /** Heures complémentaires et supplémentaires des semaines `mondays`, seuils et congés payés comptés comme en paie (tour 166). */
 function beyondContract(
   mondays: string[],
-  days: { date: string; minutes: number }[],
+  days: { date: string; minutes: number; planned: number }[],
   contractOn: (d: string) => typeof schema.employeeContracts.$inferSelect | null,
   absences: (typeof schema.planningAbsences.$inferSelect)[],
 ): MyMonthHours["beyond"] {
@@ -122,9 +128,10 @@ function beyondContract(
   for (const monday of mondays) {
     const byDay = weekDates(monday).map(contractOn);
     const last = byDay.findLast(Boolean);
-    if (!last || workRegime(last) !== "heures") continue;
-    const { contractMinutes } = weekContract(byDay);
     const worked = days.filter((d) => mondayOf(d.date) === monday && d.minutes > 0);
+    // Sans contrat enregistré, la paie compte quand même au-delà de 35 h (tour 247).
+    if ((!last && !worked.length) || workRegime(last) !== "heures") continue;
+    const { contractMinutes } = weekContract(byDay);
     const leave = paidLeaveThresholdMinutes(
       contractMinutes,
       absences.filter((a) => a.kind === "conge_paye" && mondayOf(a.date) === monday),
@@ -134,7 +141,9 @@ function beyondContract(
       splitBeyondContract(leave + worked.reduce((n, d) => n + d.minutes, 0), contractMinutes),
       splitBeyondContract(leave, contractMinutes),
     );
-    r ??= { complementary: 0, overtime: 0, asRest: false };
+    r ??= { complementary: 0, overtime: 0, asRest: false, unconfirmed: false };
+    if (split.complementary + split.ot10 + split.ot20 + split.ot50 > 0)
+      r.unconfirmed ||= worked.some((d) => d.planned > 0);
     r.complementary += split.complementary;
     r.overtime += split.ot10 + split.ot20 + split.ot50;
   }
@@ -371,7 +380,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   // Une autre société du groupe est un autre employeur : ses heures ne s'ajoutent pas au seuil.
   const sameEmployer = days
     .filter((d) => places.find((x) => x.id === d.est)?.companyId === own?.companyId)
-    .map((d) => ({ date: d.date, minutes: minutesOf(d) }));
+    .map((d) => ({ date: d.date, minutes: minutesOf(d), planned: d.planned }));
   const finished = payWeeks.map((w) => w.monday).filter((m) => addDays(m, 6) < todayParis());
   // Réglages de ce mois-là : une année finie garde sa bande d'heures, comme sur la paie (C07-269).
   const rules = await restRules(ctx.organizationId, dbx);

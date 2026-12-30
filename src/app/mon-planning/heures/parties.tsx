@@ -210,6 +210,11 @@ function AuDelaDuContrat({ m }: { m: Mois }) {
           </div>
         )}
       </dl>
+      {b.unconfirmed && (
+        <p className="mt-1 text-xs text-muted" data-my-beyond-unconfirmed>
+          À confirmer : une partie des heures de ces semaines n&apos;est encore ni pointée ni validée.
+        </p>
+      )}
     </div>
   );
 }

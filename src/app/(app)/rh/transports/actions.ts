@@ -3,6 +3,7 @@ import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { pluriel } from "@/lib/format/pluriel";
 import { addPass, deletePass, reviewPass } from "@/lib/services/team/transport";
 import { sendTransportRequests } from "@/lib/services/team/transport-relances";
@@ -32,24 +33,27 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
 /** Ajouter un abonnement depuis la direction (justificatif facultatif, « vérifié » si coché). */
 export async function addPassAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(async (ctx) => {
-    const file = f.get("file");
-    const r = await addPass(
-      ctx,
-      str(f, "employeeId"),
-      {
-        kind: str(f, "kind") as never,
-        operator: str(f, "operator") || null,
-        amount: str(f, "amount"),
-        coverStart: str(f, "coverStart"),
-        coverEnd: str(f, "coverEnd"),
-        employerRatePct: str(f, "rate") || "50",
-        verified: f.get("verified") === "on",
-      },
-      file instanceof File && file.size ? { fileName: file.name, bytes: await octetsRecus(file) } : null,
-    );
-    return r.duplicateFile ? "Enregistré. Attention : ce fichier avait déjà été déposé." : "Abonnement enregistré.";
-  });
+  const s = await requirePage("team.manage");
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run(async (ctx) => {
+      const file = f.get("file");
+      const r = await addPass(
+        ctx,
+        str(f, "employeeId"),
+        {
+          kind: str(f, "kind") as never,
+          operator: str(f, "operator") || null,
+          amount: str(f, "amount"),
+          coverStart: str(f, "coverStart"),
+          coverEnd: str(f, "coverEnd"),
+          employerRatePct: str(f, "rate") || "50",
+          verified: f.get("verified") === "on",
+        },
+        file instanceof File && file.size ? { fileName: file.name, bytes: await octetsRecus(file) } : null,
+      );
+      return r.duplicateFile ? "Enregistré. Attention : ce fichier avait déjà été déposé." : "Abonnement enregistré.";
+    }),
+  );
 }
 
 /** Valider un justificatif (prix, dates et taux corrigeables au passage). */

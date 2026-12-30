@@ -13,6 +13,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "reac
 import { createGridStore } from "@/lib/team/grid-store";
 import { type PackedShiftState, unpackShiftStates } from "@/lib/team/shift-state-pack";
 import { type Template, type Person, type Day, type CellInfo, type GridCtx, Ctx, HistoryCtx } from "./grille/etat";
+import type { AilleursPack } from "@/lib/team/ailleurs-pack";
 import { useHistory, GridKeys } from "./grille/historique";
 import { CreateHost } from "./grille/volet-creer";
 
@@ -25,6 +26,7 @@ export function PlanningGrid({
   leaveRule = null,
   baseHref,
   employees,
+  ailleurs = null,
   days,
   publishLabel,
   undoState = [],
@@ -38,6 +40,7 @@ export function PlanningGrid({
   /** Unité des congés et département : jours fériés compris dans un congé posé. */
   leaveRule?: LeaveRule;
   employees: Person[];
+  ailleurs?: AilleursPack | null;
   days: Day[];
   publishLabel: string | null;
   /** État des shifts de la semaine (gestionnaires seulement), pour « Annuler », en forme compacte (shift-state-pack). */
@@ -67,6 +70,7 @@ export function PlanningGrid({
       leaveRule,
       moreHref: (q) => `${baseHref}&${q}`,
       employees,
+      ailleurs,
       days,
       publishLabel,
       openCreate: (creating) => live.set({ creating }),
@@ -84,7 +88,19 @@ export function PlanningGrid({
       setTyping: (typing) => live.set({ typing }),
       live,
     }),
-    [establishmentId, canManage, templates, favoriteAbsences, leaveRule, baseHref, employees, days, publishLabel, live],
+    [
+      establishmentId,
+      canManage,
+      templates,
+      favoriteAbsences,
+      leaveRule,
+      baseHref,
+      employees,
+      ailleurs,
+      days,
+      publishLabel,
+      live,
+    ],
   );
   const undoButtons = useMemo(() => ({ canUndo, canRedo, pending }), [canUndo, canRedo, pending]);
   return (

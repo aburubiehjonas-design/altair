@@ -6,6 +6,7 @@
  * n'empêche l'envoi ni la modification du planning après l'envoi : une modification est seulement tracée et montrée.
  */
 import { pluriel } from "@/lib/format/pluriel";
+import { reasonInWords } from "@/lib/team/coverage";
 import { names, type MonthCheck } from "@/lib/team/month-checks";
 
 export { monthChecks, type MonthCheck } from "@/lib/team/month-checks";
@@ -118,6 +119,8 @@ export const hoursAndUpcoming = (v: string): [string, string] => {
   const total = sansAVenir(v);
   return [total, total === v ? "" : (/dont ([\d,]+) à venir/.exec(v)?.[1] ?? total)];
 };
+/** « Avenant au 12/11 (avant : CDI 24 h) » : le contrat d'avant n'est écrit que depuis le tour 248. */
+const sansContratAvant = (v: string) => v.replace(/ \(avant : [^)]*\)/g, "");
 /** Mêmes motifs d'absence dans un autre ordre : la même information (C12-169). */
 const sansOrdre = (v: string) => v.split(" · ").sort().join(" · ");
 /** « 300,00 € (Noël, Prime) » : mêmes primes, mêmes montants, noms dans un autre ordre (C12-185). */
@@ -151,10 +154,11 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
         if (sansOrdre(x) === sansOrdre(z)) continue;
         if (x === sansDemiJournee(x) && sansOrdre(x) === sansOrdre(sansDemiJournee(z))) continue;
       }
+      if (f.key === "mouvement" && !x.includes("(avant : ") && x === sansContratAvant(y)) continue;
       // Mois envoyé avant que les jours d'un forfait soient comptés (C02-263).
       if (f.key === "joursForfait" && b && !(f.key in b.values)) continue;
       // Mois envoyé quand la mutuelle était encore réclamée pour un stagiaire (C02-257).
-      if (f.key === "mutuelle" && x === "Non renseignée" && y === EMPTY) continue;
+      if (f.key === "mutuelle" && ((x === "Non renseignée" && y === EMPTY) || reasonInWords(x) === y)) continue;
       if ((f.key === "heures" || f.key === "joursForfait") && sansAVenir(x) === sansAVenir(y)) continue;
       if (f.key === "primes" && primesSansOrdre(x) === primesSansOrdre(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });

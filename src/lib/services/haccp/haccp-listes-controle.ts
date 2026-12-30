@@ -138,6 +138,8 @@ export async function saveChecklistTemplate(
       const before = await loadTemplate(ctx, id, tx);
       if (before.establishmentId !== data.establishmentId)
         throw new HaccpError("Une liste de contrôle reste dans son établissement.");
+      if (before.archivedAt)
+        throw new HaccpError("Cette liste de contrôle a été archivée : réactivez-la avant de la modifier.");
       const [row] = await tx
         .update(schema.checklistTemplates)
         .set({

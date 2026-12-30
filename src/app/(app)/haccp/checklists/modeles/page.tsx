@@ -59,6 +59,7 @@ export default async function ChecklistTemplatePage({
         <Card>
           <ActionForm
             action={saveChecklistTemplateAction}
+            uneFois
             hidden={{ establishmentId: est.id, ...(t ? { id: t.id } : {}) }}
             submit={t ? "Enregistrer" : "Créer la liste de contrôle"}
           >

@@ -120,6 +120,8 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
       const before = await loadEquipment(ctx, id, tx);
       if (before.establishmentId !== data.establishmentId)
         throw new HaccpError("Un équipement ne change pas d'établissement : archivez-le et créez-en un nouveau.");
+      // Page restée ouverte (C01-611) : la réponse disait « enregistré » pour un équipement qui ne sert plus.
+      if (before.archivedAt) throw new HaccpError("Cet équipement a été retiré : réactivez-le avant de le modifier.");
       // La ligne des locaux se reconnaît à son nom et à son type (C06-296).
       if (isPremises(before) && !isPremises(data))
         throw new HaccpError(

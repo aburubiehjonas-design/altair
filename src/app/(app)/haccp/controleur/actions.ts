@@ -1,5 +1,6 @@
 "use server";
 import { DomainError } from "@/lib/errors";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
@@ -27,32 +28,38 @@ function fail(e: unknown): ShareFormState {
 export async function createHaccpShareAction(_p: ShareFormState, f: FormData): Promise<ShareFormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  try {
-    const r = await createHaccpShare(
-      s.ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        from: str(f, "from"),
-        to: str(f, "to"),
-        hours: Number(str(f, "hours")),
-        label: str(f, "label"),
-        authorName: s.user.displayName || s.user.email,
-      },
-      todayParis(),
-    );
-    const link = `${publicOrigin(await headers())}/controle#jeton=${r.token}`;
-    const qr = await QRCode.toDataURL(link, { margin: 1, width: 360, errorCorrectionLevel: "M" });
-    revalidatePath("/haccp/controleur");
-    return {
-      status: "success",
-      message: "Accès créé. Le lien ne sera plus affiché : faites scanner le QR code ou copiez le lien maintenant.",
-      link,
-      qr,
-      until: r.expiresAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }),
-    };
-  } catch (e) {
-    return fail(e);
-  }
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<ShareFormState> => {
+    try {
+      const r = await createHaccpShare(
+        s.ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          from: str(f, "from"),
+          to: str(f, "to"),
+          hours: Number(str(f, "hours")),
+          label: str(f, "label"),
+          authorName: s.user.displayName || s.user.email,
+        },
+        todayParis(),
+      );
+      const link = `${publicOrigin(await headers())}/controle#jeton=${r.token}`;
+      const qr = await QRCode.toDataURL(link, { margin: 1, width: 360, errorCorrectionLevel: "M" });
+      revalidatePath("/haccp/controleur");
+      return {
+        status: "success",
+        message: "Accès créé. Le lien ne sera plus affiché : faites scanner le QR code ou copiez le lien maintenant.",
+        link,
+        qr,
+        until: r.expiresAt.toLocaleString("fr-FR", {
+          timeZone: "Europe/Paris",
+          dateStyle: "short",
+          timeStyle: "short",
+        }),
+      };
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }
 
 export async function revokeHaccpShareAction(_p: ShareFormState, f: FormData): Promise<ShareFormState> {

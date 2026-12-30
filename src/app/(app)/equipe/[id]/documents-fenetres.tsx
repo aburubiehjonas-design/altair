@@ -124,6 +124,7 @@ export function FenetreImporter({ v }: { v: DonneesDocuments }) {
         <Modal title="Importer un document" closeHref={base}>
           <ActionForm
             action={uploadFileAction}
+            uneFois
             hidden={{ employeeId: e.id }}
             submit="Importer le document"
             pending="Envoi…"

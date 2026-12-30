@@ -25,6 +25,17 @@ export async function unSeulGeste(tx: Tx, sujet: string) {
 }
 
 /**
+ * La base range téléphones, e-mails et SIRET sous une forme unique (déclencheur `altair_normalize_contacts`). « 06 12 34 56 78 »
+ * comparé tel que tapé ne retrouvait jamais la ligne : un salarié renvoyé après une coupure était créé deux fois (C12-397).
+ */
+function egaleAuRangement(colonne: PgColumn, valeur: unknown) {
+  const forme = /(phone|email|siret)$/.exec(colonne.name)?.[1];
+  if (!forme || typeof valeur !== "string") return eq(colonne, valeur);
+  const rangee = sql`${sql.raw(`altair_norm_${forme}`)}(${valeur}::text)`;
+  return sql`${colonne} in (${valeur}, ${rangee})`;
+}
+
+/**
  * Même saisie, par la même personne, dans la dernière minute : double appui, ou nouvel essai après une coupure de réseau
  * alors que le premier envoi était passé. Rend la ligne déjà enregistrée (l'appelant la renvoie telle quelle), sinon null.
  * Table dont la suppression garde la ligne : ajouter `deletedAt: null` (ou `archivedAt`, `endedOn`…) aux valeurs, sinon une
@@ -45,7 +56,7 @@ export async function dejaSaisi<T extends Suivie>(
     Object.entries(v).map(([nom, valeur]) => {
       const colonne = colonnes[nom];
       if (!colonne) throw new Error(`Colonne inconnue : ${nom}`);
-      return valeur === null || valeur === undefined ? isNull(colonne) : eq(colonne, valeur);
+      return valeur === null || valeur === undefined ? isNull(colonne) : egaleAuRangement(colonne, valeur);
     });
   const [ligne] = await tx
     .select()

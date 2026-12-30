@@ -33,39 +33,41 @@ async function docsOf(f: FormData) {
 export async function saveLabContractAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  try {
-    const id = str(f, "id");
-    const autre = id
-      ? await changedByOther(s.ctx, { entityType: "lab_contract", entityId: id, action: "lab_contract.update" }, f)
-      : await changedByOther(
-          s.ctx,
-          {
-            entityType: "lab_contract",
-            entityId: await activeLabContractId(s.ctx, str(f, "establishmentId")),
-            action: "lab_contract.create",
-            label: "le contrat",
-          },
-          f,
-        );
-    if (autre) return { status: "error", message: autre };
-    const docs = await docsOf(f);
-    if (docs.length) checkLabFiles(docs);
-    const c = await saveLabContract(s.ctx, str(f, "id") || null, {
-      establishmentId: str(f, "establishmentId"),
-      providerName: str(f, "providerName"),
-      contactPhone: str(f, "contactPhone"),
-      contactEmail: str(f, "contactEmail"),
-      startsOn: str(f, "startsOn"),
-      endsOn: str(f, "endsOn"),
-      visitsPerYear: str(f, "visitsPerYear"),
-      notes: str(f, "notes"),
-    });
-    if (docs.length) await addLabDocuments(s.ctx, "contrat", c.id, docs);
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp/laboratoire");
-  return { status: "success", message: "Contrat enregistré." };
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    try {
+      const id = str(f, "id");
+      const autre = id
+        ? await changedByOther(s.ctx, { entityType: "lab_contract", entityId: id, action: "lab_contract.update" }, f)
+        : await changedByOther(
+            s.ctx,
+            {
+              entityType: "lab_contract",
+              entityId: await activeLabContractId(s.ctx, str(f, "establishmentId")),
+              action: "lab_contract.create",
+              label: "le contrat",
+            },
+            f,
+          );
+      if (autre) return { status: "error", message: autre };
+      const docs = await docsOf(f);
+      if (docs.length) checkLabFiles(docs);
+      const c = await saveLabContract(s.ctx, str(f, "id") || null, {
+        establishmentId: str(f, "establishmentId"),
+        providerName: str(f, "providerName"),
+        contactPhone: str(f, "contactPhone"),
+        contactEmail: str(f, "contactEmail"),
+        startsOn: str(f, "startsOn"),
+        endsOn: str(f, "endsOn"),
+        visitsPerYear: str(f, "visitsPerYear"),
+        notes: str(f, "notes"),
+      });
+      if (docs.length) await addLabDocuments(s.ctx, "contrat", c.id, docs);
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp/laboratoire");
+    return { status: "success", message: "Contrat enregistré." };
+  });
 }
 
 export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -169,13 +171,15 @@ export async function addLabDocAction(_p: FormState, f: FormData): Promise<FormS
   const refus = await refusPrenom(perm);
   if (refus) return { status: "error", message: refus };
   const s = await requirePage(perm);
-  try {
-    await addLabDocuments(s.ctx, kind, str(f, "targetId"), await docsOf(f));
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp/laboratoire");
-  return { status: "success", message: "Document ajouté." };
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    try {
+      await addLabDocuments(s.ctx, kind, str(f, "targetId"), await docsOf(f));
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp/laboratoire");
+    return { status: "success", message: "Document ajouté." };
+  });
 }
 
 export async function removeLabDocAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -4,6 +4,7 @@
  */
 import { toDecimal } from "@/lib/finance";
 import { hoursAndUpcoming, type VariableKey } from "@/lib/team/month-close";
+import { ABSENCE_KINDS } from "@/lib/team/planning";
 
 export type SentValues = Partial<Record<VariableKey, string>>;
 
@@ -19,7 +20,10 @@ const LINES: { key: VariableKey; label: string; unit: "h" | "" | "texte" }[] = [
   { key: "nuit", label: "Heures de nuit", unit: "h" },
   { key: "repas", label: "Repas", unit: "" },
   { key: "joursForfait", label: "Jours travaillés", unit: "texte" },
+  { key: "injustifiees", label: "Absences injustifiées", unit: "" },
 ];
+/** `note` : les dates, écrites sous le nom de la ligne. */
+export type SentLine = { key: string; label: string; value: string; note?: string };
 
 const amount = (v: string | undefined) => {
   const [total] = hoursAndUpcoming(v ?? "");
@@ -29,8 +33,8 @@ const sum = (sent: readonly SentValues[], key: VariableKey) =>
   sent.reduce((n, v) => n.plus(amount(v[key]) ?? toDecimal("0")), toDecimal("0"));
 
 /** Lignes non vides, additionnées quand deux restaurants envoient chacun leur part. */
-export function sentLines(sent: readonly SentValues[]): { key: VariableKey; label: string; value: string }[] {
-  return LINES.flatMap(({ key, label, unit }) => {
+export function sentLines(sent: readonly SentValues[]): SentLine[] {
+  const lines: SentLine[] = LINES.flatMap(({ key, label, unit }) => {
     if (unit === "texte") {
       const value = sent
         .map((v) => v[key])
@@ -42,6 +46,44 @@ export function sentLines(sent: readonly SentValues[]): { key: VariableKey; labe
     if (n.isZero()) return [];
     return [{ key, label, value: unit ? `${n.toFixed(2).replace(".", ",")} ${unit}` : n.toString() }];
   });
+  return [...lines, ...datedLines(sent)];
+}
+
+const items = (sent: readonly SentValues[], key: VariableKey) =>
+  sent.flatMap((v) => (v[key] ?? "").split(" · ")).filter(Boolean);
+
+/**
+ * Jours fériés travaillés et absences (tour 249) : deux lignes du bulletin que l'appli ne disait pas. Écrits dans l'envoi comme
+ * « 11/11 Armistice 7,00 (dont 1,00 après minuit) » et « CP 7 j dont 6 décomptés (du 12/11 au 18/11) ».
+ */
+function datedLines(sent: readonly SentValues[]): SentLine[] {
+  const holidays = items(sent, "feries").flatMap((x, i) => {
+    const m = /^(\d\d\/\d\d) (.+) (\d+,\d\d)(?: \((.*)\))?$/.exec(x);
+    if (!m) return [];
+    const [, date, name, hours, detail] = m;
+    return [
+      {
+        key: `ferie-${i}`,
+        label: `Férié travaillé : ${name}`,
+        value: `${hours} h`,
+        note: [date, detail?.replace(/\d+,\d\d/, "$& h")].filter(Boolean).join(", "),
+      },
+    ];
+  });
+  const absences = items(sent, "absences").flatMap((x, i) => {
+    const m = /^(.+?) (\d+(?:,\d+)?) j(?: dont ([\d,]+) (décomptés?))? \((.*)\)$/.exec(x);
+    if (!m) return [];
+    const [, short, days, counted, word, dates] = m;
+    return [
+      {
+        key: `absence-${i}`,
+        label: ABSENCE_KINDS.find((k) => k.short === short)?.label ?? short!,
+        value: `${days} j`,
+        note: counted ? `${dates}, ${counted} ${word}` : dates!,
+      },
+    ];
+  });
+  return [...holidays, ...absences];
 }
 
 /**

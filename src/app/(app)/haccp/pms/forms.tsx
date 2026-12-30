@@ -144,7 +144,7 @@ export function PmsValidateButton({
   empreinte: string;
   label: string;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(validatePmsAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(validatePmsAction, { uneFois: true }), idle);
   return (
     <form action={action} data-testid="pms-validate">
       <input type="hidden" name="establishmentId" value={establishmentId} />

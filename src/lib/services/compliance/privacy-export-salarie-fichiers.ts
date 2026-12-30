@@ -8,6 +8,7 @@ import { extensionSure } from "@/lib/files/nom-fichier";
 import { pieceOuAvis } from "@/lib/files/piece-illisible";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { csvEntry, iso, type SalarieExporte } from "@/lib/services/compliance/privacy-export-commun";
+import { mot } from "@/lib/services/compliance/privacy-export-mots";
 import { PrivacyExportTooLargeError } from "@/lib/services/compliance/privacy-commun";
 import { MAX_ZIP_BYTES } from "@/lib/services/finance/business-docs-export";
 import { fileCategoryLabel } from "@/lib/services/team/employee-fichiers";
@@ -115,8 +116,8 @@ async function documentsExportes({ dbx, mine }: SalarieExporte, used: Set<string
     }
     sigRows.push([
       g.title,
-      g.kind,
-      g.status,
+      mot("documentSigne", g.kind),
+      mot("signature", g.status),
       g.signerEmail,
       iso(g.createdAt),
       iso(g.signedAt),
