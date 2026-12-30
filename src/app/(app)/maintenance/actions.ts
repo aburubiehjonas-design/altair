@@ -1,5 +1,6 @@
 "use server";
 import { DomainError } from "@/lib/errors";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { closedVisitNote } from "@/lib/services/administratif/administratif-fermetures";
 import { deNom } from "@/lib/format/lieu";
 import { revalidatePath } from "next/cache";
@@ -147,29 +148,32 @@ export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<
 }
 export async function recordInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("maintenance.manage", async (ctx) => {
-    const rows = await recordVisit(
-      ctx,
-      {
-        equipmentId: str(f, "equipmentId"),
-        issueId: str(f, "issueId"),
-        performedOn: str(f, "performedOn"),
-        kind: str(f, "kind") as "preventive",
-        provider: str(f, "provider"),
-        description: str(f, "description"),
-        costHt: str(f, "costHt"),
-        invoiceRef: str(f, "invoiceRef"),
-        nextDueOn: str(f, "nextDueOn"),
-        resolveIssue: f.get("resolveIssue") === "on",
-        registerTopic: str(f, "registerTopic"),
-      },
-      f.getAll("alsoEquipment").map(String),
-      new Date(),
-      db,
-      str(f, "everyMonths"),
-    );
-    return visitMessage(rows);
-  });
+  const s = await requirePage("maintenance.manage");
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run("maintenance.manage", async (ctx) => {
+      const rows = await recordVisit(
+        ctx,
+        {
+          equipmentId: str(f, "equipmentId"),
+          issueId: str(f, "issueId"),
+          performedOn: str(f, "performedOn"),
+          kind: str(f, "kind") as "preventive",
+          provider: str(f, "provider"),
+          description: str(f, "description"),
+          costHt: str(f, "costHt"),
+          invoiceRef: str(f, "invoiceRef"),
+          nextDueOn: str(f, "nextDueOn"),
+          resolveIssue: f.get("resolveIssue") === "on",
+          registerTopic: str(f, "registerTopic"),
+        },
+        f.getAll("alsoEquipment").map(String),
+        new Date(),
+        db,
+        str(f, "everyMonths"),
+      );
+      return visitMessage(rows);
+    }),
+  );
 }
 
 export async function cancelInterventionAction(_p: FormState, f: FormData): Promise<FormState> {

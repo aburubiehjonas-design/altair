@@ -19,7 +19,7 @@ export function Ajout({
   return (
     <div id={sel ? undefined : "panneau"} className="mt-4 rounded-tile border border-border p-4" data-transport-add>
       <p className="mb-3 font-semibold">Ajouter un abonnement{sel ? ` pour ${sel.name}` : ""}</p>
-      <ActionForm action={addPassAction} submit="Enregistrer" reset className="grid gap-3 md:grid-cols-3">
+      <ActionForm action={addPassAction} uneFois submit="Enregistrer" reset className="grid gap-3 md:grid-cols-3">
         {sel ? (
           <input type="hidden" name="employeeId" value={sel.employeeId} />
         ) : (
