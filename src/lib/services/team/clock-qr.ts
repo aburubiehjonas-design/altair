@@ -134,15 +134,14 @@ async function qrContext(ctx: AccessContext, establishmentId: string, token: str
   assertPermission(ctx, "self.view");
   if (!isUuid(establishmentId)) throw new ClockError("QR code inconnu : scannez celui de la borne.");
   const s = await qrSettings(ctx.organizationId, establishmentId, dbx);
-  if (!s?.enabled) throw new ClockError("Le pointage par QR code n'est pas activé dans cet établissement.");
+  if (!s?.enabled)
+    throw new ClockError("Ici, on ne pointe pas avec un QR code. Demandez à votre responsable comment pointer.");
   if (!qrTokenValid(s.secret, establishmentId, token, now))
     throw new ClockError("Ce QR code a expiré : scannez à nouveau celui de la borne.");
   // Même règle que la borne et le téléphone : sa fiche, ou une fiche prêtée ici ce jour-là.
   const found = await myEmployeeFor(ctx, establishmentId, now, dbx);
   if (!found)
-    throw new ClockError(
-      "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y avez pas de shift aujourd'hui : voyez votre responsable.",
-    );
+    throw new ClockError("D'après le planning, vous ne travaillez pas ici aujourd'hui. Voyez votre responsable.");
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)

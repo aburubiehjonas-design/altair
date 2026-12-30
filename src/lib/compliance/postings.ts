@@ -548,6 +548,24 @@ export function renderPostingBody(model: PostingModel, values: Record<string, st
     .map((line) => line.replace(/\{(\w+)\}/g, (_, k: string) => (values[k]?.trim() ? values[k]!.trim() : TO_COMPLETE)));
 }
 
+/** Pour le salarié : les phrases qui attendent encore une réponse du responsable ne sont pas montrées (tour 251). */
+export const filledLines = (lines: readonly string[]): string[] =>
+  lines
+    .map((l) =>
+      l
+        .replace(` (IDCC ${TO_COMPLETE})`, "")
+        .split("\n")
+        .map((x) =>
+          x
+            .split(/(?<=\.) /)
+            .filter((phrase) => !phrase.includes(TO_COMPLETE))
+            .join(" "),
+        )
+        .filter((x, i, all) => x || all.length === 1)
+        .join("\n"),
+    )
+    .filter(Boolean);
+
 /** Aperçu sur une ligne : « SAMU : 15 Police secours : 17 » se lisait d'un trait, chaque ligne est maintenant séparée (C06-441). */
 export const postingLine = (model: PostingModel, values: Record<string, string | undefined>) =>
   renderPostingBody(model, values)

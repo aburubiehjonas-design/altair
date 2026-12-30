@@ -62,7 +62,9 @@ export default async function MyHoursPage({
           {bank && <MaBande bank={bank} today={today} ends={ends} />}
 
           {leave && (leave.cp.eligible || leave.rc.shown) && <MesConges leave={leave} />}
-          <p className="text-center text-xs text-muted">Indicatif : le bulletin de paie fait foi.</p>
+          <p className="text-center text-xs text-muted">
+            C&apos;est une estimation : les vrais chiffres sont sur votre bulletin de paie.
+          </p>
         </div>
       </div>
     </>

@@ -71,7 +71,10 @@ export function LeaveCount({
       {ready && (
         <div className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-fg" data-leave-count>
           {half ? (
-            <p>Une demi-journée porte sur un seul jour : gardez la même date, ou choisissez « Toute la journée ».</p>
+            <p>
+              Une demi-journée, c&apos;est un seul jour : mettez la même date deux fois, ou choisissez « Toute la
+              journée ».
+            </p>
           ) : (
             <p>
               <strong>{leaveDaysText(leaveHalfDays(v, unit))}</strong>
