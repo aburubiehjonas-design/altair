@@ -109,7 +109,7 @@ describe("sondes connectées", () => {
     });
     const rows = await listReadings(A.ctx, [est], { from: "2026-11-30", to: "2026-11-30" });
     expect(rows).toHaveLength(2);
-    expect(rows[0]!.by).toBe("Sonde « frigo 1 »"); // C01-248 : « Sonde » n'est pas écrit deux fois
+    expect(rows[0]!.by).toBe("Sonde «\u00a0frigo 1\u00a0»"); // C01-248 : « Sonde » n'est pas écrit deux fois
     expect(rows[0]!.reading.recordedBy).toBeNull();
   });
   it("hors plage : relevé non conforme et UNE action corrective ouverte pour l'épisode", async () => {

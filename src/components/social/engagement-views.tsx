@@ -49,7 +49,7 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
       <PageHeader
         eyebrow={`Marketing · ${LABEL[network]}`}
         title="Commentaires"
-        description={`${COMMENT_POSTS_DAYS} derniers jours. Votre réponse part tout de suite, au nom de votre page.`}
+        description={`${COMMENT_POSTS_DAYS} derniers jours. Votre réponse part tout de suite, au nom de votre ${network === "instagram" ? "compte" : "page"}.`}
         actions={filter}
       />
       <NotLinked network={network} state={meta.state} manque="aucun commentaire à lire" />
