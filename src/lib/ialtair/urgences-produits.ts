@@ -26,12 +26,35 @@ const DROGUEE: Definition = {
   },
 };
 
+/** alcool-info-service.fr, « Comment prendre soin de vos amis en soirée », lu le 30/12/2026. */
+const TROP_BU: Definition = {
+  titre: "Une personne qui a trop bu",
+  texte:
+    "Parlez-lui fort et touchez-lui l'épaule. Elle ne réagit pas, respire mal, transpire ou est froide : appelez tout de suite le 15 ou le 112, c'est peut-être un coma. Elle dort mais réagit : couchez-la sur le côté au calme, couvrez-la, et vérifiez souvent son souffle. Ne la laissez pas seule, ne lui servez plus d'alcool, et ne la laissez pas conduire. Appelez un proche ou un taxi.",
+  source: {
+    label: "Alcool info service, prendre soin de quelqu'un qui a bu",
+    url: "https://alcool-info-service.fr/sinformer-et-evaluer-sa-consommation/alcool-et-fetes/comment-prendre-soin-de-vos-amis-en-soiree",
+  },
+};
+
+/** INRS, « Travail à la chaleur, accidents et effets sur la santé », lu le 30/12/2026 (tour 257). */
+const COUP_DE_CHALEUR: Definition = {
+  titre: "Un coup de chaleur",
+  texte:
+    "Appelez tout de suite le 15 ou le 112 : c'est grave. En attendant, emmenez la personne dans un endroit frais et aéré, enlevez des vêtements et faites couler de l'eau froide sur son corps. Elle est bien réveillée : donnez-lui de l'eau fraîche, par petites gorgées. Elle s'endort ou perd connaissance : rien à boire, couchez-la sur le côté et surveillez son souffle. Ne la laissez pas seule. Les signes : peau rouge, sèche et très chaude, mal de tête, vomissements, propos confus.",
+  source: {
+    label: "INRS, travail à la chaleur, accidents et effets sur la santé",
+    url: "https://www.inrs.fr/risques/chaleur/accidents-effets-sante.html",
+  },
+};
+
 const MEDICAMENTS =
   "medicaments?|medocs?|cachets?|comprimes?|gelules?|pilules?|somniferes?|antidepresseurs?|anxiolytiques?|calmants?|antidouleurs?|dolipranes?|paracetamol|efferalgan|dafalgan|ibuprofene|xanax|valium|lexomil|tramadol|codeine|morphine|methadone|subutex";
 const DROGUES = "drogues?|cocaine|coke|heroine|crack|ecsta\\w*|mdma|ketamine|amphetamines?|lsd|ghb|cannabis|shit|beuh";
 const PRIS = "pris\\w*|avale\\w*|absorbe\\w*|ingere\\w*|gobe\\w*|bouffe\\w*|consomme\\w*";
 /** « Combien », « où ranger », « registre » : une question, pas un corps en danger. */
-const UNE_QUESTION = "combien|ranger|stocks?|trousse|registre|formation|droit de|interdit\\w*|tests?|depist\\w*";
+const UNE_QUESTION =
+  "combien|ranger|stocks?|(?:dans|pour) la trousse|registre|formation|droit de|interdit\\w*|tests?|depist\\w*";
 
 export const urgencesProduits = (diabete: Definition): readonly RegleDite[] => [
   // Trop d'insuline : du sucre, et non « rien à boire ni à manger ».
@@ -39,6 +62,41 @@ export const urgencesProduits = (diabete: Definition): readonly RegleDite[] => [
     si: [mots("insuline"), mots("trop|deux|double|trompee?s?|plantee?s?|surdose|overdose|erreur")],
     sauf: mots("combien|ranger|frigos?"),
     dit: diabete,
+  },
+  // « Coup de chaleur » ne donnait aucun numéro ; un frigo, un plat ou un achat n'en ont pas.
+  {
+    si: [mots("coups? de (?:chaleur|chaud)|insolations?|hyperthermie")],
+    sauf: mots(
+      "frigos?|congelateurs?|chambre froide|vitrine|fours?|friteuse|moteur|machine|tablette|ordinateur|telephone|appareil|viandes?|poissons?|produits?|plats?|stocks?|vins?|fromages?|legumes?|livraisons?|affichage|affiche|afficher|prevenir|eviter|registre|duerp|document unique|prevention|risques?",
+    ),
+    dit: COUP_DE_CHALEUR,
+  },
+  {
+    si: [
+      mots("(?:trop|tres|hyper|super|tellement) chaud|brulante?|fievre|canicule|chaleur"),
+      mots(
+        "delir\\w*|confuse?s?|convuls\\w*|(?:ne |n )?transpire plus|dit n importe quoi|parle bizarrement|vomit|titube",
+      ),
+    ],
+    sauf: mots("frigos?|congelateurs?|chambre froide"),
+    dit: COUP_DE_CHALEUR,
+  },
+  // « Il a trop bu et il dort » ouvrait le guide du stock qui dort (tour 255).
+  {
+    si: [
+      mots(
+        "ivres?|bourree?s?|saoule?s?|soule?s?|alcoolisee?s?|(?:trop|beaucoup|tellement) (?:\\w+ )?bu|bu (?:trop|beaucoup)",
+      ),
+      mots(`${UNE_PERSONNE}|il|elle|j ai`),
+      mots(
+        "dort|dorment|endormie?s?|allongee?s?|par terre|au sol|ronfle|tombee?|vomi\\w*|froid|froide|tient (?:plus|pas) debout|ivre mort|ivre morte|somnole\\w*|tremble\\w*",
+      ),
+    ],
+    // Sans réaction ni souffle : la consigne du coma, plus bas, passe avant.
+    sauf: mots(
+      "combien|avis|cafe|the|eau|coca|soda|sirop|(?:repond|reagit|respire|bouge|reveille) (?:plus|pas|mal)|coma|stocks?|frigos?",
+    ),
+    dit: TROP_BU,
   },
   // « Overdose de travail », « une surdose de sel » : une image, ou la cuisine.
   {

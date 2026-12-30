@@ -86,7 +86,9 @@ export const unreachable =
 
 /** « Un salarié s'est brûlé », « le commis s'est ouvert la main » : quelqu'un de l'équipe s'est fait mal. */
 export function someoneHurt(asked: string): "petit" | "oui" | null {
-  if (notWork.test(asked) || stolen.test(asked)) return null;
+  // « Tombé amoureux », « tombé d'accord », « tombée sur un avis » : personne n'est par terre (tour 257).
+  if (notWork.test(asked) || stolen.test(asked) || / tombe(?:e|s|es)? (?:amoureu\w*|d accord|enceinte) /.test(asked))
+    return null;
   const hurt =
     always.test(asked) ||
     taken.test(asked) ||
@@ -128,6 +130,14 @@ const ABOUT_ALTAIR =
 export const ALTAIR_BILLING: Readonly<Record<string, RegExp>> = {
   "gerer-son-abonnement": ABOUT_ALTAIR,
   "regler-une-facture-altair": ABOUT_ALTAIR,
+};
+
+/** Tour 256. Recopier une publication, ou changer les horaires sur Facebook : seulement si la question en parle. */
+export const SOCIAL_ONLY: Readonly<Record<string, RegExp>> = {
+  "recopier-une-publication":
+    / (?:publication|publi|publier|post|poster|photo|insta|instagram|facebook|fb|story|storie|reseau\w*) /,
+  "changer-les-horaires-sur-facebook":
+    / (?:facebook|fb|face) .*(?:heure|horaire|ferme\w*|ouver\w*|ouvre\w*|jour|telephone|numero|adresse|mail|a jour) | (?:heure|horaire|ferme\w*|ouver\w*|ouvre\w*|jour|telephone|numero|mail) .*(?:facebook|fb|face) /,
 };
 
 const HOME_THING =

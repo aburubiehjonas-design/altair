@@ -157,6 +157,21 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     ],
   },
   {
+    slug: "regler-les-jours-de-fermeture",
+    area: "reglages",
+    title: "Régler les jours de repos et les congés du restaurant",
+    steps: [
+      "Touchez « Jours fixes », puis cochez vos jours de repos.",
+      "Touchez « Enregistrer ».",
+      "Pour des congés ou des travaux, donnez les dates sous « Fermetures exceptionnelles », puis touchez « Ajouter ».",
+    ],
+    href: "/administration/jours",
+    open: "Jours de fermeture",
+    needs: ["haccp.manage"],
+    words: ["jour de repos du restaurant", "vacances du restaurant", "congés annuels"],
+    pages: ["/administration/jours"],
+  },
+  {
     slug: "comparer-deux-restaurants",
     area: "reglages",
     title: "Voir ce qui est réglé autrement dans deux restaurants",

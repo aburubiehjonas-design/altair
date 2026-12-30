@@ -47,6 +47,7 @@ import { stillToApprove } from "@/lib/services/marketing/social-suivi";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { activeConnection, metaLinked } from "@/lib/services/marketing/social-connexion";
 import { marketingManagers } from "@/lib/services/marketing/social-envoi";
+import { photosCoupees } from "@/lib/services/marketing/photos-coupees";
 import { socialPhotoQueue, toJpeg } from "@/lib/services/marketing/social-images";
 import { automationState } from "@/lib/services/steering/automation-state";
 import {
@@ -160,12 +161,17 @@ export async function getSocialAuto(
     namesAnotherPlace(ctx.organizationId, e.id, dbx),
     approvalForced(row, dbx),
   ]);
+  const cut = await photosCoupees(
+    ctx.organizationId,
+    photos.map((p) => p.id),
+    dbx,
+  );
   return {
     ...v,
     linked,
     paused: state.paused,
     /** Au moins une photo qu'ALTAIR peut prendre seul : celles d'un autre restaurant ne comptent pas (C21-288). */
-    hasPhoto: photos.some((p) => !elsewhere(p.title)),
+    hasPhoto: photos.some((p) => !cut.has(p.id) && !elsewhere(p.title)),
     /** « Part sans validation » est coché, mais plus rien ne part seul : l'auteur des réglages n'a plus accès (C04-357). Compte non relié : dit à part. */
     approvalForced: linked && forced,
     /** Prochain créneau du rythme enregistré, ou null si rien n'est actif. */

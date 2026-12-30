@@ -8,7 +8,7 @@
  */
 import { deMois } from "@/lib/home/dates";
 import { pluriel } from "@/lib/format/pluriel";
-import { vatPeriods, type VatRegime } from "@/lib/bank/cash-rules";
+import { vatInCompany, vatPeriods, type VatRegime } from "@/lib/bank/cash-rules";
 import { addDays, addMonthsClamped } from "@/lib/finance/recurrence";
 
 export type DeadlineKind = "tva" | "social" | "impot_societes" | "cfe" | "liasse";
@@ -92,8 +92,11 @@ export function buildDeadlines(
   const missing: MissingSetting[] = [];
   for (const c of companies) {
     const base = { companyId: c.id, companyName: c.name };
-    // TVA : par établissement (réglage de trésorerie), car c'est là que le régime est saisi aujourd'hui.
-    for (const e of c.establishments) {
+    // TVA : une déclaration par société (C07-294). Le régime est saisi par établissement : le même partout, une seule
+    // échéance, au nom de la société même avec un seul restaurant (elle ne change pas quand un second s'ajoute).
+    const vat = c.establishments.map((e) => ({ ...e, ...vatInCompany(e, c.establishments) }));
+    const one = vat.every((e) => e.vatRegime && e.vatDueDay && !e.differs);
+    for (const e of one ? vat.slice(0, 1) : vat) {
       if (!e.vatRegime || !e.vatDueDay) {
         missing.push({
           ...base,
@@ -106,8 +109,7 @@ export function buildDeadlines(
       for (const p of vatPeriods(e.vatRegime, e.vatDueDay, from, to)) {
         deadlines.push({
           ...base,
-          establishmentId: e.id,
-          establishmentName: e.name,
+          ...(!one && { establishmentId: e.id, establishmentName: e.name }),
           date: p.dueDate,
           kind: "tva",
           title: `Déclaration et paiement de la TVA (${e.vatRegime === "monthly" ? monthName(p.from) : `${frDay(p.from)} au ${frDay(p.to)}`})`,

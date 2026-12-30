@@ -27,7 +27,7 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { HaccpError } from "@/lib/haccp/errors";
 import { pluriel } from "@/lib/format/pluriel";
 import { motifSaisi } from "@/lib/format/motif";
-import { optText, isUuid } from "@/lib/services/haccp/haccp-commun";
+import { optText, isUuid, MAX_LIGNES_PAR_ENVOI } from "@/lib/services/haccp/haccp-commun";
 import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 
 /**
@@ -57,7 +57,7 @@ export const readingsSchema = z.object({
         clientRef: z.string().uuid("Relevé hors ligne invalide").optional().nullable(),
       }),
     )
-    .max(200),
+    .max(MAX_LIGNES_PAR_ENVOI),
   /** Saisie hors ligne (v0.172) : heure réelle du relevé sur l'appareil (HX-02 : 12 h au plus, 72 h pour un responsable). */
   offline: z
     .object({

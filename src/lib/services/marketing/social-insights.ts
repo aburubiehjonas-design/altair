@@ -33,6 +33,7 @@ import { recipePhotos } from "@/lib/services/marketing/media";
 import { closedDays, usualOpening } from "@/lib/services/marketing/post-facts";
 import { announcesClosure, momentIn, reviewIn } from "@/lib/social/deja-dit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { socialPhotoLibrary } from "@/lib/services/marketing/social-images";
 import { pluriel } from "@/lib/format/pluriel";
 
 const P = schema.socialPosts,
@@ -433,26 +434,12 @@ export async function socialInsights(
 
   // Photos jamais publiées sur les réseaux : même compte que « Mes photos » d'Instagram et Facebook (v0.635, MKX-12 :
   // avant, toute la médiathèque était comptée, photos de produits et fichiers compris, d'où 484 contre 7).
-  const M = schema.mediaAssets;
-  const [unused] = await dbx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(M)
-    .where(
-      and(
-        eq(M.organizationId, ctx.organizationId),
-        isNull(M.archivedAt),
-        sql`${M.source} <> 'produit'`,
-        sql`${M.mime} IN ('image/jpeg', 'image/png', 'image/webp')`,
-        sql`(${M.establishmentId} IS NULL OR ${M.establishmentId} = ${e.id})`,
-        // Photos publiées dépliées une fois : avec « = ANY(…) », chaque photo relisait toutes les publications (C10-068).
-        sql`NOT EXISTS (SELECT 1 FROM social_posts sp CROSS JOIN LATERAL unnest(sp.media_ids) AS publiee(id) WHERE publiee.id = ${M.id} AND sp.establishment_id = ${e.id} AND sp.status NOT IN ('annule', 'echec'))`,
-      ),
-    );
-  if (unused && unused.n > 0)
+  const { unused } = await socialPhotoLibrary(ctx, e.id, dbx);
+  if (unused > 0)
     ideas.push({
       key: "photos",
       kind: "photos",
-      title: pluriel(unused.n, "photo jamais publiée", "photos jamais publiées"),
+      title: pluriel(unused, "photo jamais publiée", "photos jamais publiées"),
       detail: "Elles attendent dans vos photos : choisissez-en une pour votre prochaine publication.",
       href: program(),
       caption: null,

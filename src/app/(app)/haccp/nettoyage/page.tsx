@@ -1,3 +1,4 @@
+import { pageDemandee } from "@/lib/format/pagination";
 import { entryNote } from "@/lib/haccp/offline-time";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -5,9 +6,10 @@ import { Camera } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
-import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { countCleaningRecords, listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { cleaningFrequencyLabel } from "@/lib/haccp/rules";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Pager } from "@/components/ui/pager";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ActionForm } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
@@ -19,6 +21,8 @@ import { fmtDateTime } from "@/lib/format/date-heure";
 import { CleaningForm } from "./cleaning-form";
 
 export const metadata: Metadata = { title: "Plan de nettoyage" };
+/** Lignes d'historique par page : 14 jours d'une grande cuisine font des milliers de lignes (tour 245 : 85 000 éléments). */
+const PAGE_SIZE = 50;
 const minus = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
@@ -28,17 +32,18 @@ export default async function CleaningPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
   const today = todayParis();
-  const [plan, history] = est
-    ? await Promise.all([
-        cleaningPlan(s.ctx, est.id),
-        listCleaningRecords(s.ctx, [est.id], { from: minus(today, 13), to: today }),
-      ])
-    : [[], []];
+  const periode = { from: minus(today, 13), to: today };
+  const [plan, total] = est
+    ? await Promise.all([cleaningPlan(s.ctx, est.id), countCleaningRecords(s.ctx, est.id, periode)])
+    : [[], 0];
+  const { page, pages, debut } = pageDemandee(sp.p, total, PAGE_SIZE);
+  const history = est ? await listCleaningRecords(s.ctx, [est.id], periode, undefined, PAGE_SIZE, debut) : [];
   return (
     <>
       <PageHeader
@@ -104,14 +109,14 @@ export default async function CleaningPage({
               <p className="text-sm text-muted">Consultation seule.</p>
             )}
           </div>
-          <Card className="xl:self-start">
+          <Card id="registre" className="scroll-mt-20 xl:self-start">
             <CardTitle hint="14 derniers jours">Historique</CardTitle>
             {!history.length ? (
               <EmptyState title="Aucun nettoyage enregistré">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <>
                 {/* Appli HACCP, tour 2 : une ligne par nettoyage au téléphone (« Fait par » était hors de l'écran). */}
-                <PhoneMore count={history.length} tablet partout>
+                <PhoneMore key={page} count={history.length} tablet partout>
                   <ul className="divide-y divide-border sm:hidden" data-cleaning-list>
                     {history.map(({ record: r, task, zone, by, hasPhoto }) => (
                       <li key={r.id} className={`py-2 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
@@ -218,6 +223,13 @@ export default async function CleaningPage({
                     </table>
                   </div>
                 </PhoneMore>
+                <Pager
+                  className="mt-4"
+                  page={page}
+                  pages={pages}
+                  label="Pages de l'historique"
+                  href={(n) => `/haccp/nettoyage?e=${est.id}${n > 1 ? `&p=${n}` : ""}#registre`}
+                />
               </>
             )}
           </Card>

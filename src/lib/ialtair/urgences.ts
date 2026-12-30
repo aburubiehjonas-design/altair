@@ -394,7 +394,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:brulante?s?|bouillante?s?|chaude?s?) (?:\\w+ ){0,3}sur (?:son|sa|ses|le|la|les|mon|ma|mes) (?:bras|avant bras|mains?|visage|jambes?|cuisses?|doigts?|pieds?|ventre|dos|cou)|(?:recue?|pris) (?:de l |de la |du |de )?(?:huile|eau|soupe|sauce|cafe|the|friture|vapeur) (?:bouillante?|brulante?)|(?:me suis|je suis|m a) brulee?|(?:viens|vient) (?:juste )?de (?:me|se) bruler|(?:doigts?|mains?|bras|poignets?|visage|jambes?|pieds?) (?:est|sont) (?:tout |toute |tres |un peu )?brulee?s?|^(?:il|elle|on|quelqu un) (?:s est|vient de se) (?:\\w+ )?(?:brulee?s?|bruler)|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
+        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:brulante?s?|bouillante?s?|chaude?s?) (?:\\w+ ){0,3}sur (?:son|sa|ses|le|la|les|mon|ma|mes) (?:bras|avant bras|mains?|visage|jambes?|cuisses?|doigts?|pieds?|ventre|dos|cou)|(?:recue?|pris) (?:de l |de la |du |de )?(?:huile|eau|soupe|sauce|cafe|the|friture|vapeur) (?:bouillante?|brulante?)|(?:enfants?|bebe|cliente?|fils|fille|petite?) (?:\\w+ )?(?:s est|a) renversee? (?:dessus |sur (?:lui|elle|soi) )?(?:du |de la |de l |un |une |son |sa |le |la |l |les )?(?:(?:tasse|bol|casserole|plat|marmite) (?:de |d ))?(?:the|cafe|soupe|huile|friture|bouillon|sauce chaude|eau chaude|chocolat chaud|tisane|veloute)(?! (?:sur|par) (?:la (?:nappe|table|moquette)|terre|le sol))|(?:s est|me suis) renversee? (?:du |de la |de l |un |une |son |sa |mon |ma |le |la |l |les )?(?:the|cafe|soupe|huile|friture|bouillon|sauce|eau chaude|tisane|veloute|casserole|marmite)(?: \\w+){0,3} (?:dessus|sur (?:lui|elle|moi|soi))|(?:me suis|je suis|m a) brulee?|(?:viens|vient) (?:juste )?de (?:me|se) bruler|(?:doigts?|mains?|bras|poignets?|visage|jambes?|pieds?) (?:est|sont) (?:tout |toute |tres |un peu )?brulee?s?|^(?:il|elle|on|quelqu un) (?:s est|vient de se) (?:\\w+ )?(?:brulee?s?|bruler)|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
       ),
     ],
     sauf: mots(
@@ -1202,9 +1202,13 @@ function blesseQuiCrie(texte: string): Definition | null {
   return S_EST_BLESSE.test(reste) || DOULEUR.test(reste) ? PERSONNE_BLESSEE : null;
 }
 
+/** « La soupe s'est renversée par terre » : la phrase ENTIÈRE parle d'une chose ; un mot de plus garde la consigne (tour 257). */
+export const CHOSE_RENVERSEE =
+  /^(?:la|le|les|l|un|une|mon|ma) ?(?:soupe|sauce|cafe|the|eau|lait|vin|biere|verre|bol|assiette|plat|plateau|bouteille|seau|poubelle|bac|carafe) (?:s est|est) (?:renversee?|tombee?) (?:par terre|au sol|sur (?:le sol|la table|la nappe))$/;
+
 /** Un danger pour quelqu'un, et rien d'autre ; la personne peut être dite par son seul prénom (CA15-214). */
 export function dangerDit(texte: string): Definition | null {
-  if (feuEnImage(texte)) return null;
+  if (feuEnImage(texte) || CHOSE_RENVERSEE.test(texte)) return null;
   const dit = danger(texte) ?? (PLUSIEURS_AU_PLUS_MAL.test(texte) ? danger(auSingulier(texte)) : null);
   if ((!dit || dit === PERSONNE_BLESSEE) && liquideChaudSur(texte)) return consigne("Une brûlure");
   if (dit) return dit;

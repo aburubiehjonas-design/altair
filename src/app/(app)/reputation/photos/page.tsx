@@ -161,15 +161,15 @@ export default async function GooglePhotosPage({
               />
               <div className="space-y-2 p-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  {p.posts ? (
-                    <Badge tone="neutral">
-                      Utilisée {p.posts} fois · dernière le {premierDuMois(fmt.format(p.lastPostAt!))}
+                  {p.prevue && <Badge tone="info">Prévue le {premierDuMois(fmt.format(p.prevue))}</Badge>}
+                  {p.lastPostAt && (
+                    <Badge tone="neutral" className="whitespace-normal!">
+                      Utilisée {p.published} fois · dernière le {premierDuMois(fmt.format(p.lastPostAt))}
                     </Badge>
-                  ) : (
-                    <Badge tone="success">Jamais utilisée</Badge>
                   )}
+                  {!p.posts && !p.unusable && <Badge tone="success">Jamais utilisée</Badge>}
                   {listing.byMedia.get(p.id)?.state === "envoyee" && (
-                    <Badge tone="success">
+                    <Badge tone="success" className="whitespace-normal!">
                       Sur la fiche · {listingCategoryLabel(listing.byMedia.get(p.id)!.category)}
                     </Badge>
                   )}
@@ -177,13 +177,16 @@ export default async function GooglePhotosPage({
                   {p.otherPlace && (
                     <Badge
                       tone="warning"
+                      className="whitespace-normal!"
                       title="ALTAIR ne la publie pas tout seul ici. Vous pouvez la choisir vous-même pour une actualité."
                     >
                       Nomme un autre restaurant
                     </Badge>
                   )}
                   {p.unusable ? (
-                    <Badge tone="danger">Trop petite ou incomplète</Badge>
+                    <Badge tone="danger" className="whitespace-normal!">
+                      Trop petite ou incomplète
+                    </Badge>
                   ) : (
                     !p.subject && (
                       <Badge

@@ -128,10 +128,185 @@ export const QUOTIDIENNES: readonly Answer[] = [
     text: "Laissez-le entrer : il peut venir sans prévenir, et lui faire barrage est puni. Demandez à voir sa carte. Montrez le registre du personnel, les horaires de l'équipe et les contrats. Il manque un papier ? Dites-le, et notez la date à laquelle vous l'enverrez.",
     guide: "preparer-un-controle-urssaf",
   },
+  {
+    // Circulaire du 14/04/2026 (peps.sante.gouv.fr) : fermeture jusqu'à six mois, même sans complicité.
+    words: ["dealer", "dealers"],
+    when: (asked) =>
+      / (?:drogue|cocaine|coke|cannabi|shit|beuh|heroine|poudre blanche|sachet de poudre|fume\w* (?:un|des) joint) /.test(
+        asked,
+      ) &&
+      / (?:vend\w*|deal\w*|trafic|trouve\w*|laisse\w*|oublie\w*|cache\w*|client\w*|toilette|terrasse|table|devant) /.test(
+        asked,
+      ),
+    unless: ["frigo", "café", "lait", "sucre", "salarié"],
+    gerant: true,
+    text: "Appelez le 17, sans vous mettre en danger ni retenir personne. Un produit trouvé : n'y touchez pas, éloignez les gens et attendez la police. Notez l'heure et les faits, gardez les images : le préfet peut fermer jusqu'à 6 mois un lieu où la drogue se vend.",
+  },
+  {
+    // L'ivresse sans autre signe : la loi interdit de resservir.
+    words: [],
+    when: (asked) =>
+      / client\w* /.test(asked) &&
+      / (?:trop bu|boi\w* trop|ivre|bourree?|saoule?|soule?) /.test(asked) &&
+      !/ (?:cafe|bourree? de) /.test(asked),
+    unless: ["avis", "combien", "salarié", "serveur", "frapper", "frappe"],
+    gerant: true,
+    text: "Ne lui servez plus d'alcool : la loi l'interdit. Proposez de l'eau, à manger et un taxi, et ne le laissez pas conduire. Il s'endort, vomit ou répond mal : ne le laissez pas seul, et appelez le 15 au moindre doute. Il menace : le 17.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:sdf|sans? abri|clochard|a la rue) /.test(asked) &&
+      / (?:dort|dormir|couche\w*|devant|porte|froid) /.test(asked),
+    unless: ["salarié"],
+    text: "Parlez-lui doucement. Il ne répond pas, tremble ou respire mal : appelez le 15. Sinon, appelez le 115 avec son accord : c'est gratuit, jour et nuit, et une équipe peut venir. Une boisson chaude aide aussi. Ne jetez pas ses affaires.",
+  },
+  {
+    // service-public.fr A15510.
+    words: ["service compris", "carafe d'eau", "faire payer l'eau", "eau gratuite", "eau du robinet"],
+    unless: ["facture", "fuite", "coupée", "coupure", "machine"],
+    gerant: true,
+    text: "Le service est compris dans les prix, et la carte doit l'écrire : « prix service compris ». L'eau du robinet est gratuite pour un client qui la demande, et vous devez l'afficher. L'eau en bouteille se paie au prix de la carte.",
+  },
+  {
+    words: ["sali sa veste", "taché sa veste", "sali ses vêtements", "taché ses vêtements", "sali son manteau"],
+    when: (asked) =>
+      / client\w* /.test(asked) &&
+      / (?:sali\w*|tache\w*|renverse\w*) /.test(asked) &&
+      / (?:veste|vetement|manteau|chemise|robe|pantalon|pull|sac|costume) /.test(asked),
+    unless: ["brûlé", "brûlée", "bouillant"],
+    gerant: true,
+    text: "Excusez-vous tout de suite et aidez à nettoyer. Proposez de payer le pressing, sur facture. Prenez le nom, le numéro et une photo de la tache. Vêtement perdu ou cher ? Votre assurance professionnelle peut payer : appelez-la vite.",
+  },
+  {
+    words: ["bébé pleure", "enfant pleure", "enfants courent", "enfant court", "enfants font du bruit"],
+    gerant: true,
+    text: "Proposez de l'aide aux parents, sans reproche : un coin calme, une petite assiette servie vite, de quoi dessiner. Proposez une autre table aux voisins gênés. Des enfants courent ? Dites aux parents que les plats chauds sont un danger.",
+  },
+  {
+    words: ["apporter son gâteau", "apporter un gâteau", "apporte son gâteau", "apporter leur gâteau"],
+    gerant: true,
+    text: "C'est vous qui décidez. Si vous acceptez, préférez un gâteau de pâtissier avec son étiquette, gardez-le au froid et servez-le à part. Demandez s'il y a des allergies. Un prix pour le service ? Dites-le avant et écrivez-le sur la carte.",
+  },
+  {
+    // justice.fr : le maire peut obliger les riverains.
+    words: ["déneiger", "saler le trottoir", "verglas"],
+    when: (asked) => / (?:gele|gel|neige|glace) /.test(asked) && / (?:porte|trottoir|entree) /.test(asked),
+    unless: ["frigo", "congélateur", "vitrine", "dessert", "poisson", "goûter"],
+    gerant: true,
+    text: "Le maire peut demander à chacun de dégager le trottoir devant chez soi : regardez sur le site de la mairie. Dans tous les cas, salez l'entrée et mettez un tapis et un panneau, pour l'équipe et les clients. N'arrosez jamais une plaque de glace.",
+  },
+  {
+    // Tour 256. Une fiche technique appartient à la société, pas à un restaurant : il n'y a rien à recopier.
+    words: [],
+    when: (asked) =>
+      / (?:recette|fiche technique|plat|carte|menu)s? /.test(asked) &&
+      / (?:(?:autre|deuxieme|second|nouveau|2e|2eme|deux?|2|tous? me|chaque) (?:resto|restaurant|etablissement|adresse)s?) /.test(
+        asked,
+      ) &&
+      / (?:copie\w*|recopie\w*|meme|commun\w*|partage\w*|recette|fiche|mettre|retrouver) /.test(asked),
+    unless: ["publication", "publier", "post", "photo", "facebook", "instagram", "bancaire", "cadeau", "prix", "vend"],
+    gerant: true,
+    text: "Rien à recopier : vos fiches techniques servent à tous les restaurants de votre compte. Créez le plat une seule fois, il est là partout.",
+    guide: "creer-une-fiche-technique",
+  },
+  {
+    // Le champ « Chercher un salarié » : au-dessus de la grille, et au téléphone dans la vue du jour d'une grande équipe.
+    words: [],
+    when: (asked) =>
+      / planning /.test(asked) &&
+      / (?:trouver|retrouver|chercher|cherche|voir) (?:un |une |le |la |mon |ma |que |seulement |juste )*(?:quelqu un|salarie|serveu\w*|cuisinier|nom|employe|personne)s? /.test(
+        asked,
+      ),
+    unless: ["remplaçant", "remplacer", "extra", "embaucher"],
+    gerant: true,
+    text: "Sur le planning, écrivez son nom dans « Chercher un salarié » : seule sa ligne reste. Au téléphone, ce champ est là quand l'équipe du jour est grande. Effacez le nom pour revoir tout le monde.",
+    guide: "faire-le-planning",
+  },
+  {
+    // Code du travail, L1121-1 et L1132-1. Tour 257.
+    words: [],
+    when: (asked) =>
+      / (?:amoureu\w*|en couple|sorten?t? ensemble|relation amoureuse) /.test(asked) &&
+      / (?:salarie|serveu\w*|chef|cheffe|cuisini\w*|equipe|employe|collegue|commi|barman|manager)s? /.test(asked),
+    gerant: true,
+    text: "C'est leur vie privée : vous ne pouvez ni l'interdire ni les sanctionner pour cela. Vous pouvez agir seulement si le travail en souffre : dispute en service, passe-droit, retard. Parlez alors des faits, avec chacun, au calme.",
+  },
+  {
+    // Le mot de passe d'une personne n'ouvre pas la tablette : elle se relie par un code (guide `relier-une-tablette`).
+    words: ["mot de passe de la tablette", "mot de passe tablette", "code de la tablette", "code tablette"],
+    unless: ["oublié mon", "wifi", "déverrouiller", "écran", "commande"],
+    gerant: true,
+    text: "La tablette de cuisine n'a pas de mot de passe ALTAIR. Elle se relie une seule fois, avec un code que vous créez dans ALTAIR. Elle demande un code à l'allumage ? C'est celui de l'appareil lui-même.",
+    guide: "relier-une-tablette",
+  },
+  {
+    words: ["à partir de combien je gagne"],
+    // « Seuil de rentabilité » tout court reste la définition du lexique.
+    when: (asked) =>
+      / (?:seuil de rentabilite|point mort) /.test(asked) &&
+      / (?:calcul\w*|combien|quand|atteint|atteindre|voir|trouver|connaitre|ou est) /.test(asked),
+    gerant: true,
+    text: "ALTAIR le calcule : ouvrez « Prévisions », dans Finance. « Seuil de rentabilité » montre les ventes à atteindre ce mois-ci pour couvrir vos charges, et le jour où vous y arrivez.",
+    guide: "simuler-un-changement-de-prix",
+  },
+  {
+    words: ["facture en plusieurs fois", "payer en plusieurs fois", "étaler une facture", "échéancier fournisseur"],
+    when: (asked) =>
+      / (?:payer|regler|etaler) /.test(asked) &&
+      / (?:facture|fournisseur|loyer)s? /.test(asked) &&
+      / en (?:\d|deux?|trois?|quatre|cinq|six|dix|plusieurs?) foi?s? /.test(asked),
+    unless: ["client", "réservation"],
+    gerant: true,
+    text: "Appelez le fournisseur avant la date, proposez des dates et des montants précis, puis demandez son accord par écrit. Sans accord, il peut compter des pénalités de retard. Dans ALTAIR, la facture reste à payer jusqu'au dernier versement.",
+    guide: "voir-les-factures-a-payer",
+  },
 ];
+
+/**
+ * « J'ai fait 13 heures » est une durée ; « de 10h à 14h », « à 14h » sont des heures d'horloge (contre-audit de la 3078).
+ * Deux heures dites sans « au lieu de » : des horaires, pas une durée.
+ */
+function longueJournee(asked: string): boolean {
+  const durees = asked.replace(
+    / (plus? |journee |service )?(?:a|de|entre|et|vers?|avant|apres?|depuis?|jusqu a|puis?) (?=\d{1,2} ?h)/g,
+    (tout, avant) => (avant ? tout : " horloge"),
+  );
+  return (
+    / (?:12|13|14|15|16|douze|treize|quatorze|quinze|seize) ?h(?:eure)?s? /.test(durees) &&
+    ((durees.match(/\d{1,2} ?h/g) ?? []).length < 2 || / au lieu /.test(asked))
+  );
+}
 
 /** Du côté du salarié. */
 export const MES_QUOTIDIENNES: readonly Answer[] = [
+  {
+    // service-public.fr F20740.
+    words: [],
+    when: (asked) =>
+      / mutuelle /.test(asked) && / (?:refuser|refuse|oblige\w*|obligatoire|garder|dispense|deja) /.test(asked),
+    text: "En général, elle est obligatoire. Vous pouvez la refuser par écrit, dès l'embauche, si vous êtes déjà couvert, par exemple par celle de votre conjoint, si vous avez l'aide de la Sécurité sociale, ou pour certains contrats courts. Joignez la preuve.",
+    guide: "envoyer-un-papier-a-mon-responsable",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / client\w* /.test(asked) &&
+      / (?:mon numero|mon telephone|mon instagram|mon insta|mon snap|mon adresse|mon prenom) /.test(asked) &&
+      / (?:demande|veut|veu|insiste) /.test(asked),
+    text: "Vous pouvez dire non : « Je suis au travail, désolé. » Ne donnez ni votre numéro ni celui d'un collègue. La personne insiste ou vous attend dehors ? Dites-le tout de suite à votre responsable et ne partez pas seul. En danger, appelez le 17.",
+  },
+  {
+    words: [
+      "client m'a insulté",
+      "client m'a insultée",
+      "client m'insulte",
+      "cliente m'insulte",
+      "cliente m'a insulté",
+      "cliente m'a insultée",
+    ],
+    text: "Ne répondez pas sur le même ton : éloignez-vous et appelez votre responsable, c'est à lui de prendre la suite. Notez l'heure, la table et les mots. Menaces, insultes racistes ou sexistes : vous pouvez porter plainte. En danger, appelez le 17.",
+  },
   {
     // Code du travail, L3244-1 : les pourboires vont à ceux qui servent les clients.
     words: [],
@@ -299,5 +474,30 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     words: ["responsable ne répond pas", "chef ne répond pas", "patron ne répond pas"],
     unless: ["congé", "demande", "acompte"],
     text: "Pour aujourd'hui, appelez le restaurant ou un collègue du même service. Pour le reste, écrivez un message daté et gardez-le. Une question de paie ou de contrat reste sans réponse ? L'inspection du travail répond gratuitement.",
+  },
+  {
+    // Convention des hôtels, cafés, restaurants : mêmes durées que `rules.ts`. Tour 257.
+    words: [],
+    when: (asked) =>
+      longueJournee(asked) &&
+      / (?:travaill\w*|bosse\w*|fait|faire|journee|jour|enchaine\w*|suite) /.test(asked) &&
+      !/ (?:repo|semaine|moi|pause|conge) /.test(asked),
+    unless: ["commence", "commencer", "finis", "fini", "arrive", "rendez-vous", "retard", "à 12 h", "à 14 h", "à 15 h"],
+    text: "En une seule journée, c'est trop : au restaurant, le maximum est de 11 h en cuisine, 11 h 30 en salle, et 8 h avant 18 ans. Comparez avec « Mes heures », puis parlez-en à votre responsable. L'inspection du travail renseigne gratuitement.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:feries?|14 juillet|15 aout|11 novembre|8 mai|25 decembre|1er janvier|noel|lundi de (?:paque|pentecote)|ascension|toussaint) /.test(
+        asked,
+      ) && / (?:paye\w*|paie|double|majore\w*) /.test(asked),
+    unless: ["congé", "congés"],
+    text: "Le 1er mai travaillé est payé double : c'est la loi. Pour les autres, la convention des restaurants donne en général un jour de repos ou de paie en plus, après un an d'ancienneté. Demandez à votre responsable.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["client agressif", "client est agressif", "cliente agressive", "client violent", "client est violent"],
+    text: "Restez calme, gardez vos distances et appelez votre responsable : ce n'est pas à vous de régler cela seul. Il menace, casse ou frappe ? Mettez-vous à l'abri et appelez le 17. Notez ensuite l'heure et les témoins.",
   },
 ];
