@@ -33,7 +33,7 @@ const MALAISE = / (?:un |eu |fait |fai )malaise | (?:a|ai|avoir) (?:tre )?mal au
  * (tour 222). « En cas de », « si un client … un jour » et ce qui est passé n'en sont pas.
  */
 const RIGHT_NOW =
-  / (?:client|cliente|salarie|salariee|employe|employee|cuisinier|cuisiniere|serveur|serveuse|commi|plongeur|plongeuse|chef|cheffe|collegue|enfant|bebe|personne|quelqu un|il|elle) (?:s etouffe|saigne|fait un malaise|fait une crise|ne respire|respire (?:plu|pas|mal)|ne bouge plu|ne reagit plu|ne repond plu|convulse|perd connaissance|est inconscient\w*) /;
+  / (?:client|cliente|salarie|salariee|employe|employee|cuisinier|cuisiniere|serveur|serveuse|commi|plongeur|plongeuse|chef|cheffe|collegue|enfant|bebe|personne|quelqu un|il|elle) (?:s etouffe|saigne|fait un malaise|fait une crise(?! (?:de (?:colere|jalousie)|(?:pour|parce|a cause) .*(?:conge|addition|planning|horaire|pourboire|salaire|pause|repo|place|prix|retard|manque|rupture) ))|ne respire|respire (?:plu|pas|mal)|ne bouge plu|ne reagit plu|ne repond plu|convulse|perd connaissance|est inconscient\w*) /;
 /** « J'ai mis ma main sur la plaque » : une brûlure, sans le mot. */
 const TOUCHED_HOT =
   / (?:(?:mis|mise|met|pose|posee|touche|touchee) (?:.{1,12} )?|(?:ma|sa|la|mon|son|le) )(?:main|doigt|bra) (?:a touche |sur |dan |contre )(?:la |le |l |une? )?(?:plaque|four|friteuse|poele|grill|plancha|huile|casserole|marmite|salamandre|eau bouillante) | (?:touche|touchee|attrape|attrapee) (?:la |le |l |une? )?(?:plaque|four|friteuse|poele|grill|plancha|casserole|marmite|salamandre) (?:.{1,12} )?(?:avec|a) (?:la |le |me |mon |ma )?(?:main|doigt|bra) /;
