@@ -180,7 +180,9 @@ export const urgencesBloquees = (d: Connues): readonly RegleDite[] => [
   },
   {
     si: [
-      mots("massage cardiaque|masser (?:son |le )?(?:coeur|thorax)|(?:comment|faire|fais|fait)(?= ).*(?<= )massage"),
+      mots(
+        "massages? cardiaques?|masser (?:son |le )?(?:coeur|thorax)|(?:comment|faire|fais|fait)(?= ).*(?<= )massage",
+      ),
     ],
     sauf: mots("combien coute|prix|formations?|former|visage|dos|pieds?|institut|spa|client (?:veut|demande)|assise?"),
     dit: MASSAGE,

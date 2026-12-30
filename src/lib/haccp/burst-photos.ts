@@ -28,9 +28,9 @@ export function usableBurstPhotos(all: BurstPhoto[], establishmentId: string, no
 export const expiredBurstPhoto = (p: Pick<BurstPhoto, "at">, now: number) =>
   now - p.at > BURST_PHOTOS_MAX_AGE_MS || p.at - now > 60_000;
 
-function open(): Promise<IDBDatabase> {
+function open(nom: string): Promise<IDBDatabase> {
   return new Promise((ok, ko) => {
-    const r = indexedDB.open(BURST_PHOTOS_DB, 1);
+    const r = indexedDB.open(nom, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "cle" });
     r.onsuccess = () => ok(r.result);
     r.onerror = () => ko(r.error);
@@ -39,8 +39,12 @@ function open(): Promise<IDBDatabase> {
 }
 
 /** Une opération, puis la base est refermée : la déconnexion peut toujours l'effacer. */
-async function run<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const base = await open();
+export async function run<T>(
+  mode: IDBTransactionMode,
+  op: (s: IDBObjectStore) => IDBRequest<T>,
+  nom = BURST_PHOTOS_DB,
+): Promise<T> {
+  const base = await open(nom);
   try {
     return await new Promise<T>((ok, ko) => {
       const t = base.transaction(STORE, mode);

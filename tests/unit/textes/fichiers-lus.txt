@@ -1,0 +1,276 @@
+== jours livraison
+« lundi, mercredi » → [1,3]
+« lun-mer-ven » → [1,3,5]
+« du lundi au vendredi » → [1,2,3,4,5]
+« tous les jours » → [1,2,3,4,5,6,7]
+« L M M J V » → rien
+« mardi et jeudi » → [2,4]
+« sauf dimanche » → rien
+« tous les jours sauf lundi » → [2,3,4,5,6,7]
+« Lu/Je » → rien
+« vendredi au mardi » → [1,2,5,6,7]
+« 7j/7 » → [1,2,3,4,5,6,7]
+« lun à sam » → [1,2,3,4,5,6]
+« 1;3;5 » → rien
+« du mar. au sam. » → [2,3,4,5,6]
+« sur demande » → rien
+« lundi au jeudi et samedi » → [1,2,3,4,6]
+« LMMJV » → rien
+« week-end » → rien
+== délai
+« 24h » → 1
+« 48 h » → 2
+« J+1 » → 1
+« 2 jours » → 2
+« A pour B » → rien
+« 1 semaine » → rien
+« J » → 0
+« le lendemain » → rien
+« 24/48h » → rien
+« 3 » → 3
+« sous 72 heures » → rien
+« 10 jours ouvrés » → rien
+« jour même » → 0
+« 2 à 3 jours » → rien
+== règle commande
+« J+1 avant 16h » → {"orderCutoff":"16:00"}
+« la veille avant 11h30 » → {"orderCutoff":"11:30"}
+« avant 22h pour le lendemain » → {"orderCutoff":"22:00"}
+« 48h » → {}
+« J-2 avant midi » → {}
+« avant minuit » → {}
+« A pour C avant 12:00 » → {"orderCutoff":"12:00"}
+« avant 18h » → {"orderCutoff":"18:00"}
+« 24h avant 10 h » → {"orderCutoff":"10:00"}
+== franco
+« 150 € » → {"minOrderHt":"150.00"}
+« 150€ HT » → {"minOrderHt":"150.00"}
+« franco 200 » → {"minOrderHt":"200.00"}
+« 6 bouteilles » → {"text":"6 bouteilles"}
+« 1 500,00 € » → {"minOrderHt":"1500.00"}
+« aucun » → {}
+« 0 » → {}
+« 100 kg » → {"text":"100 kg"}
+« 150 € ou 12 bouteilles » → {"text":"150 € ou 12 bouteilles"}
+« Franco dès 250 euros » → {"minOrderHt":"250.00"}
+« 300 HT » → {"minOrderHt":"300.00"}
+« 1.200 € » → {"minOrderHt":"1200.00"}
+« 60 L » → {"text":"60 L"}
+== base
+« 1 kg » → ["kg","1"]
+« 500 g » → ["kg","0.5"]
+« 6 x 1 L » → rien
+« 75 cl » → ["L","0.75"]
+« 12 » → rien
+« pièce » → rien
+« carton de 6 » → rien
+« 2,5 kg » → ["kg","2.5"]
+« 10x100g » → rien
+« 33cl » → ["L","0.33"]
+« douzaine » → rien
+« 1/2 kg » → rien
+« lot de 3 x 400 g » → rien
+== conditionnement
+« Carton 6 x 75 cl » → ["L","Carton","4.5000"]
+« Sac 25 kg » → ["kg","Sac","25.0000"]
+« Barquette 500 g » → ["kg","Barquette","0.5000"]
+« Plateau de 30 » → ["pièce","Plateau","30.0000"]
+« Carton de 24 » → ["pièce","Carton","24.0000"]
+« Seau 5L » → ["L","Seau","5.0000"]
+« Fût 30L » → ["L","Fût","30.0000"]
+« Bidon 5 l » → ["L","Bidon","5.0000"]
+« Botte » → ["botte",null,null]
+« Pièce » → ["pièce",null,null]
+« Colis 10 kg » → ["kg","Colis","10.0000"]
+« Pack 6x1,5L » → ["L","Pack","9.0000"]
+« Boîte 4/4 » → ["pièce",null,null]
+« Boîte 1 kg » → ["kg",null,null]
+« Caisse 12 bouteilles » → ["bouteille","Caisse","12.0000"]
+« Filet 5kg » → ["kg","Filet","5.0000"]
+« Poche 1.5 kg » → ["kg","Poche","1.5000"]
+« Bouteille 1L » → ["bouteille",null,null]
+« Magnum 1,5 L » → ["L","Magnum","1.5000"]
+« Rouleau 50 m » → ["pièce",null,null]
+== fournisseurs simple
+{"key":"Primeur Exemple","name":"Primeur Exemple","family":"Fruits & Légumes","defaultCategory":"food","orderEmails":["commande@primeur.example"],"email":"commande@primeur.example","contactName":"Mme Test","phone":"01 23 45 67 89","siret":"12345678900012","addressLine":"1 rue des Essais","postalCode":"75001","city":"Paris","minOrderHt":"150.00","feeWaivedAtMinimum":false,"delivery":{"leadTimeDays":1,"deliveryDays":[1,4],"note":"appeler avant"}}
+{"key":"Sans rien","name":"Sans rien","defaultCategory":"food","feeWaivedAtMinimum":false}
+== fournisseurs doublon
+{"key":"Cave","name":"Cave","defaultCategory":"food","orderEmails":["a@c.example","b@c.example"],"email":"a@c.example","feeWaivedAtMinimum":false}
+== articles simple
+{"supplierKey":"Cave","supplierLabel":"Cave","name":"Vin rouge","ref":"V1","unit":"L","unitPriceHt":"6.666667","packLabel":"Carton","packSize":"4.5000","packPriceHt":"30.000000","family":"Vins","vat":"0.2000"}
+{"supplierKey":"Cave","supplierLabel":"Cave","name":"Vin blanc","ref":"V2","unit":"bouteille","unitPriceHt":"6.000000","family":"Vins","vat":"0.2000"}
+{"supplierKey":"Primeur","supplierLabel":"Primeur","name":"Tomates","ref":"L1","unit":"kg","unitPriceHt":"2.000000","packLabel":"Colis","packSize":"6.0000","packPriceHt":"12.000000","family":"Légumes","vat":"0.0550"}
+{"supplierKey":"Primeur","supplierLabel":"Primeur","name":"Salade","ref":"L2","unit":"pièce","unitPriceHt":"0.900000","family":"Légumes","vat":"0.0550"}
+{"supplierKey":"Primeur","supplierLabel":"Primeur","name":"Oeufs","ref":"L3","unit":"pièce","unitPriceHt":"0.250000","packLabel":"Plateau","packSize":"30.0000","packPriceHt":"7.500000","family":"Frais","vat":"0.0550"}
+{"supplierKey":"Epicier","supplierLabel":"Epicier","name":"Sel","ref":"E1","unit":"colis","unitPriceHt":"8.000000","family":"Épicerie","vat":"0.0550"}
+== planning
+{"key":"Primeur","name":"Primeur","defaultCategory":"food","minOrderHt":"150.00","feeWaivedAtMinimum":false,"planning":{"leadTimeDays":1,"orderCutoff":"21:00","deliveryDays":[1,3,5],"minOrderHt":"150.00"}}
+{"key":"Cave","name":"Cave","defaultCategory":"food","feeWaivedAtMinimum":false,"planning":{"leadTimeDays":2,"deliveryDays":[2],"orderNote":"Franco : 6 bouteilles · caisses consignées"}}
+== inventaire
+{"rows":[{"line":2,"ref":"A1","name":"Farine","rawQuantity":"12,5","quantity":"12.5","unit":"kg","price":"1.2"},{"line":3,"ref":"A2","name":"Oeufs","rawQuantity":"1200","quantity":"1200","unit":"pièce","price":"0.25"},{"line":4,"ref":"A3","name":"Lait","rawQuantity":"","unit":"L","price":"1.1"},{"line":5,"ref":"A4","name":"Beurre","rawQuantity":"0","quantity":"0","unit":"kg","price":"9.8"},{"line":6,"ref":"A5","name":"Sel","rawQuantity":"-2","unit":"kg","price":"0.8"},{"line":7,"ref":"A6","name":"Vin","rawQuantity":"1 250","quantity":"1250","unit":"bouteille","price":"6"}],"headerLine":1,"columns":{"ref":"Référence","name":"Produit","quantity":"Quantité","unit":"Unité","price":"Prix"}}
+== inventaire g
+{"rows":[{"line":2,"name":"Safran","rawQuantity":"250","quantity":"250","unit":"g"},{"line":3,"name":"Poivre","rawQuantity":"1500","quantity":"1500","unit":"g"},{"line":4,"name":"Huile","rawQuantity":"2","quantity":"2","unit":"bidons"},{"line":5,"name":"Eau","rawQuantity":"3 x 6"},{"line":6,"name":"Pain","rawQuantity":"1/2","quantity":"0.5"},{"line":7,"name":"Thé","rawQuantity":"~4"}],"headerLine":1,"columns":{"name":"Produit","quantity":"Stock"}}
+== ligne libre
+« Farine 12 kg » → [{"line":1,"name":"Farine","rawQuantity":"12","quantity":"12","unit":"kg"}]
+« 12 kg farine » → [{"line":1,"name":"farine","rawQuantity":"12","quantity":"12","unit":"kg"}]
+« Tomates : 3,5 kg » → [{"line":1,"name":"Tomates","rawQuantity":"3,5","quantity":"3.5","unit":"kg"}]
+« 6 bouteilles Bordeaux 2019 » → [{"line":1,"name":"Bordeaux 2019","rawQuantity":"6","quantity":"6","unit":"bouteilles"}]
+« Coca 33cl 24 » → [{"line":1,"name":"Coca 33cl","rawQuantity":"24","quantity":"24"}]
+« Coca 33cl x 24 » → [{"line":1,"name":"Coca 33cl","rawQuantity":"24","quantity":"24"}]
+« 3 Champagne brut » → [{"line":1,"name":"Champagne brut","rawQuantity":"3","quantity":"3"}]
+« Lait 2L : 6 » → [{"line":1,"name":"Lait 2L","rawQuantity":"6","quantity":"6"}]
+« Oeufs - 120 » → [{"line":1,"name":"Oeufs","rawQuantity":"120","quantity":"120"}]
+« Sel » → refus : Aucune ligne « produit, quantité » reconnue dans ce PDF. S'il s'agit d'une photo scannée, exportez plutôt l'inventaire en Excel ou CSV.
+== quantité
+« 12,5 » → "12.5"
+« 1 200 » → "1200"
+« 1.200 » → "1.2"
+« 0 » → "0"
+« -3 » → rien
+« 1/2 » → rien
+« 2½ » → "2"
+« abc » → rien
+« 3 kg » → "3"
+« 1,2,3 » → rien
+« 12.50 » → "12.5"
+« 1 1/2 » → rien
+== recettes
+{"recipes":[{"name":"Soupe","portions":"4","sellingPriceTtc":"8.50","lines":[{"row":2,"ingredient":"Oignon","quantity":"500","unit":"g"},{"row":3,"ingredient":"Beurre","quantity":"0.05","unit":"kg"},{"row":4,"ingredient":"Bouillon","quantity":"1.5","unit":"L"}]},{"name":"Tarte","portions":"8","sellingPriceTtc":"6.00","lines":[{"row":5,"ingredient":"Pommes","quantity":"1.2","unit":"kg"},{"row":6,"ingredient":"Farine","quantity":"250","unit":"g"}]}],"headerLine":1,"columns":{"recipe":"Recette","portions":"Portions","price":"Prix TTC","ingredient":"Ingrédient","quantity":"Quantité","unit":"Unité"}}
+== unité recette
+« g » → "g"
+« grammes » → "g"
+« KG » → "kg"
+« cl » → "cl"
+« litre » → "L"
+« c. à s. » → rien
+« cuillère à café » → rien
+« pincée » → rien
+« botte » → "botte"
+« pièce » → "pièce"
+« pcs » → "pièce"
+« gousses » → rien
+« tranche » → rien
+« ml » → "ml"
+« QS » → rien
+== nombre recette
+« 1,5 » → "1.5"
+« 1/2 » → "0.5"
+« ½ » → "0.5"
+« 1 1/2 » → "1.5"
+« 250g » → rien
+« 1.500 » → "1.500"
+« 0 » → "0"
+« -1 » → rien
+« QS » → rien
+« 3 à 4 » → rien
+== date
+« 01/02/2027 » → "2027-02-01"
+« 1/2/27 » → rien
+« 2027-02-01 » → "2027-02-01"
+« 31/02/2027 » → rien
+« 1er février 2027 » → rien
+« 01.02.2027 » → "2027-02-01"
+« 46054 » → "2026-02-01"
+«  » → rien
+« 12/31/2027 » → rien
+« 01-02-1985 » → "1985-02-01"
+« 01/02/85 » → rien
+« 1 fév. 2027 » → rien
+== contrat
+« CDI » → "cdi"
+« CDD » → "cdd"
+« Extra » → "extra"
+« Apprentissage » → "apprentissage"
+« apprenti » → "apprentissage"
+« Stage » → "stage"
+« CDI temps partiel » → rien
+« saisonnier » → "saisonnier"
+« intérim » → rien
+« contrat pro » → "professionnalisation"
+« CDD d'usage » → "extra"
+«  » → rien
+== motif cdd
+« remplacement » → "remplacement"
+« accroissement temporaire d'activité » → "accroissement"
+« saisonnier » → "saisonnier"
+« surcroît » → "accroissement"
+« usage » → "usage"
+« extra » → "usage"
+« autre » → rien
+«  » → rien
+== genre
+« F » → "F"
+« M » → "M"
+« H » → "M"
+« Femme » → "F"
+« Homme » → "M"
+« Mme » → "F"
+« M. » → "M"
+« Monsieur » → "M"
+« Madame » → "F"
+« féminin » → "F"
+« X » → rien
+«  » → rien
+== décimal
+« 12,50 » → "12.50"
+« 1 234,5 » → "1234.5"
+« 12.50 € » → "12.50"
+« 1.234,50 » → rien
+« 1,234.50 » → rien
+« 35h » → "35"
+« 35h30 » → rien
+« abc » → rien
+«  » → rien
+« -5 » → rien
+== décimal ventes
+« 12,50 » → "12.50"
+« 1 234,50 € » → "1234.50"
+« 1.234,50 » → "1234.50"
+« 1,234.50 » → "1234.50"
+« -12,00 » → "-12.00"
+« (12,00) » → refus : montant invalide « (12,00) »
+« 12,00- » → refus : montant invalide « 12,00- »
+« abc » → refus : montant invalide « abc »
+« 1.234 » → "1.234"
+== date ventes
+« 01/02/2026 » → "2026-02-01"
+« 2026-02-01 » → "2026-02-01"
+« 1/2/26 » → "2026-02-01"
+« 31/02/2026 » → refus : date inexistante « 31/02/2026 »
+« 01-02-2026 » → "2026-02-01"
+« 2026/02/01 » → "2026-02-01"
+« 01.02.2026 » → "2026-02-01"
+== canal
+« sur place » → "sur_place"
+« Salle » → "sur_place"
+« à emporter » → "emporter"
+« Emporter » → "emporter"
+« livraison » → "livraison"
+« Uber Eats » → refus : canal inconnu « Uber Eats » (valeurs acceptées : sur place, à emporter, livraison, click and collect, autre)
+« Deliveroo » → refus : canal inconnu « Deliveroo » (valeurs acceptées : sur place, à emporter, livraison, click and collect, autre)
+« terrasse » → refus : canal inconnu « terrasse » (valeurs acceptées : sur place, à emporter, livraison, click and collect, autre)
+« bar » → refus : canal inconnu « bar » (valeurs acceptées : sur place, à emporter, livraison, click and collect, autre)
+« click & collect » → "click_collect"
+«  » → refus : canal inconnu «  » (valeurs acceptées : sur place, à emporter, livraison, click and collect, autre)
+== heure
+« 12:30 » → "12:30:00"
+« 12h30 » → "12:30:00"
+« 9h » → refus : heure invalide « 9h » (attendu HH:MM, ex. 12:30 ou 12h30)
+« 24:00 » → refus : heure inexistante « 24:00 » (0:00 à 23:59)
+« 1230 » → refus : heure invalide « 1230 » (attendu HH:MM, ex. 12:30 ou 12h30)
+« 12:30:45 » → "12:30:45"
+« 8:05 PM » → refus : heure invalide « 8:05 PM » (attendu HH:MM, ex. 12:30 ou 12h30)
+« 00:00 » → "00:00:00"
+== date heure
+« 01/02/2026 12:30 » → {"date":"2026-02-01","time":"12:30:00"}
+« 2026-02-01T12:30:00 » → {"date":"2026-02-01","time":"12:30:00"}
+« 2026-02-01T23:30:00Z » → {"date":"2026-02-02","time":"00:30:00"}
+« 01/02/2026 » → {"date":"2026-02-01"}
+« 2026-02-01 12:30:00+01:00 » → {"date":"2026-02-01","time":"12:30:00"}
+« 01/02/26 9h05 » → {"date":"2026-02-01","time":"09:05:00"}
+== texte tarif
+« TARIF 2027 / Tomates grappe kg 2,50 / Salade pièce 0,90 / Huile olive 5 L 32,00 » → [[null,"Tomates grappe","kg","2.50"],[null,"Salade","pièce","0.90"],[null,"Huile olive","5 L","32.00"]]
+« A12 Farine T55 25 kg 18,50 / B3 Sel fin 1 kg 0,80 » → [["A12","Farine T55","25 kg","18.50"],[null,"B3 Sel fin","1 kg","0.80"]]
+« Tomates ........ 2,50 € / Carottes ....... 1,10 € » → [[null,"Tomates",null,"2.50"],[null,"Carottes",null,"1.10"]]
+« Beurre 82% 9,80 €/kg / Lait 1,10 €/L » → [[null,"Beurre 82%","kg","9.80"],[null,"Lait","L","1.10"]]
+« Vin rouge 2019 75 cl 8,50 / Vin blanc 2021 75 cl 7,00 » → [[null,"Vin rouge 2019","75 cl","8.50"],[null,"Vin blanc 2021","75 cl","7.00"]]

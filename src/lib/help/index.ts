@@ -478,6 +478,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / je (?:me sen\w* |sui |suis? )?(?:tre |vraiment |si )?(?:triste|deprime\w*|perdu moralement|mal dan ma peau|a bout) /.test(
         asked,
       ) && !/ (?:client|avis?|plat) /.test(asked),
+    unless: ["trésorerie"],
     text: "Ne restez pas seul avec ça : parlez-en à un proche ou à votre médecin. Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
     gerant: true,
   },
@@ -733,6 +734,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "creux de janvier",
       "pas assez de clients",
     ],
+    unless: ["habitude"],
     text: "Regardez d'abord quels jours et quelles heures sont faibles. Puis une seule idée à la fois : une formule simple ces jours-là, un message aux habitués, une photo le matin même. Attendez deux semaines et comparez les ventes.",
     guide: "voir-les-heures-qui-marchent",
     gerant: true,
@@ -966,7 +968,18 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / caisse (?:ne |n )?(?:\w+ )?(?:tombe pas?|est pas?|pas?) (?:\w+ )?(?:juste|bonne|exacte) | (?:ecart|erreur|trou|manque) (?:\w+ ){0,4}caisse /.test(
         asked,
       ),
-    unless: ["panne", "relier", "c'est quoi", "veut dire", "sert"],
+    unless: [
+      "livraison",
+      "température",
+      "faire payer",
+      "tomates",
+      "caisse de",
+      "panne",
+      "relier",
+      "c'est quoi",
+      "veut dire",
+      "sert",
+    ],
     text: "Recomptez à deux. Puis cherchez dans votre logiciel de caisse un ticket annulé, un remboursement, ou une carte tapée en espèces. ALTAIR ne compte pas la caisse et ne change jamais ses ventes. Notez l'écart, la date et qui était là.",
     guide: "importer-les-ventes",
     gerant: true,
@@ -1075,6 +1088,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:salarie|salariee|apprenti|apprentie|serveur|serveuse|commis?|cuisinier) (?:\w+ ){0,3}(?:examens?|concours?|cap) /.test(
         asked,
       ),
+    unless: ["raté", "échoué"],
     text: "Un apprenti a droit à 5 jours payés de plus, dans le mois avant son examen. Pour un autre salarié, demandez la convocation et voyez ensemble : congé, repos déplacé ou absence. Notez-la, le planning en tient compte.",
     guide: "poser-une-absence",
     gerant: true,
@@ -1158,7 +1172,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: (asked) =>
       / (?:mari|femme|epouse|conjoint|conjointe|compagnon|compagne) /.test(asked) &&
       / (?:aide|aider|travaille|travailler|embauche|embaucher|declarer|statut) /.test(asked),
-    unless: ["altair", "ménage", "femme de ménage", "enceinte", "client", "salarié", "salariée"],
+    unless: ["travaille trop", "altair", "ménage", "femme de ménage", "enceinte", "client", "salarié", "salariée"],
     text: "C'est possible, mais pas sans statut : une personne mariée, pacsée ou en couple avec vous qui travaille souvent au restaurant doit être salariée, associée ou conjoint collaborateur. Demandez à votre comptable lequel choisir. Salariée ? Faites comme pour toute embauche.",
     guide: "savoir-si-je-peux-embaucher",
     gerant: true,
@@ -1172,14 +1186,14 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "faire de la livraison",
       "livrer mes clients",
     ],
-    unless: ["ventes", "chiffre", "combien", "tva", "prix"],
+    unless: ["rentable", "ventes", "chiffre", "combien", "tva", "prix"],
     text: "ALTAIR ne prend pas les commandes des clients à emporter ou à livrer : gardez votre caisse ou votre service de livraison. Il vous aide pour le prix du plat, les emballages à commander et les allergènes à indiquer.",
     guide: "trouver-son-prix-de-vente",
     gerant: true,
   },
   {
     words: ["ouvrir le dimanche", "travailler le dimanche", "ouvert le dimanche"],
-    unless: ["payé", "majoré", "prime", "horaires", "combien"],
+    unless: ["stagiaire", "apprenti", "mineur", "veut travailler", "payé", "majoré", "prime", "horaires", "combien"],
     text: "Oui : un restaurant peut ouvrir le dimanche sans demander d'autorisation. Chaque salarié garde son repos chaque semaine, un autre jour. Pensez à changer vos horaires sur Google.",
     guide: "changer-ses-horaires-google",
     gerant: true,
@@ -1191,7 +1205,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:payer|paye|regler) /.test(asked) &&
       / (?:espece|liquide|cash) /.test(asked) &&
       !/ (?:salarie|salaire|paie|extra|client|equipe|employe|serveur|cuisinier)\w* /.test(asked),
-    unless: ["pourboire"],
+    unless: ["touriste", "client", "clients", "être payé", "pourboire"],
     text: "Entre professionnels, on ne paie pas plus de 1 000 € en espèces. Au-dessus, faites un virement ou payez par carte. Demandez toujours une facture : sans elle, la dépense ne compte pas.",
     guide: "saisir-une-facture-a-la-main",
     gerant: true,
@@ -1260,14 +1274,41 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "payer mon loyer",
       "payer le loyer",
     ],
-    unless: ["note", "noter", "ajouter", "saisir", "automatique", "peux pas", "peux plus", "retard", "impayé"],
+    unless: [
+      "combien",
+      "rappelle",
+      "note",
+      "noter",
+      "ajouter",
+      "saisir",
+      "automatique",
+      "peux pas",
+      "peux plus",
+      "retard",
+      "impayé",
+    ],
     gerant: true,
     text: "La hausse d'un bail commercial suit un indice, et votre bail dit quand. Relisez-le avant de payer plus. Pas d'accord, ou trop cher ? Écrivez au bailleur, puis saisissez la commission de conciliation, gratuite. Continuez à payer le loyer prévu.",
     guide: "ajouter-une-charge-fixe",
   },
   {
     words: ["enceinte", "grossesse"],
-    unless: ["planning", "absence", "congé", "cliente", "client"],
+    unless: [
+      "manger",
+      "tartare",
+      "fromage",
+      "table pour",
+      "saumon",
+      "lait cru",
+      "porter",
+      "port de charge",
+      "charges",
+      "planning",
+      "absence",
+      "congé",
+      "cliente",
+      "client",
+    ],
     gerant: true,
     text: "Elle est protégée : pas de licenciement à cause de sa grossesse, et ses examens obligatoires sont payés. Évitez-lui les charges lourdes, les produits forts et les longues heures debout. Le médecin du travail peut demander un autre poste.",
     guide: "poser-une-absence",
@@ -1302,6 +1343,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: (asked) =>
       / (?:mineur|mineure|moin de 18(?: ans)?|1[4-7] ans?) /.test(asked) &&
       / (?:alcool|biere|vin|cocktail|boire) /.test(asked),
+    unless: ["servir de l'alcool", "mon serveur", "apprenti"],
     text: "C'est interdit avant 18 ans, même une bière et même avec les parents. Demandez une pièce d'identité à chaque doute, et refusez sans elle. L'amende va jusqu'à 7 500 €, et le restaurant peut être fermé. L'affiche est obligatoire.",
     guide: "imprimer-laffichage-obligatoire",
   },
@@ -1386,7 +1428,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     // « Virer l'argent », c'est payer.
     when: (asked) =>
       !PAYS_BY_TRANSFER.test(asked) && (/ (?:licencier|licenciement|virer) /.test(asked) || dismisses(asked)),
-    unless: ["économique", "indemnité", "combien", "calculer"],
+    unless: ["sans licencier", "sans virer", "période d'essai", "économique", "indemnité", "combien", "calculer"],
     gerant: true,
     text: "ALTAIR ne fait pas cette procédure. Il faut une lettre de convocation, 5 jours ouvrables, un entretien, puis 2 jours ouvrables avant d'écrire. Vous avez 2 mois après les faits pour agir. Voyez un avocat avant la première lettre.",
     guide: "enregistrer-un-depart",
@@ -1464,20 +1506,21 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: (asked) =>
       / (?:voisin|voisine|voisinage|riverain) /.test(asked) &&
       / (?:bruit|musique|odeur|plaint|plainte|tapage) /.test(asked),
-    unless: ["avis", "google"],
+    unless: ["odeur", "odeurs", "voisin fait", "avis", "google"],
     text: "Allez le voir et cherchez une solution : musique plus basse, porte fermée, terrasse rangée plus tôt. Notez la date et ce que vous avez fait. La mairie propose souvent un médiateur gratuit. Musique amplifiée ? Une étude de bruit peut être demandée.",
   },
   {
     // justice.fr, accessibilité des établissements recevant du public.
     words: ["fauteuil roulant", "accessibilité", "registre d'accessibilité", "handicapé", "handicapés", "pmr"],
-    unless: ["salarié", "embaucher", "recruter", "lecteur d'écran", "altair"],
+    unless: ["évacuer", "réserver", "réservation", "salarié", "embaucher", "recruter", "lecteur d'écran", "altair"],
     text: "Votre restaurant doit être accessible, ou avoir une dérogation demandée à la mairie. Un registre d'accessibilité doit être à l'accueil : il dit ce que chacun peut faire chez vous. Gardez une copie dans vos papiers.",
     guide: "ranger-les-papiers-du-restaurant",
   },
   {
     // Service-Public F160 ; terrasses : arrêté du 21 juillet 2025 (abords des écoles, parcs, plages).
     words: [],
-    when: (asked) => / (?:fumer|fume|cigarette|fumeur|vapoter) /.test(asked) && / terrasse /.test(asked),
+    when: (asked) => / (?:fumer|fume|fument|cigarette|fumeur|vapoter) /.test(asked) && / terrasse /.test(asked),
+    unless: ["barbecue", "parasol", "chauffage", "plancha", "brasero"],
     text: "En salle, c'est interdit, comme sur une terrasse fermée et couverte. Sur une terrasse ouverte, c'est permis en général, sauf dans un parc, sur une plage ou, sur le trottoir, à moins de 10 mètres d'une école. L'affiche est obligatoire.",
     guide: "imprimer-laffichage-obligatoire",
   },
@@ -1571,7 +1614,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["pourboire"],
-    unless: ["prime"],
+    unless: ["imposable", "impôt", "garder", "mot de passe", "prime"],
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
   },
   {
@@ -1600,7 +1643,19 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "verser les salaire",
       "virement des salaire",
     ],
-    unless: ["pas payé", "combien", "pouvoir", "de quoi", "assez", "est-ce que je peux", "trésorerie", "en banque"],
+    unless: [
+      "si je ferme",
+      "en retard",
+      "plus tôt",
+      "pas payé",
+      "combien",
+      "pouvoir",
+      "de quoi",
+      "assez",
+      "est-ce que je peux",
+      "trésorerie",
+      "en banque",
+    ],
     text: "ALTAIR ne verse pas les salaires. Il prépare les heures et les primes pour votre comptable ; le virement se fait depuis votre banque.",
     guide: "envoyer-la-paie-a-la-comptable",
   },
@@ -1826,7 +1881,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "liquide à la banque",
       "tiroir caisse",
     ],
-    unless: ["ventes", "relier", "chiffre"],
+    unless: ["papier", "ventes", "relier", "chiffre"],
     text: "ALTAIR ne compte pas la caisse : le comptage et la clôture se font dans votre logiciel de caisse. ALTAIR en reprend les ventes, automatiquement ou par fichier.",
     guide: "importer-les-ventes",
   },
@@ -1868,7 +1923,22 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["biodéchet", "bio déchet", "tri des déchet", "trier les déchet", "poubelle"],
-    unless: ["nettoyage", "nettoyer", "checklist", "liste de contrôle", "à la poubelle", "en poubelle", "perdu"],
+    unless: [
+      "fermée",
+      "pleine",
+      "percé",
+      "fuit",
+      "fument",
+      "fume",
+      "contrat",
+      "nettoyage",
+      "nettoyer",
+      "checklist",
+      "liste de contrôle",
+      "à la poubelle",
+      "en poubelle",
+      "perdu",
+    ],
     text: "Le tri des biodéchets est obligatoire depuis 2024. ALTAIR n'organise pas la collecte : gardez le contrat du collecteur dans vos papiers, un contrôleur peut le demander.",
     guide: "ranger-les-papiers-du-restaurant",
   },
@@ -1919,6 +1989,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["ticket-restaurant", "titre-restaurant", "ticket-resto", "edenred", "pluxee", "swile"],
+    unless: ["combien", "montant", "alcool", "ce mois", "du mois", "touche l'argent"],
     text: "ALTAIR n'encaisse pas les titres-restaurant et ne les donne pas aux salariés. Pour les accepter, demandez l'affiliation chez Edenred, Pluxee ou Swile : leurs liens sont dans Référencement.",
   },
   {
@@ -1966,7 +2037,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     // Code du travail L3131-1, comme la réponse donnée au salarié.
     words: ["repos entre deux services", "repos entre deux journées"],
     when: restOverNight,
-    unless: ["coupure", "pause"],
+    unless: ["ans", "apprenti", "mineur", "coupure", "pause"],
     gerant: true,
     text: "La loi donne au moins 11 heures de repos entre la fin d'une journée et le début de la suivante, et 12 heures à 16 ou 17 ans. Quelques cas permettent moins, avec du repos en plus ensuite. Le planning vous alerte quand c'est trop court.",
     guide: "verifier-les-durees-de-travail",
@@ -2202,7 +2273,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["client fume", "clients fument", "quelqu'un fume", "fume dans les toilettes", "fume en salle"],
-    unless: ["friteuse", "four", "électronique", "cigarette électronique"],
+    unless: ["terrasse", "friteuse", "four", "électronique", "cigarette électronique"],
     text: "Demandez-lui calmement d'aller dehors : fumer est interdit dans le restaurant. Il refuse ? Vous pouvez arrêter de le servir. Gardez l'affiche d'interdiction bien visible à l'entrée.",
     guide: "imprimer-laffichage-obligatoire",
     gerant: true,
@@ -2327,6 +2398,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       / je (?:me sen\w* |sui |suis? )?(?:tre |vraiment |si )?(?:triste|deprime\w*|perdu moralement|mal dan ma peau) /.test(
         asked,
       ) && !/ (?:client|avis?|plat) /.test(asked),
+    unless: ["trésorerie"],
     text: "Ne restez pas seul avec ça : parlez-en à un proche, à votre médecin, ou demandez une visite à la médecine du travail (numéro dans « Affichage du restaurant »). Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
   },
   {
@@ -2605,7 +2677,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       / (?:quelle|combien de) (?:temperature|degre) (?:\w+ ){0,4}(?:poulet|volaille|dinde|canard|steak hache|viande hachee|burger) /.test(
         asked,
       ) || / (?:poulet|volaille|dinde|steak) (?:\w+ ){0,3}(?:pas assez cuit|encore rose|mal cuit) /.test(asked),
-    unless: ["frigo", "congélateur", "réception", "livraison"],
+    unless: ["garder", "conserver", "stocker", "frigo", "congélateur", "réception", "livraison"],
     text: "La viande hachée et la volaille se cuisent à cœur : plus de rose, et un jus clair. Mesurez au milieu, sans toucher l'os, et suivez la température écrite dans votre cuisine. Un doute ? Remettez à cuire et demandez au chef.",
   },
   {
@@ -2806,7 +2878,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "demande une note",
       "veut la note",
     ],
-    unless: ["salaire", "paie", "payé"],
+    unless: ["fournisseur", "salaire", "paie", "payé"],
     text: "Les espèces sont acceptées jusqu'à 1 000 €, plus pour un client qui habite à l'étranger. Comptez devant le client et rendez la monnaie avant de ranger le billet. Le ticket se donne dès que le client le demande, et la note toujours à partir de 25 €.",
   },
   {
@@ -2815,7 +2887,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["oublié sa veste", "oublié son sac", "oublié son téléphone", "oublié ses lunettes", "client a oublié"],
-    unless: ["je", "payer"],
+    unless: ["enfant", "bébé", "fils", "fille", "je", "payer"],
     text: "Gardez l'objet à l'accueil avec un mot : le jour, l'heure, la table. Dites-le à votre responsable. Quelqu'un vient le chercher ? Demandez-lui de le décrire avant de le montrer.",
   },
   {
@@ -3004,7 +3076,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       / (?:quelle|combien de temp) (?:\w+ ){0,5}(?:garde|garder|conserve|conserver) (?:la|le|les|une|un) (?:sauce|viande|poisson|plat|legume|creme|soupe|preparation)s? /.test(
         asked,
       ),
-    unless: ["contrat", "congé", "papier", "facture", "fumer"],
+    unless: ["température", "témoin", "solaire", "contrat", "congé", "papier", "facture", "fumer"],
     text: "Sur l'étiquette : le jour où vous l'avez préparé ou ouvert, puis la date limite fixée par votre restaurant. La tablette la calcule quand vous choisissez le produit. Vous ne la connaissez pas ? Demandez avant de ranger, ne devinez jamais.",
   },
   {
@@ -3013,6 +3085,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       / (?:laver|lave|nettoyer|nettoie|demonter|utiliser) (?:\w+ ){0,3}(?:trancheur|trancheuse|mandoline|hachoir|mixeur|robot|coupe legume|eplucheuse|petrin) /.test(
         asked,
       ),
+    unless: ["stagiaire", "apprenti", "ans", "mineur"],
     text: "Débranchez la machine avant tout, et mettez la lame à zéro. Portez les gants anti-coupure, démontez, lavez, rincez, désinfectez, laissez sécher. Jamais montré comment faire ? Demandez avant de toucher. Vous avez moins de 18 ans ? N'y touchez pas.",
   },
   {
@@ -3093,7 +3166,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       / (?:verre|plastique|metal|bois?|agrafe|cheveu|insecte|mouche) (?:\w+ ){0,3}(?:dans?|sur) (?:\w+ ){0,2}(?:salade|plat|assiette|sauce|soupe|bac|preparation|pate|glace|glacon|pain|dessert)s? /.test(
         asked,
       ),
-    unless: ["vin", "client", "cliente"],
+    unless: ["cheveu dans l'assiette", "cheveu dans le plat", "vin", "client", "cliente"],
     text: "Arrêtez tout et ne servez rien de ce bac. Prévenez votre responsable. Du verre ? On jette toute la préparation, même si le morceau est retiré : on ne voit pas les petits éclats. Un plat est déjà parti en salle ? Reprenez-le vite.",
   },
   {
@@ -3542,6 +3615,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     // Tour 175 : questions neuves restées sans réponse juste.
     words: ["en stage", "stagiaire", "stage payé", "gratification"],
+    unless: ["trancheuse", "repas", "dimanche", "seul", "machine"],
     text: "Un stage de plus de 2 mois, soit à partir de 309 heures, doit être payé. Plus court, votre restaurant n'y est pas obligé. Relisez votre convention de stage, et demandez aussi à votre école.",
     guide: "voir-mon-contrat",
   },
@@ -3612,7 +3686,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     // Tour 171. Code du travail L3131-1 : 11 heures de repos entre deux journées.
     words: [],
     when: (asked) => restOverNight(asked) || / repos? entre deux? (?:service|jour|shift)/.test(asked),
-    unless: ["coupure", "pause"],
+    unless: ["ans", "apprenti", "mineur", "coupure", "pause"],
     text: "La loi donne au moins 11 heures de repos entre la fin d'une journée et le début de la suivante. Quelques cas permettent moins, avec du repos en plus ensuite. Montrez les deux horaires à votre responsable. Rien ne change ? L'inspection du travail répond gratuitement.",
     guide: "voir-mon-planning",
   },
@@ -3913,13 +3987,39 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     when: (asked) =>
       / (?:venir|vienne|revienne|revenir|appelle|appele|travailler|deranger|message|repondre|rappelle) /.test(asked) &&
       / (?:repo|vacance|conge) /.test(asked),
-    unless: ["demander", "poser", "combien", "reste", "fiche", "notification", "notifications"],
+    unless: [
+      "demander",
+      "poser",
+      "combien",
+      "reste",
+      "fiche",
+      "notification",
+      "notifications",
+      "autre restaurant",
+      "autre resto",
+      "autre patron",
+      "un extra",
+    ],
     text: "Votre repos et vos congés sont à vous : vous n'êtes pas obligé de répondre ni de venir. Vous acceptez ? Demandez que l'heure soit ajoutée au planning avant, pour être payé. Cela arrive souvent ? Parlez-en à votre responsable.",
   },
   {
     // L3123-24 et L3123-31 : délai du temps partiel, comme dans `team/planning.ts`.
     words: ["la veille", "au dernier moment", "le jour même"],
-    unless: ["absence", "congé", "malade", "retard"],
+    unless: [
+      "cuit",
+      "plat",
+      "produit",
+      "préparation",
+      "date",
+      "servir",
+      "table",
+      "groupe",
+      "crème",
+      "absence",
+      "congé",
+      "malade",
+      "retard",
+    ],
     text: "Regardez d'abord le planning : il montre toujours la dernière version. À temps partiel, vous devez être prévenu à l'avance, 7 jours en général. Vous ne pouvez pas venir ? Dites-le tout de suite à votre responsable, par écrit.",
     guide: "voir-mon-planning",
   },
@@ -3996,7 +4096,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     words: ["je suis mineur", "je suis mineure"],
     when: (asked) =>
       / 1[4-7] ans? /.test(asked) && / (?:combien|heure|semaine|dimanche|repos?|pause|droit|regle) /.test(asked),
-    unless: ["nuit", "minuit", "soir", "tard", "finir", "finis", "alcool"],
+    unless: ["porter", "nuit", "minuit", "soir", "tard", "finir", "finis", "alcool"],
     text: "À 16 ou 17 ans : 8 heures par jour et 35 heures par semaine au plus, 30 minutes de pause après 4 h 30, 12 heures de repos entre deux journées et deux jours de repos de suite. Votre planning dépasse ? Dites-le à votre responsable.",
     guide: "voir-mon-planning",
   },
@@ -4006,7 +4106,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     when: (asked) =>
       / (?:mineur|mineure|1[4-7] ans?) /.test(asked) &&
       / (?:nuit|minuit|soir|tard|finir|fini|2[0-3]|2[0-3]h) /.test(asked),
-    unless: ["pause"],
+    unless: ["15 ans", "14 ans", "pause"],
     text: "À 16 ou 17 ans, pas de travail entre 22 h et 6 h. Dans un restaurant, l'inspection du travail peut autoriser jusqu'à 23 h 30, jamais plus tard. Avant 16 ans, la limite est 20 h. Un horaire dépasse ? Dites-le à votre responsable.",
   },
   {
@@ -4102,6 +4202,18 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "veut mon service",
       "veut mon shift",
       "prendre mon service",
+    ],
+    unless: [
+      "plat",
+      "produit",
+      "par quoi",
+      "désinfectant",
+      "extincteur",
+      "extincteurs",
+      "ingrédient",
+      "vinaigre",
+      "sauce",
+      "recette",
     ],
     text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable, qui peut changer le planning.",
   },
@@ -4237,6 +4349,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["je suis enceinte", "suis enceinte", "ma grossesse", "j'attends un bébé", "j'attends un enfant"],
+    unless: ["manger", "boire"],
     text: "Parlez-en à votre responsable quand vous êtes prête, et envoyez-lui le certificat du médecin. Vous pouvez aller aux examens obligatoires sans perdre de salaire, et la loi vous protège contre le licenciement.",
     guide: "envoyer-un-papier-a-mon-responsable",
   },

@@ -97,7 +97,7 @@ describe("présence en ligne (v0.697)", () => {
     expect(r.issues.map((x) => x.weight)).toEqual([...r.issues.map((x) => x.weight)].sort((a, b) => b - a));
     expect(alertSummary(r.issues)).toEqual({
       title: "4 informations à corriger en ligne",
-      body: "Téléphone différent sur Google · « À propos » vide sur Facebook · Site internet absent de Google",
+      body: "Téléphone différent sur Google · « À propos » vide sur Facebook · Site internet absent de Google · et 1 autre",
     });
     expect(alertSummary(r.issues.filter((x) => x.weight === 1))).toBeNull();
   });

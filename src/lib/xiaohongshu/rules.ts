@@ -4,6 +4,7 @@
  * INTEGRATION_REGISTRY.md) et ferme les comptes tenus par un robot. ALTAIR prépare, une personne publie.
  * Les faits (prix, horaires, adresse, fermetures) viennent d'ALTAIR ; un fait absent n'est pas écrit.
  */
+import { dayRanges } from "@/lib/reservations/closed-ranges";
 import { parisDay, parisInstant, parisTime, addDaysIso } from "@/lib/social/rules";
 
 export const TITLE_MAX = 20;
@@ -431,21 +432,31 @@ const TOPICS: readonly [Topic, RegExp][] = [
   ["allergie", /过敏|過敏|花生|坚果|堅果|乳糖|麸质|麩質|无麸|allerg|gluten|arachide|cacahu|peanut/i],
   [
     "plainte",
-    /难吃|難吃|避雷|(?:^|[^不没沒会會])踩雷|(?:^|[^值])不值|宰客|差评|差評|恶心|噁心|(?:骗|騙)|不会再|不會再|不卫生|不衛生|头发|頭髮|蟑螂|虫子|蟲子|太(?:贵|貴|咸|鹹|久|腻|膩|硬)|有点(?:贵|咸|腻|硬)|有點(?:貴|鹹|膩|硬)|服务差|服務差|\btrop (?:chère?s?|salée?s?|cuite?s?|longs?|longue)(?![\p{L}])|\bplus jamais\b|\bcafards?\b|\bcheveux?\b|不(?:太|怎么|怎麼|是很)?(?:好吃|喜欢|喜歡|推荐|推薦|新鲜|新鮮)|(?:没|沒)(?:有|那么|那麼|想象中)[^，。！？]{0,6}好吃|失望|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|horrible|dégo[uû]t|immangeable|\bpas (?:du tout |très |vraiment |trop |si )?(?:bon(?:ne)?s?|super|excellente?s?|délicieu\w*|aimé|apprécié|frais|fraîche)(?![\p{L}])|disappoint|terrible|awful|disgusting|\bnot (?:very |that |so |really )?(?:good|great|tasty|fresh)\b|\b(?:didn|don)['’]t like\b|\bwas (?:cold|slow|rude|bad)\b/iu,
+    /难吃|難吃|避雷|(?:^|[^不没沒会會])踩雷|(?:^|[^值])不值|宰客|差评|差評|恶心|噁心|(?:骗|騙)|不会再|不會再|不卫生|不衛生|头发|頭髮|蟑螂|虫子|蟲子|太(?:贵|貴|咸|鹹|久|腻|膩|硬)|有点(?:贵|咸|腻|硬)|有點(?:貴|鹹|膩|硬)|服务差|服務差|\btrop (?:chère?s?|salée?s?|cuite?s?|longs?|longue)(?![\p{L}])|\bplus jamais\b|\bcafards?\b|\bcheveux?\b|不(?:太|怎么|怎麼|是很)?(?:好吃|喜欢|喜歡|推荐|推薦|新鲜|新鮮)|(?:没|沒)(?:有|那么|那麼|想象中)[^，。！？]{0,6}好吃|失望|被宰|苍蝇|蒼蠅|一般般|贵死|貴死|(?:等了|排队|排隊|排了)[^，。！？]{0,6}(?:小时|小時|分钟|分鐘)|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|horrible|dégo[uû]t|immangeable|\bpas (?:du tout |très |vraiment |trop |si )?(?:bon(?:ne)?s?|super|excellente?s?|délicieu\w*|aimé|apprécié|frais|fraîche)(?![\p{L}])|disappoint|terrible|awful|disgusting|\bnot (?:very |that |so |really )?(?:good|great|tasty|fresh)\b|\b(?:didn|don)['’]t like\b|\bwas (?:cold|slow|rude|bad)\b/iu,
   ],
   ["resa", /预约|預約|预订|預訂|订位|訂位|订座|留位|预定|預定|(?:提前|需要|要)[订訂]|有位|réserv|reserv|\bbook/i],
   [
     "paiement",
     /支付宝|支付寶|微信支付|刷卡|现金|現金|付款|信用卡|alipay|wechat pay|carte (?:bancaire|bleue)|\bpayer\b|\bpaiement/i,
   ],
-  ["carte", /菜单|菜單|\bmenus?\b|\bla carte\b/i],
-  ["prix", /多少钱|多少錢|价格|價格|价钱|人均|贵吗|貴嗎|\bprix\b|combien|\bprice/i],
+  // La réponse parle de la carte en chinois : « Combien coûte le menu ? » la recevait aussi (C04-478).
+  [
+    "carte",
+    /菜单|菜單|\b(?:carte|menus?)\b[^.!?]{0,20}\bchinois|\bchinese\b[^.!?]{0,20}\bmenus?\b|\bmenus?\b[^.!?]{0,20}\bchinese\b/i,
+  ],
+  [
+    "prix",
+    /多少钱|多少錢|价格|價格|价钱|人均|贵吗|貴嗎|贵不贵|貴不貴|\bprix\b|combien|\bprice|how much|c['’]est cher/i,
+  ],
   ["horaires", /几点|幾點|营业|營業|开门|開門|关门|關門|开吗|開嗎|horaire|\bouvert|\bheures?\b|\bopen\b/i],
   [
     "adresse",
     /在哪|哪里|哪裡|几区|幾區|哪个区|哪個區|地址|怎么走|怎麼走|地铁|地鐵|adresse|métro|(?:^|[^\p{L}])où(?:[^\p{L}]|$)|\bwhere\b/iu,
   ],
-  ["merci", /好吃|喜欢|喜歡|不错|不錯|赞|讚|想去|délicieu|excellent|\bbravo\b|\bsuper\b|\bmerci\b|\bthanks?\b/i],
+  [
+    "merci",
+    /好吃|喜欢|喜歡|不错|不錯|赞|讚|想去|(?:^|[^不])想吃|打卡|收藏|种草|種草|馋|饞|délicieu|excellent|\bbravo\b|\bsuper\b|\bmerci\b|\bthanks?\b/i,
+  ],
 ];
 const HEAD: Record<Topic | "autre", string> = {
   sante: "Santé d'un client : appelez la direction avant de répondre",
@@ -485,7 +496,11 @@ export function answerComment(comment: string, f: XhsFacts, today: string): Answ
     const q = found.filter((k) => k !== "merci");
     found = q.length ? q.slice(0, 2) : found.length ? ["merci"] : ["autre"];
   }
-  const next = f.closedDays.filter((d) => d >= today && d <= addDaysIso(today, 14)).slice(0, 3);
+  // Trois jours au plus étaient cités : pendant deux semaines de vacances, le client lisait « ouvert » dès le quatrième (C04-477).
+  const next = dayRanges(
+    f.closedDays.filter((d) => d >= today),
+    366,
+  ).filter((r) => r.from <= addDaysIso(today, 14));
   const say = (k: Topic | "autre"): [string, string] => {
     switch (k) {
       case "sante":
@@ -541,8 +556,8 @@ export function answerComment(comment: string, f: XhsFacts, today: string): Answ
         if (!f.hoursZh || !f.hoursFr)
           return ["营业时间可以私信我们确认。", "Écrivez-nous en privé, nous vous confirmons nos horaires."];
         return [
-          `我们的营业时间：${f.hoursZh}${next.length ? `；${next.map(zhDate).join("、")}休息` : ""}。`,
-          `Nos horaires : ${f.hoursFr}${next.length ? ` ; fermé le ${next.map(frDate).join(", le ")}` : ""}.`,
+          `我们的营业时间：${f.hoursZh}${next.length ? `；${next.map((r) => closureDates(r.from, r.to)).join("、")}休息` : ""}。`,
+          `Nos horaires : ${f.hoursFr}${next.length ? ` ; fermé ${next.map((r) => (r.from === r.to ? `le ${frDate(r.from)}` : `du ${frDate(r.from)} au ${frDate(r.to)}`)).join(", ")}` : ""}.`,
         ];
       case "adresse":
         return f.address

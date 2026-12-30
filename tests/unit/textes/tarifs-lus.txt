@@ -1,0 +1,183 @@
+== simple
+colonnes : Référence | Désignation | Prix HT | Unité
+ligne 2 | A1 | Farine T55 | kg | 1.2 | « 1,20 »
+ligne 3 | A2 | Beurre doux | kg | 9.8 | « 9,80 »
+== titre au-dessus
+colonnes : Réf. | Libellé | PU HT | -
+ligne 4 | 100 | Tomates | colis 6 kg | 12 | « 12,00 »
+ligne 5 | 101 | Oeufs | - | 7.5 | « 7,50 »
+== rayons
+colonnes : - | Produit | Prix | Unité
+ligne 2 | - | LÉGUMES | - | - | «  »
+ligne 3 | - | Carottes | kg | 1.1 | « 1,10 »
+ligne 4 | - | Poireaux | botte | 2.3 | « 2,30 »
+ligne 5 | - | FRUITS | - | - | «  »
+ligne 6 | - | Pommes | kg | 2.05 | « 2,05 »
+== ttc et ht
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Eau | - | 1 | « 1,00 »
+ligne 3 | - | Vin | - | 10 | « 10,00 »
+== ttc seul
+colonnes : - | Produit | Prix TTC | -
+ligne 2 | - | Eau | - | 1.06 | « 1,06 »
+== titre double
+colonnes : - | Produit | Prix HT | -
+ligne 3 | - | Eau | - | 1 | « 1,00 »
+== cote a cote
+colonnes : - | Produit | Prix | -
+tableau 1, ligne 2 | - | Ail | - | 5 | « 5,00 »
+tableau 1, ligne 3 | - | Sel | - | 0.8 | « 0,80 »
+tableau 2, ligne 2 | - | Oignon | - | 1.5 | « 1,50 »
+tableau 2, ligne 3 | - | Poivre | - | 18 | « 18,00 »
+== prix avec unite
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Saumon | kg | 18.5 | « 18,50 €/kg »
+ligne 3 | - | Citrons | pièce | 0.35 | « 0,35 € pièce »
+ligne 4 | - | Huile | 5 L | 12 | « 12,00 €/5 L »
+ligne 5 | - | Crème | litre | 4.2 | « 4,20 € le litre »
+== prix au kg
+colonnes : - | Produit | Prix HT / kg | -
+ligne 2 | - | Boeuf | kg | 14.9 | « 14,90 »
+ligne 3 | - | Veau | kg | 19 | « 19,00 € »
+== prix au colis
+colonnes : - | Produit | Prix colis | -
+ligne 2 | - | Eau | 6 x 1,5 L | 3.6 | « 3,60 »
+ligne 3 | - | Canettes | 24 x 33 cl | 12 | « 12,00 »
+== grammes
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Safran | 1 g | 8 | « 8,00 »
+ligne 3 | - | Thym | 250 g | 3 | « 3,00 »
+ligne 4 | - | Poivre | 1500 g | 30 | « 30,00 »
+== contenance
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Vodka | 70 cl | 12.6 | « 12,60 »
+ligne 3 | - | Sirop | 1 L | 4 | « 4,00 »
+ligne 4 | - | Vinaigre | 5 L | 6 | « 6,00 »
+== pieces
+colonnes : - | Produit | Prix HT | Unité
+ligne 2 | - | Pain | pièce | 0.25 | « 0,25 »
+ligne 3 | - | Pain lot | x10 | 2.5 | « 2,50 »
+ligne 4 | - | Pain sac | sac de 50 | 10 | « 10,00 »
+ligne 5 | - | Pain douzaine | douzaine | 3 | « 3,00 »
+== milliers
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Truffe | - | 1234.5 | « 1 234,50 »
+ligne 3 | - | Caviar | - | 1850 | « 1.850,00 »
+ligne 4 | - | Homard | - | 2400 | « 2 400 »
+== virgule anglaise
+refus : En-tête introuvable : le fichier doit contenir une colonne « Prix » (ou « Tarif ») et une colonne « Désignation » ou « Référence ».
+== points
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Sel | - | 0.9 | « 0.90 »
+ligne 3 | - | Poivre | - | 18.5 | « 18.5 »
+ligne 4 | - | Cumin | - | 12 | « 12 »
+== zero et absent
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Huîtres | - | - | « 0,00 »
+ligne 3 | - | Turbot | - | - | « nous consulter »
+ligne 4 | - | Sole | - | - | «  »
+ligne 5 | - | Bar | - | 17 | « 17,00 »
+== total
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Ail | - | 5 | « 5,00 »
+== titres repetes
+colonnes : - | Produit | Prix HT | Unité
+ligne 2 | - | Ail | kg | 5 | « 5,00 »
+ligne 4 | - | Sel | kg | 0.8 | « 0,80 »
+== annees
+colonnes : - | Produit | Prix 2026 | -
+ligne 2 | - | Ail | - | 5 | « 5,00 »
+== mois
+colonnes : - | Produit | Prix janvier | -
+ligne 2 | - | Ail | - | 5 | « 5,00 »
+== semaine
+colonnes : - | Produit | Prix S52 | -
+ligne 2 | - | Ail | - | 5 | « 5,00 »
+== remise
+colonnes : - | Produit | Prix net HT | -
+ligne 2 | - | Ail | - | 5.4 | « 5,40 »
+== ancien prix
+colonnes : - | Produit | Nouveau prix | -
+ligne 2 | - | Ail | - | 5.4 | « 5,40 »
+== evolution
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Ail | - | 5.4 | « 5,40 »
+== code et description
+colonnes : Article | Description | Prix HT | -
+ligne 2 | A12 | Farine T55 | - | 1.2 | « 1,20 »
+ligne 3 | B7 | Sel fin | - | 0.8 | « 0,80 »
+== article nom
+colonnes : - | Article | Prix HT | -
+ligne 2 | - | Farine | - | 1.2 | « 1,20 »
+ligne 3 | - | Sel | - | 0.8 | « 0,80 »
+== ean
+colonnes : - | Produit | Prix unitaire HT | -
+ligne 2 | - | Chips | - | 1.15 | « 1,15 »
+== tva
+colonnes : - | Produit | PU HT | -
+ligne 2 | - | Eau | - | 0.5 | « 0,50 » | TVA 0.0550
+ligne 3 | - | Vin | - | 9 | « 9,00 » | TVA 0.2000
+== pu et montant
+colonnes : - | Produit | PU HT | -
+ligne 2 | - | Ail | - | 5 | « 5,00 »
+== unite de prix
+colonnes : - | Produit | Prix HT | Unité de prix
+ligne 2 | - | Ail | kg | 5 | « 5,00 »
+ligne 3 | - | Citron | pièce | 0.4 | « 0,40 »
+== bouteille
+colonnes : - | Produit | Prix HT | Unité
+ligne 2 | - | Champagne | bouteille | 24 | « 24,00 »
+ligne 3 | - | Champagne carton | carton de 6 | 144 | « 144,00 »
+ligne 4 | - | Magnum | 1,5 L | 50 | « 50,00 »
+== fut
+colonnes : - | Produit | Prix HT | Unité
+ligne 2 | - | Bière | fût 30 L | 95 | « 95,00 »
+ligne 3 | - | Cidre | fût | 60 | « 60,00 »
+== prix ht colle
+colonnes : - | Produit | PUHT | -
+ligne 2 | - | Ail | - | 5 | « 5,00 »
+== ht seul
+colonnes : - | Produit | HT | -
+ligne 2 | - | Ail | - | 5 | « 5,00 »
+== suisse
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Truffe | - | 1234.5 | « 1'234,50 »
+ligne 3 | - | Sel | - | 12 | « 12,- »
+== signe
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Ail | - | 5 | « 5,00 € HT »
+ligne 3 | - | Sel | - | 0.8 | « 0,80 EUR »
+ligne 4 | - | Poivre | - | 18 | « 18 euros * »
+== negatif
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Consigne | - | - | « -3,00 »
+ligne 3 | - | Ail | - | 5 | « 5,00 »
+== scientifique
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Ail | - | 5 | « 5E0 »
+ligne 3 | - | Sel | - | 0.8 | « 8E-1 »
+== kilo dans le nom
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Farine 25 kg | - | 18 | « 18,00 »
+ligne 3 | - | Huile 5L | - | 12 | « 12,00 »
+== demi
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Jambon | - | 30 | « 30,00 »
+ligne 3 | - | Meule | - | 80 | « 80,00 »
+== palier
+colonnes : - | Produit | Prix 1-4 colis | -
+ligne 2 | - | Eau | - | 4 | « 4,00 »
+== prix unite 2
+colonnes : - | Produit | Prix HT | -
+ligne 2 | - | Citrons | pièce | 0.35 | « 0,35 € pièce »
+ligne 3 | - | Boeuf | kg | 14.9 | « 14,90€ kg »
+ligne 4 | - | Safran | 100 g | 8 | « 8,00 € les 100 g »
+ligne 5 | - | Lait | L | 1.1 | « 1,10 EUR L »
+ligne 6 | - | Thé | - | 4 | « 4,00 € net »
+ligne 7 | - | Vin | - | 9 | « 9,00 € HT »
+ligne 8 | - | Eau | 5 L | 12 | « 12,00 € 5 L »
+ligne 9 | - | Pain | - | - | « 2,00 € promo »
+== titre kg et piece
+colonnes : - | Produit | Prix HT / kg | -
+ligne 2 | - | Citrons | pièce | 0.35 | « 0,35 € pièce »
+ligne 3 | - | Boeuf | kg | 14.9 | « 14,90 »

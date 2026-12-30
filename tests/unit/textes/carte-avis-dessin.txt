@@ -1,0 +1,126 @@
+== carte, recto
+k="rect" x=-3.00 y=-3.00 w=91.00 h=61.00 fill="#0c3974"
+k="rect" x=53.55 y=13.50 w=28.00 h=28.00 fill="#ffffff" r=1.50
+k="path" x=55.05 y=15.00 scale=1.00 d=(2173 signes) fill="#0c3974"
+k="logo" x=4.95 y=4.95 w=14.30 h=14.30
+k="text" x=4.95 y=25.22 text="Le Grand Bistrot de" size=4.60 face={"family":"elegante","bold":true} color="#ffffff" align="left"
+k="text" x=4.95 y=30.65 text="l'Exemple et de ses Amis" size=4.60 face={"family":"elegante","bold":true} color="#ffffff" align="left"
+k="text" x=4.95 y=37.30 text="Votre avis compte ! Scannez" size=3.41 face={"family":"moderne","bold":false} color="#ffffff" align="left"
+k="text" x=4.95 y=41.33 text="pour nous laisser un mot sur" size=3.41 face={"family":"moderne","bold":false} color="#ffffff" align="left"
+k="text" x=4.95 y=45.35 text="Google." size=3.41 face={"family":"moderne","bold":false} color="#ffffff" align="left"
+k="path" x=4.95 y=48.78 scale=3.30 d=(141 signes) fill="#e8b931"
+k="path" x=9.07 y=48.78 scale=3.30 d=(141 signes) fill="#e8b931"
+k="path" x=13.20 y=48.78 scale=3.30 d=(141 signes) fill="#e8b931"
+k="path" x=17.32 y=48.78 scale=3.30 d=(141 signes) fill="#e8b931"
+k="path" x=21.45 y=48.78 scale=3.30 d=(141 signes) fill="#e8b931"
+== carte, verso
+k="rect" x=-3.00 y=-3.00 w=91.00 h=61.00 fill="#ffffff"
+k="text" x=4.95 y=8.39 text="Le Grand Bistrot de l'Exemple et de ses Amis" size=4.20 face={"family":"elegante","bold":true} color="#111111" align="left"
+k="text" x=4.95 y=16.62 text="Adresse" size=3.41 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=24.47 y=16.62 text="1 rue de l'Exemple, 75001 Paris" size=3.41 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=4.95 y=21.56 text="Téléphone" size=3.41 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=24.47 y=21.56 text="01 02 03 04 05" size=3.41 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=4.95 y=26.50 text="Horaires" size=3.41 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=24.47 y=26.50 text="mardi au samedi, 12 h à 14 h 30 et" size=3.41 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=24.47 y=31.45 text="19 h à 22 h 30" size=3.41 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=4.95 y=36.39 text="Site" size=3.41 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=24.47 y=36.39 text="www.exemple.fr" size=3.41 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=4.95 y=41.34 text="Instagram" size=3.41 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=24.47 y=41.34 text="@exemple" size=3.41 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="line" x1=4.95 y1=51.53 x2=59.02 y2=51.53 color="#0c3974" width=0.70
+k="line" x1=59.02 y1=51.53 x2=80.05 y2=51.53 color="#e8b931" width=0.70
+== chevalet, recto
+k="rect" x=-3.00 y=-3.00 w=111.00 h=154.00 fill="#0c3974"
+k="logo" x=43.05 y=21.84 w=18.90 h=18.90
+k="text" x=52.50 y=52.48 text="Le Grand Bistrot de" size=8.90 face={"family":"elegante","bold":true} color="#ffffff" align="center"
+k="text" x=52.50 y=62.98 text="l'Exemple et de ses Amis" size=8.90 face={"family":"elegante","bold":true} color="#ffffff" align="center"
+k="text" x=52.50 y=75.10 text="Votre avis compte ! Scannez pour" size=5.46 face={"family":"moderne","bold":false} color="#ffffff" align="center"
+k="text" x=52.50 y=81.54 text="nous laisser un mot sur Google." size=5.46 face={"family":"moderne","bold":false} color="#ffffff" align="center"
+k="rect" x=38.50 y=87.95 w=28.00 h=28.00 fill="#ffffff" r=1.50
+k="path" x=40.00 y=89.45 scale=1.00 d=(2173 signes) fill="#0c3974"
+k="path" x=35.17 y=120.39 scale=5.78 d=(141 signes) fill="#e8b931"
+k="path" x=42.39 y=120.39 scale=5.78 d=(141 signes) fill="#e8b931"
+k="path" x=49.61 y=120.39 scale=5.78 d=(141 signes) fill="#e8b931"
+k="path" x=56.83 y=120.39 scale=5.78 d=(141 signes) fill="#e8b931"
+k="path" x=64.05 y=120.39 scale=5.78 d=(141 signes) fill="#e8b931"
+== chevalet, verso
+k="rect" x=-3.00 y=-3.00 w=111.00 h=154.00 fill="#ffffff"
+k="text" x=9.45 y=13.39 text="Le Grand Bistrot de l'Exemple et de ses Amis" size=4.80 face={"family":"elegante","bold":true} color="#111111" align="left"
+k="text" x=9.45 y=27.92 text="Adresse" size=6.51 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=46.72 y=27.92 text="1 rue de" size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=46.72 y=37.36 text="l'Exemple," size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=46.72 y=46.80 text="75001 Paris" size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.45 y=56.24 text="Téléphone" size=6.51 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=46.72 y=56.24 text="01 02 03 04 05" size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.45 y=65.68 text="Horaires" size=6.51 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=46.72 y=65.68 text="mardi au" size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=46.72 y=75.12 text="samedi, 12 h à" size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=46.72 y=84.56 text="14 h 30 et 19 h" size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=46.72 y=94.00 text="à 22 h 30" size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.45 y=103.44 text="Site" size=6.51 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=46.72 y=103.44 text="www.exemple.fr" size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.45 y=112.88 text="Instagram" size=6.51 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=46.72 y=112.88 text="@exemple" size=6.51 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="line" x1=9.45 y1=141.38 x2=71.44 y2=141.38 color="#0c3974" width=0.70
+k="line" x1=71.44 y1=141.38 x2=95.55 y2=141.38 color="#e8b931" width=0.70
+== autocollant, recto
+k="rect" x=-3.00 y=-3.00 w=106.00 h=106.00 fill="#0c3974"
+k="logo" x=41.00 y=7.20 w=18.00 h=18.00
+k="text" x=50.00 y=35.17 text="Le Grand Bistrot de" size=8.50 face={"family":"elegante","bold":true} color="#ffffff" align="center"
+k="text" x=50.00 y=45.20 text="l'Exemple et de ses Amis" size=8.50 face={"family":"elegante","bold":true} color="#ffffff" align="center"
+k="text" x=50.00 y=55.52 text="Votre avis compte ! Scannez pour" size=5.20 face={"family":"moderne","bold":false} color="#ffffff" align="center"
+k="text" x=50.00 y=61.66 text="nous laisser un mot sur Google." size=5.20 face={"family":"moderne","bold":false} color="#ffffff" align="center"
+k="rect" x=36.00 y=66.53 w=28.00 h=28.00 fill="#ffffff" r=1.50
+k="path" x=37.50 y=68.03 scale=1.00 d=(2173 signes) fill="#0c3974"
+k="path" x=33.50 y=97.53 scale=5.50 d=(141 signes) fill="#e8b931"
+k="path" x=40.38 y=97.53 scale=5.50 d=(141 signes) fill="#e8b931"
+k="path" x=47.25 y=97.53 scale=5.50 d=(141 signes) fill="#e8b931"
+k="path" x=54.13 y=97.53 scale=5.50 d=(141 signes) fill="#e8b931"
+k="path" x=61.00 y=97.53 scale=5.50 d=(141 signes) fill="#e8b931"
+== autocollant, verso
+k="rect" x=-3.00 y=-3.00 w=106.00 h=106.00 fill="#ffffff"
+k="text" x=9.00 y=12.77 text="Le Grand Bistrot de l'Exemple et de ses Amis" size=4.60 face={"family":"elegante","bold":true} color="#111111" align="left"
+k="text" x=9.00 y=26.13 text="Adresse" size=5.70 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=41.63 y=26.13 text="1 rue de l'Exemple," size=5.70 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=41.63 y=34.39 text="75001 Paris" size=5.70 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.00 y=42.66 text="Téléphone" size=5.70 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=41.63 y=42.66 text="01 02 03 04 05" size=5.70 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.00 y=50.92 text="Horaires" size=5.70 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=41.63 y=50.92 text="mardi au samedi," size=5.70 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=41.63 y=59.19 text="12 h à 14 h 30 et" size=5.70 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=41.63 y=67.45 text="19 h à 22 h 30" size=5.70 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.00 y=75.72 text="Site" size=5.70 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=41.63 y=75.72 text="www.exemple.fr" size=5.70 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.00 y=83.98 text="Instagram" size=5.70 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=41.63 y=83.98 text="@exemple" size=5.70 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="line" x1=9.00 y1=93.70 x2=68.04 y2=93.70 color="#0c3974" width=0.70
+k="line" x1=68.04 y1=93.70 x2=91.00 y2=93.70 color="#e8b931" width=0.70
+== libre, recto
+k="rect" x=-3.00 y=-3.00 w=216.00 h=106.00 fill="#0c3974"
+k="rect" x=174.50 y=36.00 w=28.00 h=28.00 fill="#ffffff" r=1.50
+k="path" x=176.00 y=37.50 scale=1.00 d=(2173 signes) fill="#0c3974"
+k="logo" x=9.00 y=9.00 w=26.00 h=26.00
+k="text" x=9.00 y=49.66 text="Le Grand Bistrot de l'Exemple" size=13.00 face={"family":"elegante","bold":true} color="#ffffff" align="left"
+k="text" x=9.00 y=65.00 text="et de ses Amis" size=13.00 face={"family":"elegante","bold":true} color="#ffffff" align="left"
+k="text" x=9.00 y=78.76 text="Votre avis compte ! Scannez pour nous laisser un mot" size=6.20 face={"family":"moderne","bold":false} color="#ffffff" align="left"
+k="text" x=9.00 y=86.08 text="sur Google." size=6.20 face={"family":"moderne","bold":false} color="#ffffff" align="left"
+k="path" x=9.00 y=92.31 scale=6.00 d=(141 signes) fill="#e8b931"
+k="path" x=16.50 y=92.31 scale=6.00 d=(141 signes) fill="#e8b931"
+k="path" x=24.00 y=92.31 scale=6.00 d=(141 signes) fill="#e8b931"
+k="path" x=31.50 y=92.31 scale=6.00 d=(141 signes) fill="#e8b931"
+k="path" x=39.00 y=92.31 scale=6.00 d=(141 signes) fill="#e8b931"
+== libre, verso
+k="rect" x=-3.00 y=-3.00 w=216.00 h=106.00 fill="#ffffff"
+k="text" x=9.00 y=17.77 text="Le Grand Bistrot de l'Exemple et de ses Amis" size=10.70 face={"family":"elegante","bold":true} color="#111111" align="left"
+k="text" x=9.00 y=33.83 text="Adresse" size=6.20 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=44.49 y=33.83 text="1 rue de l'Exemple, 75001 Paris" size=6.20 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.00 y=42.82 text="Téléphone" size=6.20 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=44.49 y=42.82 text="01 02 03 04 05" size=6.20 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.00 y=51.81 text="Horaires" size=6.20 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=44.49 y=51.81 text="mardi au samedi, 12 h à 14 h 30 et 19 h à 22 h 30" size=6.20 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.00 y=60.80 text="Site" size=6.20 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=44.49 y=60.80 text="www.exemple.fr" size=6.20 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="text" x=9.00 y=69.79 text="Instagram" size=6.20 face={"family":"moderne","bold":false} color="#646464" align="left"
+k="text" x=44.49 y=69.79 text="@exemple" size=6.20 face={"family":"moderne","bold":false} color="#111111" align="left"
+k="line" x1=9.00 y1=93.70 x2=147.24 y2=93.70 color="#0c3974" width=0.70
+k="line" x1=147.24 y1=93.70 x2=201.00 y2=93.70 color="#e8b931" width=0.70

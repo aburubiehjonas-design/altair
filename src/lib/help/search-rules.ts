@@ -230,7 +230,7 @@ export const SMOKER =
  * sont pas des alertes. Pas de lieu dans la liste : une personne y fume plus souvent qu'un appareil.
  */
 const THING =
-  "(?:imprimante|tablette|ordinateur|ecran|tele|television|telephone|portable|chargeur|batterie|terminal|caisse|borne|machine|cafetiere|bouilloire|micro onde|grille pain|toaster|lave vaisselle|lave linge|chambre froide|radiateur|chauffage|climatisation|clim|ventilateur|lampe|ampoule|neon|spot|multiprise|rallonge|fil|cable|moteur|robot|mixeur|trancheur|congelateur|vitrine|poele|cheminee|conduit|poubelle|carton|torchon|huile|graisse|salamandre|plancha|plaque)s?";
+  "(?:imprimante|tablette|ordinateur|ecran|tele|television|telephone|portable|chargeur|batterie|terminal|caisse|borne|machine|cafetiere|bouilloire|micro onde|grille pain|toaster|lave vaisselle|lave linge|chambre froide|radiateur|chauffage|climatisation|clim|ventilateur|lampe|ampoule|neon|spot|multiprise|rallonge|fil|cable|moteur|robot|mixeur|trancheur|congelateur|vitrine|poele|cheminee|conduit|poubelle|carton|torchon|huile|graisse|salamandre|plancha|plaque|parasol(?: chauffant)?)s?";
 export const THING_SMOKES = new RegExp(
   ` ${THING} (?:(?:a cafe|(?:de la|du|de|d|des) (?:cuisine|caisse|bar|salle|comptoir|bureau|friture|friteuse|chef|restaurant|cuisson)) )?` +
     "(?:(?:qui|chauffe et|se met(?:tent)? a|commence(?:nt)? a|(?:est|sont) en train de|s est mise? a|encore|beaucoup) )*" +
