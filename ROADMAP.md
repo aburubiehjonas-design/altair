@@ -1,6 +1,9 @@
 # Feuille de route
 
-v0.33600.0 (30/12) : audit 360°, Aide, tours 264 et 265 : 9 423 phrases rejouées, réponses à côté resserrées, une vingtaine de nouvelles réponses, trois consignes de secours (PR 3114).
+**30/12/2026 (v0.3549.0)** : HACCP, tours 169 et 170 : garrot, massage cardiaque, entorse, chute, registres demandés comme on parle (C01-621 à C01-630).
+**30/12/2026 (v0.3552.0)** : Marketing, tours 205 à 207 : jours fermés complets et commentaires mieux compris sur Xiaohongshu, listes coupées qui le disent, publication recopiée sans faute (C04-477 à C04-482).
+v0.3553.0 (30/12) : audit 360°, Aide, tours 264 et 265 : 9 423 phrases rejouées, réponses à côté resserrées, une vingtaine de nouvelles réponses, trois consignes de secours (PR 3114).
+v0.32900.0 (30/12/2026) : aide, tours 262 et 263 : deux dangers dans la même phrase, nouveautés 0.3528 à 0.3539 expliquées.
 
 
 **30/12/2026 (v0.3537.0)** : Marketing, tours 202 à 204 : photos abîmées en série, étiquettes au-delà de vingt et alertes réglées qui restaient (C04-470 à C04-476).

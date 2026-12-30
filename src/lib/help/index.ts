@@ -1121,6 +1121,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: [
       "utilise son téléphone",
       "toujours sur son téléphone",
+      "interdire le téléphone",
+      "interdire les téléphones",
       "téléphone pendant le service",
       "sur leur téléphone",
     ],
@@ -1616,7 +1618,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["pourboire"],
-    unless: ["imposable", "impôt", "garder", "mot de passe", "prime"],
+    unless: ["imposable", "impôt", "garder", "mot de passe", "prime", "obligatoire", "imposer"],
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
   },
   {
@@ -1811,6 +1813,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "fournisseur",
       "contrat",
       "pdf",
+      "le droit de parler",
+      "parler arabe au travail",
+      "parler arabe en cuisine",
     ],
     text: FRENCH_ONLY,
   },
@@ -3339,7 +3344,19 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     when: (asked) =>
       / (?:date|dlc|dluo) (?:\w+ ){0,2}(?:passee?|depassee?|perimee?) | (?:perime|perimee|perimes?) /.test(asked) &&
       !toldToForge(asked),
-    unless: ["mot de passe", "contrat", "titre de séjour", "carte", "congé", "lien"],
+    unless: [
+      "mot de passe",
+      "contrat",
+      "titre de séjour",
+      "carte",
+      "congé",
+      "lien",
+      "ai servi",
+      "ai vendu",
+      "a servi",
+      "ai donné",
+      "a donné",
+    ],
     text: "« À consommer jusqu'au » est passé ? Ne le servez pas et ne le cuisinez pas : mettez-le à part et dites-le à votre responsable, il le note et on le jette. « De préférence avant » : c'est lui qui décide. Ne changez jamais l'étiquette.",
   },
   {
@@ -3547,7 +3564,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "poser mes affaires",
       "vestiaire",
     ],
-    unless: ["congé", "absence", "arrêt", "mois", "semaine"],
+    unless: ["congé", "absence", "arrêt", "mois", "semaine", "le droit à un vestiaire", "pas de vestiaire"],
     text: "Arrivez dix minutes avant et demandez votre responsable. Demandez-lui où ranger vos affaires, quelle tenue porter, où sont les gants et la trousse de secours, et à qui parler en cas de souci. Vos horaires sont dans ALTAIR.",
     guide: "voir-mon-planning",
   },
@@ -4391,6 +4408,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["payé quand", "quand je suis payé", "date de paie"],
+    unless: ["malade", "arrêt maladie"],
     text: "ALTAIR ne verse pas les salaires. Demandez la date du virement à votre responsable.",
   },
   {
@@ -4414,7 +4432,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["formation", "entretien", "tenue", "uniforme", "prime"],
-    unless: ["ma paie", "ma paye", "mon salaire", "bulletin", "fiche de paie"],
+    unless: ["droit à une tenue", "ma paie", "ma paye", "mon salaire", "bulletin", "fiche de paie"],
     text: "Cela ne se demande pas dans ALTAIR. Parlez-en à votre responsable.",
   },
   {

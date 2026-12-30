@@ -1,0 +1,209 @@
+Vinaigre balsamique → Épicerie, food, pièce
+Vinaigre de cidre → Épicerie, food, pièce
+Moutarde à l'ancienne → Épicerie, food, pièce
+Sauce soja → Épicerie, food, pièce
+Sauce bordelaise → Épicerie, food, pièce
+Sauce poivre → Épicerie, food, pièce
+Lait de coco → Épicerie, food, pièce
+Lait d'amande → Épicerie, food, pièce
+Lait en poudre → Crèmerie, food, pièce
+Lait concentré → Crèmerie, food, pièce
+Crème de cassis → Boissons, beverage, bouteille
+Crème de marrons → Épicerie, food, pièce
+Crème brûlée → Crèmerie, food, pièce
+Crème anglaise → Crèmerie, food, pièce
+Beurre d'escargot → Crèmerie, food, pièce
+Thé glacé pêche → Boissons, beverage, bouteille
+Sirop d'érable → Épicerie, food, pièce
+Sirop de menthe → Boissons, beverage, bouteille
+Café moulu → Boissons, beverage, pièce
+Sucre vanillé → Épicerie, food, pièce
+Sucre de canne → Épicerie, food, pièce
+Riz au lait → Crèmerie, food, pièce
+Pâte feuilletée → Épicerie, food, pièce
+Pâte brisée → Épicerie, food, pièce
+Pâte à pizza → Épicerie, food, pièce
+Pâte de fruits → Épicerie, food, pièce
+Pâte à tartiner → Épicerie, food, pièce
+Pâté de campagne → Charcuterie, food, kg
+Pâtes penne → Épicerie, food, pièce
+Chips → Épicerie, food, pièce
+Olives vertes → Fruits et légumes, food, kg
+Huile d'olive → Épicerie, food, pièce
+Huile de tournesol → Épicerie, food, pièce
+Huile de noix → Épicerie, food, pièce
+Tapenade → Épicerie, food, pièce
+Pomme duchesse → Fruits et légumes, food, kg
+Pommes frites surgelées → Fruits et légumes, food, kg
+Compote de pommes → Épicerie, food, pièce
+Jus de citron → Boissons, beverage, bouteille
+Citronnade → Boissons, beverage, bouteille
+Tarte aux pommes → Épicerie, food, pièce
+Tarte citron → Épicerie, food, pièce
+Glace vanille → Surgelés et glaces, food, pièce
+Sorbet citron → Surgelés et glaces, food, pièce
+Café gourmand → Boissons, beverage, pièce
+Eau de javel → Hygiène et entretien, cleaning_maintenance, pièce
+Eau de fleur d'oranger → Épicerie, food, pièce
+Essuie-tout → Hygiène et entretien, cleaning_maintenance, pièce
+Papier cuisson → Hygiène et entretien, cleaning_maintenance, pièce
+Papier alu → Hygiène et entretien, cleaning_maintenance, pièce
+Film étirable → Hygiène et entretien, cleaning_maintenance, pièce
+Boîte à pizza → Hygiène et entretien, cleaning_maintenance, pièce
+Sac kraft → Hygiène et entretien, cleaning_maintenance, pièce
+Paille carton → Hygiène et entretien, cleaning_maintenance, pièce
+Verre à vin → Hygiène et entretien, cleaning_maintenance, pièce
+Verre ballon → Hygiène et entretien, cleaning_maintenance, pièce
+Assiette → sans famille, food, pièce
+Tire-bouchon → Hygiène et entretien, cleaning_maintenance, pièce
+Bouchon → sans famille, food, pièce
+Détartrant → Hygiène et entretien, cleaning_maintenance, pièce
+Pastille lave-vaisselle → Hygiène et entretien, cleaning_maintenance, pièce
+Liquide de rinçage → Hygiène et entretien, cleaning_maintenance, pièce
+Balai → Hygiène et entretien, cleaning_maintenance, pièce
+Serpillière → Hygiène et entretien, cleaning_maintenance, pièce
+Éponge → Hygiène et entretien, cleaning_maintenance, pièce
+Savon mains → Hygiène et entretien, cleaning_maintenance, pièce
+Gel hydroalcoolique → Hygiène et entretien, cleaning_maintenance, pièce
+Sel fin → Épicerie, food, pièce
+Gros sel → Épicerie, food, pièce
+Sel de Guérande → Épicerie, food, pièce
+Poivre noir → Épicerie, food, pièce
+Poivre de Sichuan → Épicerie, food, pièce
+Poire williams → Fruits et légumes, food, kg
+Eau-de-vie de poire → Boissons, beverage, bouteille
+Liqueur de café → Boissons, beverage, bouteille
+Tomates pelées → Épicerie, food, pièce
+Concentré de tomate → Épicerie, food, pièce
+Ketchup → Épicerie, food, pièce
+Tomates séchées → Épicerie, food, pièce
+Champignons de Paris → Fruits et légumes, food, kg
+Cèpes surgelés → Fruits et légumes, food, kg
+Escargots → sans famille, food, pièce
+Cuisses de grenouille → Viandes et volailles, food, kg
+Foie gras de canard → Viandes et volailles, food, kg
+Magret séché → Viandes et volailles, food, kg
+Jambon de Bayonne → Charcuterie, food, kg
+Jambon blanc → Charcuterie, food, kg
+Saucisse de Toulouse → Charcuterie, food, kg
+Steak haché → Viandes et volailles, food, kg
+Côte de boeuf → Viandes et volailles, food, kg
+Côtes du Rhône → Boissons, beverage, bouteille
+Côtes de Provence → Boissons, beverage, bouteille
+Filet mignon → Viandes et volailles, food, kg
+Filet de bar → Poissons et fruits de mer, food, kg
+Bar de ligne → Poissons et fruits de mer, food, kg
+Loup → Poissons et fruits de mer, food, kg
+Coquilles Saint-Jacques → Poissons et fruits de mer, food, kg
+Moules → Poissons et fruits de mer, food, kg
+Moules à gâteau → Hygiène et entretien, cleaning_maintenance, pièce
+Oeufs de lump → Poissons et fruits de mer, food, kg
+Caviar → Poissons et fruits de mer, food, kg
+Oeuf liquide → Crèmerie, food, pièce
+Blanc d'oeuf → Crèmerie, food, pièce
+Parmesan → Crèmerie, food, pièce
+Bleu → sans famille, food, pièce
+Crème chantilly → Crèmerie, food, pièce
+Fromage de chèvre → Crèmerie, food, pièce
+Beurre demi-sel → Crèmerie, food, pièce
+Margarine → sans famille, food, pièce
+Pain de mie → Boulangerie, food, pièce
+Pain hamburger → Boulangerie, food, pièce
+Muffins → Épicerie, food, pièce
+Croûtons → Épicerie, food, pièce
+Chapelure → Épicerie, food, pièce
+Gélatine → Épicerie, food, pièce
+Levure → Épicerie, food, pièce
+Farine de blé → Épicerie, food, pièce
+Maïzena → Épicerie, food, pièce
+Miel → Épicerie, food, pièce
+Confiture fraise → Épicerie, food, pièce
+Yaourt aux fruits → Crèmerie, food, pièce
+Mousse au chocolat → Épicerie, food, pièce
+Coulis framboise → Épicerie, food, pièce
+Purée de mangue → Épicerie, food, pièce
+Fruits secs → Épicerie, food, pièce
+Raisins secs → Épicerie, food, pièce
+Vin cuisson blanc → Boissons, beverage, bouteille
+Porto cuisine → Boissons, beverage, bouteille
+Cidre brut → Boissons, beverage, bouteille
+Bière sans alcool → Boissons, beverage, bouteille
+Panaché → sans famille, food, pièce
+Tonic → Boissons, beverage, bouteille
+Kombucha → Boissons, beverage, bouteille
+Lait entier → Crèmerie, food, pièce
+Lait UHT → Crèmerie, food, pièce
+Lait infantile → Crèmerie, food, pièce
+Infusion verveine → Boissons, beverage, pièce
+Verveine fraîche → Fruits et légumes, food, kg
+Menthe fraîche → Fruits et légumes, food, kg
+Menthe poivrée thé → Boissons, beverage, pièce
+Haricots verts → Fruits et légumes, food, kg
+Haricots rouges → Épicerie, food, pièce
+Lentilles vertes → Épicerie, food, pièce
+Pois chiches → Fruits et légumes, food, kg
+Maïs doux → Fruits et légumes, food, kg
+Popcorn → Épicerie, food, pièce
+Ciboulette → Fruits et légumes, food, kg
+Salade composée → Fruits et légumes, food, kg
+Salade de fruits → Fruits et légumes, food, kg
+Avocat → Fruits et légumes, food, kg
+Mozzarella di bufala → Crèmerie, food, pièce
+Burrata → Crèmerie, food, pièce
+Bouillon de volaille → Épicerie, food, pièce
+Fumet de crustacés → Épicerie, food, pièce
+Bisque de homard → Épicerie, food, pièce
+Soupe à l'oignon → Épicerie, food, pièce
+Rouleaux de printemps → Épicerie, food, pièce
+Rouleau adhésif → Hygiène et entretien, cleaning_maintenance, pièce
+Couteau office → sans famille, food, pièce
+Bougies → Hygiène et entretien, cleaning_maintenance, pièce
+Allumettes → Hygiène et entretien, cleaning_maintenance, pièce
+Charbon → sans famille, food, pièce
+Gaz → sans famille, food, pièce
+Ampoule → sans famille, food, pièce
+Pile → sans famille, food, pièce
+Rillettes de thon → Poissons et fruits de mer, food, kg
+Tarama → Poissons et fruits de mer, food, kg
+Anchois à l'huile → Épicerie, food, pièce
+Thon à l'huile → Épicerie, food, pièce
+Sardines à l'huile → Épicerie, food, pièce
+Bonbons → Épicerie, food, pièce
+Chewing-gum → sans famille, food, pièce
+Curry → Épicerie, food, pièce
+Crevettes au curry → Poissons et fruits de mer, food, kg
+Poulet curry → Viandes et volailles, food, kg
+Poulet fumé → Viandes et volailles, food, kg
+Saumon fumé → Poissons et fruits de mer, food, kg
+Truite fumée → Poissons et fruits de mer, food, kg
+Cassoulet → Épicerie, food, pièce
+Choucroute → Épicerie, food, pièce
+Choux à la crème → Épicerie, food, pièce
+Chou rouge → Fruits et légumes, food, kg
+Éclair café → Épicerie, food, pièce
+Éclair chocolat → Épicerie, food, pièce
+Tiramisu → Épicerie, food, pièce
+Panna cotta → Épicerie, food, pièce
+Cheesecake → Épicerie, food, pièce
+Brownie → Épicerie, food, pièce
+Madeleine → Épicerie, food, pièce
+Macaron → Épicerie, food, pièce
+Magnum Bordeaux → Boissons, beverage, bouteille
+Pastis → Boissons, beverage, bouteille
+Cognac VSOP → Boissons, beverage, bouteille
+Get 27 → Boissons, beverage, bouteille
+Limoncello → Boissons, beverage, bouteille
+Amaretto → Boissons, beverage, bouteille
+Vermouth → Boissons, beverage, bouteille
+Rosé de Provence → Boissons, beverage, bouteille
+Blanc de blancs → Boissons, beverage, bouteille
+Picpoul → Boissons, beverage, bouteille
+Gewurztraminer → Boissons, beverage, bouteille
+Médoc → Boissons, beverage, bouteille
+Saint-Émilion → Boissons, beverage, bouteille
+Pouilly fumé → Boissons, beverage, bouteille
+Muscat → sans famille, food, pièce
+Sangria → Boissons, beverage, bouteille
+Eau pétillante → Boissons, beverage, bouteille
+Orangina → Boissons, beverage, bouteille
+Jus de tomate → Boissons, beverage, bouteille

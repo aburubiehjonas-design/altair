@@ -1,5 +1,5 @@
 /**
- * « Je peux… ? » : la permission demandée avant de faire (tour 266). Placées après les autres réponses : elles ne sortent que
+ * « Je peux… ? », « j'ai le droit ? », « c'est grave si… ? » : la permission ou le doute (tours 266 et 267). Placées après les autres réponses : elles ne sortent que
  * si rien de plus précis n'existe. Chaque règle nomme le geste ET ce qu'il touche.
  */
 import type { Answer } from "./index";
@@ -72,7 +72,8 @@ export const JE_PEUX_SALARIE: readonly Answer[] = [
     text: "Non : pendant un arrêt maladie, on ne travaille nulle part, même ailleurs, même quelques heures. La Sécurité sociale peut vous demander de tout rembourser. Vous allez mieux ? Voyez votre médecin avant de reprendre.",
   },
   {
-    when: (a) => has(a, / 1[4-7] ans? /, / (?:deu emploi|deu employeur|autre travail|autre boulot|travailler ailleur) /),
+    when: (a) =>
+      has(a, / 1[4-7] ans? /, / (?:deu emploi|deu employeur|autre travail|autre boulot|travailler ailleur) /),
     words: [],
     text: "C'est possible à 16 ou 17 ans, avec l'accord de vos parents. En tout, pas plus de 8 heures par jour et 35 heures par semaine, et 12 heures de repos entre deux journées. Prévenez vos deux responsables.",
   },
@@ -206,6 +207,174 @@ export const JE_PEUX_SALARIE: readonly Answer[] = [
       ) && !/ (?:demission|contrat|perdre) /.test(a),
     words: [],
     text: "Oui, si vous pensez être en danger grave tout de suite : prévenez aussitôt votre responsable et mettez-vous à l'abri. On ne peut pas vous punir pour cela. Dites ce qui est dangereux, et écrivez-le ensuite.",
+  },
+  {
+    when: (a) => has(a, / (?:pa|pas|oublie|jamai) (?:de )?(?:me )?(?:lave|laver) /, / main /),
+    words: [],
+    text: "Lavez-les tout de suite, au savon, trente secondes. Vous avez touché un plat prêt à manger, sans cuisson ? Mettez-le de côté et dites-le à votre responsable. Lavez-les après les toilettes, le cru, les poubelles et le téléphone.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / (?:mange|avale|goute) /,
+        / (?:poulet|viande hachee|steak hache|porc|volaille) /,
+        / (?:rose|cru|crue|pa cuit|pas cuit|mal cuit|saignant) /,
+      ) && !/ (?:client|cliente|enceinte|enfant|bebe) /.test(a),
+    words: [],
+    text: "Souvent, il ne se passe rien. Buvez de l'eau et surveillez deux ou trois jours. Fièvre, sang dans les selles, vomissements qui durent ou grande fatigue ? Appelez un médecin, ou le 15. Prévenez le travail avant de revenir.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / (?:porte|frigo|chambre froide|congelateur|congelo) /,
+        / (?:laisse|laissee|oublie|restee|reste|mal ferme|mal fermee) /,
+        / (?:ouvert|ouverte|ferme|fermer|fermee) /,
+      ) && !/ (?:restaurant|resto|cle|enferme|coince) /.test(a),
+    words: [],
+    text: "Fermez-la, regardez la température et notez l'heure. Dites à votre responsable depuis quand elle est restée ouverte : c'est lui qui décide de ce qu'on garde. N'inventez pas le relevé et ne servez rien de tiède.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / (?:oublie|laisse) /,
+        / (?:gaz|four|friteuse|feu|plaque|plancha|gazinier\w*) /,
+        / (?:eteindre|eteint|fermer|ferme|couper|coupe|allume|allumee|ouvert) /,
+      ) && !/ (?:odeur|fumee|flamme|brule|sent) /.test(a),
+    words: [],
+    text: "Vous êtes parti ? Appelez tout de suite un responsable ou un collègue sur place, pour qu'on aille couper. Personne ne répond ? Retournez-y si vous avez la clé. Odeur de gaz ou fumée ? N'entrez pas, ne touchez à aucun interrupteur, appelez le 18.",
+  },
+  {
+    when: (a) =>
+      has(a, / (?:trompe|erreur|oublie) /, / (?:addition|encaissement|encaisse|encaisser) /) &&
+      !/ (?:altair|facture|fournisseur) /.test(a),
+    words: [],
+    text: "Dites-le tout de suite à votre responsable : il peut corriger la note en caisse. Le client est encore là ? Excusez-vous et montrez la bonne addition. Il est parti ? Notez l'heure, la table et le montant. Personne ne peut le retirer de votre salaire.",
+  },
+  {
+    when: (a) => has(a, / (?:rendu|rendre|donne) /, / monnaie /, / (?:trop|erreur|trompe|pa assez|pas assez|mal) /),
+    words: [],
+    text: "Dites-le à votre responsable avant de fermer la caisse, avec l'heure et le montant. N'ajoutez pas votre argent pour cacher l'écart : une erreur dite tout de suite se comprend. Elle ne peut pas être retirée de votre salaire.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / (?:servi|vendu|donne) /,
+        / (?:plat|yaourt|viande|poisson|dessert|produit|sandwich|creme) /,
+        / (?:perime|perimee|depasse|depassee) /,
+      ),
+    words: [],
+    text: "Dites-le maintenant à votre responsable. Le client n'a pas fini ? Reprenez l'assiette et excusez-vous. Gardez l'emballage et l'étiquette, notez la table et l'heure. Le client se sent mal ? Appelez le 15.",
+  },
+  {
+    // Code du travail, R4225-5.
+    when: (a) =>
+      has(a, / (?:asseoir|assoir|assise?|assi|siege|tabouret) /, / (?:droit|peu|travail|service|cuisine) /) &&
+      !/ (?:client|cliente|table|reservation) /.test(a),
+    words: [],
+    text: "Oui, dans un moment calme : votre employeur doit prévoir un siège à votre poste ou tout près. Il n'y en a pas ? Demandez-le à votre responsable. Mal au dos ou enceinte ? Le médecin du travail peut le demander pour vous.",
+  },
+  {
+    // Code du travail, R4225-2.
+    when: (a) =>
+      has(a, / boire /, / eau /, / (?:droit|service|travail|peu|cuisine) /) &&
+      !/ (?:client|cliente|javel|table) /.test(a),
+    words: [],
+    text: "Oui, quand vous en avez besoin : votre employeur doit fournir de l'eau potable et fraîche. Buvez loin des aliments, dans un verre ou une gourde à vous, et relavez-vous les mains avant de reprendre.",
+  },
+  {
+    when: (a) =>
+      has(a, / (?:voile|foulard|kippa|turban|croix) /, / (?:porter|garder|mettre|droit|travail|travailler) /) &&
+      !/ (?:client|cliente|perdu|perdue|trouve) /.test(a),
+    words: [],
+    text: "En principe, oui. L'employeur peut l'interdire pour l'hygiène ou la sécurité, ou si le règlement intérieur le prévoit pour ceux qui servent les clients. En cuisine : propre, attaché, changé chaque jour. On refuse ? Demandez la règle écrite.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / parler /,
+        / (?:arabe|anglai|chinoi|bengali|tamoul|espagnol|portugai|ma langue|turc|russe|wolof|bambara) /,
+        / (?:droit|travail|cuisine|collegue|service) /,
+      ) && !/ (?:client|cliente|appri\w*|apprendre|cour|traduire) /.test(a),
+    words: [],
+    text: "Oui, entre collègues et pendant la pause. Votre employeur peut demander le français quand le travail l'exige : consignes, sécurité, allergies, clients. Il ne peut pas vous punir juste pour votre langue.",
+  },
+  {
+    when: (a) =>
+      has(a, / (?:paye|payee|payer|salaire) /, / (?:malade|arret maladie|en arret) /) &&
+      !/ (?:conge|accident|enfant) /.test(a),
+    words: [],
+    text: "Avec un arrêt de travail, la Sécurité sociale verse une partie du salaire, en général après 3 jours. Votre employeur complète si vous êtes là depuis assez longtemps. Sans arrêt du médecin, la journée n'est pas payée. Envoyez l'arrêt en 48 heures.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / (?:medecin|dentiste|rendez vou medical|kine) /,
+        / (?:pendant|heure de|sur) /,
+        / (?:travail|service|shift) /,
+      ) && !/ (?:accident|medecin du travail|visite|arret|blesse) /.test(a),
+    words: [],
+    text: "Demandez avant à votre responsable : s'il accepte, l'heure peut ne pas être payée. Essayez de prendre rendez-vous sur un repos. Vous n'allez pas bien maintenant ? Dites-le et partez : c'est différent. La visite du travail et les examens de grossesse sont payés.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / (?:emmener|amener|ramener|venir avec) /,
+        / (?:enfant|bebe|fil|fille) /,
+        / (?:travail|cuisine|service|restaurant|resto) /,
+      ) && !/ (?:client|cliente|reservation) /.test(a),
+    words: [],
+    text: "Non en cuisine : couteaux, huile et sols glissants sont dangereux, et l'assurance peut refuser de payer. Un problème de garde aujourd'hui ? Appelez votre responsable tout de suite pour changer l'heure ou poser une absence.",
+  },
+  {
+    when: (a) =>
+      has(a, / musique /, / (?:droit|ecouter|mettre|ecouteur|casque) /) &&
+      !/ (?:client|cliente|sacem|salle|terrasse|restaurant|publi\w*) /.test(a),
+    words: [],
+    text: "C'est votre responsable qui décide. Jamais d'écouteurs en cuisine : vous n'entendriez pas « chaud devant », une alarme ou un collègue qui se blesse. Une petite enceinte, pas trop forte, est parfois acceptée.",
+  },
+  {
+    when: (a) =>
+      has(a, / (?:casier|(?:droit a un|pa de|pas de) vestiaire) /) &&
+      !/ (?:judiciaire|vierge|vin|bouteille|perdu|cle|force|vole|fouiller|ouvrir|salarie) /.test(a),
+    words: [],
+    text: "Si vous devez vous changer au travail, votre employeur doit prévoir un endroit pour cela et une armoire qui ferme. Demandez-la à votre responsable. N'y laissez ni argent ni bijoux.",
+  },
+  {
+    when: (a) =>
+      has(a, / (?:dormir|dor|endormi|endormie|sieste) /, / (?:travail|service|cuisine|poste|pause) /) &&
+      !/ (?:client|cliente|logement|reveille pa) /.test(a),
+    words: [],
+    text: "Pendant la pause, c'est votre temps. Pendant le service, cela peut vous être reproché, et c'est dangereux près du feu et des couteaux. Vous êtes épuisé ? Dites-le à votre responsable, et parlez-en à un médecin : trop d'heures n'est pas normal.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / client\w* /,
+        / (?:mange|avale) /,
+        / (?:poulet|porc|steak hache|viande hachee|volaille) /,
+        / (?:cru|crue|rose|pa cuit|pas cuit) /,
+      ),
+    words: [],
+    text: "Excusez-vous, reprenez l'assiette et prévenez la cuisine et votre responsable. Notez la table et l'heure. Le client est enceinte, âgé, fragile, ou c'est un enfant ? Dites-lui d'appeler un médecin sans attendre. Il est malade ? Appelez le 15.",
+  },
+  {
+    when: (a) => has(a, / droit a une tenue | (?:donne|fourni|fournit|paye) (?:pa |pas )?(?:ma|la|une|de) tenue /),
+    words: [],
+    text: "Si le restaurant vous impose une tenue, c'est à lui de la fournir et de payer son entretien. Ce qui vous protège, comme des gants ou des chaussures de sécurité, est toujours gratuit. Rien reçu ? Demandez à votre responsable.",
+  },
+  {
+    when: (a) => has(a, / droit .*(?:conge|vacance)s? .*(?:apre|au bout d) /),
+    words: [],
+    text: "Oui, dès l'embauche : vous avez gagné 2,5 jours par mois travaillé, et vous pouvez demander ceux-là. C'est votre employeur qui accepte les dates. Regardez votre solde sur la page « Absences ».",
+    guide: "demander-une-absence",
   },
 ];
 
@@ -346,5 +515,141 @@ export const JE_PEUX_GERANT: readonly Answer[] = [
     gerant: true,
     text: "Avec une licence restaurant, non : l'alcool se sert seulement avec un repas. Avec une licence III ou IV, oui. Regardez laquelle est écrite sur votre récépissé de la mairie.",
     guide: "ranger-les-papiers-du-restaurant",
+  },
+  {
+    when: (a) =>
+      has(a, / (?:oublie|pa fait|pas fait|manque) /, / (?:dpae|declaration d embauche|declarer l embauche) /),
+    words: [],
+    gerant: true,
+    text: "Cela se répare : envoyez-la maintenant, avant qu'il reprenne le travail. Sans elle, un contrôle peut parler de travail dissimulé. Gardez l'accusé de réception, et prévenez votre comptable si des heures ont déjà été faites.",
+    guide: "envoyer-la-dpae",
+  },
+  {
+    when: (a) =>
+      has(a, / (?:contrat|cdd) /, / (?:pa|pas|jamai) (?:encore )?signe /) &&
+      / (?:grave|cdd|extra|salarie|salariee|employe|employee|serveur|serveuse|cuisinier|apprenti|plongeur) /.test(a) &&
+      !/ (?:client|fournisseur|bail|rappel|location|photocopieur|prestataire|assurance|entretien|maintenance|credit) /.test(
+        a,
+      ),
+    words: [],
+    gerant: true,
+    text: "Un CDD, un extra ou un temps partiel ? Remettez-le vite : la loi donne 2 jours ouvrables après l'embauche pour un CDD. Un CDD jamais signé peut devenir un CDI. Un CDI à temps plein vaut même sans papier, mais faites-le signer cette semaine.",
+    guide: "relancer-une-signature",
+  },
+  {
+    when: (a) => has(a, / registre (?:unique )?du personnel /, / (?:grave|pa de|pas de|san|obligatoire) /),
+    words: [],
+    gerant: true,
+    text: "Il est obligatoire dès le premier salarié, et c'est souvent la première chose demandée lors d'un contrôle. ALTAIR le remplit avec vos salariés : téléchargez-le, vérifiez les dates et gardez-le sur place.",
+    guide: "telecharger-le-registre-du-personnel",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / formation (?:a l |en )?hygiene /,
+        / (?:personne|pa|pas|aucun|san) /,
+        / (?:grave|a la|n a|obligatoire|san) /,
+      ) && !/ qui /.test(a),
+    words: [],
+    gerant: true,
+    text: "Au moins une personne de l'équipe doit l'avoir suivie. Inscrivez-vous, ou inscrivez quelqu'un, auprès d'un organisme déclaré : c'est en général deux jours. Gardez l'inscription, elle montre votre bonne foi en cas de contrôle.",
+    guide: "suivre-la-formation-hygiene",
+  },
+  {
+    when: (a) => has(a, / permi d exploitation /, / (?:grave|pa|pas|san|expire|perime|perdu) /),
+    words: [],
+    gerant: true,
+    text: "Il est obligatoire pour servir de l'alcool, et vaut dix ans. Inscrivez-vous vite à la formation, et ne servez pas d'alcool en attendant. Sans alcool à la carte, vous n'en avez pas besoin.",
+    guide: "ranger-les-papiers-du-restaurant",
+  },
+  {
+    when: (a) => has(a, / visite medicale /, / (?:grave|pa|pas|oublie|jamai) /),
+    words: [],
+    gerant: true,
+    text: "Prenez rendez-vous aujourd'hui avec votre service de santé au travail et gardez l'e-mail. La première visite se fait dans les 3 mois après l'embauche, et avant de commencer pour un mineur ou un travail de nuit.",
+    guide: "suivre-les-visites-medicales",
+  },
+  {
+    when: (a) => has(a, / perdu /, / facture /) && !/ (?:altair|client) /.test(a),
+    words: [],
+    gerant: true,
+    text: "Demandez un double au fournisseur : il doit pouvoir le refaire. Sans facture, vous ne pouvez pas récupérer la TVA. Les factures se gardent dix ans.",
+    guide: "retrouver-une-facture",
+  },
+  {
+    when: (a) => has(a, / tva /, / (?:retard|oublie|en retard|pa paye|pas paye|pa declaree|pas declaree) /),
+    words: [],
+    gerant: true,
+    text: "Déposez la déclaration tout de suite, même sans pouvoir payer : ne rien envoyer coûte plus cher. Demandez ensuite un délai de paiement depuis votre espace sur impots.gouv.fr, et prévenez votre comptable aujourd'hui.",
+  },
+  {
+    when: (a) =>
+      has(a, / (?:negatif|decouvert|dan le rouge|en rouge) /, / (?:banque|compte|decouvert|tresorerie) /) &&
+      !/ (?:altair|affiche|chiffre|pourquoi|refuse) /.test(a),
+    words: [],
+    gerant: true,
+    text: "Appelez votre banque avant qu'un paiement soit refusé, et demandez un découvert écrit. Regardez ce qui sort cette semaine, reportez ce qui peut attendre, sans toucher aux salaires. Cela dure ? Voyez vite votre comptable.",
+    guide: "suivre-la-tresorerie",
+  },
+  {
+    when: (a) =>
+      has(a, / (?:ouvrir|ouvre|travailler|san|pa d|pas d) /, / (?:san|pa d|pas d) assurance /) &&
+      !/ (?:salarie|mutuelle|maladie|chomage) /.test(a),
+    words: [],
+    gerant: true,
+    text: "N'ouvrez pas sans assurance : un incendie ou un client blessé serait à votre charge, et votre bail l'exige sûrement. Appelez un assureur aujourd'hui : responsabilité civile, locaux, perte d'activité. Gardez l'attestation, le propriétaire la demande chaque année.",
+    guide: "ranger-les-papiers-du-restaurant",
+  },
+  {
+    when: (a) => has(a, / (?:imposer|obliger|exiger) /, / (?:tenue|uniforme|tablier) /),
+    words: [],
+    gerant: true,
+    text: "Oui, si elle est utile au travail : hygiène, sécurité ou accueil des clients. Vous devez alors la fournir et payer son entretien. Écrivez la règle et dites-la à toute l'équipe, de la même façon pour tous.",
+  },
+  {
+    when: (a) => has(a, / pourboire /, / (?:obligatoire|imposer|forcer|obliger) /),
+    words: [],
+    gerant: true,
+    text: "Non : les prix sont « service compris », et un client donne ce qu'il veut, ou rien. Vous pouvez le proposer sur le terminal de paiement, avec un choix « sans pourboire » facile à toucher.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / (?:publier|poster|mettre) /,
+        / photo /,
+        / (?:salarie|salariee|serveur|serveuse|client|cliente|equipe|cuisinier) /,
+        / (?:droit|accord|autorise|peu|legal) /,
+      ),
+    words: [],
+    gerant: true,
+    text: "Seulement avec son accord écrit, qui dit où la photo sera montrée. Pour un enfant, il faut celui des deux parents. La personne change d'avis ? Retirez la photo. Visage flou ou de dos, sans qu'on la reconnaisse : pas besoin.",
+  },
+  {
+    when: (a) =>
+      has(
+        a,
+        / (?:garder|conserver) /,
+        / (?:fichier client|donnee client|donnee de client|adresse de client|numero de client) /,
+      ),
+    words: [],
+    gerant: true,
+    text: "Oui, pour les réservations et les messages qu'ils ont acceptés. Supprimez ceux que vous n'avez pas vus depuis trois ans, c'est la durée conseillée par la CNIL. Un client demande d'effacer ses données ? Faites-le dans le mois.",
+    guide: "effacer-les-donnees-dun-client",
+  },
+  {
+    when: (a) => has(a, / (?:repondre|insulter|repond) /, / avi /, / (?:mechamment|insulter|sechement) /),
+    words: [],
+    gerant: true,
+    text: "Évitez : votre réponse est lue par tous les futurs clients, et une insulte peut vous valoir une plainte. Attendez une heure, remerciez, dites ce qui s'est passé en deux phrases et proposez d'en parler au téléphone.",
+    guide: "repondre-a-un-avis",
+  },
+  {
+    when: (a) => has(a, / (?:mauvaise|basse) note /, / (?:google|avi) /, / grave /),
+    words: [],
+    gerant: true,
+    text: "Une seule, non. Répondez-y calmement dans les jours qui suivent, puis demandez un avis à vos clients contents : la moyenne remonte vite. Trois avis disent la même chose ? C'est un vrai sujet à régler avec l'équipe.",
+    guide: "repondre-a-un-avis",
   },
 ];
