@@ -18,6 +18,7 @@ export function ChiffresTresorerie({ p, estId, horizon }: { p: CashPosition; est
           <Link
             key={h}
             href={`/banque?${new URLSearchParams({ e: estId, h: String(h) })}`}
+            aria-current={h === horizon ? "true" : undefined}
             className={pill(h === horizon)}
           >
             {h} jours

@@ -166,7 +166,8 @@ function PhotoField({
     onChange: (e: ChangeEvent<HTMLInputElement>) => pick(e.target),
   } as const;
   return (
-    <div data-photo-field>
+    // Hauteur gardée du choix à l'aperçu : « Signaler » ne bouge pas sous le doigt au moment où la photo arrive (C11-204).
+    <div data-photo-field className="min-h-25">
       <input ref={ref} id={id} {...input} capture="environment" className="peer sr-only" />
       {preview ? (
         <div className="flex items-center gap-3">
