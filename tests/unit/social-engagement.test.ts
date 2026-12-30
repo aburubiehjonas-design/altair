@@ -65,6 +65,12 @@ describe("recopie : contre-audit (C04-482)", () => {
     );
     expect(go("Près de la gare de Lyon", "Aa Bb", "Lyon", "Cc", "Paris")).toBe("Près de la gare de Lyon");
   });
+  it("un mot-dièse prend la ville seule", () => {
+    expect(go("Chez Paul, Lyon 2e #lyon #chezpaul", "Chez Paul", "Lyon 2e", "Le Patio", "Paris 11e")).toBe(
+      "Le Patio, Paris 11e #Paris #LePatio",
+    );
+    expect(go("À Paris 1er arrondissement", "Aa Bb", "Paris 11e", "Cc", "Lyon")).toBe("À Lyon");
+  });
   it("la ville sans arrondissement change aussi, sauf dans la même ville", () => {
     expect(go("Le meilleur de Paris, à Paris 11e", "Aa Bb", "Paris 11e", "Cc", "Lyon")).toBe(
       "Le meilleur de Lyon, à Lyon",

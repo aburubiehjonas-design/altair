@@ -44,6 +44,14 @@ export function adaptCaption(caption: string, from: Place, to: Place): string {
       );
     out = out.replace(wordRe(a.trim()), (found: string, pre: string, at: number, all: string) => {
       const word = found.slice(pre.length);
+      // « #lyon » : le mot-dièse prend la ville seule, en un mot (« #Paris », pas « #Paris 11e »).
+      if (pre === "#")
+        return `#${keep(
+          b
+            .trim()
+            .replace(DISTRICT, "")
+            .replace(/[^\p{L}\p{N}]/gu, ""),
+        )}`;
       return skip(all.slice(0, at + pre.length), word, all.slice(at + found.length))
         ? found
         : `${pre}${keep(b.trim())}`;
@@ -73,7 +81,10 @@ export function adaptCaption(caption: string, from: Place, to: Place): string {
     b = city(to.place);
   if (a && b && a.toLowerCase() !== b.toLowerCase()) {
     out = out.replace(
-      new RegExp(`(^|[^\\p{L}\\p{N}])(${escape(a)})${DISTRICT.source.slice(0, -1)}(?![\\p{L}\\p{N}])`, "giu"),
+      new RegExp(
+        `(^|[^\\p{L}\\p{N}])(${escape(a)})${DISTRICT.source.slice(0, -1)}(?:\\s+arrondissement)?(?![\\p{L}\\p{N}])`,
+        "giu",
+      ),
       "$1$2",
     );
     swap(a, to.place, fixed);
