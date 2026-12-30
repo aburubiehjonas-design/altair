@@ -2878,6 +2878,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "j'ai pas les clés",
       "je n'ai pas les clés",
       "restaurant est fermé",
+      "enfermé dehors",
+      "enfermée dehors",
       "personne pour ouvrir",
       "porte est fermée",
     ],

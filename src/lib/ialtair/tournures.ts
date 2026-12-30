@@ -2446,6 +2446,45 @@ const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septem
   " ",
 );
 const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => string)])[] = [
+  // Tour 197. « La semaine dernière au même jour » : ce jour-là, et non toute la semaine.
+  [
+    /^(?:et )?(?:la semaine (?:derniere|d avant|passee) (?:au |le )?meme jour|(?:le |au )?meme jour (?:de )?la semaine (?:derniere|d avant|passee))$/,
+    "ca il y a 7 jours",
+  ],
+  [
+    /^(?:je |on )(?:dois|doit|veux|veut|vais|va) (?:embaucher|recruter)(?: quelqu un| du monde)? pour (?:l ete|la saison|cet ete)$/,
+    "embaucher en contrat saisonnier",
+  ],
+  // Tour 196. « Et si il fait une réaction ? » : l'urgence, même sans la question d'avant.
+  [
+    /^(?:et )?(?:si |s )?(?:il|elle|le client|la cliente) (?:fait|fasse|a) une (?:reaction|allergie grave)$/,
+    "un client fait une reaction allergique",
+  ],
+  [
+    /^(?:la |une |l )?(?:commission|inspection|inspecteur|controle|service) d hygiene (?:passe|vient|arrive|debarque) (?:demain|bientot|cette semaine|la semaine prochaine|lundi|mardi|mercredi|jeudi|vendredi|samedi)(?: matin| soir)?$/,
+    "preparer un controle d hygiene",
+  ],
+  [
+    /^(?:je |j |on )(?:ai |a )?(?:recu|recois) une facture (?:que |qu )(?:je |on )(?:ne |n )?(?:comprends?|comprend) (?:pas|rien)$/,
+    "contester une facture",
+  ],
+  [/^(?:quelles? (?:sont )?|c est quoi )?(?:mes |les |nos )depenses? inutiles?$/, "ou reduire mes depenses"],
+  [
+    /^(?:je |on )(?:veux|voudrais|veut|aimerais|dois|doit) (?:augmenter|faire monter|booster) (?:mon |mes |le |les |nos )(?:chiffre(?: d affaires?)?|ca|ventes) de \d+ ?(?:%|pour cent|pourcents?)?$/,
+    "comment vendre plus",
+  ],
+  [
+    /^(?:faut |il faut )?(?:que )?(?:je |on )(?:dois |doit )?(?:declarer?) quoi ce mois(?: ci)?$/,
+    "mes prochaines echeances fiscales",
+  ],
+  [
+    /^(?:et )?(?:ils|les clients|les gens) restent combien de temps(?: a table)?$|^(?:et )?combien de temps (?:ils|les clients|les gens) restent(?: a table)?$/,
+    "combien de temps les clients restent a table",
+  ],
+  [
+    /^(?:et )?(?:ils|les clients|les gens) depensent (?:plus|le plus) (?:quand|le midi ou le soir|a quel (?:moment|service))$/,
+    "ticket moyen le midi et le soir",
+  ],
   // « Mon serveur part en vacances vendredi » : une absence, et non les ventes par serveur.
   [
     /^(?:mon |ma |un |une |le |la )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeur|chef) (?:part|est|sera) en (?:vacances|conges?) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|cette semaine|la semaine prochaine)$/,
