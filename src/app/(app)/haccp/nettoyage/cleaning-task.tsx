@@ -29,6 +29,7 @@ export function CleaningTask({
   photoRefused: string | null;
 }) {
   return (
+    // Deux colonnes à côté de l'historique (ordinateur) : la photo passe sous le texte au lieu de l'écraser (tour 245).
     <li
       className={`flex flex-wrap items-stretch gap-2 rounded-2xl border ${on ? "border-success bg-success/10" : "border-border bg-surface"}`}
     >
@@ -36,7 +37,7 @@ export function CleaningTask({
         type="button"
         onClick={() => onToggle(t.id)}
         aria-pressed={on}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-4 text-left touch-manipulation"
+        className="flex min-w-0 grow basis-52 items-center gap-3 rounded-2xl p-4 text-left touch-manipulation"
       >
         <span
           className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 ${on ? "border-success bg-success text-white" : "border-border-strong"}`}
@@ -62,7 +63,7 @@ export function CleaningTask({
       </button>
       {on &&
         (shot ? (
-          <span className="relative my-3 mr-4 shrink-0 self-center">
+          <span className="relative my-3 ml-auto mr-4 shrink-0 self-center">
             <Img
               src={shot.url}
               alt={`Photo : ${t.name}`}
@@ -84,7 +85,7 @@ export function CleaningTask({
             </button>
           </span>
         ) : (
-          <label className="my-3 mr-3 flex shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent touch-manipulation">
+          <label className="my-3 ml-auto mr-3 flex shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent touch-manipulation">
             <Camera className="h-4 w-4" aria-hidden />
             {/* Au téléphone, « (facultatif) » écrasait le nom du poste sur 5 lignes. */}
             {busy ? (
