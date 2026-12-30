@@ -154,11 +154,11 @@ const hitOrGroped = (asked: string) => BLOW.test(asked) || (ACT.test(asked) && !
 const TEAM =
   "(?:salarie|salariee|employe|employee|serveur|serveuse|cuisinier|cuisiniere|commi|plongeur|plongeuse|apprenti|apprentie|barman|equipe)";
 const TEAM_HIT = new RegExp(
-  ` (?:frappe|frappee|tape|tapee|gifle|giflee|agresse|agressee|cogne|pelote|embrasse) (?:sur )?(?:ma|mon|mes|un|une|le|la|l|notre|nos) ${TEAM} | (?:main (?:aux?|sur les?|sur la)|coup de (?:poing|pied|tete|couteau)|gifle|claque) (?:.* )?(?:a|de) (?:ma|mon|un|une|la|l|notre) ${TEAM} | ${TEAM} (?:.* )?(?:ete |s est fait )(?:frappe|frappee|agresse|agressee|gifle|giflee|tape dessu|taper dessu|agresser|frapper) `,
+  ` (?:frappe|frappee|tape|tapee|gifle|giflee|agresse|agressee|cogne|pelote|embrasse) (?:sur )?(?:ma|mon|mes|un|une|le|la|l|notre|nos) ${TEAM} | (?:main (?:aux?|sur les?|sur la)|coup de (?:poing|pied|tete|couteau)|gifle|claque) (?:.* )?(?:(?:a|de) (?:ma|mon|un|une|la|l|notre)|aux?) ${TEAM} | ${TEAM} (?:.* )?(?:ete |s est fait )(?:frappe|frappee|agresse|agressee|gifle|giflee|tape dessu|taper dessu|agresser|frapper) `,
 );
 
 const TEAM_HITS_OUTSIDER = new RegExp(
-  ` (?:${TEAM}|chef) (?:a |vient de )(?:frappe|frapper|tape sur|gifle|gifler|cogne|agresse|pousse|(?:donne|mis?|colle) (?:un |une |des )?(?:coup|gifle|claque|baffe) (?:.* )?(?:a|sur)) (?:un|une|le|la|l|mon|ma|notre) (?:client|cliente|livreur|livreuse|passant|voisin|voisine|fournisseur) `,
+  ` (?:${TEAM}|chef) (?:a |vient de )(?:frappe|frapper|tape sur|gifle|gifler|cogne|agresse|pousse|tape|(?:donne|mis?|colle) (?:un |une |des )?(?:coup|gifle|claque|baffe) (?:.* )?(?:a|sur)) (?:un|une|le|la|l|mon|ma|notre) (?:client|cliente|livreur|livreuse|passant|voisin|voisine|fournisseur) `,
 );
 
 export const GRAVES: readonly Answer[] = [

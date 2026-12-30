@@ -736,6 +736,12 @@ describe("aide : dans la recherche générale et sous les chiffres", () => {
     expect(missingAnswer("pourboires")).toMatch(/pourboires/);
     expect(missingAnswer("titre restaurant")).toMatch(/titres-restaurant/);
     expect(missingAnswer("mettre un logo sur mes bons de commande")).toMatch(/pas votre logo/);
+    // Un PDF se marque soi-même : le guide répond, pas la phrase des contrats.
+    for (const q of ["logo sur les pdf avec altair pdf", "mettre un filigrane logo sur les pdf"]) {
+      expect(missingAnswer(q)).toBeNull();
+      expect(searchHelp(q, HELP_GUIDES).guides.map((g) => g.slug)).toContain("numeroter-ou-marquer-un-pdf");
+    }
+    expect(missingAnswer("logo sur les contrats")).toMatch(/votre logo/i);
     expect(missingAnswer("un client a glissé dans la salle")).toMatch(/15 ou le 112/);
     expect(missingAnswer("un client est tombé malade")).toBeNull();
     expect(missingAnswer("je veux payer mes salariés")).toMatch(/ne verse pas les salaires/);

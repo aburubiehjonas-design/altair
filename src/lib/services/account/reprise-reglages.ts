@@ -49,7 +49,7 @@ export type SourceReprise = {
 type Contenu = Record<PartieReprise, Map<string, string>>;
 
 /** Dernières valeurs connues, champ par champ : une version laisse vide ce qu'elle ne change pas. */
-async function chargesEnVigueur(organizationId: string, dbx: DB) {
+export async function chargesEnVigueur(organizationId: string, dbx: DB) {
   const P = schema.payrollParameters;
   const rows = await dbx
     .select()
@@ -75,6 +75,23 @@ async function chargesEnVigueur(organizationId: string, dbx: DB) {
 }
 /** 32.00 devient « 32 », 4.2500 devient « 4,25 ». */
 const court = (v: string) => (v.includes(".") ? v.replace(/\.?0+$/, "") : v).replace(".", ",");
+
+export const chargesEnClair = (c: {
+  charge: string | null;
+  repas: string | null;
+  alerte: string | null;
+  heure: string | null;
+}) =>
+  [
+    c.charge && `charges ${court(c.charge)} %`,
+    c.repas && `repas ${court(c.repas)} €`,
+    c.alerte && `alerte ${court(c.alerte)} %`,
+    c.heure && `${court(c.heure)} € par heure`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+export const congesEnClair = (r: { unit: string; rest: boolean }) =>
+  `${r.unit === "ouvres" ? "jours ouvrés" : "jours ouvrables"}${r.rest ? ", heures en plus en repos" : ""}`;
 
 /** Ce que chaque restaurant du compte a déjà réglé, en clair. Droits vérifiés par l'appelant. */
 async function contenus(organizationId: string, dbx: DB): Promise<Contenu> {
@@ -123,21 +140,11 @@ async function contenus(organizationId: string, dbx: DB): Promise<Contenu> {
   return {
     charges: new Map(
       [...charges].flatMap(([id, c]) => {
-        const dit = [
-          c.charge && `charges ${court(c.charge)} %`,
-          c.repas && `repas ${court(c.repas)} €`,
-          c.alerte && `alerte ${court(c.alerte)} %`,
-          c.heure && `${court(c.heure)} € par heure`,
-        ].filter(Boolean);
-        return dit.length ? [[id, dit.join(", ")] as const] : [];
+        const dit = chargesEnClair(c);
+        return dit ? [[id, dit] as const] : [];
       }),
     ),
-    conges: new Map(
-      conges.map((r) => [
-        r.id,
-        `${r.unit === "ouvres" ? "jours ouvrés" : "jours ouvrables"}${r.rest ? ", heures en plus en repos" : ""}`,
-      ]),
-    ),
+    conges: new Map(conges.map((r) => [r.id, congesEnClair(r)])),
     nettoyage: new Map(zones.map((r) => [r.id, `${pluriel(r.zones, "zone")}, ${pluriel(r.n, "poste")}`])),
     listes: new Map(listes.map((r) => [r.id, pluriel(r.n, "liste")])),
     heures: new Map(
