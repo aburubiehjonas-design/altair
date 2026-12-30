@@ -164,7 +164,8 @@ export async function requestAdvance(
 ) {
   assertNotAssistance((m) => new PayrollDeductionError(m));
   const me = await myEmployee(ctx, dbx);
-  if (!me || me.archivedAt) throw new PayrollDeductionError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!me || me.archivedAt)
+    throw new PayrollDeductionError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   const v = advanceRequestSchema.parse(input);
   const { from, to } = monthBounds(v.month);
   if ((await closedMonthsIn(dbx, ctx.organizationId, me.establishmentId, from, to)).length)
@@ -190,7 +191,10 @@ export async function requestAdvance(
           eq(schema.payrollDeductions.monthFrom, v.month),
         ),
       );
-    if (open.length) throw new PayrollDeductionError("Une demande d'acompte pour ce mois attend déjà une réponse.");
+    if (open.length)
+      throw new PayrollDeductionError(
+        "Vous avez déjà demandé un acompte pour ce mois. Attendez la réponse de votre responsable.",
+      );
     const [row] = await tx
       .insert(schema.payrollDeductions)
       .values({
@@ -237,7 +241,7 @@ export async function requestAdvance(
 export async function cancelMyAdvance(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new PayrollDeductionError(m));
   const me = await myEmployee(ctx, dbx);
-  if (!me) throw new PayrollDeductionError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!me) throw new PayrollDeductionError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   if (!isUuid(id)) throw new PayrollDeductionError("Demande introuvable.", { code: "introuvable" });
   const T = schema.payrollDeductions;
   await dbx.transaction(async (tx) => {
@@ -258,7 +262,9 @@ export async function cancelMyAdvance(ctx: AccessContext, id: string, dbx: DB = 
       const [now] = await tx.select({ status: T.status }).from(T).where(eq(T.id, id));
       // Déjà retirée, réponse perdue par une coupure de réseau (tour 172) : la ligne n'existe plus, c'est ce qui est demandé.
       if (!now) return;
-      throw new PayrollDeductionError("Seule une demande en attente peut être retirée.");
+      throw new PayrollDeductionError(
+        "Votre responsable a déjà répondu à cette demande : elle ne peut plus être retirée.",
+      );
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

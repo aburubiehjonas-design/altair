@@ -228,6 +228,8 @@ export function debutOuFinDeMois({ today, futur, has, plage, moisNomme }: Lectur
           : [addDaysIso(from, 10), addDaysIso(from, 19)];
     // « Mi-décembre » le 24 décembre : ces dix jours sont déjà passés, même si le mois ne l'est pas.
     if (a < today) return plage(de, a);
+    // « Fin décembre » le 31 : jusqu'à aujourd'hui, et non tout le mois (C01-619).
+    if (de <= today) return plage(de, today);
   }
   return null;
 }

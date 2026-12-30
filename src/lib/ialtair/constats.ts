@@ -501,10 +501,10 @@ const CONSTATS: readonly RegleDite[] = [
     si: [
       mots("tombee?s?|renverse\\w*|coule|verse\\w*|mis|cassee?s?|brise\\w*|eclats?|morceaux?|du|trouve\\w*|bouts?"),
       mots(
-        "verres?|vitres?|ampoules?|assiettes?|javel|produits? (?:vaisselle|d entretien|menagers?|chimiques?|nettoyants?)|desinfectant|degraissant|detergent|liquide vaisselle|vis|metal|plastique|agrafes?",
+        "verres?|vitres?|ampoules?|assiettes?|javel|produits? (?:vaisselle|d entretien|menagers?|chimiques?|nettoyants?)|desinfectant|degraissant|detergent|liquide vaisselle|vis|metal|plastique|agrafes?|sang",
       ),
       mots(
-        "(?:dans|sur) (?:le|la|les|l|un|une|mon|ma) (?:\\w+ )?(?:soupe|sauce|plat|bac|glacons?|glace|preparation|friteuse|marmite|casserole|salade|pate|farine|aliments?|nourriture|assiette|cuve|frigo|machine|plan de travail|dessert|viande|riz|bouillon|puree)",
+        "(?:dans|sur) (?:le|la|les|l|un|une|mon|ma) (?:\\w+ )?(?:soupe|sauce|plats?|bac|glacons?|glace|preparation|planche|friteuse|marmite|casserole|salade|pate|farine|aliments?|nourriture|assiettes?|cuve|frigo|machine|plan de travail|dessert|viande|riz|bouillon|puree)",
       ),
     ],
     sauf: mots("combien|facture|mettre|mets|doser|faut|stocker|ranger"),

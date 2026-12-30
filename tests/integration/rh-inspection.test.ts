@@ -345,6 +345,16 @@ describe("affichage obligatoire (RH) et affichage numérique pour le salarié", 
     );
     const mine = (await myEstablishmentPostings(anaCtx)).find((p) => p.code === "inspection_travail")!;
     expect(mine.lines).toEqual(["Unité de contrôle fictive", "Téléphone : 01 00 00 00 00"]);
+    // « À compléter » s'adresse au responsable : le salarié ne lit que ce qui est rempli (tour 251).
+    await savePosting(
+      as("rh"),
+      { establishmentId: est, code: "convention", values: { lieu: "Bureau du responsable" } },
+      undefined,
+      { rh: true },
+    );
+    const lines = (await myEstablishmentPostings(anaCtx)).flatMap((p) => p.lines);
+    expect(lines).toContain("Consultable : Bureau du responsable");
+    expect(lines.filter((l) => l.includes("À compléter"))).toEqual([]);
   });
 
   it("v0.409 : « À compléter » en un envoi, sans rien effacer ; contacts harcèlement composés ; effectif lu", async () => {

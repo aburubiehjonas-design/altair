@@ -8,7 +8,9 @@ describe("aide : un message rouge recopié (tour 164)", () => {
   // Phrases relevées telles quelles dans src/lib/services.
   it.each([
     ["Cette réservation vient d'être modifiée : rechargez la page avant de réessayer.", "Cela a changé"],
-    ["Votre compte n'est relié à aucune fiche salarié.", "Votre compte et votre fiche"],
+    ["ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.", "Votre compte et votre fiche"],
+    ["Ce fichier ne convient pas : prenez une photo ou choisissez un PDF.", "Le fichier"],
+    ["Fichier trop lourd (5 Mo au maximum). Prenez plutôt une photo.", "Le fichier"],
     ["Pennylane n'est pas connecté pour cet établissement.", "Un compte extérieur"],
     ["Trop d'essais : réessayez dans quelques minutes.", "Trop de demandes"],
     ["Fichier trop volumineux (2 Mo au plus).", "Le fichier"],
@@ -26,6 +28,7 @@ describe("aide : un message rouge recopié (tour 164)", () => {
     ["Cette publication n'est plus modifiable.", "trop tard"],
     ["Supprimez d'abord l'avenant qui suit ce contrat.", "Une étape"],
     ["Erreur technique : rien n'a été enregistré. Réessayez dans un instant.", "ne vient pas de vous"],
+    ["ALTAIR a eu un problème : le document n'a pas été envoyé. Réessayez dans un instant.", "ne vient pas de vous"],
     ["Les deux mots de passe ne correspondent pas.", "deux mots de passe"],
     ["Votre rôle ne permet pas de régler les horaires.", "Ce geste revient"],
   ])("« %s » → %s", (q, titre) => {

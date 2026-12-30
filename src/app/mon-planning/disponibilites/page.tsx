@@ -17,8 +17,7 @@ export default async function MyAvailabilityPage() {
       <BackLink href="/mon-planning/moi">Moi</BackLink>
       <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">Mes disponibilités</h1>
       <p className="mb-4 text-sm text-muted">
-        Chaque semaine, du lundi au dimanche. Votre responsable les voit sur votre fiche et un rappel s&apos;affiche au
-        planning si un shift tombe dessus.
+        Dites quand vous pouvez travailler, chaque semaine. Votre responsable le voit quand il fait le planning.
       </p>
       {days ? (
         <div data-mes-disponibilites>
@@ -30,7 +29,7 @@ export default async function MyAvailabilityPage() {
           />
         </div>
       ) : (
-        <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
+        <EmptyState title="ALTAIR ne trouve pas votre fiche salarié">
           Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
         </EmptyState>
       )}
