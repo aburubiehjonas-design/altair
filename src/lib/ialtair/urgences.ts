@@ -7,6 +7,7 @@ import { UNE_PERSONNE } from "./personnes-dites";
 import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
 import { urgencesBloquees } from "./urgences-bloquees";
+import { avantLeGeste, liquideChaudSur } from "./urgences-gestes";
 import { urgencesProduits } from "./urgences-produits";
 import {
   PAS_UN_MAL,
@@ -1209,12 +1210,16 @@ export const CHOSE_RENVERSEE =
 export function dangerDit(texte: string): Definition | null {
   if (feuEnImage(texte) || CHOSE_RENVERSEE.test(texte)) return null;
   const dit = danger(texte) ?? (PLUSIEURS_AU_PLUS_MAL.test(texte) ? danger(auSingulier(texte)) : null);
+  if ((!dit || dit === PERSONNE_BLESSEE) && liquideChaudSur(texte)) return consigne("Une brûlure");
   if (dit) return dit;
   const fin = personneALaFin(texte);
   const ecrasee = fin ? danger(fin) : null;
   if (ecrasee) return ecrasee;
   const crie = blesseQuiCrie(texte);
   if (crie) return crie;
+  // « En nettoyant la trancheuse » : la blessure passe avant ce que la personne faisait.
+  const tete = avantLeGeste(texte);
+  if (tete) return dangerDit(tete) ?? (/ coupee?$/.test(tete) ? COUPURE_LEGERE : PERSONNE_BLESSEE);
   const nommee = personneNommee(texte);
   if (!nommee || PAS_UN_MAL.test(nommee)) return null;
   if (S_EST_BRULE.test(nommee)) return consigne("Une brûlure");

@@ -2451,6 +2451,21 @@ const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => st
     /^(?:mon |ma |un |une |le |la )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeur|chef) (?:part|est|sera) en (?:vacances|conges?) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|cette semaine|la semaine prochaine)$/,
     (m) => `qui est absent ${m[1]}`,
   ],
+  // Tour 194. « J'ai un nouveau cuisinier lundi » : son arrivée, et non les ventes du lundi.
+  [
+    /^(?:j ai |on a |il y a |y a )(?:un |une )(?:nouveau |nouvelle )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeur|chef|barman)(?: qui (?:arrive|commence|debute))?(?: (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|la semaine prochaine|bientot))?$/,
+    "preparer l arrivee d un nouveau salarie",
+  ],
+  // « Est-ce que janvier va être bon ? » : une prévision, et non un compte rendu vide.
+  [
+    /^(?:est ce que |tu crois que |tu penses que )?(?:le mois de |le mois d )?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:va etre|sera|s annonce|va s annoncer) (?:bon|bien|mauvais|calme|dur|complique|comment)$/,
+    (m) => `ventes prevues en ${m[1]}`,
+  ],
+  // « Les desserts, ça marche pas » : leurs ventes, et non un matériel en panne.
+  [
+    /^(?:les |mes |le |la )(desserts?|entrees?|vins?|cocktails?|boissons|cafes?|formules?) (?:ca |ne )?(?:se vend(?:ent)?|marche(?:nt)?|part(?:ent)?) pas(?: (?:bien|trop|du tout|terrible))?$/,
+    (m) => `ventes de ${m[1]}`,
+  ],
   // Tour 193. « J'ai deux tables de 15 samedi » : un groupe à recevoir, et non les couverts du samedi passé.
   [
     /^(?:j ai |on a |il y a |y a )(?:deux|2|trois|3|quatre|4) (?:grandes? )?(?:tables|groupes) de ([1-9]\d)(?: personnes| couverts)?( .+)?$/,

@@ -214,6 +214,59 @@ const UN_SEUL_JOUR = new RegExp(
 const PERIME = /(?<= |^)(?:perim\w*|dlc|dates? limites?|dates? courtes?)(?= |$)/;
 
 const SUITES: readonly Suite[] = [
+  // Tour 194. « Je gagne de l'argent ? », puis « et si on enlève le loyer ? » : la même période.
+  {
+    mots: seule(
+      "(?:et )?(?:si )?(?:on |j |je )?(?:enleve|retire|sans|hors|sauf)(?: compter)? (?:le |les |la )(loyer|salaires|charges de personnel|impots)",
+    ),
+    apres: ["resultat"],
+    question: (a, m) =>
+      m[1] === "loyer"
+        ? `resultat ${!a.quand || /en ce moment/.test(a.question) ? "du mois" : a.quand} sans le loyer`
+        : null,
+  },
+  // « Combien d'heures cette semaine ? », puis « c'est trop par rapport au chiffre ? », « j'enlève qui ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:c est |ca fait )?(?:trop|beaucoup|normal|correct) (?:par rapport (?:au|a mon) (?:chiffre|ca)|pour (?:le|mon) (?:chiffre|ca)|par rapport aux ventes)",
+    ),
+    apres: ["absences", "equipe_jour", "personnel", "planning_propose"],
+    question: (a) => `ma masse salariale est dans les clous ${a.quand}`.trim(),
+  },
+  // « J'enlève qui ? » : qui a le plus d'heures.
+  {
+    mots: seule("(?:et )?(?:du coup )?(?:je |j |on )(?:enleve|retire|libere) (?:qui|quelqu un)"),
+    apres: ["absences", "personnel"],
+    question: (a) => `qui a le plus d heures ${a.quand}`.trim(),
+  },
+  // « On est combien demain soir ? », puis « qui peut venir ? » : le même jour.
+  {
+    mots: seule("(?:et )?qui (?:peut|pourrait) (?:venir|aider|faire l extra)(?: en plus)?"),
+    apres: ["equipe_jour", "absences"],
+    question: (a) => (a.quand ? `qui est disponible ${a.quand}` : null),
+  },
+  // « Janvier va être bon ? », puis « je prévois combien de monde en salle ? » : des clients, et non l'équipe.
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:prevois|prevoit|attends|attend|aura|vais avoir) combien de (?:monde|clients?|couverts?)(?: en salle)?",
+    ),
+    apres: ["prevision_ca"],
+    question: (a) => (a.quand ? `couverts prevus ${a.quand}` : null),
+  },
+  // « Le plus urgent ? », puis « c'est fait, et après ? ».
+  {
+    mots: seule("(?:c est fait|c est bon|fait|ok)(?: et)? (?:apres|ensuite|la suite|quoi d autre|maintenant)"),
+    apres: ["a_faire"],
+    question: () => "que faire en premier",
+  },
+  // « Mon food cost a grimpé », puis « je redescends comment ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:comment )?(?:je |on )(?:le |la )?(?:redescends?|fais redescendre|fait redescendre|baisse|fais baisser)(?: comment| ca)*",
+    ),
+    apres: ["matiere"],
+    question: () => "comment baisser mon cout matiere",
+  },
   // Tour 193. « Je prépare quoi pour demain ? », puis « y aura du monde ? » : le même jour, et non la semaine suivante.
   {
     mots: seule("(?:et )?(?:il )?(?:y )?(?:aura|va y avoir|y aura t il) (?:du|beaucoup de) (?:monde|clients)"),
@@ -4344,6 +4397,139 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:huiles?|friture|friteuse)(?= |$)/,
     question: "comment savoir si l huile est usee",
+  },
+  // Tour 194. « Un client veut pas payer », puis « je peux garder sa carte d'identité ? », « j'appelle la police ? » : jamais la carte bancaire.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:(?:je |on )(?:peux |peut |dois |doit )?(?:garder?|prendre|prends|confisquer?) (?:sa |une |la )(?:carte|piece) d identite|(?:je |j |on )(?:dois |peux |peut )?appelle(?:r)? (?:la police|les flics|la gendarmerie))",
+    ),
+    dite: /(?<= |^)client\w* (?:\w+ ){0,4}(?:payer|paye|paie)(?= |$)/,
+    question: "un client refuse de payer",
+  },
+  // « J'ai un nouveau cuisinier lundi », puis « je dois faire quoi avant ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:dois |doit )?(?:fais |faire |prepare(?:r)? )quoi(?: avant| pour lui| pour son arrivee)?|il faut (?:faire |preparer )?quoi avant|quoi faire avant)",
+    ),
+    dite: /^preparer l arrivee d un nouveau salarie$/,
+    question: "preparer l arrivee d un nouveau salarie",
+  },
+  // « Ma terrasse me coûte combien ? », puis « je dois la déclarer à la mairie ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:(?:je |on )(?:dois |doit )|il faut |faut )?(?:que je )?(?:la |une )?(?:declarer?|declaration|autorisation|demander(?: une autorisation)?)(?: (?:a|de) la mairie)?",
+    ),
+    dite: /(?<= |^)terrasses?(?= |$)/,
+    question: "terrasse sur le trottoir autorisation de la mairie",
+  },
+  // « Je veux changer ma carte », puis « j'enlève quoi ? », « je rajoute quoi ? ».
+  {
+    mots: seule("(?:et )?(?:je |j |on )(?:enleve|retire|supprime|vire) (?:quoi|quels plats|quel plat|lesquels|lequel)"),
+    dite: /(?<= |^)(?:changer|refaire|nouvelle|raccourcir) (?:de |ma |la |notre )?carte(?= |$)/,
+    question: "produits les moins vendus",
+  },
+  // « Et je rajoute quoi ? » : comment choisir un plat.
+  {
+    mots: seule("(?:et )?(?:je |j |on )(?:rajoute|ajoute|mets) (?:quoi|quels plats|quel plat)(?: a la place)?"),
+    dite: /(?<= |^)(?:changer|refaire|nouvelle|raccourcir) (?:de |ma |la |notre )?carte(?= |$)|^produits les moins vendus$/,
+    question: "remplacer un plat de la carte par quoi",
+  },
+  // « J'ai oublié de déclarer une embauche », puis « je peux le faire maintenant ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut )(?:encore )?(?:le |la )(?:faire|declarer)(?: (?:maintenant|en retard|apres coup|quand meme|aujourd hui))?",
+    ),
+    dite: /(?<= |^)(?:declarer (?:une embauche|un salarie|un extra)|dpae|travail dissimule|au noir|non declaree?)(?= |$)/,
+    question: "j ai oublie de declarer un salarie",
+  },
+  // « Le lait est périmé d'hier », puis « et les yaourts ? » : la même règle.
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?(?:les |le |la |des |un |une )(?:yaourts?|creme|lait|jambon|viandes?|poissons?|poulets?|charcuterie)",
+    ),
+    dite: /(?<= |^)(?:perimee?s?|dlc)(?= |$)/,
+    question: (_, d) => d,
+  },
+  // « Combien coûte un couvert ? », puis « et je le vends combien ? ».
+  {
+    mots: seule("(?:et )?(?:je |on )(?:le |les )(?:vends?|facture) combien"),
+    dite: /(?<= |^)coute un couvert(?= |$)/,
+    question: "ticket moyen",
+  },
+  // « Mon chef me coûte combien ? », puis « et si je l'augmente de 200 euros ? ».
+  {
+    mots: seule("(?:et )?(?:si )?(?:je |on )l augmente de (\\d{1,4}) euros(?: (?:par mois|de plus|brut|net))*"),
+    dite: /(?<= |^)coute (?:mon|ma|un|une|le|la) (?:chef|cuisini\w+|serveu\w+|commis|plongeur|salariee?|second|barman|apprentie?)(?= |$)/,
+    question: (m) => `combien coute une augmentation de ${m[1]} euros brut par mois sur un an`,
+  },
+  // Puis « il vaut mieux une prime ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:il |ca )?(?:vaut|vaudrait) (?:mieux|pas mieux) (?:lui donner )?une prime|(?:et )?(?:plutot )?une prime (?:plutot|c est mieux)",
+    ),
+    dite: /(?<= |^)(?:augmentation|augmenter|l augmente)(?= |$)/,
+    question: "prime ou augmentation",
+  },
+  // « Mes plus gros fournisseurs ? », puis « je dépends trop du premier ? », « j'en cherche un autre comment ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )depend(?:s)? trop (?:du premier|de lui|d eux|d un seul|de ce fournisseur)|(?:et )?(?:comment )?(?:je |j |on )(?:en )?(?:cherche|trouve|prends) un autre(?: comment| fournisseur)?",
+    ),
+    dite: /(?<= |^)fournisseurs?(?= |$)/,
+    question: "changer de fournisseur",
+  },
+  // « Les desserts ça marche pas », puis « je fais quoi ? ».
+  {
+    mots: seule("(?:et )?(?:(?:je |on )fais? quoi|comment (?:je |on )fais?|que faire|quoi faire)"),
+    dite: /^(?:les |mes |le |la )(?:desserts?|entrees?|vins?|cocktails?|boissons|cafes?|formules?|menus?) (?:ca |ne )?(?:se vend(?:ent)?|marche(?:nt)?|part(?:ent)?) pas(?= |$)|^ventes de (?:desserts?|entrees?|vins?|cocktails?|boissons|cafes?|formules?)/,
+    question: (_, d) =>
+      `comment vendre plus de ${/(desserts?|entrees?|vins?|cocktails?|boissons|cafes?|formules?|menus?)/.exec(d)![1]}`,
+  },
+  // « La plonge est en panne », puis « je lave comment ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:du coup )?(?:comment )?(?:je |on )(?:lave|fais la vaisselle|fait la vaisselle)(?: comment| (?:a la main|la vaisselle))*",
+    ),
+    dite: /(?<= |^)(?:plonge|lave vaisselle|lave verres?)(?= |$)/,
+    question: "laver la vaisselle sans lave vaisselle",
+  },
+  // « Combien j'ai de salariés ? », puis « et les apprentis ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:combien )?(?:d |les |des |en |de )?(apprentis?|extras?|saisonniers?|stagiaires?|interimaires?)",
+    ),
+    dite: /^combien (?:j ai de |de |on a de )?(?:salaries|employes|personnes|cdi|cdd|en cdi|en cdd)(?= |$)/,
+    question: (m) => `combien ${/^[aei]/.test(m[1]!) ? "d " : "de "}${m[1]}`,
+  },
+  // « Mes congés à valider ? », puis « je peux refuser ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |ai le droit de |a le droit de )(?:les |la |le )?refuser?",
+    ),
+    dite: /(?<= |^)(?:conges?|vacances)(?= |$)/,
+    question: "refuser des conges",
+  },
+  // « Il fait 35 degrés en cuisine », puis « ils peuvent arrêter le travail ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:ils |il |elle |l equipe |les salaries |mes salaries )(?:peuvent|peut|ont le droit d|a le droit d) ?(?:arreter|s arreter|partir|refuser)(?: (?:le travail|de travailler|de bosser))?",
+    ),
+    dite: /(?<= |^)(?:degres?|chaleur|canicule|froid|gaz|fumee)(?= |$)/,
+    question: "droit de retrait",
+  },
+  // « J'ai un anniversaire de 25 personnes », puis « je prends combien par personne ? », « quel menu ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:prends?|demande|facture|compte|mets) combien (?:par personne|par tete|chacun)|quel (?:prix|tarif)(?: par personne)?|(?:je |on )(?:fais|fait|propose|mets) quel menu|quel menu(?: (?:je |on )?(?:propose|faire))?)",
+    ),
+    dite: /(?<= |^)(?:groupe|anniversaire|mariage|banquet|bapteme|\d{2,3} personnes)(?= |$)/,
+    question: "prix d un menu de groupe par personne",
+  },
+  // « Mon caissier s'est trompé de 50 euros », puis « je corrige comment ? ».
+  {
+    mots: seule("(?:et )?(?:comment )?(?:je |on )(?:corrige|rectifie)(?: ca| la caisse)?(?: comment)?"),
+    dite: /(?<= |^)(?:caissi\w+|caisse|salaire|ticket)(?= |$)/,
+    question: "corriger une erreur de caisse",
   },
   // Tour 193. « Le frigo est à 9 », puis « et si je le répare aujourd'hui ? ».
   {
