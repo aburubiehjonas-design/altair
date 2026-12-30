@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.30700.0 (30/12/2026) : aide, tours 251 et 252 : quinze réponses de tous les jours en plus, guide « note du jour » du planning.
+v0.3508.0 (30/12/2026) : aide, tours 251 et 252 : quinze réponses de tous les jours en plus, guide « note du jour » du planning.
 
 **30/12/2026 (v0.3495.0)** : Marketing, tours 184 à 186 : campagne du groupe avec photo enfin possible, newsletters par pages, tous les plats lus pour les mots-clés, listes coupées annoncées (C04-445 à C04-448).
 
