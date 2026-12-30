@@ -9,6 +9,7 @@ import { PART } from "./format";
 import { PartagerHoraires } from "./partager-horaires";
 import { texteHeuresValidees, texteHoraires } from "@/lib/team/partage-horaires";
 import type { absenceSuites } from "@/lib/services/team/planning-absence-suite";
+import type { shiftsAilleurs } from "@/lib/services/team/planning-ailleurs";
 import type { LeaveRule } from "./holiday-hint";
 
 import type { PlanningClocked, PlanningShift, PlanningTemplates, PlanningWeek } from "./types";
@@ -31,6 +32,8 @@ export function planningPanel({
   today,
   clocked,
   restaurant,
+  ailleurs,
+  sansRepos,
 }: {
   bulk: boolean;
   canManage: boolean;
@@ -49,6 +52,8 @@ export function planningPanel({
   clocked: PlanningClocked;
   /** Nom écrit dans les horaires partagés. */
   restaurant: string;
+  ailleurs: Awaited<ReturnType<typeof shiftsAilleurs>>;
+  sansRepos: string[];
 }) {
   const pointe = editShift ? clocked?.get(`${editShift.employeeId}|${editShift.date}`)?.label : undefined;
   // Semaine publiée seulement : un horaire encore en préparation ne part pas chez le salarié.
@@ -180,14 +185,19 @@ export function planningPanel({
                   sansContrat: Object.fromEntries(
                     w.rows.map((r) => [r.employee.id, w.days.filter((d) => !r.contractByDay[d])]),
                   ),
-                  absences: w.rows.flatMap((r) =>
-                    r.absences.map((x) => ({
-                      employeeId: r.employee.id,
-                      date: x.date,
-                      kind: x.kind,
-                      part: x.part,
-                    })),
-                  ),
+                  ailleurs: ailleurs.shifts,
+                  sansRepos,
+                  absences: [
+                    ...ailleurs.absences,
+                    ...w.rows.flatMap((r) =>
+                      r.absences.map((x) => ({
+                        employeeId: r.employee.id,
+                        date: x.date,
+                        kind: x.kind,
+                        part: x.part,
+                      })),
+                    ),
+                  ],
                 }}
                 templates={templates.map((t) => ({
                   id: t.id,

@@ -266,6 +266,144 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^combien de temps (?:on |je |il faut |peut on |on peut )?(?:garder?|conserver?) (?:les |des |mes |nos )?(?:videos?|enregistrements?)(?: (?:de |des |du ).+)?$/,
     () => "combien de temps on garde les images de la camera",
   ],
+  // Tour 165 (C01-607 à C01-610)
+  [
+    /^(?:il )?reste quoi (?:comme|en|au) (?:menage|nettoyage)$|^(?:il y a |y a )?quoi a faire (?:en|comme|au) (?:menage|nettoyage)(?: .*)?$/,
+    () => "quels nettoyages restent a faire",
+  ],
+  [
+    /^(?:il )?(?:y a |ya |y a t il )?quoi a faire en (?:hygiene|haccp)(?: (?:la|maintenant|la maintenant|aujourd hui))?$/,
+    () => "que reste t il a faire en haccp",
+  ],
+  [/^(?:on a |quelqu un a )?fait le menage hier(?: soir)?$/, () => "les nettoyages d hier"],
+  [/^nettoyage de la hotte$/, () => "quand on a nettoye la hotte pour la derniere fois"],
+  [/^(?:les )?dates? courtes?$|^(?:les )?produits? a date courte$/, () => "quels produits periment bientot"],
+  [
+    /^(?:la |une |ma )?livraison (?:etait|est|est arrivee|etait trop|est arrivee trop|trop) (?:trop )?chaude$|^le livreur (?:a livre|est arrive) (?:trop )?chaud$/,
+    () => "une livraison arrivee trop chaude",
+  ],
+  [
+    /^(?:on a|j ai) refuse quoi (?:(?:comme|en) (?:livraisons?|receptions?|marchandises?) )?((?:hier|aujourd hui|ce matin|cette|ce mois|la semaine|le mois|en |lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|chez ).*|(?:au|du) \d.*)$/,
+    (m) => `quelles livraisons refusees ${m[1]}`,
+  ],
+  [
+    /^(?:quel est )?le fournisseur (?:avec|qui a) le plus de (?:refus|livraisons? refusees?)$/,
+    () => "quel fournisseur a le plus de livraisons refusees",
+  ],
+  [
+    /^(?:on|je) risque quoi (?:si (?:on|je) (?:ne )?fai(?:t|s) pas (?:les releves|le haccp|le nettoyage)|en (?:hygiene|cas de controle))(?: .*)?$/,
+    () => "que risque t on lors d un controle d hygiene",
+  ],
+  [
+    /^(?:un )?steaks? haches? (?:cuisson|cuit)(?: a)?(?: (?:coeur|combien|a coeur))?$/,
+    () => "temperature de cuisson du steak hache",
+  ],
+  [
+    /^(?:rechauffer|remettre en temperature) (?:une? |la |le |les |des )?[a-z]+(?: [a-z]+)? a (?:combien|quelle temperature)$/,
+    () => "temperature pour rechauffer un plat",
+  ],
+  [
+    /^combien de temps (?:hors|en dehors) du (?:frigo|froid)$/,
+    () => "combien de temps un plat peut rester hors du frigo",
+  ],
+  [
+    /^(?:la )?viande crue (?:au dessus|en haut|en bas|en dessous)(?: ou (?:en dessous|en bas|au dessus|en haut))?(?: du frigo)?$/,
+    () => "comment ranger la chambre froide",
+  ],
+  [
+    /^(?:(?:un )?torchon ou (?:du )?papier|essuyer les mains|se (?:laver|secher|essuyer) les mains (?:combien de temps|avec quoi)|combien de temps se laver les mains(?: (?:au|avec du) savon)?)$/,
+    () => "comment se laver les mains",
+  ],
+  [
+    /^(?:une? |le |la )?cliente? (?:dit|a dit|se plaint|trouve) que (?:c |ce )?(?:etait|est|n est|n etait) pas frais$/,
+    () => "un client dit que le plat n est pas frais",
+  ],
+  [
+    /^(?:donne moi |dis moi |quelle est |quelle )?(?:la )?temperature du congelo$|^congelo a combien$/,
+    () => "temperature du congelateur",
+  ],
+  // Tour 164 (C01-603 à C01-606)
+  [
+    /^(?:comment (?:je |on |faire pour )?)?(?:ajouter|relier|connecter|brancher|installer) (?:une |la |ma )?sonde(?: connectee)?$/,
+    () => "comment relier une sonde de temperature",
+  ],
+  [
+    /^(?:la |ma |mes |les )?sondes? connectees? (?:n envoient?|n envoie|ne donnent?|ne remontent?|ne marchent?|ne repond(?:ent)?) (?:plus|pas)(?: rien| de mesures?)?$/,
+    () => "comment relier une sonde de temperature",
+  ],
+  [
+    /^(?:comment (?:je |on |faire pour )?)?(?:importer|reprendre|recuperer) (?:mes |les |nos )?(?:anciens? )?(?:releves?|historique|registres?)(?: haccp)?(?: d un autre logiciel| de mon ancien logiciel)?$|^je viens d un autre logiciel(?: haccp| d hygiene)?$/,
+    () => "comment reprendre l historique de votre ancien logiciel",
+  ],
+  [
+    /^(?:comment (?:je |on |faire pour )?)?(?:modifier|changer) (?:la |une |ma )?(?:liste|check ?list) (?:de |d )(?:fermeture|ouverture|controles?)$/,
+    () => "comment changer une liste de controle",
+  ],
+  [
+    /^(?:comment (?:je |on |faire pour )?)?changer (?:de|le|mon) prenom sur la tablette$|^la tablette demande qui (?:etes vous|je suis)$/,
+    () => "comment choisir son prenom sur la tablette d hygiene",
+  ],
+  [
+    /^(?:comment (?:je |on |faire pour )?)?(?:fermer|noter ferme) (?:un jour|le restaurant|un service) pour (?:le haccp|les vacances(?: haccp)?|les conges haccp|les releves)$|^on est fermes? (?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|cette semaine|la semaine prochaine) pour (?:les releves|le haccp)$/,
+    () => "comment indiquer les jours de fermeture",
+  ],
+  [
+    /^(?:comment (?:je |on |faire pour )?)?comparer (?:mes |nos |les )(?:deux |trois |\d )?(?:restaurants|etablissements) (?:en |pour l |sur l )?(?:hygiene|haccp)$|^vue de groupe (?:haccp|hygiene)$/,
+    () => "comment voir l hygiene de tous ses restaurants",
+  ],
+  [
+    /^(?:comment (?:je |on |faire pour )?)?(?:ajouter|mettre) un releve (?:le |a |de )?(?:midi|matin|soir)$/,
+    () => "comment regler les heures des releves",
+  ],
+  [
+    /^(?:comment (?:je |on |faire pour )?)?(?:mettre un frigo en pause|arreter un frigo)$/,
+    () => "comment ne plus suivre un frigo",
+  ],
+  [/^renommer (?:un |le |mon )(?:frigo|congelateur)$/, () => "comment renommer un frigo"],
+  [
+    /^(?:changer|modifier|regler) la duree (?:d une|des|de l) etiquettes?$/,
+    () => "comment changer la duree d une etiquette",
+  ],
+  [
+    /^(?:modifier|changer|imprimer|mettre a jour) (?:le |mon |notre )(?:pms|plan de maitrise sanitaire)$/,
+    () => "comment modifier le pms",
+  ],
+  [/^(?:mettre|ajouter|prendre) une photo (?:du|de) nettoyage$/, () => "comment mettre une photo du nettoyage"],
+  [
+    /^(?:faire )?signer les regles d hygiene$|^faire signer (?:l equipe|les regles)$/,
+    () => "comment faire signer les regles d hygiene",
+  ],
+  [
+    /^(?:ajouter|ou mettre|ou je mets|deposer) le rapport du (?:deratiseur|prestataire nuisibles)$/,
+    () => "comment ajouter le rapport du deratiseur",
+  ],
+  [
+    /^(?:ajouter|ou mettre|ou je mets|deposer) (?:le rapport|les resultats?|le resultat) (?:du |de )(?:labo(?:ratoire)?|l analyse)$/,
+    () => "comment ajouter une analyse de labo",
+  ],
+  [
+    /^(?:ca marche|on peut (?:noter|travailler)|noter|haccp) sans (?:internet|reseau|wi ?fi)$|^(?:j ai|on a) fait (?:des|les) releves sans (?:reseau|internet|wi ?fi)$|^(?:les )?releves hors ligne (?:sont|vont) ou$/,
+    () => "comment faire les releves sans reseau",
+  ],
+  [
+    /^(?:recevoir|avoir) une alerte (?:quand|si) (?:le |un |mon )(?:frigo|congelateur) (?:chauffe|monte|lache|est chaud)$/,
+    () => "comment recevoir une alerte quand le frigo chauffe",
+  ],
+  [
+    /^(?:c est quoi |faire |lancer )?(?:la |une )visite blanche(?: c est quoi)?$/,
+    () => "comment faire une visite blanche",
+  ],
+  [/^que faire avant (?:un |le )controle(?: d hygiene| sanitaire)?$/, () => "comment se preparer a un controle"],
+  [/^imprimer (?:la carte des|les) allergenes$/, () => "comment imprimer les allergenes"],
+  [
+    /^(?:qui peut|qui doit|qui a le droit de) (?:valider|fermer|clore) (?:un ecart|les ecarts|une action corrective)$/,
+    () => "comment traiter une action corrective",
+  ],
+  [
+    /^(?:le |mon )?(?:frigo|congelateur) est vide (?:je|on) (?:fais?|note|releve) (?:quand meme )?(?:le releve|la temperature)$/,
+    () => "comment ne plus suivre un frigo",
+  ],
+  [/^quel restaurant est en retard (?:en |pour l )?(?:hygiene|haccp)$/, () => "quels controles haccp sont en retard"],
   // Tour 162 (C01-597 à C01-600)
   [
     /^(?:combien de |les |mes |nos )?(?:thermometres?|sondes?) (?:ont ete |a ete )?(?:verifiee?s?|controlee?s?|testee?s?) ((?:en|de|d) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?|(?:ce|cette|le|la|l) ?(?:mois|semaine|an|annee)(?: derniere?)?|hier|aujourd hui)$|^(?:combien de |les |mes |nos |la )?(?:verifications?|controles?) (?:de|des|du|de la) (?:thermometres?|sondes?) ((?:en|de|d) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?|(?:ce|cette|le|la|l) ?(?:mois|semaine|an|annee)(?: derniere?)?|hier|aujourd hui)$/,
@@ -288,8 +426,8 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     () => "qui n a pas signe les regles d hygiene",
   ],
   [
-    /^(?:les |combien de |combien d )(?:rappels|alertes sanitaires) (?:(?:de |d |en )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|cette annee)$/,
-    () => "les produits rappeles",
+    /^(?:les |combien de |combien d )(?:rappels|alertes sanitaires) (?:de |d |en )?((?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?|cette annee)$/,
+    (m) => `combien d ecarts de rappel ${m[1] === "cette annee" ? "" : "en "}${m[1]}`,
   ],
   // Tour 160 (C01-586 à C01-591)
   [/^(?:un |le |des )?nettoyages? en retard$/, () => "quels nettoyages sont en retard"],

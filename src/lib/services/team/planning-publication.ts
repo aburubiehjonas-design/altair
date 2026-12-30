@@ -27,6 +27,7 @@ import { mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isoDate, PlanningError, type Tx } from "@/lib/services/team/planning-commun";
 import { employeesWithAccess } from "@/lib/services/team/employee-commun";
+import { servicesAilleurs } from "@/lib/services/team/planning-semaine-lectures";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { weekPlanningPdf } from "@/lib/services/team/planning-impression";
 import { openPeriod, markChanged } from "@/lib/services/team/planning-shifts-commun";
@@ -86,7 +87,9 @@ export async function duplicateWeek(
         .filter((r) => !r.employee.archivedAt && r.employee.establishmentId === establishmentId)
         .map((r) => [r.employee.id, r]),
     );
-    const existing = [...target.rows.flatMap((r) => r.shifts)];
+    // Prévu ce jour-là dans un autre restaurant : la copie l'y laissait et le planifiait ici aux mêmes heures (tour 244).
+    const ailleurs = await servicesAilleurs(ctx, establishmentId, to, [...active.keys()], tx as unknown as DB);
+    const existing = [...target.rows.flatMap((r) => r.shifts), ...ailleurs];
     const toInsert: (typeof schema.shifts.$inferInsert)[] = [];
     const ignores: Ignore[] = [];
     const absents = [...new Set(src.flatMap((s) => (s.employeeId && !active.has(s.employeeId) ? [s.employeeId] : [])))];
@@ -131,6 +134,7 @@ export async function duplicateWeek(
         return p.start < sp.end && sp.start < p.end;
       });
       if (!gene.length) return null;
+      if (gene.every((x) => x.establishmentId !== establishmentId)) return "ailleurs";
       return gene.some((x) => poste(x) === poste({ ...s, date })) ? "deja" : "occupe";
     };
     for (const s of src) {

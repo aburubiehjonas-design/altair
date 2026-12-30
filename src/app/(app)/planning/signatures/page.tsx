@@ -200,6 +200,7 @@ export default async function SendSignaturePage({
             <ActionForm
               key={period + start}
               action={sendForSignatureAction}
+              uneFois
               hidden={{ establishmentId: est.id, periode: period, debut: start }}
               submit={checkable.length ? "Envoyer à signer aux salariés cochés" : null}
               pending="Envoi…"

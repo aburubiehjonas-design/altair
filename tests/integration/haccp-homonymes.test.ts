@@ -117,3 +117,33 @@ it("C11-168 : équipement retiré puis ajouté de nouveau au même endroit, l'an
   await setEquipmentArchived(A.ctx, cuisine.id, false);
   expect(bar.id).not.toBe(cuisine.id);
 });
+
+it("C01-611 : page restée ouverte, ce qui a été retiré ne se modifie plus en disant « enregistré »", async () => {
+  const frigo = {
+    establishmentId: est,
+    name: "Frigo retiré",
+    kind: "refrigerateur" as const,
+    location: "",
+    tempTracked: true,
+    tempMin: "0",
+    tempMax: "4",
+    readingsPerDay: "2",
+    foodCategory: null,
+    thresholdReason: "",
+  };
+  const e = await saveEquipment(A.ctx, null, frigo);
+  await setEquipmentArchived(A.ctx, e.id, true);
+  await expect(saveEquipment(A.ctx, e.id, { ...frigo, name: "Autre" })).rejects.toThrow(/a été retiré : réactivez-le/);
+  await setEquipmentArchived(A.ctx, e.id, false);
+  expect((await saveEquipment(A.ctx, e.id, { ...frigo, name: "Autre" })).name).toBe("Autre");
+
+  const liste = { establishmentId: est, name: "Liste retirée", items: ["Un"] };
+  const l = await saveChecklistTemplate(A.ctx, null, liste);
+  await archiveChecklistTemplate(A.ctx, l.id, true);
+  await expect(saveChecklistTemplate(A.ctx, l.id, liste)).rejects.toThrow(/a été archivée : réactivez-la/);
+
+  const methode = { establishmentId: est, name: "Méthode retirée", method: "bain_glace" as const };
+  const m = await saveCoolingMethod(A.ctx, methode);
+  await archiveCoolingMethod(A.ctx, m.id, true);
+  await expect(saveCoolingMethod(A.ctx, { ...methode, id: m.id })).rejects.toThrow(/retirée de la liste : remettez-la/);
+});

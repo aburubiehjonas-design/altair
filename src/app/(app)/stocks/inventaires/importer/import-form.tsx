@@ -196,7 +196,7 @@ function Preview({
   defaultDate: string;
   items: PickItem[];
 }) {
-  const [s, a, p] = useActionState(sansCoupure(applyInventoryImportAction), {
+  const [s, a, p] = useActionState(sansCoupure(applyInventoryImportAction, { uneFois: true }), {
     status: "idle",
     message: null,
   } as ApplyState);

@@ -88,11 +88,16 @@ describe("temps partiel réparti sur deux restaurants (tour 166)", () => {
     await done(home, "2026-03-02", "10:00", "18:00");
     await done(home, "2026-03-03", "10:00", "18:00");
     await done(away, "2026-03-04", "10:00", "18:00");
-    expect((await myMonthHours(me, "2026-03"))!.beyond).toEqual({ complementary: 0, overtime: 0, asRest: false });
+    expect((await myMonthHours(me, "2026-03"))!.beyond).toEqual({
+      complementary: 0,
+      overtime: 0,
+      asRest: false,
+      unconfirmed: false,
+    });
     await done(away, "2026-03-05", "10:00", "14:00");
     const m = (await myMonthHours(me, "2026-03"))!,
       p = await paid("2026-03");
-    expect(m.beyond).toEqual({ complementary: 4 * H, overtime: 0, asRest: false });
+    expect(m.beyond).toEqual({ complementary: 4 * H, overtime: 0, asRest: false, unconfirmed: false });
     expect(p).toEqual({ complementary: 4 * H, overtime: 0, minutes: 28 * H });
   });
 
@@ -101,7 +106,7 @@ describe("temps partiel réparti sur deux restaurants (tour 166)", () => {
     await done(away, "2026-03-07", "10:00", "12:00");
     const m = (await myMonthHours(me, "2026-03"))!,
       p = await paid("2026-03");
-    expect(m.beyond).toEqual({ complementary: 11 * H, overtime: 3 * H, asRest: false });
+    expect(m.beyond).toEqual({ complementary: 11 * H, overtime: 3 * H, asRest: false, unconfirmed: false });
     expect(p).toMatchObject({ complementary: 11 * H, overtime: 3 * H });
   });
 
@@ -133,7 +138,12 @@ describe("contrat de 24 h passé à 39 h un jeudi (tour 165)", () => {
       p = await paid("2026-03");
     const week = m.weeks.find((w) => w.monday === "2026-03-09")!;
     expect([week.minutes, week.contract]).toEqual([36 * H, due]);
-    expect(m.beyond).toEqual({ complementary: 11 * H + (35 * H - due), overtime: 4 * H, asRest: false });
+    expect(m.beyond).toEqual({
+      complementary: 11 * H + (35 * H - due),
+      overtime: 4 * H,
+      asRest: false,
+      unconfirmed: false,
+    });
     expect(p).toMatchObject({ complementary: m.beyond!.complementary, overtime: 4 * H });
     const bank = (await hourBankBalances(A.ctx, home, "2026-03-15", { employeeId: lea })).at(0)!;
     expect(bank.weeks.find((w) => w.monday === "2026-03-09")).toMatchObject({ base: due, done: 36 * H });

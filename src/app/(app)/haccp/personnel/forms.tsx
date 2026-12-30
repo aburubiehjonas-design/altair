@@ -253,6 +253,7 @@ export function SignRulesForm({
   return (
     <ActionForm
       action={signHygieneRulesAction}
+      uneFois
       hidden={{ establishmentId, employeeId: employee.id, agreed: "1" }}
       submit="Je signe"
       pending="Signature…"

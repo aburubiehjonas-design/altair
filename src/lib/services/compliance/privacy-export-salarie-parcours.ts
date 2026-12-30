@@ -4,6 +4,7 @@ import { schema } from "@/lib/db/pool";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 import type { ZipEntry } from "@/lib/files/zip";
 import { csvEntry, iso, json, type SalarieExporte } from "@/lib/services/compliance/privacy-export-commun";
+import { mot } from "@/lib/services/compliance/privacy-export-mots";
 
 /** Candidature, intégration, formations, entretiens et compétences. */
 export async function parcoursExporte({ dbx, mine }: SalarieExporte): Promise<ZipEntry[]> {
@@ -14,7 +15,14 @@ export async function parcoursExporte({ dbx, mine }: SalarieExporte): Promise<Zi
     csvEntry(
       "candidature.csv",
       ["Reçue le", "Source", "Étape", "Entretien", "Appréciation", "Notes"],
-      cand.map((c) => [iso(c.createdAt), c.source, c.stage, iso(c.interviewAt), c.rating, c.notes]),
+      cand.map((c) => [
+        iso(c.createdAt),
+        mot("sourceCandidat", c.source),
+        mot("etapeCandidat", c.stage),
+        iso(c.interviewAt),
+        c.rating,
+        c.notes,
+      ]),
     ),
   );
   const OI = schema.onboardingItems;
@@ -44,9 +52,9 @@ export async function parcoursExporte({ dbx, mine }: SalarieExporte): Promise<Zi
       ],
       trs.map((t) => [
         t.title,
-        t.category,
+        mot("formation", t.category),
         t.provider,
-        t.status,
+        mot("etatFormation", t.status),
         t.plannedOn,
         t.doneOn,
         t.validUntil,
@@ -71,8 +79,8 @@ export async function parcoursExporte({ dbx, mine }: SalarieExporte): Promise<Zi
         "Commentaire du salarié",
       ],
       rvs.map((r) => [
-        r.kind,
-        r.status,
+        mot("entretien", r.kind),
+        mot("etatEntretien", r.status),
         r.scheduledOn,
         r.doneOn,
         r.summary,
@@ -109,10 +117,10 @@ export async function avantagesExportes({ dbx, mine }: SalarieExporte): Promise<
       ["Date", "Service", "Plat", "Portions", "Prix", "Payé (€)", "Valeur du repas (€)", "Annulé le", "Motif"],
       meals.map((m) => [
         m.mealDate,
-        m.service,
+        mot("service", m.service),
         m.dishLabel,
         m.portions,
-        m.pricing,
+        mot("prixRepas", m.pricing),
         m.amountPaid,
         m.mealValue,
         iso(m.cancelledAt),
@@ -126,7 +134,7 @@ export async function avantagesExportes({ dbx, mine }: SalarieExporte): Promise<
     csvEntry(
       "disponibilites.csv",
       ["Jour (1 = lundi)", "Disponibilité", "De", "À", "Remarque"],
-      avail.map((x) => [x.weekday, x.status, x.fromTime, x.toTime, x.note]),
+      avail.map((x) => [x.weekday, mot("disponibilite", x.status), x.fromTime, x.toTime, x.note]),
     ),
   );
   const HC = schema.employeeHealthCoverages;
@@ -145,11 +153,11 @@ export async function avantagesExportes({ dbx, mine }: SalarieExporte): Promise<
         "Remarque",
       ],
       cov.map((x) => [
-        x.kind,
+        mot("mutuelle", x.kind),
         x.insurer,
         x.employerShare,
         x.employeeShare,
-        x.dispenseReason,
+        mot("dispense", x.dispenseReason),
         x.startDate,
         x.endDate,
         x.note,
@@ -162,7 +170,7 @@ export async function avantagesExportes({ dbx, mine }: SalarieExporte): Promise<
     csvEntry(
       "transport.csv",
       ["Dispositif", "Nom", "Montant mensuel employeur (€)", "Du", "Au"],
-      tr.map((x) => [x.kind, x.label, x.monthlyAmount, x.startDate, x.endDate]),
+      tr.map((x) => [mot("indemnite", x.kind), x.label, x.monthlyAmount, x.startDate, x.endDate]),
     ),
   );
   const TP = schema.employeeTransportPasses;
@@ -183,15 +191,15 @@ export async function avantagesExportes({ dbx, mine }: SalarieExporte): Promise<
         "Déposé le",
       ],
       passes.map((x) => [
-        x.kind,
+        mot("titre", x.kind),
         x.operator,
         x.amount,
         x.coverStart,
         x.coverEnd,
         x.employerRatePct,
-        x.review,
+        mot("controleTitre", x.review),
         x.refusalReason,
-        x.source,
+        mot("deposant", x.source),
         x.createdAt.toISOString(),
       ]),
     ),
@@ -202,7 +210,13 @@ export async function avantagesExportes({ dbx, mine }: SalarieExporte): Promise<
     csvEntry(
       "demandes_transport.csv",
       ["Mois", "Motif", "Demandé le", "Réponse", "Répondu le"],
-      asks.map((x) => [x.month, x.reason, x.sentAt.toISOString(), x.answer, x.answeredAt?.toISOString() ?? null]),
+      asks.map((x) => [
+        x.month,
+        mot("motifTitre", x.reason),
+        x.sentAt.toISOString(),
+        mot("reponseTitre", x.answer),
+        x.answeredAt?.toISOString() ?? null,
+      ]),
     ),
   );
 

@@ -1,5 +1,6 @@
 "use server";
 import { DomainError } from "@/lib/errors";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -23,26 +24,28 @@ function fail(e: unknown): FormState {
 export async function uploadPayslipBatchAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.sensitive");
-  const file = f.get("file");
-  if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez le PDF des bulletins." };
-  let id: string;
-  try {
-    const b = await createPayslipBatch(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      fileName: file.name,
-      bytes: await octetsRecus(file),
-      period: str(f, "period") || null,
-      today: todayParis(),
-    });
-    id = b.id;
-    // Un seul geste quand tout est reconnu avec certitude : distribué tout de suite, l'écran montre le résultat.
-    if (b.certain) await distributePayslipBatch(s.ctx, id, { period: b.period, assignments: {} });
-  } catch (e) {
-    return fail(e);
-  }
-  revalidatePath("/rh/bulletins");
-  revalidatePath("/mon-planning/documents");
-  redirect(`/rh/bulletins/${id}`);
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    const file = f.get("file");
+    if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez le PDF des bulletins." };
+    let id: string;
+    try {
+      const b = await createPayslipBatch(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        fileName: file.name,
+        bytes: await octetsRecus(file),
+        period: str(f, "period") || null,
+        today: todayParis(),
+      });
+      id = b.id;
+      // Un seul geste quand tout est reconnu avec certitude : distribué tout de suite, l'écran montre le résultat.
+      if (b.certain) await distributePayslipBatch(s.ctx, id, { period: b.period, assignments: {} });
+    } catch (e) {
+      return fail(e);
+    }
+    revalidatePath("/rh/bulletins");
+    revalidatePath("/mon-planning/documents");
+    redirect(`/rh/bulletins/${id}`);
+  });
 }
 
 /** Distribution : un bulletin par salarié, d'après les choix de l'écran de vérification. */

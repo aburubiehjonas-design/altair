@@ -43,6 +43,9 @@ describe("fin de mois : comparaison avec la version envoyée", () => {
     expect(diffVariables(sent, v("160,00 € (Assiduité, Noël)", "Navigo 45,40 €"), true)).toHaveLength(2);
   });
   it("mutuelle réclamée pour un stagiaire avant l'envoi, vide depuis : rien n'a changé (C02-257)", () => {
+    const m = (mouvement: string) => [row("a", "Eva", { mouvement })];
+    expect(diffVariables(m("Avenant au 12/11"), m("Avenant au 12/11 (avant : CDI 24 h)"), true)).toEqual([]);
+    expect(diffVariables(m("Avenant au 12/11"), m("Avenant au 13/11 (avant : CDI 24 h)"), true)).toHaveLength(1);
     const v = (mutuelle: string) => [row("a", "Eva", { mutuelle })];
     expect(diffVariables(v("Non renseignée"), v(""), true)).toEqual([]);
     expect(diffVariables(v("Adhésion"), v(""), true)).toHaveLength(1);
@@ -103,6 +106,16 @@ describe("fin de mois : contrôle avant l'envoi", () => {
     expect(detail(9)).toMatch(/Fictif 5 le 30\/11 et 3 autres : solde de tout compte/);
     expect(detail(9)).not.toContain("Fictif 6");
     expect(detail(6)).not.toContain("autre");
+  });
+  it("un autre restaurant n'a pas confirmé ses heures : signalé, avec les semaines (tour 247)", () => {
+    const check = (days: string[]) =>
+      monthChecks({ ...base, pendingAcross: [{ name: "Eva", days }] }).find((c) => c.key === "ailleurs-a-confirmer");
+    expect(check([])).toBeUndefined();
+    expect(check(["2026-11-09", "2026-11-16"])).toMatchObject({
+      severity: "orange",
+      href: "/pointeuse/paie?e=e1&m=2026-11",
+      detail: expect.stringContaining("Eva (semaine du 09/11, 16/11)"),
+    });
   });
   it("les liens ouvrent le mois contrôlé, au premier jour à regarder (C12-210)", () => {
     const eva = { id: "a", name: "Eva" };
