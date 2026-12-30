@@ -1,7 +1,8 @@
 "use client";
-import { useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Camera } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
+import { suivreAppareilPhoto, PHOTO_REFUSEE } from "@/lib/web/appareil-photo-refuse";
 
 const VIGNETTE =
   "flex h-16 w-16 flex-col items-center justify-center gap-1 rounded-btn border border-border bg-surface text-xs font-semibold leading-tight touch-manipulation";
@@ -33,8 +34,12 @@ export function AppareilPhoto({
   vignette?: boolean;
 }) {
   const montre = useSyncExternalStore(jamais, appliAndroid, () => false);
+  // Appareil photo refusé au téléphone : le bouton ne faisait rien, sans un mot (tour 229).
+  const champ = useRef<HTMLInputElement>(null);
+  const [refuse, setRefuse] = useState(false);
+  useEffect(() => (montre && champ.current ? suivreAppareilPhoto(champ.current, setRefuse) : undefined), [montre]);
   if (!montre) return null;
-  return (
+  const bouton = (
     <label
       className={`${vignette ? VIGNETTE : `${buttonClass("secondary", "sm")} mt-2`} cursor-pointer focus-within:ring-2 focus-within:ring-accent ${disabled ? "opacity-50" : ""}`}
       aria-label={vignette ? "Prendre une photo" : undefined}
@@ -42,6 +47,7 @@ export function AppareilPhoto({
     >
       <Camera className="h-4 w-4" aria-hidden /> {vignette ? "Caméra" : "Prendre une photo"}
       <input
+        ref={champ}
         type="file"
         accept="image/*"
         capture="environment"
@@ -53,5 +59,15 @@ export function AppareilPhoto({
         }}
       />
     </label>
+  );
+  return refuse ? (
+    <div className="min-w-0">
+      {bouton}
+      <p role="alert" className="mt-1 text-xs text-danger">
+        {PHOTO_REFUSEE}
+      </p>
+    </div>
+  ) : (
+    bouton
   );
 }
