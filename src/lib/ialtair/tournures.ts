@@ -2446,6 +2446,11 @@ const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septem
   " ",
 );
 const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => string)])[] = [
+  // « Mon serveur part en vacances vendredi » : une absence, et non les ventes par serveur.
+  [
+    /^(?:mon |ma |un |une |le |la )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeur|chef) (?:part|est|sera) en (?:vacances|conges?) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|cette semaine|la semaine prochaine)$/,
+    (m) => `qui est absent ${m[1]}`,
+  ],
   // Tour 193. « J'ai deux tables de 15 samedi » : un groupe à recevoir, et non les couverts du samedi passé.
   [
     /^(?:j ai |on a |il y a |y a )(?:deux|2|trois|3|quatre|4) (?:grandes? )?(?:tables|groupes) de ([1-9]\d)(?: personnes| couverts)?( .+)?$/,

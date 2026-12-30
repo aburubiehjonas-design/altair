@@ -76,6 +76,42 @@ describe("IA.LTAIR, tour 191", () => {
     expect(b?.portee).toContain("mercredi 23 décembre 2026");
   });
 
+  // Un mot « bizarre » près de « j'appelle » : le produit ou l'appareil passe avant l'arnaque.
+  it.each([
+    "La viande a une odeur bizarre j'appelle le fournisseur",
+    "Le poisson a une couleur bizarre j'appelle qui",
+    "La bière a un goût bizarre j'appelle le brasseur",
+    "Un lot de saumon suspect j'appelle qui",
+    "Le jambon est bizarre on appelle qui",
+    "La tablette affiche un message bizarre",
+    "Le lien de réservation est bizarre",
+    "Bizarre un appel de table qui sonne",
+  ])("%s : pas un message suspect", async (question) => {
+    expect((await poser(question)).map((b) => b.titre)).not.toContain("Un message suspect");
+  });
+
+  it.each([
+    "La viande a une odeur bizarre j'appelle le fournisseur",
+    "Le poisson a une couleur bizarre j'appelle qui",
+    "Un lot de saumon suspect j'appelle qui",
+    "Le jambon est bizarre on appelle qui",
+    "La viande est suspecte",
+  ])("%s : ne pas servir", async (question) => {
+    expect((await poser(question))[0]?.texte).toMatch(/jetez|ne (?:le |la )?serv/i);
+  });
+
+  it.each([
+    "J'ai eu un appel bizarre de la banque",
+    "Quelqu'un m'a appelé c'est une arnaque",
+    "Un faux conseiller m'appelle",
+  ])("%s : un message suspect", async (question) => {
+    expect((await poser(question))[0]?.titre).toBe("Un message suspect");
+  });
+
+  it("« mon serveur part en vacances vendredi » est une absence", async () => {
+    expect((await poser("Mon serveur part en vacances vendredi"))[0]?.sujet).toBe("absences");
+  });
+
   it("un avis louche n'est pas un message suspect", async () => {
     expect((await poser("J'ai reçu un message bizarre d'un client"))[0]?.titre).not.toBe("Un message suspect");
   });

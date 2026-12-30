@@ -3354,15 +3354,6 @@ const USAGES: readonly RegleDite[] = [
     dit: MESSAGE_SUSPECT,
   },
   {
-    // « Mail suspect de la banque », « on me demande de payer par sms, arnaque ? » (tour 191) : rien n'est demandé en toutes lettres.
-    si: [
-      mots("mails?|e mails?|messages?|sms|textos?|courriels?|appels?|appelle\\w*|coup de fil|lien"),
-      mots("bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux|faux|fausse|phishing|hameconnage|escroquerie"),
-    ],
-    sauf: mots("salariee?s?|clients?|clientes?|avis|faux numero|combien"),
-    dit: MESSAGE_SUSPECT,
-  },
-  {
     // « Le patron d'à côté fait des happy hours, j'ai le droit ? » (tour 190).
     si: [mots("happy hours?"), mots("droit|legal|autorise\\w*|interdit\\w*|obligatoire|regles?|peux|peut")],
     dit: {
@@ -7716,11 +7707,11 @@ const USAGES: readonly RegleDite[] = [
         "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz|confitures?|compotes?|gateaux?|tomates?|champignons?",
       ),
       mots(
-        "(?:drole d|mauvaise|sale) ?e? ?(?:couleur|odeur|tete|aspect|mine)|change de couleur|(?:devient|devenue?s?|est|sont) (?:tout )?(?:grise?s?|verte?s?|verdatres?|noiratres?)|(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?|qui sent(?:ent)?(?! (?:bon|tres bon|delicieu))|pue(?:nt)?|sent(?:ent)?$",
+        "(?:drole d|mauvaise|sale) ?e? ?(?:couleur|odeur|tete|aspect|mine)|change de couleur|(?:devient|devenue?s?|est|sont) (?:tout )?(?:grise?s?|verte?s?|verdatres?|noiratres?)|(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?|qui sent(?:ent)?(?! (?:bon|tres bon|delicieu))|pue(?:nt)?|sent(?:ent)?$|(?:est|sont|semble(?:nt)?|a l air|lots? de \\w+) (?:tres |un peu )?(?:suspecte?s?|douteu(?:x|ses?)|bizarres?|louches?)",
       ),
     ],
     sauf: mots(
-      "combien|sent(?:ent)? (?:rien|pas mauvais)|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge",
+      "combien|sent(?:ent)? (?:rien|pas mauvais)|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge|stocks?|factures?|chiffres?|commandes?",
     ),
     dit: {
       titre: "Un produit douteux",
@@ -12270,6 +12261,20 @@ const USAGES: readonly RegleDite[] = [
         "Allez le voir vous-même, tout de suite, et laissez-le parler sans le couper. Excusez-vous pour la gêne, même si vous n'êtes pas en tort. Dites ce que vous faites maintenant et en combien de temps, puis revenez vérifier. Si l'erreur vient de vous, faites un geste simple et tapez-le en « offert » sur la caisse. Après le service, notez la cause pour qu'elle ne revienne pas.",
       certitude: "partielle",
     },
+  },
+  {
+    // « Mail suspect de la banque », « on me demande de payer par sms, arnaque ? » (tour 191). En dernier : un produit
+    // douteux ou un appareil passe avant, et « j'appelle le fournisseur » n'est pas un appel reçu.
+    si: [
+      mots(
+        "mails?|e mails?|messages?|sms|textos?|courriels?|coup de fil|lien|(?<!j |l |d |mon |leur )appels?|un appel|l appel|(?:m|nous|qui) (?:a |ont )?appel\\w*",
+      ),
+      mots("bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux|faux|fausse|phishing|hameconnage|escroquerie"),
+    ],
+    sauf: mots(
+      "salariee?s?|clients?|clientes?|avis|faux numero|combien|tablettes?|ecrans?|caisses?|tpe|imprimantes?|reservations?|tables?|appareils?|sondes?|thermometres?|alarmes?|odeurs?|gout|couleurs?|bruits?|lots?|produits?|viandes?|poissons?|altair|appli|application",
+    ),
+    dit: MESSAGE_SUSPECT,
   },
 ];
 
