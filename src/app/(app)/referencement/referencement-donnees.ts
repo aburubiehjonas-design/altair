@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isCategory, paginate } from "@/lib/seo/directories";
 import { getSeo } from "@/lib/services/marketing/seo";
 import { todayParis } from "@/lib/web/scope";
@@ -28,13 +28,6 @@ export async function seoPageData(
   const canStructure = hasPermission(s.ctx, "structure.manage");
   const p = g.profile,
     i = g.input;
-  // Fiche Google reliée (v0.304) : valeurs lues chez Google en direct, l'enregistrement les modifie chez Google.
-  const gg = await getGoogleFicheEdit(s.ctx, est.id);
-  const gf = gg.linked ? gg.fiche : null;
-  const ga = gf && hasPermission(s.ctx, "marketing.manage") ? await getGoogleAttributes(s.ctx, est.id) : null;
-  // Horaires saisis une fois (v0.635, MKX-12) : la page Facebook reliée reçoit les mêmes horaires que Google.
-  const meta = gf ? await getMetaStatus(s.ctx, est.id) : null;
-  const fbLinked = meta?.state === "connected" && !!meta.pageId;
   // Société de test ou de démonstration : la page est notée en ligne mais personne ne la voit.
   const pageSeen = p?.publicEnabled && p.publicSlug ? !!(await publicRestaurantPage(p.publicSlug)) : false;
   const keywords = p?.keywords.length ? p.keywords : g.suggestions.keywords;
@@ -65,16 +58,11 @@ export async function seoPageData(
     cat,
     count,
     est,
-    fbLinked,
     g,
-    ga,
-    gf,
-    gg,
     href,
     i,
     keywords,
     manage,
-    meta,
     p,
     pageSeen,
     pg,
@@ -83,4 +71,16 @@ export async function seoPageData(
     todo,
   } as const;
 }
+
+/** Fiche Google reliée (v0.304) : valeurs lues chez Google en direct, l'enregistrement les modifie chez Google. */
+export async function ficheGoogle(ctx: AccessContext, establishmentId: string) {
+  const gg = await getGoogleFicheEdit(ctx, establishmentId);
+  const gf = gg.linked ? gg.fiche : null;
+  const ga = gf && hasPermission(ctx, "marketing.manage") ? await getGoogleAttributes(ctx, establishmentId) : null;
+  // Horaires saisis une fois (v0.635, MKX-12) : la page Facebook reliée reçoit les mêmes horaires que Google.
+  const meta = gf ? await getMetaStatus(ctx, establishmentId) : null;
+  const fbLinked = meta?.state === "connected" && !!meta.pageId;
+  return { gg, gf, ga, meta, fbLinked };
+}
+export type FicheGoogle = Awaited<ReturnType<typeof ficheGoogle>>;
 export type SeoPageData = NonNullable<Awaited<ReturnType<typeof seoPageData>>>;

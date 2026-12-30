@@ -51,6 +51,11 @@ f
 18 509.28 m
 823.89 509.28 l
 S
+0.451 0.451 0.4784 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 18 18 Tm
+« Signature tracée par le salarié dans Mon planning. Preuve complète (compte, date, IP, appareil, empreinte des horaires) dans ALTAIR. Planning modifié : à re-signer. »
 0.1098 0.1098 0.1294 rg
 /Nom 8.5 Tf
 24 TL
@@ -369,6 +374,11 @@ S
 18 55.28 m
 823.89 55.28 l
 S
+0.451 0.451 0.4784 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 726.73 18 Tm
+« ALTAIR · 01/12/2026 à 10:00 · 2/4 »
 --- page 3 : 841.89 × 595.28
 0.0471 0.2235 0.4549 rg
 1 0 0 1 18 573.28 cm
@@ -396,139 +406,165 @@ f
 24 TL
 1 0 0 1 18 538.28 Tm
 « Brasserie Fictive · novembre 2026 »
-0.1098 0.1098 0.1294 rg
-/Nom 8.5 Tf
-24 TL
-1 0 0 1 18 502.28 Tm
-« Fictif PersonnePersonne13 »
-0.1216 0.4196 0.2275 rg
-/Nom 8 Tf
-24 TL
-1 0 0 1 188 502.28 Tm
-« Signés en entier »
-0.1098 0.1098 0.1294 rg
-/Nom 7.5 Tf
-24 TL
-1 0 0 1 308 502.28 Tm
-« Période 1 : 01/12 à 09:00 »
-0.1098 0.1098 0.1294 rg
-/Nom 7.5 Tf
-24 TL
-1 0 0 1 308 492.28 Tm
-« Période 2 : 01/12 à 09:00 »
-0.1098 0.1098 0.1294 rg
-/Nom 7.5 Tf
-24 TL
-1 0 0 1 308 482.28 Tm
-« Période 3 : 01/12 à 09:00 »
-1 0 0 1 760.69 479.28 cm
-6.4 0 0 32 0 0 cm
-/Nom Do
-0.7882 0.7647 0.7216 RG
-0.4 w
-18 475.28 m
-18 475.28 m
-823.89 475.28 l
-S
-0.1098 0.1098 0.1294 rg
-/Nom 8.5 Tf
-24 TL
-1 0 0 1 18 462.28 Tm
-« Fictif PersonnePersonnePersonne14 »
-0.6039 0.2902 0.0706 rg
-/Nom 8 Tf
-24 TL
-1 0 0 1 188 462.28 Tm
-« Signés en partie »
-0.451 0.451 0.4784 rg
-/Nom 7 Tf
-24 TL
-1 0 0 1 188 451.28 Tm
-« 3 jours signés sur 5, reste la derni... »
 0.451 0.451 0.4784 rg
 /Nom 7.5 Tf
 24 TL
-1 0 0 1 308 462.28 Tm
-« - »
-0.7882 0.7647 0.7216 RG
-0.4 w
-18 441.28 m
-18 441.28 m
-823.89 441.28 l
-S
-0.1098 0.1098 0.1294 rg
-/Nom 8.5 Tf
-24 TL
-1 0 0 1 18 428.28 Tm
-« Fictif PersonnePersonnePersonnePer... »
-0.6039 0.2902 0.0706 rg
-/Nom 8 Tf
-24 TL
-1 0 0 1 188 428.28 Tm
-« Modifiés après signature »
+1 0 0 1 18 515.28 Tm
+« Salarié »
 0.451 0.451 0.4784 rg
 /Nom 7.5 Tf
 24 TL
-1 0 0 1 308 428.28 Tm
-« - »
-0.7882 0.7647 0.7216 RG
-0.4 w
-18 407.28 m
-18 407.28 m
-823.89 407.28 l
-S
-0.1098 0.1098 0.1294 rg
-/Nom 8.5 Tf
-24 TL
-1 0 0 1 18 394.28 Tm
-« Fictif PersonnePersonnePersonnePer... »
-0.6392 0.1412 0.1647 rg
-/Nom 8 Tf
-24 TL
-1 0 0 1 188 394.28 Tm
-« Non signés »
+1 0 0 1 188 515.28 Tm
+« Horaires du mois »
 0.451 0.451 0.4784 rg
 /Nom 7.5 Tf
 24 TL
-1 0 0 1 308 394.28 Tm
-« - »
-0.7882 0.7647 0.7216 RG
-0.4 w
-18 373.28 m
-18 373.28 m
-823.89 373.28 l
-S
-0.1098 0.1098 0.1294 rg
-/Nom 8.5 Tf
-24 TL
-1 0 0 1 18 360.28 Tm
-« Fictif PersonnePersonnePersonnePer... »
-0.451 0.451 0.4706 rg
-/Nom 8 Tf
-24 TL
-1 0 0 1 188 360.28 Tm
-« Aucune journée au planning »
+1 0 0 1 308 515.28 Tm
+« Périodes signées (date et heure de la signature) »
 0.451 0.451 0.4784 rg
 /Nom 7.5 Tf
 24 TL
-1 0 0 1 308 360.28 Tm
-« - »
-0.7882 0.7647 0.7216 RG
-0.4 w
-18 339.28 m
-18 339.28 m
-823.89 339.28 l
+1 0 0 1 746.6 515.28 Tm
+« Signature »
+0.0471 0.2235 0.4549 RG
+1 w
+18 509.28 m
+18 509.28 m
+823.89 509.28 l
 S
 0.451 0.451 0.4784 rg
 /Nom 6.5 Tf
 24 TL
 1 0 0 1 18 18 Tm
 « Signature tracée par le salarié dans Mon planning. Preuve complète (compte, date, IP, appareil, empreinte des horaires) dans ALTAIR. Planning modifié : à re-signer. »
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 496.28 Tm
+« Fictif PersonnePersonne13 »
+0.1216 0.4196 0.2275 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 496.28 Tm
+« Signés en entier »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 496.28 Tm
+« Période 1 : 01/12 à 09:00 »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 486.28 Tm
+« Période 2 : 01/12 à 09:00 »
+0.1098 0.1098 0.1294 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 476.28 Tm
+« Période 3 : 01/12 à 09:00 »
+1 0 0 1 760.69 473.28 cm
+6.4 0 0 32 0 0 cm
+/Nom Do
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 469.28 m
+18 469.28 m
+823.89 469.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 456.28 Tm
+« Fictif PersonnePersonnePersonne14 »
+0.6039 0.2902 0.0706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 456.28 Tm
+« Signés en partie »
+0.451 0.451 0.4784 rg
+/Nom 7 Tf
+24 TL
+1 0 0 1 188 445.28 Tm
+« 3 jours signés sur 5, reste la derni... »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 456.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 435.28 m
+18 435.28 m
+823.89 435.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 422.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.6039 0.2902 0.0706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 422.28 Tm
+« Modifiés après signature »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 422.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 401.28 m
+18 401.28 m
+823.89 401.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 388.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.6392 0.1412 0.1647 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 388.28 Tm
+« Non signés »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 388.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 367.28 m
+18 367.28 m
+823.89 367.28 l
+S
+0.1098 0.1098 0.1294 rg
+/Nom 8.5 Tf
+24 TL
+1 0 0 1 18 354.28 Tm
+« Fictif PersonnePersonnePersonnePer... »
+0.451 0.451 0.4706 rg
+/Nom 8 Tf
+24 TL
+1 0 0 1 188 354.28 Tm
+« Aucune journée au planning »
+0.451 0.451 0.4784 rg
+/Nom 7.5 Tf
+24 TL
+1 0 0 1 308 354.28 Tm
+« - »
+0.7882 0.7647 0.7216 RG
+0.4 w
+18 333.28 m
+18 333.28 m
+823.89 333.28 l
+S
 0.451 0.451 0.4784 rg
 /Nom 6.5 Tf
 24 TL
-1 0 0 1 741.19 18 Tm
-« ALTAIR · 01/12/2026 à 10:00 »
+1 0 0 1 726.73 18 Tm
+« ALTAIR · 01/12/2026 à 10:00 · 3/4 »
 --- page 4 : 841.89 × 595.28
 0.0471 0.2235 0.4549 rg
 1 0 0 1 18 573.28 cm
@@ -582,6 +618,11 @@ f
 18 509.28 m
 823.89 509.28 l
 S
+0.451 0.451 0.4784 rg
+/Nom 6.5 Tf
+24 TL
+1 0 0 1 18 18 Tm
+« Repères du droit du travail et de la CCN HCR (vérifiés le 08/12/2026) : le gestionnaire de paie confirme le traitement exact selon l'ancienneté, la prévoyance et les accords de l'entreprise. »
 0.9255 0.9176 0.8941 rg
 0.7882 0.7647 0.7216 RG
 0.4 w
@@ -811,10 +852,5 @@ S
 0.451 0.451 0.4784 rg
 /Nom 6.5 Tf
 24 TL
-1 0 0 1 18 18 Tm
-« Repères du droit du travail et de la CCN HCR (vérifiés le 08/12/2026) : le gestionnaire de paie confirme le traitement exact selon l'ancienneté, la prévoyance et les accords de l'entreprise. »
-0.451 0.451 0.4784 rg
-/Nom 6.5 Tf
-24 TL
-1 0 0 1 741.19 18 Tm
-« ALTAIR · 01/12/2026 à 10:00 »
+1 0 0 1 726.73 18 Tm
+« ALTAIR · 01/12/2026 à 10:00 · 4/4 »

@@ -98,7 +98,8 @@ export async function nuisibles(d: Demande): Promise<Bloc> {
 
 /** « Quand a été nettoyée la hotte ? » : le dernier passage noté, sans le nom de la personne dans la conversation gardée. */
 export async function dernierNettoyage(d: Demande): Promise<Bloc> {
-  const mot = objet(d.texte);
+  // « Quand on a nettoyé les frigos ? » : le poste, comme au singulier ; tout le plan sortait (C01-577).
+  const mot = objet(d.texte.replace(/(?<= |^)frigos(?= |$)/, "frigo"));
   const plans = await Promise.all(
     lus(d).map(async (s) => ({ s, zones: await cleaningPlan(d.ctx, s.id, { now: d.now }) })),
   );
@@ -350,7 +351,8 @@ function relevesDits(
 
 /** La période passée à relire ; `null` : le dernier relevé répond. */
 function periodePassee(d: Demande, extreme: string | null) {
-  const lue = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
+  // À 1 h du matin, « hier » est la journée qui se termine : ses relevés, pas le tout dernier (contre-audit de la PR 3035).
+  const lue = d.periode && d.periode.entiere.from < d.today ? d.periode : null;
   const jourMeme = extreme && !/(?<= |^)ce (?:matin|midi|soir)(?= |$)/.test(d.texte) ? d.periode : null;
   // « Cette semaine » va jusqu'à maintenant : un frigo trop chaud ce matin compte (CA15-28).
   return jourMeme
@@ -366,6 +368,12 @@ function periodePassee(d: Demande, extreme: string | null) {
       ? { ...lue, period: { from: lue.period.from, to: d.today }, enCours: false }
       : lue;
 }
+
+/** « Le frigo à combien ce matin ? » sans relevé ce matin : le dire avant de donner le dernier, qui date d'un autre jour (C01-585). */
+const sansReleveCeJour = (d: Demande, lu: Date | string) =>
+  d.periode?.entiere.from === d.today && todayParis(new Date(lu)) < d.today
+    ? "Aucun relevé aujourd'hui. Le dernier connu : "
+    : "";
 
 /** « Quelle température dans la chambre froide ? » : le dernier relevé de chaque appareil, ou les extrêmes d'une période passée. */
 export async function temperatures(d0: Demande): Promise<Bloc> {
@@ -444,7 +452,7 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
         : !releves.length
           ? "Aucune température n'a encore été relevée."
           : seul
-            ? `${avecSite(d, seul.s.name, seul.equipment.name)} : ${degres(seul.last!.temperature)}, relevé ${le(new Date(seul.last!.readAt))}. ${seul.last!.conform ? "C'est dans les limites." : "C'est hors limites."}`
+            ? `${sansReleveCeJour(d, seul.last!.readAt)}${avecSite(d, seul.s.name, seul.equipment.name)} : ${degres(seul.last!.temperature)}, relevé ${le(new Date(seul.last!.readAt))}. ${seul.last!.conform ? "C'est dans les limites." : "C'est hors limites."}`
             : `${frais.length ? `${pluriel(frais.length, "appareil relevé", "appareils relevés")} aujourd'hui sur ${appareils.length}` : "Aucun relevé aujourd'hui"}. Derniers relevés : ${hors.length ? `${hors.length} hors limites` : "tous dans les limites"}.`,
     certitude: releves.length ? "sure" : "absente",
     ...(releves.length && !seul

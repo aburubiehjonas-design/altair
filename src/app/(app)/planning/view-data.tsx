@@ -38,11 +38,8 @@ type Planning = Semaine["perf"]["week"];
 function periodeAffichee(sp: Params, today: string, phone: boolean) {
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
   const vue: "jour" | "semaine" | "heures" =
-    sp.vue === "jour" || (phone && !sp.vue && !isDate(sp.semaine))
-      ? "jour"
-      : sp.vue === "heures"
-        ? "heures"
-        : "semaine";
+    // Téléphone : un avis ou une alerte mène à une semaine sans dire la vue ; la grille n'y tient pas, on ouvre le jour.
+    sp.vue === "jour" || (phone && !sp.vue) ? "jour" : sp.vue === "heures" ? "heures" : "semaine";
   const jour =
     isDate(sp.jour) && mondayOf(sp.jour) === monday
       ? sp.jour
@@ -295,6 +292,7 @@ export async function loadPlanningView(
     employees,
     templates,
     today,
+    clocked,
   });
 
   const teamPublished = (t: string) => w.status !== "brouillon" && (!w.publishedTeams || w.publishedTeams.includes(t));

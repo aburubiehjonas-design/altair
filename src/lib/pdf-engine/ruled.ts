@@ -7,7 +7,17 @@
  */
 import { pushTo } from "@/lib/cache/memo";
 import type { Raster } from "./page-raster";
-import { dated, numeric, toRows, type Grid, type GridCell, type GridRow, type PlacedWord, type Row } from "./rows";
+import {
+  dated,
+  numeric,
+  toRows,
+  unglued,
+  type Grid,
+  type GridCell,
+  type GridRow,
+  type PlacedWord,
+  type Row,
+} from "./rows";
 
 /** Trait droit : `at` sa position, de `from` à `to` le long de l'autre axe. */
 export type Rule = { at: number; from: number; to: number };
@@ -289,12 +299,19 @@ function fill(words: PlacedWord[], g: Rules, xs: number[], ys: number[], near: n
       if (r + 1 < rows && !covers(g.across, ys[r + 1]!, xs[c]!, xs[c + 1]!)) unite(i, i + cols);
     }
   const cells = new Map<number, PlacedWord[]>();
-  for (const w of words) {
+  const caseOf = (w: PlacedWord) => {
     const m = middle(w);
     const c = xs.findIndex((x, i) => m.x >= x && m.x < (xs[i + 1] ?? Infinity));
     const r = ys.findIndex((y, i) => m.y >= y && m.y < (ys[i + 1] ?? Infinity));
-    const i = top(r * cols + c);
-    pushTo(cells, i, w);
+    return top(r * cols + c);
+  };
+  const titles = !words.some((w) => middle(w).y < ys[1]! && /\d/.test(w.text));
+  for (const w of words) {
+    // « patr.Part » : deux titres collés, de part et d'autre d'un trait du tableau.
+    const inside = titles && w.x0 >= xs[0]! && w.x1 <= xs.at(-1)! && middle(w).y < ys[1]!;
+    const parts = (inside ? unglued(w) : [w]).map((part) => ({ part, i: caseOf(part) }));
+    if (new Set(parts.map((p) => p.i)).size > 1) for (const { part, i } of parts) pushTo(cells, i, part);
+    else pushTo(cells, caseOf(w), w);
   }
   if (new Set([...cells.keys()].map((i) => i % cols)).size < 2) return null;
   const lines = new Map([...cells].map(([i, list]) => [i, toRows(list)]));

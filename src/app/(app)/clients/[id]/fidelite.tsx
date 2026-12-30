@@ -5,7 +5,7 @@ import { Card, Input, Label } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { adjustLoyaltyAction, createCardAction, redeemRewardAction } from "../actions";
 import { customerLoyalty } from "@/lib/services/marketing/loyalty";
-import { MAX_ADJUSTMENT, loyaltySummary } from "@/lib/loyalty/rules";
+import { LOYALTY_HISTORY_MAX, MAX_ADJUSTMENT, loyaltySummary } from "@/lib/loyalty/rules";
 import { formatCode } from "@/lib/services/marketing/loyalty-cards";
 import { btn } from "./commun";
 
@@ -123,6 +123,11 @@ export function Fidelite({
               </span>
             </li>
           ))}
+          {l.history.length >= LOYALTY_HISTORY_MAX && (
+            <li className="py-1.5 text-muted">
+              Les {LOYALTY_HISTORY_MAX} derniers mouvements. Le solde les compte tous.
+            </li>
+          )}
         </ul>
       )}
     </Card>

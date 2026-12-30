@@ -1,16 +1,41 @@
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { DAY_LABELS, absenceLabel, fmtHours, replacementCandidates, shiftColor } from "@/lib/team/planning";
+import { DAY_LABELS, absenceLabel, fmtHours, mondayOf, replacementCandidates, shiftColor } from "@/lib/team/planning";
 import { nomsCourts } from "@/lib/team/noms-courts";
+import { hasPermission } from "@/lib/auth/permissions";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
 import { hm } from "./format";
 import type { PlanningView } from "./view-data";
 import { StaffStrip } from "./staff-strip";
+import { LISTE_LONGUE } from "@/lib/team/emargement-liste";
+import { DayMarks } from "./day-marks";
+import { DayNoteForm } from "./editors";
+import { ChercheEquipe } from "./cherche-equipe";
+import { sansAccent } from "@/lib/format/sans-accent";
 
 export function PhoneDay({ v }: { v: PlanningView }) {
-  const { monday, jour, Groups, Weather, Events, w, canManage, shownTeams, base, allShifts, dayMinutes } = v;
+  const {
+    monday,
+    jour,
+    today,
+    zone,
+    department,
+    c,
+    Groups,
+    Weather,
+    Events,
+    w,
+    canManage,
+    shownTeams,
+    base,
+    allShifts,
+    dayMinutes,
+  } = v;
   const dayShifts = allShifts.filter((x) => x.date === jour);
+  const aValider = jour <= today ? dayShifts.filter((x) => x.employeeId && !x.validatedAt).length : 0;
+  const emargement =
+    canManage && hasPermission(v.s.ctx, "clock.manage") ? `/pointeuse/emargement?e=${v.est.id}&d=${jour}` : null;
   const here = `${base}&semaine=${monday}&vue=jour&jour=${jour}`;
   const noms = nomsCourts(w.rows.map((r) => r.employee));
   const tap = "flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold";
@@ -43,7 +68,40 @@ export function PhoneDay({ v }: { v: PlanningView }) {
           <Weather date={jour} className="text-meta" />
         </span>
       </p>
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+        {jour !== today && (
+          <Link
+            prefetch={false}
+            href={`${base}&semaine=${mondayOf(today)}&vue=jour&jour=${today}`}
+            className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 text-meta font-semibold text-accent"
+            data-phone-today
+          >
+            Revenir à aujourd&apos;hui
+          </Link>
+        )}
+        <DayMarks date={jour} first zone={zone} department={department} />
+      </div>
+      {(canManage || w.notes[jour]) && (
+        <div className="mb-3" data-phone-note>
+          {canManage ? (
+            <DayNoteForm key={jour} c={c} date={jour} text={w.notes[jour] ?? ""} phone />
+          ) : (
+            <p className="rounded-xl bg-wait-soft px-3 py-2 text-sm">{w.notes[jour]}</p>
+          )}
+        </div>
+      )}
+      {aValider > 0 && emargement && (
+        <Link
+          href={emargement}
+          className="mb-3 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-accent"
+          data-phone-validate
+        >
+          <span>Valider les heures de ce jour</span>
+          <span className="shrink-0 font-normal text-muted">{pluriel(aValider, "shift")}</span>
+        </Link>
+      )}
       <StaffStrip v={v} compact />
+      {w.rows.length > LISTE_LONGUE && <ChercheEquipe />}
       <div className="space-y-4">
         {shownTeams.map((team) => {
           const people = w.rows.filter((r) => r.employee.team === team && !r.employee.archivedAt);
@@ -69,6 +127,11 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                       key={r.employee.id}
                       className="flex flex-wrap items-center gap-2 px-3 py-2"
                       data-phone-row={r.employee.id}
+                      data-nom={
+                        w.rows.length > LISTE_LONGUE
+                          ? sansAccent(`${r.employee.firstName} ${r.employee.lastName}`)
+                          : undefined
+                      }
                     >
                       {/* RHP-13 (v0.596) : le prénom reste lisible ; les shifts passent à la ligne s'il le faut. */}
                       <span className="min-w-16 flex-1 text-sm [overflow-wrap:anywhere]">

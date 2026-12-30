@@ -132,12 +132,19 @@ export function PeriodSwitch({ establishmentId, monday, weekNumber, period, mont
       <button
         type="button"
         onClick={() => set("semaine")}
+        aria-pressed={period === "semaine"}
         className={seg(period === "semaine")}
         data-period-set="semaine"
       >
         Semaine {weekNumber}
       </button>
-      <button type="button" onClick={() => set("mois")} className={seg(period === "mois")} data-period-set="mois">
+      <button
+        type="button"
+        onClick={() => set("mois")}
+        aria-pressed={period === "mois"}
+        className={seg(period === "mois")}
+        data-period-set="mois"
+      >
         {period === "mois" && month ? month.label : "Mois"}
       </button>
       {err && (

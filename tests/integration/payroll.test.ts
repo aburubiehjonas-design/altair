@@ -159,6 +159,21 @@ describe("préparation de la paie", () => {
     });
     const p = await payrollMonth(A.ctx, est, "2026-11");
     expect(p.rows.find((r) => r.employee.id === max)!.incompleteDays).toContain("2026-11-05");
+    // Coupure, départ du midi oublié (Pointeuse, tour 33) : le soir complet ne cache plus l'oubli, aucune heure n'est comptée.
+    const evening = ["in", "out"].map((kind, i) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: max,
+      kind,
+      at: new Date(`2026-11-05T${i ? "23" : "18"}:00:00+01:00`),
+      day: "2026-11-05",
+      source: "manuel",
+      status: "ok",
+      createdBy: A.ctx.userId,
+    }));
+    await db.insert(schema.clockEvents).values(evening);
+    const q = await payrollMonth(A.ctx, est, "2026-11");
+    expect(q.rows.find((r) => r.employee.id === max)!.incompleteDays).toContain("2026-11-05");
   });
 });
 

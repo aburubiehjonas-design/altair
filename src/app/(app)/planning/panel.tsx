@@ -9,7 +9,7 @@ import { PART } from "./format";
 import type { absenceSuites } from "@/lib/services/team/planning-absence-suite";
 import type { LeaveRule } from "./holiday-hint";
 
-import type { PlanningShift, PlanningTemplates, PlanningWeek } from "./types";
+import type { PlanningClocked, PlanningShift, PlanningTemplates, PlanningWeek } from "./types";
 
 /** Fenêtre ouverte par-dessus la grille (shift, absence, suppression en série). Code déplacé de page.tsx (ARC-03, v0.621). */
 export function planningPanel({
@@ -27,6 +27,7 @@ export function planningPanel({
   employees,
   templates,
   today,
+  clocked,
 }: {
   bulk: boolean;
   canManage: boolean;
@@ -42,7 +43,9 @@ export function planningPanel({
   employees: { id: string; name: string; team: string }[];
   templates: PlanningTemplates;
   today: string;
+  clocked: PlanningClocked;
 }) {
+  const pointe = editShift ? clocked?.get(`${editShift.employeeId}|${editShift.date}`)?.label : undefined;
   const modal = (title: string, body: React.ReactNode, wide = false) => (
     <div
       className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-fg/15 p-4 pt-[8vh]"
@@ -112,7 +115,7 @@ export function planningPanel({
             />
           ) : (
             <>
-              {c.vue === "mois" && addFor && !addFor.startsWith("equipe:") && (
+              {c.vue !== "semaine" && addFor && !addFor.startsWith("equipe:") && (
                 <Link
                   href={`${closeHref}&absence=${addFor}&date=${editDate}`}
                   scroll={false}
@@ -149,6 +152,12 @@ export function planningPanel({
               />
               {editShift && editShift.employeeId && editShift.date <= today && (
                 <div className="mt-4">
+                  {!editShift.validatedAt && pointe && (
+                    <p className="mb-3 rounded-xl bg-wait-soft px-3 py-2 text-sm" data-panel-clocked>
+                      Pointé ce jour-là : <b className="num">{pointe}</b>. Les heures proposées plus bas sont celles du
+                      planning, corrigez-les si besoin.
+                    </p>
+                  )}
                   <ValidationForm c={c} shift={{ ...editShift, validated: !!editShift.validatedAt }} />
                 </div>
               )}

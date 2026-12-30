@@ -127,6 +127,8 @@ export async function insertReceptionLotsUnchecked(
   return tx.insert(schema.stockExpiryLots).values(rows).returning({ id: schema.stockExpiryLots.id });
 }
 
+const ARCHIVE = "Ce produit est archivé : réactivez-le avant d'ajouter un lot.";
+
 /** Lot saisi à la main (livraison sans commande, production maison étiquetée…). */
 export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
@@ -142,7 +144,7 @@ export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, db
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!item) throw new ExpiryError("Produit introuvable.", { code: "introuvable" });
-  if (item.archivedAt) throw new ExpiryError("Ce produit est archivé : réactivez-le avant d'ajouter un lot.");
+  if (item.archivedAt) throw new ExpiryError(ARCHIVE);
   const shown = data.unit || item.unit;
   return dbx.transaction(async (tx) => {
     const moved = await uniteChangeeUnchecked(tx, ctx.organizationId, new Map([[item.id, shown]]));
@@ -151,6 +153,12 @@ export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, db
         `« ${moved.name} » se compte maintenant en ${moved.unit}, plus en ${shown} : rouvrez la page et saisissez ce lot de nouveau.`,
         { code: "conflit" },
       );
+    // Produit tenu par la ligne au-dessus : archivé entre-temps, il ne reçoit plus de lot (C12-388).
+    const [now] = await tx
+      .select({ archivedAt: schema.purchaseItems.archivedAt })
+      .from(schema.purchaseItems)
+      .where(eq(schema.purchaseItems.id, item.id));
+    if (now?.archivedAt) throw new ExpiryError(ARCHIVE);
     const [row] = await tx
       .insert(schema.stockExpiryLots)
       .values({

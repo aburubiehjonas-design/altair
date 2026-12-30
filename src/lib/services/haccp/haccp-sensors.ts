@@ -110,10 +110,17 @@ export async function createSensor(ctx: AccessContext, input: z.input<typeof sen
     .where(and(eq(schema.equipment.id, data.equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
   if (!e) throw new HaccpError("Équipement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
-  if (e.archivedAt || !e.tempTracked)
-    throw new HaccpError("Choisissez un équipement suivi en température (non archivé).");
+  const refus = "Choisissez un équipement suivi en température (non archivé).";
+  if (e.archivedAt || !e.tempTracked) throw new HaccpError(refus);
   const t = newSensorToken();
   return dbx.transaction(async (tx) => {
+    // Archivé par un collègue entre-temps : pas de sonde sur un appareil retiré (C12-389).
+    const [tenu] = await tx
+      .select({ archivedAt: schema.equipment.archivedAt, tempTracked: schema.equipment.tempTracked })
+      .from(schema.equipment)
+      .where(eq(schema.equipment.id, e.id))
+      .for("share");
+    if (!tenu?.tempTracked || tenu.archivedAt) throw new HaccpError(refus);
     const [row] = await tx
       .insert(schema.temperatureSensors)
       .values({

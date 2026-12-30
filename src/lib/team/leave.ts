@@ -280,24 +280,6 @@ function accruingDays(
 }
 
 /**
- * Congés qui seront acquis sur ces mois, avec la même règle que les mois finis (C02-148) : un mois commencé ou quitté en
- * cours de route compte pour ses jours sous contrat, une absence déjà posée qui n'ouvre pas de droits est retirée.
- */
-export function cpAccrual(
-  input: { contracts: readonly LeaveContract[]; absences: readonly LeaveAbsence[]; unit: LeaveUnit },
-  months: readonly string[],
-): D {
-  const contracts = input.contracts.filter(cpEligible);
-  const byDay = absencesByDay(input.absences);
-  const offMonths = monthsWithAbsence(byDay);
-  const rate = monthlyRate(input.unit);
-  return months.reduce((t, m) => {
-    const { days, weight } = accruingDays(contracts, byDay, offMonths, m);
-    return t.plus(rate.times(weight).div(days));
-  }, ZERO);
-}
-
-/**
  * Compteurs CP d'un salarié à la date `today` (jour J, exclu des mois crédités : un mois l'est quand il est fini).
  * Les CP posés après `today` sont « à venir » : le solde prévisionnel les retire.
  */

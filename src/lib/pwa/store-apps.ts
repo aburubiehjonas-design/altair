@@ -30,6 +30,8 @@ export interface StoreAppDef {
    * Le site, lui, ne change pas.
    */
   desktop?: readonly string[];
+  /** Pages d'un autre module ouvertes aussi ici, sans en faire partie : ni onglet, ni lien universel, ni avis. */
+  aussi?: readonly string[];
   color: string;
   soft: string;
   /** Raison de l'accès à l'appareil photo, montrée par l'iPhone (obligatoire pour Apple). */
@@ -47,8 +49,16 @@ export const STORE_HOST: string = data.host;
 const RESUMES: Partial<Record<string, string>> = {
   pointeuse: "Pointage avec signature (photo au choix du restaurant), émargement et présences du jour.",
 };
+/**
+ * PLANNING (tour 227) : valider les heures de la journée et de la fin de mois. Les boutons « Voir » de la Fin de mois étaient
+ * masqués dans l'application, faute de page où aller. Ajouté ici et pas dans le JSON, qui relancerait la fabrication native.
+ */
+const AUSSI: Partial<Record<string, readonly string[]>> = {
+  planning: ["/pointeuse/emargement", "/pointeuse/photo", "/pointeuse/signature"],
+};
 export const STORE_APPS: readonly StoreAppDef[] = data.apps.map((a) => ({
   ...a,
+  ...(AUSSI[a.code] ? { aussi: AUSSI[a.code] } : {}),
   summary: RESUMES[a.code] ?? a.summary,
 }));
 /**
@@ -97,7 +107,7 @@ const under = (path: string, prefix: string) => path === prefix || path.startsWi
 export function storeAppAllows(app: StoreAppDef, path: string): boolean {
   const p = path.split(/[?#]/)[0] || "/";
   if (storeAppDesktopOnly(app, p)) return false;
-  return app.paths.some((x) => under(p, x)) || STORE_COMMON_PATHS.some((x) => under(p, x));
+  return [...app.paths, ...(app.aussi ?? []), ...STORE_COMMON_PATHS].some((x) => under(p, x));
 }
 
 /** La page fait-elle partie du module de l'application (hors pages communes à toutes et pages réservées à l'ordinateur) ? */

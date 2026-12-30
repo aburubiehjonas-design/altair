@@ -55,6 +55,7 @@ const ORIGINES: readonly [RegExp, readonly CorrectiveSource[]][] = [
   [/(?<= |^)sondes?(?= |$)/, ["sonde_hors_plage", "sonde_muette"]],
   [/(?<= |^)(?:huiles?|friture|friteuses?)(?= |$)/, ["huile"]],
   [/(?<= |^)nettoyages?(?= |$)/, ["nettoyage_manquant"]],
+  [/(?<= |^)(?:receptions?|livraisons?)(?= |$)/, ["reception"]],
   [/(?<= |^)nuisibles?(?= |$)/, ["nuisibles"]],
   [/(?<= |^)refroidissements?(?= |$)/, ["refroidissement"]],
   [/(?<= |^)thermometres?(?= |$)/, ["thermometre"]],
@@ -82,14 +83,18 @@ async function ecartsNotes(d: Demande, p: { from: string; to: string }): Promise
   );
   // Le registre rend aussi les écarts d'avant, encore ouverts au début de la période.
   const duRegistre = venu(d);
-  const xs = lignes.filter(({ action: a }) => serviceDay(a.detectedAt) >= p.from && duRegistre(a.source));
+  // « Combien sont encore ouverts ? » après « les écarts de novembre » : ceux-là d'abord (C01-561).
+  const restants = /(?<= |^)ouverts?(?= |$)/.test(d.texte);
+  const xs = lignes
+    .filter(({ action: a }) => serviceDay(a.detectedAt) >= p.from && duRegistre(a.source))
+    .sort((a, b) => (restants ? Number(!!a.action.closedAt) - Number(!!b.action.closedAt) : 0));
   const ouverts = xs.filter(({ action: a }) => !a.closedAt).length;
   const plus = lignes.length === ECARTS_LUS ? "Au moins " : "";
   return blocChiffres("haccp", d, null, {
     titre: "Écarts notés",
     texte: xs.length
       ? `${plus}${pluriel(xs.length, "écart noté", "écarts notés")} : ${periodeTexte(p)}. ${ouverts ? `${pluriel(ouverts, "reste", "restent")} à traiter.` : "Tous sont clos."}`
-      : `Aucun écart n'est noté : ${periodeTexte(p)}.`,
+      : `Aucun écart ${ORIGINES.some(([re]) => re.test(d.texte)) ? "de ce type " : ""}n'est noté : ${periodeTexte(p)}.`,
     chiffres: [],
     certitude: "sure",
     sources: ["HACCP › actions correctives"],
@@ -350,14 +355,19 @@ async function entames(d: Demande): Promise<Bloc> {
           // Déjà donnés plus haut : ceux d'une fermeture qui approche.
           .filter(({ x }) => !xs.some((y) => y.x.id === x.id))
       : [];
-  const veille = /(?<= |^)demain(?= |$)/.test(d.texte);
+  const veille = /(?<= |^)(?<!apres )demain(?= |$)/.test(d.texte);
   const [depasses, ceJour, demain, fermeture] = [n("depassee"), n("aujourdhui"), n("demain"), n("fermeture")];
   const parts = [
     ...(depasses ? [`${pluriel(depasses, "produit")} à jeter, date dépassée`] : []),
     ...(ceJour ? [`${pluriel(ceJour, "produit")} à utiliser aujourd'hui au plus tard`] : []),
     ...(demain ? [`${pluriel(demain, "produit")} pour demain`] : veille && xs.length ? ["aucun pour demain"] : []),
     ...(fermeture ? [`${pluriel(fermeture, "produit")} pendant la fermeture`] : []),
-    ...(ensuite.length ? [`${pluriel(ensuite.length, "produit")} de plus jusqu'au ${jour(fin!)}`] : []),
+    ...(ensuite.length
+      ? [`${pluriel(ensuite.length, "produit")} de plus jusqu'au ${jour(fin!)}`]
+      : // « Et après-demain ? » : dire aussi qu'il n'y a rien, au lieu de ne donner que les produits dépassés (C01-580).
+        xs.length && fin && fin > addDaysIso(d.today, 1)
+        ? [`aucun autre d'ici le ${jour(fin)}`]
+        : []),
   ];
   return blocChiffres("haccp", d, null, {
     titre: "Produits entamés et préparations",
@@ -602,6 +612,49 @@ async function avecImport(d: Demande, registre: Registre | null, passe: string |
   return [{ ...premier!, aSavoir: [...dits, ...(premier!.aSavoir ?? [])] }, ...suite];
 }
 
+/** Ces registres ne contiennent que du passé : rien n'y est noté pour la semaine prochaine. */
+const DEJA_FAITS: ReadonlySet<Registre> = new Set<Registre>([
+  "ecarts",
+  "clos",
+  "refusees",
+  "nettoyes",
+  "etiquettes",
+  "traces",
+  "releves",
+  "refroidissements",
+  "thermometres",
+  "huiles",
+  "plats",
+]);
+/** « Les écarts du 31 novembre » répondait pour le 31 octobre, « les relevés de la semaine prochaine » par ceux du jour (C01-562). */
+function dateRefusee(dit: string, registre: Registre | null, jourHaccp: string): Bloc | null {
+  const impossible = periodeImpossible(dit, jourHaccp);
+  if (impossible) return bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible });
+  const p = registre && DEJA_FAITS.has(registre) ? lirePeriode(dit, jourHaccp)?.entiere : null;
+  if (!p || p.from <= jourHaccp) return null;
+  return bloc({
+    sujet: "haccp",
+    titre: "Période à venir",
+    texte: `Rien n'est encore noté : ${periodeTexte(p)}. Ce registre se remplit au fur et à mesure des contrôles.`,
+  });
+}
+
+/** Une seule fiche demandée : un relevé passé, un lot, une chose nommée ou un produit étiqueté. */
+async function ficheDemandee(
+  d: Demande,
+  q: {
+    passe: ReturnType<typeof passeDit>;
+    numero: ReturnType<typeof lotCherche>;
+    nom: ReturnType<typeof nommeDansRegistre>;
+    article: ReturnType<typeof produitEtiquete>;
+  },
+): Promise<Bloc | null> {
+  if (q.passe) return relire(d, q.passe);
+  if (q.numero) return controle.lot(d, q.numero);
+  const nommee = q.nom ? await nommes.nomme(d, q.nom) : null;
+  return nommee ?? (q.article ? suivis.produit(d, q.article.nom, q.article.quoi) : null);
+}
+
 /** Une question sur un registre HACCP, ou `null` : elle suit alors son chemin habituel. */
 export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, today, now } = e;
@@ -633,6 +686,8 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   if (impossible) return c.refuser(bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible }), []);
   // Fermeture à 1 h du matin : « aujourd'hui » reste la journée HACCP commencée la veille, comme sur les pages (C01-393).
   const jourHaccp = serviceDay(now);
+  const refus = numero ? null : dateRefusee(dit, registre, jourHaccp);
+  if (refus) return c.refuser(refus, ["Que reste-t-il à faire en HACCP aujourd'hui ?"]);
   const d: Demande = {
     ctx,
     sites,
@@ -733,12 +788,7 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     /^qui a (?!pas )/.test(e.ditBrut) && !personne && registre !== "personnel" && nom?.quoi !== "origine"
       ? { ...b, aSavoir: [...new Set([...(b.aSavoir ?? []), QUI])] }
       : b;
-  const fiche = passe
-    ? await relire(d, passe)
-    : numero
-      ? await controle.lot(d, numero)
-      : ((nom ? await nommes.nomme(d, nom) : null) ??
-        (article ? await suivis.produit(d, article.nom, article.quoi) : null));
+  const fiche = await ficheDemandee(d, { passe, numero, nom, article });
   if (!fiche && (!registre || e.personnes?.cites.length)) return null;
   const blocs = fiche || !registre ? [fiche!] : await REPONSES[registre]();
   if (!blocs.length) return null;

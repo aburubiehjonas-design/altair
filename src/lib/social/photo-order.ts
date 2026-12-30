@@ -25,10 +25,13 @@ export function newestUnusedFirst<T extends { lastUse: Date | null; createdAt: D
   return [...fresh.slice(0, PICKER_MAX - kept), ...used].slice(0, PICKER_MAX);
 }
 
+/** Page demandée dans l'adresse (`?p=2`) : 1 pour tout ce qui n'est pas un nombre. */
+export const pageDemandee = (asked: string | string[] | undefined) =>
+  typeof asked === "string" && /^\d{1,6}$/.test(asked) ? Number(asked) : 1;
+
 /** Page demandée dans l'adresse (`?p=2`), ramenée entre 1 et la dernière. */
 export function photoPage<T>(photos: readonly T[], asked: string | string[] | undefined) {
   const pages = Math.max(1, Math.ceil(photos.length / PHOTOS_PER_PAGE));
-  const n = typeof asked === "string" && /^\d{1,6}$/.test(asked) ? Number(asked) : 1;
-  const page = Math.min(pages, Math.max(1, n));
+  const page = Math.min(pages, Math.max(1, pageDemandee(asked)));
   return { items: photos.slice((page - 1) * PHOTOS_PER_PAGE, page * PHOTOS_PER_PAGE), page, pages };
 }

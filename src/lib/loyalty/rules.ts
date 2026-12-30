@@ -7,6 +7,8 @@ import { pluriel } from "@/lib/format/pluriel";
 
 export const MIN_VISITS_PER_REWARD = 2;
 export const MAX_VISITS_PER_REWARD = 50;
+/** Mouvements montrés sur la fiche client : au-delà, l'écran dit que la liste est coupée. */
+export const LOYALTY_HISTORY_MAX = 20;
 /** Ajustement manuel borné : corriger une erreur ou ajouter une visite non réservée, pas créer un solde de toutes pièces. */
 export const MAX_ADJUSTMENT = 20;
 /** Statuts de réservation qui comptent comme une visite. */

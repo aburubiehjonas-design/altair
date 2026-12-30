@@ -58,6 +58,12 @@ describe("registres vides", () => {
   });
 });
 
+it("à 1 h 30 du matin, « hier » reste hier (contre-audit de la PR 3035)", async () => {
+  const nuit = new Date("2026-12-24T00:30:00Z");
+  const b = (await repondre(A.ctx, "température du frigo hier à 14h", vue, null, nuit)).blocs[0]!;
+  expect(b.texte).toContain("Aucune température n'a été relevée sur cette période");
+});
+
 describe("registres remplis", () => {
   beforeAll(async () => {
     const CA = schema.haccpCorrectiveActions;
@@ -132,6 +138,8 @@ describe("registres remplis", () => {
     ["Quels frigos n'ont pas été relevés ce matin ?", "Aucun appareil n'est suivi"],
     ["Qui a contrôlé la livraison de Marée ?", "La dernière : Marée, le 24/12/2026 08:00, refusée."],
     ["Quels produits périment demain ?", "aucun pour demain."],
+    ["Quels produits périment après-demain ?", "aucun autre d'ici le 26/12/2026."],
+    ["Combien de livraisons contrôlées ce mois ?", "réceptions notées"],
     ["Quel produit jeter en premier ?", "1 produit à jeter"],
     ["Qui a la formation hygiène ?", "Aucun salarié n'est enregistré"],
     ["Quand expire l'attestation hygiène de Paul ?", "Aucun salarié n'est enregistré"],
@@ -151,7 +159,7 @@ describe("registres remplis", () => {
   // Posées sur 18 mois de registres fictifs (C01-435 à C01-438).
   it.each([
     ["Quels écarts viennent des huiles ?", "1 écart est encore ouvert. Le plus ancien date du 23/12/2026."],
-    ["Combien d'écarts sur les frigos ce mois-ci ?", "Aucun écart n'est noté"],
+    ["Combien d'écarts sur les frigos ce mois-ci ?", "Aucun écart de ce type n'est noté"],
     ["Quels écarts sur les températures ?", "Aucun écart de ce type n'est ouvert, sur 3 en tout."],
     ["Quels écarts traînent depuis plus d'un mois ?", "Aucun écart de ce type n'est ouvert"],
     ["Combien de temps en moyenne pour fermer un écart ?", "Aucun écart n'a été clos"],
@@ -920,7 +928,32 @@ describe("registres remplis", () => {
     const traces = await dire("La traçabilité de mars 2024");
     expect(traces.texte).toBe("1 produit tracé : mars 2024.");
     expect(traces.tableau?.lignes[0]).toContain("Donnée manquante");
+    // Tour 152 : seulement les listes en défaut quand elles sont demandées.
+    const defaut = await dire("Les checklists non conformes de mars 2024");
+    expect(defaut.texte).toMatch(/^2 listes remplies/);
+    expect(defaut.tableau?.lignes).toHaveLength(1);
   });
+
+  it("une date impossible ou à venir est dite, jamais remplacée (C01-562)", async () => {
+    expect((await dire("Les écarts du 31 novembre")).texte).toBe("Le 31 novembre n'existe pas : vérifiez la date.");
+    expect((await dire("Les nettoyages du 30 février")).texte).toContain("n'existe pas");
+    expect((await dire("Les relevés de l'année prochaine")).titre).toBe("Période à venir");
+    expect((await dire("Les nettoyages d'après-demain")).titre).toBe("Nettoyages d'après-demain");
+  });
+
+  it("le jour où l'on reçoit le plus de livraisons vient des réceptions (C01-563)", async () => {
+    const r = await dire("Quel jour on reçoit le plus de livraisons ?");
+    expect(r.titre).toMatch(/^Réceptions/);
+    expect(r.sources).toEqual(["HACCP › réceptions"]);
+  });
+  it("les écarts d'une origine ne donnent pas ceux des autres (C01-564)", async () => {
+    const tous = (await dire("Les écarts de l'année")).tableau?.lignes ?? [];
+    const lignes = (await dire("Les écarts de réception de cette année")).tableau?.lignes ?? [];
+    expect(lignes.every((l) => l[1] === "Livraison non conforme")).toBe(true);
+    expect(lignes.length).toBeLessThanOrEqual(tous.length);
+    expect((await dire("Y a-t-il une panne de sonde ?")).titre).toBe("Sondes connectées");
+  });
+
   it("rien d'un autre restaurant", async () => {
     const B = await makeTenant("Voisin");
     const co = await createCompany(B.ctx, { legalName: "Voisin SAS" });

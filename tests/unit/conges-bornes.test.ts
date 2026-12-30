@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   computeCp,
   computeRc,
-  cpAccrual,
   cpCounted,
   cpDaysBetween,
   employedSince,
@@ -64,10 +63,20 @@ describe("jours décomptés et droits à venir", () => {
     expect([maxPerPeriod("ouvrables").toFixed(), maxPerPeriod("ouvres").toFixed()]).toEqual(["30", "25"]);
   });
   it("embauche le 16 juin : la moitié du mois ; trois jours sans solde en septembre retirés", () => {
-    const base = { contracts: [contract("2026-06-16")], absences: [], unit: "ouvrables" as const };
-    expect(cpAccrual(base, ["2026-06", "2026-07"]).toFixed(4)).toBe("3.7500");
-    expect(cpAccrual({ ...base, absences: run("2026-09-01", 3, "sans_solde") }, ["2026-09"]).toFixed(4)).toBe("2.2500");
-    expect(cpAccrual({ ...base, unit: "ouvres" }, ["2026-07"]).toFixed(4)).toBe("2.0833");
+    const mois = (o: { unit?: "ouvrables" | "ouvres"; absences?: ReturnType<typeof run> } = {}) =>
+      computeCp({
+        contracts: [contract("2026-06-16")],
+        absences: [],
+        adjustments: [],
+        unit: "ouvrables",
+        today: "2026-10-01",
+        ...o,
+      })
+        .periods.at(-1)!
+        .months.map((m) => m.acquired);
+    expect(mois()).toEqual(["1.25", "2.50", "2.50", "2.50"]);
+    expect(mois({ absences: run("2026-09-01", 3, "sans_solde") })[3]).toBe("2.25");
+    expect(mois({ unit: "ouvres" })[1]).toBe("2.08");
   });
 });
 

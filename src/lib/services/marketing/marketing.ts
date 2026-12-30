@@ -181,6 +181,10 @@ async function audience(
   ).filter((x) => inSegment(segment, x, today));
 }
 
+/** Titre de départ d'une suite. */
+const sansSuite = (c: { title: string; segment: string }) =>
+  suiteDe(c.segment) ? c.title.replace(/ \(suite\)$/, "") : c.title;
+
 type Campagne = Pick<typeof schema.marketingCampaigns.$inferSelect, "id" | "establishmentId" | "segment">;
 
 /** Clients et adresses qui ont déjà reçu cette newsletter ou l'une de ses suites (C04-435). */
@@ -201,6 +205,32 @@ async function dejaRecue(ctx: AccessContext, c: Campagne, dbx: Pick<DB, "select"
     );
   const vus = new Set(rows.flatMap((r) => [r.email, r.customerId]));
   return (x: { id: string; email: string }) => vus.has(x.email) || vus.has(x.id);
+}
+
+/**
+ * Partie à une partie du groupe seulement : arrêtée en route, ou suivie d'une suite. Sinon un client ajouté le lendemain
+ * faisait dire à chaque newsletter récente qu'il ne l'avait pas reçue (C04-440).
+ */
+async function inachevee(ctx: AccessContext, c: Campagne, dbx: DB) {
+  if (suiteDe(c.segment)) return true;
+  const mc = schema.marketingCampaigns,
+    al = schema.auditLog;
+  const [suites, arrets] = await Promise.all([
+    dbx.$count(
+      mc,
+      and(eq(mc.organizationId, ctx.organizationId), sql`starts_with(${mc.segment}, ${suiteSegment(c.id, "")})`),
+    ),
+    dbx.$count(
+      al,
+      and(
+        eq(al.organizationId, ctx.organizationId),
+        eq(al.entityType, "campaign"),
+        eq(al.entityId, c.id),
+        eq(al.action, "campaign.stop"),
+      ),
+    ),
+  ]);
+  return suites + arrets > 0;
 }
 
 /** Clients à qui cette newsletter peut encore être écrite : son segment, moins ceux qui l'ont déjà reçue. */
@@ -358,8 +388,9 @@ export async function duplicateCampaign(ctx: AccessContext, id: string, dbx: DB 
     ctx,
     {
       establishmentId: c.establishmentId,
-      title: `${c.title} (copie)`.slice(0, 120),
-      segment: c.segment,
+      // Copie d'une suite : une nouvelle newsletter, pour tout le groupe de départ (C04-439).
+      title: `${sansSuite(c).slice(0, 112)} (copie)`,
+      segment: suiteDe(c.segment)?.base ?? c.segment,
       subject: c.subject,
       body: c.body,
       smsText: c.smsText,
@@ -394,7 +425,7 @@ export async function suiteCampaign(ctx: AccessContext, id: string, today: strin
     )
     .limit(1);
   if (prete) return prete;
-  const title = `${c.title.replace(/ \(suite\)$/, "").slice(0, 112)} (suite)`;
+  const title = `${sansSuite(c).slice(0, 112)} (suite)`;
   return createCampaign(
     ctx,
     { establishmentId: c.establishmentId, title, segment, subject: c.subject, body: c.body },
@@ -590,30 +621,46 @@ async function results(ctx: AccessContext, ids: string[], dbx: DB) {
   return m;
 }
 
-export async function listCampaigns(ctx: AccessContext, selection: string | "all", dbx: DB = defaultDb) {
+/** Newsletters par page : au-delà de 200, les plus anciennes, brouillons compris, n'étaient plus nulle part (C04-446). */
+export const CAMPAIGNS_PER_PAGE = 24;
+
+/** Newsletters, les plus récentes d'abord. `asked` : page demandée dans l'adresse, ramenée entre 1 et la dernière. */
+export async function listCampaigns(ctx: AccessContext, selection: string | "all", asked = 1, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const ids = await resolveEstablishmentScope(ctx, selection, dbx);
-  if (!ids.length) return [];
+  if (!ids.length) return { rows: [], page: 1, pages: 1 };
   const mc = schema.marketingCampaigns;
+  const mine = and(eq(mc.organizationId, ctx.organizationId), inArray(mc.establishmentId, ids));
+  const [all] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(mc)
+    .where(mine);
+  const pages = Math.max(1, Math.ceil(all!.n / CAMPAIGNS_PER_PAGE));
+  const page = Math.min(pages, Math.max(1, asked));
   const rows = await dbx
     .select({ c: mc, establishment: schema.establishments.name })
     .from(mc)
     .innerJoin(schema.establishments, eq(schema.establishments.id, mc.establishmentId))
-    .where(and(eq(mc.organizationId, ctx.organizationId), inArray(mc.establishmentId, ids)))
-    .orderBy(desc(mc.createdAt))
-    .limit(200);
+    .where(mine)
+    .orderBy(desc(mc.createdAt), desc(mc.id))
+    .limit(CAMPAIGNS_PER_PAGE)
+    .offset((page - 1) * CAMPAIGNS_PER_PAGE);
   const res = await results(
     ctx,
     rows.filter((r) => r.c.status === "envoyee").map((r) => r.c.id),
     dbx,
   );
   const sent = await campaignDeliveries([...res.keys()], ctx.organizationId, dbx);
-  return rows.map((r) => ({
-    ...r.c,
-    establishment: r.establishment,
-    results: res.get(r.c.id) ?? null,
-    delivery: r.c.status === "envoyee" ? (sent.get(r.c.id) ?? NO_DELIVERY) : null,
-  }));
+  return {
+    rows: rows.map((r) => ({
+      ...r.c,
+      establishment: r.establishment,
+      results: res.get(r.c.id) ?? null,
+      delivery: r.c.status === "envoyee" ? (sent.get(r.c.id) ?? NO_DELIVERY) : null,
+    })),
+    page,
+    pages,
+  };
 }
 
 export async function getCampaign(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
@@ -647,7 +694,10 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
           )
         : null,
     /** Envoyée : clients du même groupe qui ne l'ont pas reçue. */
-    restants: recente && hasPermission(ctx, "marketing.manage") ? (await destinataires(ctx, c, today, dbx)).length : 0,
+    restants:
+      recente && hasPermission(ctx, "marketing.manage") && (await inachevee(ctx, c, dbx))
+        ? (await destinataires(ctx, c, today, dbx)).length
+        : 0,
     refusedCount: c.status === "brouillon" ? (await destinataires(ctx, c, today, dbx, "email", true)).length : null,
     /** Brouillon : fermeture proche, les clients liraient l'invitation pendant les congés (C04-301). */
     away: c.status === "brouillon" ? await closingSoon(ctx.organizationId, c.establishmentId, today, dbx) : null,

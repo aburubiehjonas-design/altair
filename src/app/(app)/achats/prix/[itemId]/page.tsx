@@ -63,7 +63,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
       <div className="mb-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardTitle
-            hint={`Prix comparés sur ${rises.control.riseWindowDays} jours, seuil ${fmtThreshold(threshold)} % (réglage de l'organisation)`}
+            hint={`Prix comparés sur ${rises.control.riseWindowDays} jours, seuil ${fmtThreshold(threshold)} %${rises.differents ? " (celui du groupe)" : ""}`}
           >
             Hausse et impact annuel
           </CardTitle>
