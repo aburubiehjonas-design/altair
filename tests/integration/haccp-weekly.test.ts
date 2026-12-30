@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
+import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
@@ -127,6 +128,26 @@ describe("Résumé HACCP du lundi (H-14)", () => {
     } finally {
       spy.mockRestore();
       await db.delete(schema.establishments).where(eq(schema.establishments.id, broken));
+    }
+  });
+
+  it("C12-393 : une personne sans la consultation HACCP ne prive pas la société de son résumé", async () => {
+    await db.delete(schema.notificationDeliveries);
+    await db.delete(schema.emailOutbox);
+    const userId = await createUser({
+      email: "sans.vue@test.local",
+      displayName: "Sans vue",
+      password: "tulipe-wagon-marbre-41",
+    });
+    const M = schema.memberships;
+    const [m] = await db
+      .insert(M)
+      .values({ userId, organizationId: A.org.id, role: "director", permissionsRemoved: ["haccp.view"] })
+      .returning({ id: M.id });
+    try {
+      expect(await runWeeklyHaccpDigest(NOW)).toEqual({ organizations: 1, recipients: 1 });
+    } finally {
+      await db.delete(M).where(eq(M.id, m!.id));
     }
   });
 
