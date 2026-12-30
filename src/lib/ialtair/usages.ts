@@ -3301,9 +3301,25 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    // « Un mail du comptable demande le RIB » : c'est peut-être vrai, à vérifier avant de répondre.
+    si: [
+      mots("mails?|e mails?|messages?|sms|courriel"),
+      mots("ribs?|iban|coordonnees bancaires"),
+      mots("demand\\w*|reclam\\w*|veu(?:t|lent)"),
+      mots("comptables?|cabinet|associe|assureur|assurance|banquier|collegue"),
+    ],
+    sauf: mots("salariee?s?|fournisseurs?|bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux"),
+    dit: {
+      titre: "Un message qui demande votre RIB",
+      texte:
+        "C'est peut-être une vraie demande, mais un message se copie facilement. Avant de répondre, appelez cette personne au numéro que vous avez déjà, et non à celui du message. Si elle confirme, envoyez le RIB seul, jamais un code ni un mot de passe. Si elle ne confirme pas, ne répondez pas et signalez le message sur signal-spam.fr.",
+      certitude: "partielle",
+    },
+  },
+  {
     // « J'ai reçu un mail bizarre qui demande mon RIB » (tour 190) : une arnaque possible, et non les anomalies de caisse.
     si: [
-      mots("mails?|e mails?|messages?|sms|courriel|appels?|coup de fil|lien"),
+      mots("mails?|e mails?|messages?|sms|courriel|appels?|appelle\\w*|telephone|coup de fil|lien"),
       mots("ribs?|iban|coordonnees bancaires|carte bancaire|numero de carte|codes?|mots? de passe|identifiants?"),
       mots("demand\\w*|reclam\\w*|veu(?:t|lent)|bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux"),
     ],
@@ -3324,10 +3340,10 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Faire un happy hour",
       texte:
-        "Oui, c'est possible, avec une règle : la publicité sur les prix doit être la même pour les boissons avec et sans alcool. Le plus simple est donc de baisser aussi le prix de boissons sans alcool aux mêmes heures. Il vous faut la licence qui convient, et l'affichage de vos prix pendant ces heures. Choisissez un moment calme, et vérifiez la marge de chaque verre avant de fixer le prix.",
+        "Oui, à une condition : pendant ces heures, vous devez aussi proposer des boissons sans alcool à prix réduit, et l'annoncer de la même façon que pour l'alcool. C'est obligatoire (code de la santé publique, article L3323-1) ; sinon, l'amende est de 750 €. Il vous faut aussi la licence qui convient. Choisissez un moment calme, et vérifiez la marge de chaque verre avant de fixer le prix.",
       source: {
-        label: "Justice.fr, réglementation dans un bar ou un restaurant",
-        url: "https://www.justice.fr/fiche/reglementation-bar-restaurant-alcool-aliment-hygiene-securite",
+        label: "GHR, la réglementation des happy hours",
+        url: "https://www.ghr.fr/reglementation-fiscalite/les-obligations-dans-les-debits-de-boissons-et-les-discotheques/la-reglementation-des-happy-hours",
       },
       certitude: "partielle",
     },

@@ -13,7 +13,6 @@ describe("les mots écrits comme ils se prononcent (tour 189)", () => {
     ["anulation", "annulation"],
     ["cliens", "clients"],
     ["raporter", "rapporter"],
-    ["heurs", "heures"],
     ["lursaff", "l'urssaf"],
     ["lalcool", "l'alcool"],
     ["deure", "d'heure"],
@@ -23,7 +22,7 @@ describe("les mots écrits comme ils se prononcent (tour 189)", () => {
   });
 
   it.each(
-    "pays comment banc plate vend tante derniers ouvertes meilleures calcules vent serveurs clients marges bouche leur meure margent camille karim yanis metro".split(
+    "absente absenter absentes absentee absentees alcoolee alcoolees alcooles annuelle annuelles aoute aouter aoutes aoutee aoutees argentes argentee argentees connections derny dernys documente documentes degraisser degreer extrade extrader extrades hachat hachates heur heurs juill lachat lachates mahous manuel manuelle manuelles manuels machat machates rentabilises restaurantes resulta salat salates servisse servisses stocke stockes anes ecarte ecartes pays comment banc plate vend tante derniers ouvertes meilleures calcules vent serveurs clients marges bouche leur meure margent camille karim yanis metro".split(
       " ",
     ),
   )("« %s » reste tel quel", (mot) => {

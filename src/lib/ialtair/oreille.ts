@@ -21,6 +21,8 @@ const PAROLES: readonly (readonly [RegExp, string])[] = [
   [/(?<![\p{L}'’-])j['’ ]?(?=(?:peux|veux|dois|sais|vais|crois|suis|fais|pense|prends)(?!\p{L}))/giu, "je "],
   [/(?<=\d) ?pour ?cents?(?!\p{L})/giu, " %"],
   [/ du coup(?= )/gi, ""],
+  // « Heurs » est un vrai mot : il ne devient « heures » qu'après un nombre ou « les », « d' ».
+  [/(?<=(?:\d ?|(?<!\p{L})(?:les|des|mes|ses|d['’])\s?))heurs(?!\p{L})/giu, "heures"],
   [/(?<=\d )balles(?!\p{L})/giu, "euros"],
   // « Ça fait combien, 18 pour cent de 4 500 ? » : le calcul seul.
   [/^(?:ça|ca) (?:fait|donne) combien,? (?=\d+(?:[.,]\d+)? ?(?:%|pour ?cents?) (?:de|sur) )/i, ""],

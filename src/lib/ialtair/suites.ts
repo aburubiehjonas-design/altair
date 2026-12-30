@@ -3239,11 +3239,11 @@ const SUITES: readonly Suite[] = [
   // « Mes ventes de novembre », puis « par jour », « le meilleur jour » : une date de ce mois.
   {
     mots: seule(
-      "(?:quel(?:le)? (?:est |etait |a ete )?(?:le |la )?|le |la )?(meilleure?|pire|plus (?:gros|fort|calme|faible)) jour(?:nee)?",
+      "(?:quel(?:le)? (?:est |etait |a ete )?(?:le |la )?|le |la )?(meilleure?|pire|plus (?:gros|fort|calme|faible)) jour(?:nee)?(?: c etait lequel)?|(?:c est |c etait )quoi (?:le )?(meilleur|pire) jour",
     ),
-    apres: ["ca"],
+    apres: ["ca", "compte_rendu"],
     question: (a, m) => {
-      const faible = /^(?:pire|plus (?:calme|faible))/.test(m[1]!);
+      const faible = /^(?:pire|plus (?:calme|faible))/.test(m[1] ?? m[2]!);
       if (MOIS.test(a.quand) && !/^du \d/.test(a.quand))
         return `${faible ? "pire" : "meilleur"} jour ${duMois(a.quand)}`;
       // « La semaine dernière », puis « le meilleur jour ? » : un jour de cette semaine-là (tour 189).

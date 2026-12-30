@@ -86,4 +86,28 @@ describe("IA.LTAIR, tour 190", () => {
   it("un salarié « toujours à l'heure » n'a pas de retards répétés", async () => {
     expect((await poser("Mon serveur est toujours à l'heure"))[0]?.titre).not.toContain("retards");
   });
+
+  it.each([
+    ["comment dégraisser la hotte", "Cocher le nettoyage du jour"],
+    ["La banque m'appelle pour me demander mes codes", "Un message suspect"],
+    ["J'ai reçu un mail du comptable qui demande le RIB", "Un message qui demande votre RIB"],
+  ])("relecture, « %s » : %s", async (question, titre) => {
+    expect((await poser(question))[0]?.titre).toBe(titre);
+  });
+
+  it("happy hour : les boissons sans alcool à prix réduit sont obligatoires, et ce n'est pas un choix", async () => {
+    const b = (await poser("Sans baisser les softs c'est autorisé un happy hour"))[0]!;
+    expect(b.texte).toContain("C'est obligatoire");
+    expect(b.texte).toContain("L3323-1");
+  });
+
+  it("« le meilleur jour ? » après un compte rendu de semaine reste dans cette semaine", async () => {
+    expect((await suite("La semaine dernière", "Le meilleur jour ?"))[0]?.portee).toContain(
+      "du 14 au 20 décembre 2026",
+    );
+  });
+
+  it("« contrôle manuel » ne veut pas dire « annuel »", async () => {
+    expect((await poser("Le contrôle manuel des températures"))[0]?.portee ?? "").not.toContain("1er janvier");
+  });
 });

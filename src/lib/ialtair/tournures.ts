@@ -2680,7 +2680,7 @@ const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => st
   ],
   [
     /^([a-z]{3,}) (?:m a |a |vient de )?(?:demande|demander|pose|poser|veut) (?:des |ses |un |une )?(?:conges?|vacances|jours? de conge|jours? de repos)$/,
-    "demandes de conges en attente",
+    (m) => (/^(?:qui|personne|equipe)$/.test(m[1]!) ? "demandes de conges en attente" : `absences de ${m[1]}`),
   ],
   [
     /^(?:j ai besoin d |il (?:me |nous )?faut |je cherche |je veux (?:faire )?|on fait )?(?:une |des |un )?(?:promos?|promotions?|offres?|idees?|operations?) pour (?:les |mes |remplir (?:les |mes )?)(?:jours|soirs|services|midis|debuts de semaine) (?:creux|calmes|vides|faibles|morts)$/,
