@@ -97,6 +97,18 @@ export const NO_VAT = /tva\s+non\s+applicable|293\s*B|exon[ée]r|autoliquidation
 /** Déjà versé : doit manquer au net à payer. */
 export const PAID = /\b(acompte|arrhes|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|vers))/i;
 
+/** Montant d'information : ni un article, ni un forfait. Écrit sans accent, la lecture les perd souvent. */
+const NOT_SOLD =
+  /total|\bs ?tot|\breport|\bsolde|encours|cumul|anterieur|precedent|\bregle|\bpaye|\brecu\b|echeance|\brappel|\bdont\b|\bbase\b|poids|volume|\bkg\b|\bbrut|\bnet\b|colis|palette|\bnombre|capital|plafond|\bvaleur|conseille|\bmontant|\bht\b|\bttc\b/;
+export const isNotSold = (label: string) =>
+  NOT_SOLD.test(
+    label
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " "),
+  );
+
 /** Lignes d'identité d'une société, pleines de nombres qui ne sont ni des quantités ni des prix. */
 export const IDENTITY = /\b(siret|siren|iban|bic|rcs|capital\s+(?:social|de)|t[ée]l(?:[ée]phone)?|fax)\b/i;
 export const PHONE = /(?:\+33\s?|\b0)[1-9](?:[ .-]?\d{2}){4}\b/g;
@@ -228,8 +240,9 @@ export interface Lu {
   articleSum: D;
   due: { value: D; line: number } | null;
   extras: Extra[];
-  /** Lignes « libellé … montant » sans quantité × prix : un forfait, ou une ligne à moitié lue (`half`). */
-  bare: (Extra & { half: boolean })[];
+  /** Lignes « libellé … montant » sans quantité × prix : un forfait, une ligne à moitié lue (`half`), un cumul possible (`running`). */
+  bare: (Extra & { half: boolean; running: boolean })[];
+  bareSum: D;
   /** Montants qu'une autre lecture de la ligne changerait, avec la différence que cela fait. */
   misread: Extra[];
   /** « TVA 4,00 » ou « Montant TVA 4,00 », sans taux écrit. */

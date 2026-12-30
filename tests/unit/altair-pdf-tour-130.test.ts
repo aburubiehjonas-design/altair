@@ -11,6 +11,28 @@ describe("Tour 130 : une facture juste n'est pas dite fausse", () => {
     expect(check("Farine T55 3 20,00 60,00\nMain d'oeuvre 40,00").verdict).toBe("ok");
     expect(check("Farine T55 3 20,00 60,00\nMain d'oeuvre 45,00").verdict).toBe("incoherent");
   });
+  it.each([
+    ["Sous-total epicerie 60,00", "160,00"],
+    ["S/total épicerie 60,00", "160,00"],
+    ["Report 100,00", "200,00"],
+    ["A reporter 100,00", "200,00"],
+    ["Solde antérieur 250,00", "350,00"],
+    ["Poids total 45,20", "145,20"],
+    ["dont écotaxe 1,20", "101,20"],
+  ])("« %s » n'explique pas un total HT faux", (line, ht) => {
+    const rows = `Farine T55 3 20,00 60,00\nRiz basmati 2 20,00 40,00\n${line}`;
+    expect(checkFinancialText(`${rows}\nTotal HT ${ht}`).verdict).toBe("incoherent");
+  });
+  it("un montant égal à tout ce qui précède, ou une partie seulement des forfaits, reste à vérifier", () => {
+    const rows = "Farine T55 3 20,00 60,00\nRiz basmati 2 20,00 40,00";
+    expect(checkFinancialText(`${rows}\nRepcrt 100,00\nTotal HT 200,00`).verdict).toBe("a_verifier");
+    expect(checkFinancialText(`${rows}\nPose 30,00\nVisite 45,00\nTotal HT 130,00`).verdict).toBe("a_verifier");
+    expect(checkFinancialText(`${rows}\nPose 30,00\nVisite 45,00\nTotal HT 175,00`).verdict).toBe("ok");
+  });
+  it("un montant écrit après le total HT n'entre pas dans la somme des lignes", () => {
+    const rows = "Farine T55 3 20,00 60,00\nTotal HT 100,00\nMain d'oeuvre 40,00";
+    expect(checkFinancialText(rows).verdict).toBe("incoherent");
+  });
   it("une ligne à moitié lue est à vérifier, elle ne rend pas la facture fausse", () => {
     const rows = "Farine T55 3 20,00 60,00\nRiz basmati SL 20,00 40,00";
     expect(check(rows).verdict).toBe("a_verifier");

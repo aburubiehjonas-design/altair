@@ -10,6 +10,7 @@ import {
   MORE,
   VAT_ALONE,
   IDENTITY,
+  isNotSold,
   PHONE,
   RATE,
   lastAmount,
@@ -195,10 +196,15 @@ function ligneFausse(lu: Lu, src: string, n: number, clean: string, nums: Return
 /** Un libellé et son montant : retenu à part, il ne compte que si la somme des lignes le réclame. */
 function ligneSansCalcul(lu: Lu, src: string, n: number, nums: ReturnType<typeof numbersOf>) {
   const amount = nums.at(-1);
-  if (!amount || !/[.,]\d{2}$/.test(amount.raw) || amount.value.isZero() || IDENTITY.test(src)) return;
+  if (!amount || !/[.,]\d{2}$/.test(amount.raw) || amount.value.isZero() || IDENTITY.test(src) || isNotSold(src))
+    return;
+  // « S/tot. » mal lu : un montant égal à tout ce qui précède est sans doute un sous-total.
+  const before = lu.articleSum.plus(lu.bareSum);
+  const running = !before.isZero() && [before, lu.articleSum].some((s) => s.eq(amount.value));
+  lu.bareSum = lu.bareSum.plus(amount.value);
   const other = nums.length === 2 ? nums[0]! : null;
   const half = !!other && !other.value.eq(amount.value) && !/^(?:19|20)\d{2}$/.test(other.raw);
-  lu.bare.push({ value: amount.value, line: n, half });
+  lu.bare.push({ value: amount.value, line: n, half, running });
 }
 
 /** Ligne d'article : quantité × prix (− remise) = montant. */
@@ -263,6 +269,7 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     due: null,
     extras: [],
     bare: [],
+    bareSum: toDecimal(0),
     misread: [],
     vatAlone: [],
     vatTable: false,

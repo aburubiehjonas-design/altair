@@ -34,14 +34,18 @@ export function totauxLus(lu: Lu) {
 export type Totaux = ReturnType<typeof totauxLus>;
 
 /**
- * Lignes sans quantité ni prix (forfait, main d'œuvre) qui comblent l'écart : toutes, sinon quelques-unes. Une ligne à moitié
- * lue est signalée, son calcul n'ayant pas pu être vérifié.
+ * Lignes sans quantité ni prix (forfait, main d'œuvre) écrites avant le total et qui comblent l'écart. Il les faut toutes, et
+ * aucune ne doit ressembler à un sous-total : sinon l'explication reste à vérifier (`sure` faux). Une ligne à moitié lue est
+ * signalée, son calcul n'ayant pas pu être vérifié.
  */
-function sansCalcul(lu: Lu, gap: D): Extra[] | null {
-  const { bare, findings, rows } = lu;
+function sansCalcul(lu: Lu, gap: D): { found: Extra[]; sure: boolean } | null {
+  const { findings, rows } = lu;
+  const bare = lu.bare.filter((x) => x.line < lu.htLine);
   if (!bare.length) return null;
   const all = bare.reduce((s, x) => s.plus(x.value), toDecimal(0));
-  const found = close(all, gap) ? bare : explainGap(gap, bare);
+  const every = close(all, gap);
+  const found = every ? bare : explainGap(gap, bare);
+  if (!found) return null;
   const used = new Set(found);
   for (const x of bare.filter((b) => b.half && used.has(b)))
     findings.push({
@@ -51,7 +55,7 @@ function sansCalcul(lu: Lu, gap: D): Extra[] | null {
       source: rows[x.line - 1]!.trim(),
       message: "Quantité ou prix non lu : le calcul de cette ligne n'a pas pu être vérifié",
     });
-  return found;
+  return { found, sure: every && !bare.some((x) => x.running) };
 }
 
 /** Somme des lignes = total HT, frais et remises compris. */
@@ -61,7 +65,9 @@ export function verifierSomme(lu: Lu, { htV, ttcV, labels }: Totaux) {
     const sum = lu.articleSum;
     const same = close(sum.abs(), htV.abs());
     const gap = htV.minus(sum);
-    const why = same ? null : (explainGap(gap, extras) ?? sansCalcul(lu, gap));
+    const known = same ? null : explainGap(gap, extras);
+    const flat = same || known ? null : sansCalcul(lu, gap);
+    const why = known ?? flat?.found ?? null;
     // Carte de restaurant, ticket : les prix des lignes sont déjà TTC.
     const taxed = !same && !why && ttcV && close(sum.abs(), ttcV.abs());
     // Une seule lecture possible d'un montant abîmé rend la somme juste : à relire, l'erreur n'est pas celle du fournisseur.
@@ -80,13 +86,15 @@ export function verifierSomme(lu: Lu, { htV, ttcV, labels }: Totaux) {
       same || why || taxed
         ? {
             kind: "total_ht",
-            status: "ok",
+            status: flat && !flat.sure ? "a_verifier" : "ok",
             line: lu.htLine,
             source: rows[lu.htLine - 1]!.trim(),
             message: taxed
               ? "Somme des lignes = total TTC (prix écrits TTC)"
               : why
-                ? `Somme des lignes et ${labels(why)} = total HT`
+                ? flat && !flat.sure
+                  ? `La somme des lignes ne donne le total HT ${fr(htV)} qu'en comptant ${labels(why)} : est-ce bien un article ?`
+                  : `Somme des lignes et ${labels(why)} = total HT`
                 : "Somme des lignes = total HT",
           }
         : {
