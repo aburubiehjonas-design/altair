@@ -41,14 +41,10 @@ export function HorairesPage({ jours, disabled }: { jours: Jour[]; disabled?: bo
         {jours.map((j) => {
           const plages = semaine[j.code]!;
           return (
-            <li
-              key={j.code}
-              className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 py-2 text-sm max-[359px]:grid-cols-1"
-              data-jour={j.code}
-            >
+            <li key={j.code} className="flex flex-wrap items-center gap-2 py-2 text-sm" data-jour={j.code}>
               <input type="hidden" name={`h_${j.code}`} value={ecrirePlages(plages)} />
-              <span className="font-medium">{j.nom}</span>
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="w-20 shrink-0 font-medium">{j.nom}</span>
+              <div className="flex min-w-0 flex-1 basis-52 flex-wrap items-center gap-2">
                 {plages.length === 0 && <span className="text-muted">Fermé</span>}
                 {plages.map((p, n) => (
                   <span key={n} className="inline-flex max-w-full items-center gap-1">
@@ -68,7 +64,7 @@ export function HorairesPage({ jours, disabled }: { jours: Jour[]; disabled?: bo
                             )
                           }
                           // Au téléphone, l'horloge du champ mangeait la moitié de l'heure ; toucher la case ouvre déjà le choix.
-                          className="w-24 min-w-0 px-2 sm:w-32 max-sm:[&::-webkit-calendar-picker-indicator]:hidden"
+                          className="w-24 min-w-0 px-2 sm:w-28 max-sm:[&::-webkit-calendar-picker-indicator]:hidden"
                         />
                       </span>
                     ))}
@@ -82,7 +78,7 @@ export function HorairesPage({ jours, disabled }: { jours: Jour[]; disabled?: bo
                             plages.filter((_, i) => i !== n),
                           )
                         }
-                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg lg:size-9"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg lg:h-9 lg:w-9"
                       >
                         <X className="h-4 w-4" aria-hidden />
                       </button>

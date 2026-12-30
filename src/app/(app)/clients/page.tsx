@@ -87,7 +87,12 @@ export default async function CustomersPage({
       {tags.length > 0 && (
         <nav
           aria-label="Étiquettes"
-          className="-mx-4 mb-4 flex gap-2 overflow-x-auto pl-4 pr-10 lg:mx-0 lg:px-0 max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]"
+          className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0"
+          // Fondu à droite : la suite se voit. En style, il ne pèse pas sur la feuille commune à tous les écrans.
+          style={{
+            maskImage: "linear-gradient(to right, black calc(100% - 2rem), transparent)",
+            paddingRight: "2.5rem",
+          }}
           data-tag-filters
         >
           <span className="shrink-0 self-center text-xs text-muted">Étiquettes :</span>
