@@ -1,4 +1,5 @@
 /** Xiaohongshu : profil, faits du restaurant, menus et photos, partagés. */
+import { photosCoupees } from "@/lib/services/marketing/photos-coupees";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { and, eq, isNull, isNotNull, or, gte, asc, sql, ne, inArray, desc } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
@@ -167,7 +168,13 @@ export async function photoQueue(organizationId: string, establishmentId: string
     )
     .orderBy(sql`${lastUse} ASC NULLS FIRST`, desc(M.createdAt), asc(M.id))
     .limit(limit);
-  return rows.map((r) => ({ ...r, lastUse: r.lastUse ? new Date(r.lastUse) : null }));
+  // Une photo incomplète ne se publie pas : ni proposée, ni prise seule (C04-466).
+  const cut = await photosCoupees(
+    organizationId,
+    rows.map((r) => r.id),
+    dbx,
+  );
+  return rows.filter((r) => !cut.has(r.id)).map((r) => ({ ...r, lastUse: r.lastUse ? new Date(r.lastUse) : null }));
 }
 
 /** Prochaine photo jamais utilisée ni écartée, ou null : « Publier les jours choisis » n'a alors plus rien à préparer. */

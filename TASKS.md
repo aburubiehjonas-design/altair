@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.30700.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 130 : « Vérifier une facture » sur un scan ou une photo (CA20-305 à CA20-308).
+- [x] v0.3529.0 : Marketing, tours 199 à 201, photos incomplètes et dates de publication (C04-465 à C04-469).
 - [x] v0.3523.0 : Marketing, tours 196 à 198, défauts vus à l'écran (C04-461 à C04-464).
 - [x] v0.3525.0 (30/12/2026) : aide, tours 255 à 257 : quelqu'un qui a trop bu, drogue sur place, huit réponses de tous les jours. Tour 256 : horaires Facebook, publication recopiée. Tour 257 : coup de chaleur, 16 réponses à côté corrigées.
 - [x] v0.3526.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 129 : lignes scannées dont le calcul ne tombe pas juste, nommées dans « PDF en Excel » (CA20-304).
