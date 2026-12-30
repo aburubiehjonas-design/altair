@@ -5,7 +5,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { dayBoard, weekBoard } from "@/lib/services/team/clock-tableaux";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { serviceDay } from "@/lib/team/clock";
+import { opensEarly, serviceDay } from "@/lib/team/clock";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { testPng } from "../fixtures/png";
@@ -196,7 +196,8 @@ describe("service en cours (jour et semaine)", () => {
       establishmentId: est,
       employeeId: max,
       date: ev!.day,
-      startTime: heure(0),
+      // Lancé entre 3 h et 5 h : un service qui commence à cette heure est une ouverture du matin, donc du jour d'après.
+      startTime: opensEarly(heure(0)) ? heure(-2) : heure(0),
       endTime: heure(4),
     });
     const lundi = new Date(`${ev!.day}T12:00:00Z`);
