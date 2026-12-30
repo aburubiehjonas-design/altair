@@ -307,7 +307,7 @@ function paperOf(input: string): ReadDocument["paper"] {
 
 /** Première ligne du papier qui peut être un nom, pas « Facture n° F12 » ni une adresse électronique. */
 const PAS_UN_NOM =
-  /^(?:facture|devis|avoir|invoice|date|page|n\s*[°º]|client|t[ée]l|siret|siren|original|duplicata|[ée]mis|montant|total|d[ée]signation|r[ée]f[ée]rence)(?![\p{L}])|@|www\./iu;
+  /^(?:facture|devis|avoir|invoice|date|page|n\s*[°º]|client|t[ée]l|siret|siren|original|duplicata|[ée]mis|montant|(?:sous[-\s]?)?total|t\.?v\.?a|net|base|reste|acompte|le\s+\d|d[ée]signation|r[ée]f[ée]rence)(?![\p{L}])|@|www\./iu;
 
 /** Montants, numéro, date et SIRET lus dans le texte d'un devis ou d'une facture. */
 export function parseInvoiceText(input: string): ReadDocument {

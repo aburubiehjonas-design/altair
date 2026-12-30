@@ -475,6 +475,57 @@ export function unitFromText(raw: string | null | undefined): string | null {
 }
 
 /**
+ * Noms que leur mot le plus connu range ailleurs (C12-405) : « Eau de javel » était une boisson, « Côtes de Provence » une viande,
+ * « Tomates pelées » un légume frais au kilo. Lus avant les illustrations, qui ne changent pas. La première règle qui convient gagne.
+ */
+const SHEET_FIRST = (
+  [
+    [
+      "eaux? (?:de javel|oxygenee|demineralisee|distillee)|detartrants?|liquides? de rincage|balais?|serpillieres?|gels? hydroalcooliques?|desodorisants?",
+      "Hygiène et entretien",
+    ],
+    [
+      "verres? (?:a|ballon)|verrerie|assiettes? (?:plates?|creuses?|a|carton|jetables?|en)|tire bouchons?|allumettes|sacs? (?:kraft|cabas|papier)|moules? a (?:gateaux?|tartes?|cakes?|manque|muffins?|madeleines?)|boites? (?:a )?pizzas?|cartons? (?:a )?pizzas?",
+      "Hygiène et entretien",
+    ],
+    [
+      "vinaigres?|vinaigrettes?|sauces?|moutardes?|(?:laits?|cremes?) de coco|cremes? de marrons?|confitures?|marmelades?|compotes?|coulis|purees? de (?:fruits?|mangues?|framboises?|fraises?|passions?|marrons?)|concentres? de tomates?|tomates? (?:pelees?|sechees?|concassees?|confites?)|passata|soupes?|veloutes?|gaspachos?|fumets?|bisques?|bouillons?|fonds? de|sirops? d erable|pates? de fruits?|eaux? de (?:fleurs?|rose)|caviar d aubergines?|tapenades?|choucroutes?|cassoulets?|rouleaux? de printemps|levures?|gelatines?|fruits secs|raisins secs|popcorn|chips|croutons?",
+      "Épicerie",
+    ],
+    [
+      "tartes?|tartelettes?|eclairs?|choux? a la creme|paris brest|tiramisus?|panna cotta|cheesecakes?|brownies?|muffins?|madeleines?|macarons?",
+      "Épicerie",
+    ],
+    ["haricots? (?:verts?|beurre|plats?)", "Fruits et légumes"],
+    ["caviars?|oeufs? de (?:lump|saumon|truite)", "Poissons et fruits de mer"],
+    ["thes? glaces?", "Boissons"],
+    [
+      "cremes? de (?:cassis|mures?|peches?|framboises?|violettes?|cacao|menthe|figues?|chataignes?)|eaux? de vie|limoncello|amaretto|vermouths?|absinthe|grappa|cidres?|sangria|kombuchas?|citronnades?",
+      "Boissons",
+    ],
+    [
+      "cotes? (?:de |d )(?:provence|bourg|blaye|gascogne|duras|beaune|nuits|thau|jura|auvergne|bergerac)|roses? (?:de provence|de loire|d anjou|de tavel)|coteaux? (?:du|de|d)|medoc|haut medoc|saint emilion|st emilion|pomerol|margaux|pauillac|pouilly|picpoul|gewurztraminer|chateauneuf|gigondas|vacqueyras|crozes hermitage|sauternes|meursault|pommard|blancs? de (?:blancs|noirs)",
+      "Boissons",
+    ],
+  ] as const
+).map(([words, family]) => [new RegExp(`(^|[^a-z0-9])(${words})($|[^a-z0-9])`), family] as const);
+/** « Cabillaud sauce vierge » reste un poisson : une sauce ou une soupe ne compte alors qu'en tête du nom. */
+const WITH_SAUCE = new Set(["Viandes et volailles", "Poissons et fruits de mer", "Charcuterie", "Crèmerie"]);
+function sheetFamily(name: string, byIcon: string | null): string | undefined {
+  // « Pommes à compote », « Tomates à sauce » : ce qu'on en fait, pas ce que c'est.
+  const plain = normalizeProductName(name)
+    .replace(/-/g, " ")
+    .replace(/ (?:a|pour) (?:compote|tarte|sauce|soupe|confiture)s?(?![a-z0-9])/g, "");
+  for (const [re, family] of SHEET_FIRST) {
+    const m = re.exec(plain);
+    if (m && !(family === "Épicerie" && m.index > 0 && WITH_SAUCE.has(byIcon ?? ""))) return family;
+  }
+  return undefined;
+}
+/** Boissons qui s'achètent au paquet ou au kilo, jamais à la bouteille. */
+const DRY_DRINKS = new Set(["hot-beverage", "teacup-without-handle"]);
+
+/**
  * Fiche d'un produit créé depuis une mercuriale (v0.206) : famille, catégorie d'achat et unité devinées d'après le nom
  * (et la colonne « Unité » du fichier quand elle existe). Toujours modifiables ensuite sur la fiche produit.
  */
@@ -483,11 +534,13 @@ export function guessProductSheet(
   fileUnit?: string | null,
 ): { family: string | null; category: "food" | "beverage" | "cleaning_maintenance"; unit: string } {
   const icon = match(name);
-  const family = icon ? (FAMILY_OF[icon] ?? null) : null;
+  const byIcon = icon ? (FAMILY_OF[icon] ?? null) : null;
+  const said = sheetFamily(name, byIcon);
+  const family = said ?? byIcon;
   const category =
     family === "Boissons" ? "beverage" : family === "Hygiène et entretien" ? "cleaning_maintenance" : "food";
-  const unit =
-    unitFromText(fileUnit) ?? (family === "Boissons" ? "bouteille" : family && BY_WEIGHT.has(family) ? "kg" : "pièce");
+  const bottled = family === "Boissons" && (said !== undefined || !DRY_DRINKS.has(icon ?? ""));
+  const unit = unitFromText(fileUnit) ?? (bottled ? "bouteille" : family && BY_WEIGHT.has(family) ? "kg" : "pièce");
   return { family, category, unit };
 }
 
