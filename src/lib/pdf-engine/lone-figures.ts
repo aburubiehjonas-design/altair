@@ -23,7 +23,8 @@ const [TALL, MARGIN] = [40, 20];
 
 /**
  * Taches qui peuvent être un nombre court oublié : sur la ligne d'un mot lu, de la même hauteur, et loin de tout mot. Collée à
- * un montant, une tache est son « € », ou un chiffre déjà lu avec lui. Règle pure.
+ * un montant, une tache est son « € », ou un chiffre déjà lu avec lui ; mais devant « 963,75 », c'est le « 24 » des milliers,
+ * et sans lui le montant serait faux. Règle pure.
  */
 export function figureSpots(spots: Frame[], words: OcrWord[]): Frame[] {
   const read = words.filter((w) => /[\p{L}\d]/u.test(w.text));
@@ -33,7 +34,11 @@ export function figureSpots(spots: Frame[], words: OcrWord[]): Frame[] {
     return (
       s.w < 1.7 * s.h &&
       inLine.some((w) => w.conf >= 80 && w.box.h > 0.6 * s.h && w.box.h < 1.8 * s.h) &&
-      inLine.every(({ box: b }) => b.x > s.x + s.w + s.h || b.x + b.w < s.x - s.h)
+      inLine.every(({ box: b, text }) => {
+        const after = b.x - s.x - s.w;
+        const thousands = after > 0.1 * s.h && /^\d{3}(?:[.,]|$)/.test(text);
+        return after > s.h || thousands || b.x + b.w < s.x - s.h;
+      })
     );
   });
 }

@@ -29,7 +29,8 @@ import { bent, flattenFile, type Bend } from "./flatten";
 import { missedIn } from "./ocr-unread";
 import { loneFigures } from "./lone-figures";
 import { evenLight, strokesOnly } from "./ocr-light";
-import { straighten, tiltOfImage } from "./skew";
+import { withoutRules } from "./bare-lines";
+import { slightTilt, straighten, tiltOfImage } from "./skew";
 import { parMorceaux } from "@/lib/files/par-morceaux";
 import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
@@ -614,13 +615,22 @@ export interface UprightImage {
 /**
  * Page scannée de travers : image remise droite pour la lecture. Photo prise avec une ombre : éclairage aplani si elle se lit
  * mieux ainsi. Page penchée : redressée si elle se lit mieux ainsi. `added` : cette lecture s'ajoute à celle de la page telle
- * quelle, inutile alors de les comparer.
+ * quelle, inutile alors de les comparer. `slight` : une pente que la lecture supporte est redressée aussi, pour les tableaux.
  */
-export async function uprightForOcr(dir: string, path: string, added = false): Promise<UprightImage> {
+export async function uprightForOcr(
+  dir: string,
+  path: string,
+  { added = false, slight = false } = {},
+): Promise<UprightImage> {
   const img = await loadImageSafe(await readFile(path)).catch(() => null);
   const tilt = img ? tiltOfImage(img) : 0;
-  if (!img || !tilt) return { ...(await quarterTurned(dir, path)), tilt: 0 };
   const flat = path.replace(/\.[a-z]+$/i, "-redresse.png");
+  const little = img && !tilt && slight ? slightTilt(img) : 0;
+  if (img && little) {
+    await writeFile(flat, await straighten(img, little).encode("png"));
+    return { ...(await quarterTurned(dir, flat)), tilt: little };
+  }
+  if (!img || !tilt) return { ...(await quarterTurned(dir, path)), tilt: 0 };
   await writeFile(flat, await straighten(img, tilt).encode("png"));
   // Encore gondolée une fois redressée : ses lignes ne penchent pas toutes pareil, la mise à plat s'en charge mieux.
   if (!added && Math.abs(tilt) <= 6 && (await flattenFile(flat, null).catch(logged("altair-pdf-plat", null))))
@@ -699,9 +709,17 @@ export async function eraseImages(dir: string, name: string): Promise<void> {
       await rm(join(dir, f), { force: true });
 }
 
-/** Même image, remise droite si la page est scannée de travers. */
-export const pageForOcr = async (dir: string, p: PreparedPdf, page: number) =>
-  uprightForOcr(dir, await pageImage(dir, p, page));
+/** Même image, remise droite si la page est scannée de travers, et sans les traits de ses tableaux ; `seen` les a encore. */
+export async function pageForOcr(dir: string, p: PreparedPdf, page: number): Promise<UprightImage & { seen: string }> {
+  const upright = await uprightForOcr(dir, await pageImage(dir, p, page), { slight: true });
+  const bare = await withoutRules(await loadImageSafe(await readFile(upright.path)), 300).catch(
+    logged("altair-pdf-traits", null),
+  );
+  if (!bare) return { ...upright, seen: upright.path };
+  const path = join(dir, `ocr-${page}-sans-traits.png`);
+  await writeFile(path, await bare.encode("png"));
+  return { ...upright, path, seen: upright.path };
+}
 
 /** Entrées d'un objet rangées en lui, listes comprises : une action peut être écrite dans son lien, son signet ou la précédente. */
 export function* innerDicts(o: PDFObject, depth = 0): Generator<PDFDict> {
