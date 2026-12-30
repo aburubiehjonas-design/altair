@@ -321,7 +321,7 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
     t.head.forEach((h, i) => cell(h.toUpperCase(), i, y, 6.5, bold, WHITE));
     y -= 20;
   };
-  const newPage = (first: boolean) => {
+  const newPage = (first: boolean, columns = true) => {
     page = doc.addPage([A4L.w, A4L.h]);
     pages.push(page);
     const h = first ? 54 : 30;
@@ -339,7 +339,8 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
       color: WHITE,
     });
     y = A4L.h - h - 3 - 22;
-    header();
+    // La remarque du bas passée à la page suivante : pas d'en-tête de tableau vide au-dessus (C07-283).
+    if (columns) header();
   };
   newPage(true);
   if (!t.rows.length)
@@ -373,27 +374,25 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
     }
     y -= 8;
     for (const l of lines) {
-      if (y < 42) newPage(false);
+      if (y < 42) newPage(false, false);
       drawText(page, l, { x: MX + 4, y, size: 9, font: reg, color: INK });
       y -= 13;
     }
   }
+  // Les totaux ne sont pas des lignes : un inventaire d'un produit annonçait « 3 lignes ».
+  const count = t.rows.length - (t.tail ?? 0);
   for (const [i, p] of pages.entries()) {
     await souffler();
     p.drawLine({ start: { x: MX, y: 30 }, end: { x: A4L.w - MX, y: 30 }, thickness: 0.5, color: RULE });
     const n = `${i + 1} / ${pages.length}`;
     drawText(p, n, { x: A4L.w - MX - textWidth(reg, n, 8), y: 18, size: 8, font: reg, color: INK });
-    drawText(
-      p,
-      clean(`${t.rows.length} ligne${t.rows.length > 1 ? "s" : ""} · ${t.footer ?? "prix HT · exporté via ALTAIR"}`),
-      {
-        x: MX,
-        y: 18,
-        size: 7.5,
-        font: reg,
-        color: MUTED,
-      },
-    );
+    drawText(p, clean(`${count} ligne${count > 1 ? "s" : ""} · ${t.footer ?? "prix HT · exporté via ALTAIR"}`), {
+      x: MX,
+      y: 18,
+      size: 7.5,
+      font: reg,
+      color: MUTED,
+    });
   }
   return enregistrerPdf(doc);
 }

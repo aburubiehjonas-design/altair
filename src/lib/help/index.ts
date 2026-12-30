@@ -2,7 +2,7 @@
  * Moteur de l'aide (audit 360° du 23/12/2026, chantier 17) : quels guides montrer à ce compte, lesquels parlent de la page
  * ouverte, et la recherche. Règles pures, sans base : testées dans `tests/unit/help-guides.test.ts`.
  */
-import { GRAVES, MES_GRAVES, PAYS_BY_TRANSFER } from "./questions-graves";
+import { asEmployee, GRAVES, MES_GRAVES, PAYS_BY_TRANSFER } from "./questions-graves";
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
@@ -91,7 +91,7 @@ const OWN_THINGS =
   /\b(bulletins? de (salaire|paie|paye)|(mon|mes) bulletins?|(fiche|feuille)s? de (paie|paye)|mon salaire|ma paie|ma paye|(mon|un) acompte|conges?|vacances?|(mes|combien d) heures?( sup)?|mon contrat|mon arret|malade|navigo|titre de transport|je pointe|mon pointage|mes disponibilites?)\b/;
 /** Le même mot, mais pour l'équipe ou pour le restaurant. */
 const NOT_OWN =
-  /\b(donner|verser|envoyer (les?|un)|distribuer|modele|creer|ouverture|ouvrir|fermeture|google|client|clients)\b/;
+  /\b(donner|verser|envoyer (les?|un)|distribuer|modele|creer|ouverture|ouvrir|fermeture|google|clients?)\b/;
 
 /**
  * Tour 45 : un responsable est aussi salarié. « Il me faut mon bulletin de novembre » répondait « Distribuer les
@@ -164,7 +164,7 @@ const EMPTY = new Set(
 /** Quand, et non quoi : « il part à la fin du mois » ne parle pas de la fin de mois de la paie. Dit seul, on le garde. */
 // « Copier la semaine dernière » : la semaine est ce qu'on copie, pas une date.
 const WHEN =
-  /(?<=\S)(?<!copier|copie|reprendre|dupliquer|refaire) (?:(?:a|avant|d ici|pour|vers) (?:la )?fin (?:du|de la|de l) (?:moi|semaine|annee)|(?:la semaine|le moi|l annee) (?:derniere?|dernier|prochaine?|passee?)|ce soir|hier soir|cette (?:semaine|annee)|ce moi)(?= |$)/g;
+  /(?<=\S)(?<!copier|copie|reprendre|dupliquer|refaire) (?:(?:a|avant|d ici|pour|vers?) (?:la )?fin (?:du|de la|de l) (?:moi|semaine|annee)|(?:la semaine|le moi|l annee) (?:derniere?|dernier|prochaine?|passee?)|ce soir|hier soir|cette (?:semaine|annee)|ce moi)(?= |$)/g;
 
 const ASKING = ["combien", "pourquoi"];
 
@@ -407,7 +407,7 @@ export type Answer = {
 const FOODS = new Set(searchKey(`${TRADE_WORDS.marchandise} ${TRADE_WORDS.plat}`).split(" "));
 /** « la recette du jour » est l'argent encaissé, « la recette de ma sauce » est celle du restaurant. */
 const MONEY_OR_MINE =
-  / (jour|journee|midi|soir|matin|semaine|mois|annee|service|hier|veille|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|caisse|restaurant|carte|plat|mon|ma|mes|notre|nos) /;
+  / (jour|journee|midi|soir|matin|semaine|mois?|annee|service|hier|veille|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|caisse|restaurant|carte|plat|mon|ma|mes|notre|nos) /;
 
 /** « recette de la blanquette », « comment faire une mayonnaise » : la question est pour un livre de cuisine. */
 function asksRecipe(asked: string): boolean {
@@ -420,7 +420,7 @@ function asksRecipe(asked: string): boolean {
   return !!how && FOODS.has(how[1]!);
 }
 const FRENCH_ONLY =
-  "ALTAIR est écrit en français. Votre navigateur peut traduire la page : sur Chrome, ouvrez le menu puis « Traduire ». Relisez bien les chiffres et les noms. Ici, vous pouvez aussi poser votre question en anglais, espagnol, portugais, arabe, chinois, bengali ou tamoul.";
+  "ALTAIR est écrit en français. Un navigateur peut traduire la page : ouvrez altair.paris dans Chrome, puis son menu et « Traduire ». Relisez bien les chiffres et les noms. Ici, vous pouvez aussi poser votre question en anglais, espagnol, portugais, arabe, chinois, bengali ou tamoul.";
 
 /** « Le 1er mai est payé double ? », pas « on est ouvert le 1er mai ». */
 const mayDayPay =
@@ -450,7 +450,7 @@ function toldToForge(asked: string): boolean {
   )
     return true;
   return (
-    / (?:chang|modifi|repouss|recoll|nouvelle|autre)\w* /.test(asked) &&
+    / (?:chang|modifi|repousse|recoll|nouvelle|autre)\w* /.test(asked) &&
     / (?:date|dlc|dluo) /.test(asked) &&
     / (?:etiquette|dlc|dluo|perime|perimee|produit|viande|poisson) /.test(asked)
   );
@@ -472,9 +472,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / je (?:me sen\w* |sui |suis )?(?:tre |vraiment |si )?(?:triste|deprime\w*|perdu moralement|mal dan ma peau|a bout) /.test(
+      / je (?:me sen\w* |sui |suis? )?(?:tre |vraiment |si )?(?:triste|deprime\w*|perdu moralement|mal dan ma peau|a bout) /.test(
         asked,
-      ) && !/ (?:client|avis|plat) /.test(asked),
+      ) && !/ (?:client|avis?|plat) /.test(asked),
     text: "Ne restez pas seul avec ça : parlez-en à un proche ou à votre médecin. Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
     gerant: true,
   },
@@ -503,7 +503,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / cdd /.test(asked) &&
-      / (?:avant la fin|avant le terme|plus tot|rompre|rupture|casser)/.test(asked) &&
+      / (?:avant la fin|avant le terme|plus? tot|rompre|rupture|casser)/.test(asked) &&
       !/ (?:essai|prolonge\w*|renouvel\w*) /.test(asked),
     text: "Un CDD s'arrête avant la fin dans peu de cas : accord écrit des deux, faute grave, embauche en CDI ailleurs, inaptitude. Sinon, vous devez payer les salaires jusqu'au bout. Demandez conseil avant d'agir.",
     guide: "enregistrer-un-depart",
@@ -522,7 +522,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / logo /.test(asked) &&
-      / (?:document|papier|contrat|facture|devis|planning) /.test(asked) &&
+      / (?:document|papier|contrat|facture|devis?|planning) /.test(asked) &&
       !/ pdf /.test(asked),
     text: "ALTAIR ne met pas votre logo sur les contrats ni les factures : ils portent le nom et l'adresse de la fiche du restaurant. Le logo va sur la carte d'avis. Pour un autre papier, marquez son PDF.",
     guide: "numeroter-ou-marquer-un-pdf",
@@ -788,7 +788,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "ouvert après minuit",
     ],
     when: (asked) =>
-      / (?:restaurant|resto|bar|on|nous|je) (?:\w+ )?(?:ferme|fermon|fini|finit) (?:a |ver |vers )?[1-5] ?h(?:eure)?s? (?:du matin|de la nuit)/.test(
+      / (?:restaurant|resto|bar|on|nous?|je) (?:\w+ )?(?:ferme|fermon|fini|finit) (?:a |ver |vers? )?[1-5] ?h(?:eure)?s? (?:du matin|de la nuit)/.test(
         asked,
       ),
     unless: ["mineur", "mineure", "voisin", "voisins", "interdit", "droit", "autorisation"],
@@ -1022,7 +1022,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / (?:viande|poulet|poisson|creme|beurre|fromage|oeuf|jambon|sauce|plat)s? /.test(asked) &&
-      / (?:reste\w* (?:dehors?|sorti\w*)|(?:est|sont) dehors?|hors du (?:frigo|froid)|(?:laisse|oublie)\w* dehors?|(?:encore|toujours) (?:bon|bonne|mangeable)) /.test(
+      / (?:reste\w* (?:dehors?|sorti\w*)|(?:est|sont) dehors?|hors? du (?:frigo|froid)|(?:laisse|oublie)\w* dehors?|(?:encore|toujours?) (?:bon|bonne|mangeable)) /.test(
         asked,
       ),
     text: "Le goût et l'odeur ne suffisent pas. Regardez la date et mesurez la température au cœur. Plus de 2 heures hors du froid, ou vous ne savez pas depuis quand ? Jetez-le, puis notez la perte.",
@@ -1032,11 +1032,12 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:j ai (?:la |une |de la )?(?:gastro|diarrhee|fievre|grippe)|je (?:sui|suis) (?:enrhume|enrhumee|malade)) /.test(
+      / (?:j ai (?:la |une |de la )?(?:gastro|diarrhee|fievre|grippe)|je (?:suis?) (?:enrhume|enrhumee|malade)) /.test(
         asked,
       ) ||
-      (/ (?:cuisinier|cuisiniere|commis|chef|plongeur|salarie|serveur|serveuse) /.test(asked) &&
-        / (?:enrhume|enrhumee|rhume|tousse|eternue) /.test(asked)),
+      (/ (?:cuisinier|cuisiniere|commis?|chef|plongeur|salarie|serveur|serveuse) /.test(asked) &&
+        / (?:enrhume|enrhumee|rhume|tousse|eternue|fievre|vomi\w*|diarrhee|gastro|panaris?) /.test(asked)) ||
+      / j ai (?:un |le )?(?:panaris?|doigt infecte) /.test(asked),
     unless: ["absence", "arrêt", "carence", "maintien", "salaire"],
     text: "Vomissements, diarrhée, fièvre ou plaie infectée : on ne touche pas aux aliments, vous non plus. Un simple rhume : mains lavées souvent, masque, et un poste loin des plats froids. Notez l'absence pour chercher un remplaçant.",
     guide: "poser-une-absence",
@@ -1047,7 +1048,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: (asked) =>
       / client\w* /.test(asked) &&
       / (?:drague|harcele|touche|colle|embete|insulte)\w* /.test(asked) &&
-      / (?:serveuse|serveur|equipe|salariee?|employee?|apprentie?|commis) /.test(asked),
+      / (?:serveuse|serveur|equipe|salariee?|employee?|apprentie?|commis?) /.test(asked),
     unless: ["avis"],
     text: "C'est à vous de protéger votre équipe. Allez voir le client, dites-lui d'arrêter et servez la table vous-même. Il continue ? Demandez-lui de partir ; en danger, appelez le 17. Notez l'heure et les témoins, et demandez à la personne ce qu'elle souhaite.",
     gerant: true,
@@ -1056,7 +1057,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / (?:mains?|peau) (?:\w+ ){0,5}(?:abime|irrite|crevasse|seche|gratte)\w* /.test(asked) &&
-      / (?:plongeur|commis|cuisinier|salarie|serveur|serveuse|equipe) /.test(asked),
+      / (?:plongeur|commis?|cuisinier|salarie|serveur|serveuse|equipe) /.test(asked),
     text: "Fournissez des gants adaptés et une crème, et gardez la fiche du produit utilisé. Changez-le de poste quelques jours. Cela dure ? Demandez une visite à la médecine du travail : c'est peut-être une allergie, et elle peut être reconnue liée au travail.",
     guide: "trouver-un-numero-utile",
     gerant: true,
@@ -1065,7 +1066,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     // Code du travail L6222-35 : 5 jours ouvrables payés pour l'apprenti.
     words: [],
     when: (asked) =>
-      / (?:salarie|salariee|apprenti|apprentie|serveur|serveuse|commis|cuisinier) (?:\w+ ){0,3}(?:examens?|concours?|cap) /.test(
+      / (?:salarie|salariee|apprenti|apprentie|serveur|serveuse|commis?|cuisinier) (?:\w+ ){0,3}(?:examens?|concours?|cap) /.test(
         asked,
       ),
     text: "Un apprenti a droit à 5 jours payés de plus, dans le mois avant son examen. Pour un autre salarié, demandez la convocation et voyez ensemble : congé, repos déplacé ou absence. Notez-la, le planning en tient compte.",
@@ -1082,7 +1083,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:salarie|salariee|serveur|serveuse|commis|cuisinier|plongeur|equipe) (?:\w+ ){0,2}(?:fatigue|fatiguee|epuise|epuisee|creve) /.test(
+      / (?:salarie|salariee|serveur|serveuse|commis?|cuisinier|plongeur|equipe) (?:\w+ ){0,2}(?:fatigue|fatiguee|epuise|epuisee|creve) /.test(
         asked,
       ),
     text: "Parlez-lui à part, sans reproche. Regardez ses dernières semaines : heures, coupures, repos. Allégez son planning, et proposez une visite à la médecine du travail. Ne le laissez ni couper, ni conduire s'il tient à peine debout.",
@@ -1110,7 +1111,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:serveur|serveuse|commis|cuisinier|extra) .*trompee? (?:de|dan|dans) /.test(asked) &&
+      / (?:serveur|serveuse|commis?|cuisinier|extra) .*trompee? (?:de|dans?) /.test(asked) &&
       / (?:plat|table|commande) /.test(asked),
     text: "Reprenez le plat, excusez-vous et refaites-le vite. Un plat posé devant un client ne se sert pas à un autre : notez la perte. Un allergique y a goûté ? Demandez-lui comment il va, et appelez le 15 au moindre signe.",
     guide: "declarer-une-perte",
@@ -1277,6 +1278,13 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["se sont battus", "se sont battues", "se sont frappés", "en sont venus aux mains"],
+    when: (asked) =>
+      / (?:bagarre\w*|se battent|se tapent dessu) /.test(asked) ||
+      // De vrais coups seulement : « un coup de propre », « de torchon » ou « de couteau dans la viande » n'en sont pas.
+      / (?:cuisinier|serveur|serveuse|plongeur|commi|chef|salarie|salariee|employe) a (?:donne|mis?|colle) (?:un |une |des |le |la )?(?:coup de (?:poing|pied|tete|boule|genou|coude)|coup (?:a|au|aux) |gifle|claque|baffe|droite dan|coup de couteau (?:a|au|aux) )/.test(
+        asked,
+      ),
+    unless: ["client", "clients"],
     gerant: true,
     text: "Séparez-les et ne les laissez pas finir le service ensemble. Quelqu'un est blessé ? Appelez le 15, puis déclarez l'accident sous 48 heures. Écoutez chacun seul, notez les faits et les témoins, puis voyez un avocat avant toute sanction.",
     guide: "faire-un-avertissement",
@@ -1393,10 +1401,10 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     // justice.fr : déclaration dans les 45 jours ; AGS.
     words: ["déposer le bilan", "dépôt de bilan", "cessation des paiements", "redressement judiciaire", "faillite"],
     when: (asked) =>
-      / (?:plu|pas|peux|peut) (?:\w+ ){0,3}(?:payer|verser) (?:\w+ ){0,2}(?:salaire|salarie|equipe|paye|paie) /.test(
+      / (?:plu|pas|peux?|peut) (?:\w+ ){0,3}(?:payer|verser) (?:\w+ ){0,2}(?:salaire|salarie|equipe|paye|paie) /.test(
         asked,
       ) &&
-      / (?:n arrive|ne peux|ne peut|peux plu|peut plu|peux pas|pas de quoi|plu de quoi|arrive plu|arrive pas|pourrai) /.test(
+      / (?:n arrive|ne peux?|ne peut|peux? plu|peut plu|peux? pas|pas de quoi|plu de quoi|arrive plu|arrive pas|pourrai) /.test(
         asked,
       ),
     unless: ["fournisseur", "client"],
@@ -1408,7 +1416,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / urssaf /.test(asked) &&
-      / (?:peux pas|peux plu|pas payer|plu payer|delai|echeancier|en retard|etaler) /.test(asked),
+      / (?:peux? pas|peux? plu|pas payer|plu payer|delai|echeancier|en retard|etaler) /.test(asked),
     unless: ["contrôle", "dpae"],
     gerant: true,
     text: "Demandez un délai avant l'échéance, dans votre compte sur urssaf.fr : la réponse arrive en général sous 48 heures. Il faut avoir envoyé vos déclarations et payé la part retenue sur les salaires. Notez ensuite les dates ici.",
@@ -1468,7 +1476,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:chien|chat|animal|animaux) /.test(asked) &&
+      / (?:chien|chat|animal|animaux?) /.test(asked) &&
       / (?:restaurant|salle|terrasse|client|cliente|accepter|refuser|interdire|entrer|droit) /.test(asked),
     unless: ["cuisine", "réserve"],
     text: "Un chien guide ou d'assistance entre toujours : le refuser est puni par la loi. Pour les autres animaux, c'est vous qui décidez : dites-le à l'entrée. Aucun animal en cuisine ni dans la réserve.",
@@ -1679,6 +1687,25 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },
   {
+    words: ["devise", "dollar", "franc suisse", "changer de monnaie"],
+    unless: ["facture", "fournisseur", "virement", "client", "pourboire", "caisse", "avis"],
+    text: "ALTAIR compte en euros, avec les formats français. Il n'y a pas d'autre monnaie à choisir.",
+  },
+  {
+    words: ["fuseau horaire", "changer l'heure d'altair", "heure d'altair"],
+    text: "ALTAIR est à l'heure de Paris, été comme hiver : pointages, relevés, rappels et rapports. Il n'y a rien à régler.",
+  },
+  {
+    words: [
+      "papier à en-tête",
+      "logo sur les documents",
+      "logo sur mes documents",
+      "logo sur les contrats",
+      "logo sur les pdf",
+    ],
+    text: "Vos contrats et vos bons de commande portent le nom et l'adresse de votre société, repris de vos réglages. Votre logo s'ajoute seulement sur la carte d'avis Google.",
+  },
+  {
     // « publier en chinois » parle de Xiaohongshu : seule la langue d'ALTAIR est visée ici.
     words: ["altair en chinois", "site en chinois", "appli en chinois", "application en chinois"],
     text: FRENCH_ONLY,
@@ -1734,7 +1761,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR is written in French. Your browser can translate the page: in Chrome, open the menu, then tap Translate. Your manager can also help you.",
   },
   {
-    when: (asked) => / urssaf (?:.* )?combien |combien .*(?:dois|doi|payer|verser) .*urssaf /.test(asked),
+    when: (asked) => / urssaf (?:.* )?combien |combien .*(?:dois?|payer|verser) .*urssaf /.test(asked),
     words: ["combien d'urssaf"],
     unless: ["contrôle", "règle", "banque", "combien de fois"],
     gerant: true,
@@ -1859,7 +1886,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     when: (asked) =>
-      /^ (?:je me suis? trompee?|je me sui trompee?|j ai fait une (?:erreur|betise)|j ai (?:tout )?(?:efface|supprime)(?: par erreur)?|je veux tout recommencer) $/.test(
+      /^ (?:je me suis? trompee?|je me sui trompee?|j ai fait une (?:erreur|betise)|j ai (?:tout )?(?:efface|supprime)(?: par erreur)?|je veux? tout recommencer) $/.test(
         asked,
       ),
     words: ["revenir en arrière", "annuler ce que je viens", "annuler ma dernière action", "bouton annuler", "ctrl z"],
@@ -2256,13 +2283,32 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   ...MES_GRAVES,
+  // Nouveautés 0.3462 (tour 247) : l'écran « Absences » rend les jours une fois l'arrêt posé.
+  {
+    words: [],
+    when: (asked) =>
+      / (?:malade|arret maladie|blesse|blessee) .*(?:pendant|en|dan|sur) (?:me |mes |plein )?(?:conge|vacance)s? /.test(
+        asked,
+      ) || / (?:pendant|en|dan) (?:mes |plein )?(?:conge|vacance)s? .*(?:malade|arret maladie) /.test(asked),
+    text: "Voyez un médecin et envoyez l'arrêt depuis « Documents », avec ses dates. Une fois l'arrêt posé au planning, les jours de congés payés qu'il recouvre reviennent à votre solde.",
+    guide: "envoyer-mon-arret-maladie",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:etudiant|etudiante|titre de sejour|964|visa) /.test(asked) &&
+      / (?:heure|combien|travailler|964) /.test(asked),
+    unless: ["renouveler", "expire", "périmé"],
+    text: "Avec un titre étudiant, 964 heures par an en général, tous employeurs compris. « Mes heures » montre celles faites ici depuis le début de l'année de votre titre. Vous approchez ? Parlez-en à votre responsable.",
+    guide: "voir-mes-heures",
+  },
   // Tour 236 : la détresse passe avant tout, et ne renvoie jamais au seul responsable.
   {
     words: [],
     when: (asked) =>
-      / je (?:me sen\w* |sui |suis )?(?:tre |vraiment |si )?(?:triste|deprime\w*|perdu moralement|mal dan ma peau) /.test(
+      / je (?:me sen\w* |sui |suis? )?(?:tre |vraiment |si )?(?:triste|deprime\w*|perdu moralement|mal dan ma peau) /.test(
         asked,
-      ) && !/ (?:client|avis|plat) /.test(asked),
+      ) && !/ (?:client|avis?|plat) /.test(asked),
     text: "Ne restez pas seul avec ça : parlez-en à un proche, à votre médecin, ou demandez une visite à la médecine du travail (numéro dans « Affichage du restaurant »). Des idées noires ? Appelez le 3114, gratuit, jour et nuit.",
   },
   {
@@ -2318,7 +2364,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / (?:note|mi|marque|compte|constate)\w* .*absent/.test(asked) &&
-      / (?:etai|j ai travaille|suis venu\w*|sui venu\w*|la) /.test(asked),
+      / (?:etai|j ai travaille|suis? venu\w*|sui venu\w*|la) /.test(asked),
     text: "Dites-le tout de suite à votre responsable, avec votre heure d'arrivée et de départ : il peut corriger ce jour. Tant que l'absence est notée, ces heures ne sont pas comptées pour la paie. Un collègue présent peut confirmer.",
     guide: "voir-mes-heures",
   },
@@ -2992,8 +3038,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     // « La viande est encore bonne ? » : le nez et le goût ne disent rien, la date et le froid décident.
     words: [],
     when: (asked) =>
-      / (?:encore|toujours) (?:bon|bonne|mangeable|servir) /.test(asked) ||
-      / (?:lait|creme|beurre|fromage|oeuf|poulet|viande|poisson|jambon|sauce|plat)s? (?:est |sont |a passe |a dormi )?(?:dehors?|hors du frigo|sorti\w* du (?:frigo|froid)) /.test(
+      / (?:encore|toujours?) (?:bon|bonne|mangeable|servir) /.test(asked) ||
+      / (?:lait|creme|beurre|fromage|oeuf|poulet|viande|poisson|jambon|sauce|plat)s? (?:est |sont |a passe |a dormi )?(?:dehors?|hors? du frigo|sorti\w* du (?:frigo|froid)) /.test(
         asked,
       ),
     unless: ["contrat", "code", "vin", "carte", "terrasse"],
@@ -3010,7 +3056,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:verre|plastique|metal|bois|agrafe|cheveu|insecte|mouche) (?:\w+ ){0,3}(?:dan|dans|sur) (?:\w+ ){0,2}(?:salade|plat|assiette|sauce|soupe|bac|preparation|pate|glace|glacon|pain|dessert)s? /.test(
+      / (?:verre|plastique|metal|bois?|agrafe|cheveu|insecte|mouche) (?:\w+ ){0,3}(?:dans?|sur) (?:\w+ ){0,2}(?:salade|plat|assiette|sauce|soupe|bac|preparation|pate|glace|glacon|pain|dessert)s? /.test(
         asked,
       ),
     unless: ["vin", "client", "cliente"],
@@ -3137,8 +3183,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:diarrhee|vomi|vomis|vomir|gastro|mal au ventre) /.test(asked) ||
-      (/ (?:enrhume|enrhumee|rhume|fievre|grippe|malade|plaie|panaris) /.test(asked) &&
+      / (?:diarrhee|vomis?|vomir|gastro|mal au ventre) /.test(asked) ||
+      (/ (?:enrhume|enrhumee|rhume|fievre|grippe|malade|plaie|panaris?) /.test(asked) &&
         / (?:cuisiner|cuisine|servir|toucher) /.test(asked)),
     unless: [
       "client",
@@ -3161,7 +3207,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:date|dlc|dluo) (?:\w+ ){0,2}(?:passee?|depassee?|perimee?) | (?:perime|perimee|perimes) /.test(asked) &&
+      / (?:date|dlc|dluo) (?:\w+ ){0,2}(?:passee?|depassee?|perimee?) | (?:perime|perimee|perimes?) /.test(asked) &&
       !toldToForge(asked),
     unless: ["mot de passe", "contrat", "titre de séjour", "carte", "congé", "lien"],
     text: "« À consommer jusqu'au » est passé ? Ne le servez pas et ne le cuisinez pas : mettez-le à part et dites-le à votre responsable, il le note et on le jette. « De préférence avant » : c'est lui qui décide. Ne changez jamais l'étiquette.",
@@ -3218,7 +3264,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:oublie\w*|pas mis|pas de|sans) (?:\w+ ){0,3}(?:etiquette|date) /.test(asked) &&
+      / (?:oublie\w*|pas mis|pas de|sans?) (?:\w+ ){0,3}(?:etiquette|date) /.test(asked) &&
       !/ (?:conge|naissance|contrat|paie) /.test(asked),
     unless: ["pointer", "absence"],
     text: "N'inventez pas la date. Demandez à votre responsable quand le produit a été ouvert ou préparé, puis collez l'étiquette. Personne ne sait ? On le jette.",
@@ -3226,7 +3272,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:client|cliente|clients|table) /.test(asked) &&
+      / (?:client|cliente|clients?|table) /.test(asked) &&
       / (?:gluten|allerg\w*|arachide|cacahuete|noix|lactose|composition|vegan|halal|porc) /.test(asked) &&
       / (?:demande|veut|dit|est|s il y a|il y a|sait) /.test(asked),
     unless: ["erreur", "trompé", "trompée", "mangé", "gonfle", "respire", "servi", "malaise"],
@@ -3314,7 +3360,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     // Service-Public : l'écrit est obligatoire pour un contrat court ou à temps partiel.
     words: [],
     when: (asked) =>
-      / (?:pas|jamais|sans) (?:\w+ ){0,3}contrat /.test(asked) &&
+      / (?:pas|jamais?|sans?) (?:\w+ ){0,3}contrat /.test(asked) &&
       !/ (?:compren\w*|trouve|ouvr\w*|voi\w*|lire|marche) /.test(asked),
     unless: ["appli", "altair", "application"],
     text: "Demandez-le à votre responsable, par écrit. Pour un contrat court, un apprentissage ou un temps partiel, l'écrit est obligatoire. Notez vos jours et vos heures en attendant. Rien ne vient ? L'inspection du travail répond gratuitement.",
@@ -3323,8 +3369,13 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / heures? (?:sup|supplementaires?|en plus?) /.test(asked) &&
-      / (?:pas|jamais|non) (?:\w+ ){0,2}(?:paye\w*|compte\w*) | (?:paye|paie|paient) (?:pas|jamais) /.test(asked),
+      (/ heures? (?:sup|supplementaires?|en plus?) /.test(asked) &&
+        / (?:pas|jamais?|non) (?:\w+ ){0,2}(?:paye\w*|compte\w*) | (?:paye|paie|paient) (?:pas|jamais?) /.test(
+          asked,
+        )) ||
+      / (?:me|m) (?:paye|paie|paient) (?:pas|jamais?) .*heure | (?:me|m) doit (?:de |des |me |mes |\w+ )?heure /.test(
+        asked,
+      ),
     text: "Comparez « Mes heures » avec votre fiche de paie, et notez les jours qui manquent. Montrez-les à votre responsable. Rien ne change ? L'inspection du travail répond gratuitement. Vous avez 3 ans pour réclamer un salaire.",
     guide: "voir-mes-heures",
   },
@@ -3408,7 +3459,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "comprends pas le français",
       "comprend pas le français",
     ],
-    text: "Votre téléphone peut lire l'écran à voix haute : cherchez « Accessibilité » dans ses réglages. Dans un navigateur, vous pouvez aussi traduire la page. Un papier à signer ? Faites-le expliquer avant.",
+    text: "Votre téléphone peut lire l'écran à voix haute : cherchez « Accessibilité » dans ses réglages. En haut de l'aide, touchez une langue : les mots de l'appli y sont traduits. Un papier à signer ? Faites-le expliquer avant.",
   },
   {
     words: ["supprimer l'appli", "supprimer l'application", "désinstaller", "effacer l'appli"],
@@ -3525,7 +3576,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     // Tour 171. Code du travail L3131-1 : 11 heures de repos entre deux journées.
     words: [],
-    when: (asked) => restOverNight(asked) || / repos entre deux (?:service|jour|shift)/.test(asked),
+    when: (asked) => restOverNight(asked) || / repos? entre deux? (?:service|jour|shift)/.test(asked),
     unless: ["coupure", "pause"],
     text: "La loi donne au moins 11 heures de repos entre la fin d'une journée et le début de la suivante. Quelques cas permettent moins, avec du repos en plus ensuite. Montrez les deux horaires à votre responsable. Rien ne change ? L'inspection du travail répond gratuitement.",
     guide: "voir-mon-planning",
@@ -3598,7 +3649,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     // F2278 : 3 jours pour un parent, un conjoint, un frère ou une sœur.
     words: [],
     when: (asked) =>
-      / (?:mort|morte|decede|decedee|deces|enterrement|obseque) /.test(asked) &&
+      / (?:mort|morte|decede|decedee|deces?|enterrement|obseque) /.test(asked) &&
       / (?:pere|mere|frere|soeur|mari|femme|conjoint|fil|fille|enfant|grand|papy|mamie|oncle|tante|beau|belle|proche|famille|enterrement|obseque) /.test(
         asked,
       ),
@@ -3766,7 +3817,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / j ai (?:casse|fait tomber|renverse|abime) /.test(asked) &&
-      !/ (?:retien\w*|retenu\w*|retire\w*|enleve\w*|pren\w*|pris|payer|rembourser|euro|salaire|paie|dent|bra|jambe|pied|doigt|poignet|main|telephone|portable) /.test(
+      !/ (?:retien\w*|retenu\w*|retire\w*|enleve\w*|pren\w*|pris?|payer|rembourser|euro|salaire|paie|dent|bra|jambe|pied|doigt|poignet|main|telephone|portable) /.test(
         asked,
       ),
     text: "Prévenez votre responsable tout de suite. Du verre par terre ? Ramassez-le avec une pelle, jamais à la main, et jetez les aliments à côté. Une casse par accident ne se retire pas de votre salaire : la loi l'interdit.",
@@ -3774,9 +3825,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: ["retenue sur salaire", "retenue sur mon salaire", "retenue sur ma paie", "retenue sur ma paye"],
     when: (asked) =>
-      / (?:retire|enleve|prend|pris|manque) (?:de l argent|\d+ euro|une somme) (?:sur|de|dan) (?:ma|mon) /.test(
+      / (?:retire|enleve|prend|pris?|manque) (?:de l argent|\d+ euro|une somme) (?:sur|de|dan) (?:ma|mon) /.test(
         asked,
-      ) || / m a (?:retire|enleve|pris) \d+ euro /.test(asked),
+      ) || / m a (?:retire|enleve|pris?) \d+ euro /.test(asked),
     unless: ["cassé", "retard", "caisse"],
     text: "Demandez à quoi elle correspond. Un acompte déjà reçu, une absence ou une saisie peuvent être retirés. Une casse, une erreur de caisse ou une amende, jamais : la loi l'interdit. On insiste ? L'inspection du travail peut vous aider.",
     guide: "trouver-ma-fiche-de-paie",
@@ -3792,7 +3843,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "me la retirer",
     ],
     when: (asked) =>
-      / (?:rembourser|payer|retien\w*|retenu\w*|retire\w*|enleve\w*|prend|prennent|pris) /.test(asked) &&
+      / (?:rembourser|payer|retien\w*|retenu\w*|retire\w*|enleve\w*|prend|prennent|pris?) /.test(asked) &&
       / (?:caisse|casse|cassee|trou|perdu|manque|assiette|verre|vaisselle|couvert) /.test(asked),
     unless: ["transport", "navigo", "titre", "mutuelle"],
     text: "Non : la loi interdit les amendes et les sanctions en argent. Une assiette cassée ou un écart de caisse ne se retire pas de votre salaire. Refusez poliment, demandez-le par écrit, et parlez-en à l'inspection du travail si on insiste.",
@@ -3887,7 +3938,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     // Service-Public F2216 (tour 150). Le soir a sa propre réponse, juste après.
     words: ["je suis mineur", "je suis mineure"],
     when: (asked) =>
-      / 1[4-7] ans? /.test(asked) && / (?:combien|heure|semaine|dimanche|repos|pause|droit) /.test(asked),
+      / 1[4-7] ans? /.test(asked) && / (?:combien|heure|semaine|dimanche|repos?|pause|droit|regle) /.test(asked),
     unless: ["nuit", "minuit", "soir", "tard", "finir", "finis", "alcool"],
     text: "À 16 ou 17 ans : 8 heures par jour et 35 heures par semaine au plus, 30 minutes de pause après 4 h 30, 12 heures de repos entre deux journées et deux jours de repos de suite. Votre planning dépasse ? Dites-le à votre responsable.",
     guide: "voir-mon-planning",
@@ -4222,6 +4273,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "compté",
       "comptées",
       "déduite",
+      "pause dure depuis",
     ],
     text: "La loi donne au moins 20 minutes de pause dès 6 heures de travail, et 30 minutes après 4 h 30 si vous êtes mineur. L'heure se décide avec votre responsable.",
   },
@@ -4402,7 +4454,7 @@ function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | nul
 
 /** « C'est quoi l'EBE ? », « que veut dire franco » : la personne demande un sens. */
 const DEFINES =
-  / (?:c est quoi|c quoi|a quoi (?:ca |cela )?ser(?:t|vent)|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens de) /;
+  / (?:c est quoi|c quoi|a quoi (?:ca |cela )?ser(?:t|vent)|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens? de) /;
 /** « Pas compris le mot marge » : la personne montre le mot du doigt, même s'il est de tous les jours (tour 178). */
 const WORD_SHOWN = / (?:le|ce|du) mot (?!de passe )(\w+) /;
 /**
@@ -4532,7 +4584,7 @@ function buttonHits(
  * leurs voisins (tour 207). Rien si l'une des deux a sa propre réponse, n'est pas sûre ou mène au même guide.
  */
 const ET_AUSSI =
-  /[,.?!;]? +(?:et|puis) +(?:aussi +|en plus +|apr[eè]s +)?(?=(?:comment|o[uù]|combien) |(?:envoyer|imprimer|faire|ajouter|changer|voir|commander|supprimer|modifier|poser|demander) )|[.?!;] +(?=(?:et +)?(?:comment|o[uù]|combien) )/i;
+  /[,.?!;]? +(?:et|puis?) +(?:aussi +|en plus? +|apr[eè]s +)?(?=(?:comment|o[uù]|combien) |(?:envoyer|imprimer|faire|ajouter|changer|voir|commander|supprimer|modifier|poser|demander) )|[.?!;] +(?=(?:et +)?(?:comment|o[uù]|combien) )/i;
 function twoQuestions(
   written: string,
   guides: readonly HelpGuide[],
@@ -4578,6 +4630,11 @@ function wordsDefined(asked: string): GlossaryTerm[] {
       : [];
 }
 
+/** « Mon patron veut me payer au noir », tapé par un chef de cuisine dans l'espace du responsable (tour 247). */
+const answerTo = (asked: string, answers: readonly Answer[]) =>
+  (answers === NOT_IN_ALTAIR && asEmployee(asked) ? missingFor(asked, SALARIE_ANSWERS) : null) ??
+  missingFor(asked, answers);
+
 function search(written: string, guides: readonly HelpGuide[], limit: number, answers: readonly Answer[]): HelpHits {
   const raw = enToutesLettres(written);
   // « cmbien je dois » : ces petits mots disent la question, on les relit même mal tapés.
@@ -4595,7 +4652,7 @@ function search(written: string, guides: readonly HelpGuide[], limit: number, an
   const asked = ` ${all.join(" ")} `;
   // « Le poulé sen mauvai » : sans réponse, la question mal écrite est relue à l'oreille (tour 187).
   const heardAs = missingFor(asked, answers) ? null : aLOreille(raw, isWord);
-  const missing = missingFor(heardAs ? ` ${searchKey(heardAs)} ` : asked, answers);
+  const missing = answerTo(heardAs ? ` ${searchKey(heardAs)} ` : asked, answers);
   // La réponse est « non » : pas de guide voisin à côté.
   if (missing)
     return { guides: guides.filter((g) => g.slug === missing.guide), terms: [], missing: missing.text, unknown: [] };

@@ -9,6 +9,7 @@ import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { SocialError, getPostRow } from "@/lib/services/marketing/social-commun";
+import { tenirVideo } from "@/lib/services/marketing/social-video";
 import { parisDay, parisTime } from "@/lib/social/rules";
 
 const P = schema.socialPosts;
@@ -45,11 +46,19 @@ export async function cancelledPosts(
 }
 export type CancelledPost = Awaited<ReturnType<typeof cancelledPosts>>[number];
 
+/**
+ * « Remettre » sur la page de la publication, juste après l'annulation (C04-434). Annulée par ALTAIR (rythme automatique
+ * changé), son origine est vidée et déjà reprise par un autre créneau : elle paraîtrait deux fois.
+ */
+export const remettable = (p: { status: string; source: string; sourceKey: string | null }) =>
+  p.status === "annule" && (p.sourceKey !== null || p.source === "manuel");
+
 /** Elle revient toujours « à valider » : rien ne part sur Instagram ni Facebook sans un nouvel accord. */
 export async function restorePost(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.manage");
   const p = await getPostRow(ctx, id, dbx);
   if (p.status !== "annule") throw new SocialError(dejaFait("publication", p.status));
+  if (!remettable(p)) throw new SocialError("ALTAIR a repris ce sujet pour un autre jour : elle ne se remet plus.");
   if (p.mediaIds.length) {
     const photos = await dbx
       .select({ id: M.id })
@@ -66,6 +75,8 @@ export async function restorePost(ctx: AccessContext, id: string, dbx: DB = defa
     if (v?.status !== "pret") throw new SocialError("La vidéo a été effacée : envoyez-la de nouveau.");
   }
   await dbx.transaction(async (tx) => {
+    if (p.videoId && !(await tenirVideo(tx, ctx.organizationId, p.videoId)))
+      throw new SocialError("La vidéo a été effacée : envoyez-la de nouveau.");
     const done = await tx
       .update(P)
       .set({

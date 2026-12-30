@@ -269,6 +269,19 @@ describe("Émargement", () => {
     await expect(emargementDay(as("chef"), est, DAY)).rejects.toThrow(PermissionDeniedError);
   });
 
+  it("tour 32 : pointage fait par erreur sans shift, puis annulé, n'est plus « Sans shift » en rouge", async () => {
+    const jour = "2026-11-20";
+    const e = await addManualEvent(
+      A.ctx,
+      { employeeId: dan, establishmentId: est, day: jour, time: "10:00", kind: "in", reason: "Essai de la borne" },
+      t("23:30"),
+    );
+    const vu = async () => (await emargementDay(A.ctx, est, jour, t("23:30"))).rows.map((r) => r.status);
+    expect(await vu()).toEqual(["sans_shift"]);
+    await cancelEvent(A.ctx, e.id, "Pointé par erreur", t("23:30"));
+    expect(await vu()).toEqual(["annule"]);
+  });
+
   it("validation en lot : heures réelles et « pas venu » passent dans le planning et la paie", async () => {
     const b = await emargementDay(A.ctx, est, DAY, t("23:30"));
     const a = b.rows.find((r) => r.employee.id === ana)!,

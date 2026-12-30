@@ -18,7 +18,9 @@ export function PageDemandee({ pages, gestures }: { pages: readonly PageAsked[];
       <div className="flex flex-wrap gap-2">
         {pages.map((p) => (
           <Link key={p.href} href={p.href} className={buttonClass("primary")}>
-            Ouvrir « {p.label} »{pages.length > 1 && ` (${p.where})`}
+            <span>
+              Ouvrir « {p.label} »{pages.length > 1 && ` (${p.where})`}
+            </span>
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         ))}

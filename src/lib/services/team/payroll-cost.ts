@@ -171,7 +171,7 @@ async function payrollCostInputsUncached(
     wide,
     dbx,
   );
-  const { payOn, isIntern } = tauxParJour(lignes.contracts);
+  const { payOn, noLeaveOn } = tauxParJour(lignes.contracts);
   const { chosen, siblingDays } = await heuresRetenues(lignes);
   const { meals, unvaluedMeals } = repasValides({ shifts: lignes.shifts, params }, inPeriod);
 
@@ -221,7 +221,7 @@ async function payrollCostInputsUncached(
         date: x.date,
         amountGross: String(x.amountGross),
         kind: "prime",
-        intern: isIntern(x.employeeId, x.date),
+        noLeave: noLeaveOn(x.employeeId, x.date),
       })),
       ...meals,
     ],

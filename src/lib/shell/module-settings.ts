@@ -53,7 +53,7 @@ export const MODULE_SETTINGS: readonly ModuleSettingsCard[] = [
       {
         href: "/achats/reglages",
         label: "Seuils d'achat",
-        hint: "Hausse des prix signalée, tolérance de réception",
+        hint: "Hausse des prix signalée, écart accepté à la livraison",
         permission: "purchases.view",
       },
       {
@@ -72,7 +72,7 @@ export const MODULE_SETTINGS: readonly ModuleSettingsCard[] = [
       {
         href: "/planning/modeles",
         label: "Horaires types",
-        hint: "Shifts prédéfinis et absences en favori",
+        hint: "Horaires prêts à poser, absences en favori",
         permission: "team.view",
       },
     ],

@@ -116,7 +116,7 @@ describe("campagnes e-mail", () => {
       publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "https://altair.example" },
     });
     await sendTest(A.ctx, c!.id, "moi@example.com");
-    expect(await sendCampaign(A.ctx, c!.id, TODAY)).toEqual({ recipients: 3, heldUntil: null });
+    expect(await sendCampaign(A.ctx, c!.id, TODAY)).toEqual({ recipients: 3, heldUntil: null, left: 0 });
     await expect(sendCampaign(A.ctx, c!.id, TODAY)).rejects.toThrow(/déjà envoyée/);
     await expect(updateCampaign(A.ctx, c!.id, draft())).rejects.toThrow(/déjà envoyée/);
     await expect(deleteCampaign(A.ctx, c!.id)).rejects.toThrow(/historique/);

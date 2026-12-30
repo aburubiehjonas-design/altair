@@ -676,3 +676,24 @@ export function forgottenDate(
 /** La journée de service contient-elle le passage à l'heure d'hiver (heure de 2 h vécue deux fois) ? */
 export const hasRepeatedHour = (day: string) =>
   ["02:00", "02:30", "02:59"].some((t) => parisCandidates(day, t).length === 2);
+
+/** Une journée de la semaine pointée (page « Semaine »). */
+export type WeekCell = { day: string; worked: number | null; due: number; running: boolean; pending: number };
+
+/** Total pointé : le service en cours et les pointages à valider n'y sont pas encore ; un vrai départ oublié le laisse inconnu. */
+export const weekWorked = (cells: readonly WeekCell[]): number | null =>
+  cells.some((c) => c.worked === null && !c.running && !c.pending)
+    ? null
+    : cells.reduce((t, c) => t + (c.worked ?? 0), 0);
+
+/**
+ * Écart à ce jour : journées passées, et celle du jour pour ses services déjà commencés. Une journée qui attend l'accord
+ * du responsable n'entre ni d'un côté ni de l'autre : huit heures à valider ne sont pas huit heures perdues (tour 31).
+ */
+export function weekGap(cells: readonly WeekCell[], today: string): number | null {
+  if (weekWorked(cells) === null) return null;
+  const known = cells.filter((c) => !c.pending && !c.running && (c.day < today || (c.day === today && !!c.worked)));
+  const worked = known.reduce((t, c) => t + (c.worked ?? 0), 0);
+  const due = known.reduce((t, c) => t + c.due, 0);
+  return worked || due ? worked - due : null;
+}

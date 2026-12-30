@@ -7,7 +7,7 @@ describe("Réglages de la borne : motif de la photo", () => {
   const motif = page.slice(page.indexOf("data-photo-motif") - 160, page.indexOf('name="photoReason"'));
 
   it("n'apparaît que pour le choix qui le demande", () => {
-    expect(motif).toMatch(/className="[^"]*\bhidden\b[^"]*\[form:has\(\[value=toujours\]:checked\)_&\]:block/);
+    expect(motif).toMatch(/className="[^"]*\bhidden\b[^"]*\[form:has\(\[data-choix=toujours\]:checked\)_&\]:block/);
   });
 
   it("le service refuse toujours « À chaque pointage » sans motif", () => {

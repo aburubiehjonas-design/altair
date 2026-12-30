@@ -147,11 +147,12 @@ async function readWeek(ctx: AccessContext, anyDate: string, dbx: DB, mineOnly: 
           breakMinutes: s.breakMinutes,
           team: s.team,
           tag: s.tag,
-          note: s.note,
           minutes: workedMinutes(s),
-          validated: !!s.validatedAt,
-          noShow: s.noShow,
-          // Heures réelles (pointées, validées) : seulement pour soi ; les collègues ne voient que le planning publié.
+          // Mot du responsable, « pas venu », heures réelles (pointées, validées) : seulement pour soi. Les collègues ne voient
+          // que le planning publié, et le reste ne sort même pas du service (tour 222).
+          note: e.id === me.id ? s.note : null,
+          validated: e.id === me.id && !!s.validatedAt,
+          noShow: e.id === me.id && s.noShow,
           actualStart: e.id === me.id ? (s.actualStart?.slice(0, 5) ?? null) : null,
           actualEnd: e.id === me.id ? (s.actualEnd?.slice(0, 5) ?? null) : null,
           realMinutes: e.id === me.id && s.validatedAt ? realWorkedMinutes(s) : null,

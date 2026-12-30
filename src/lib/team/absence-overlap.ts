@@ -45,8 +45,16 @@ export function awayDuring(
 }
 
 const d = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-export const awayText = (rows: readonly AwayColleague[]): string =>
-  rows.map((r) => `${r.name} ${r.from === r.to ? `le ${d(r.from)}` : `du ${d(r.from)} au ${d(r.to)}`}`).join(", ");
+const AWAY_SHOWN = 6;
+/** Six absences écrites, les autres comptées : dans une grande équipe, chaque demande citait tout le monde (C02-316). */
+export const awayText = (rows: readonly AwayColleague[]): string => {
+  const rest = rows.length - AWAY_SHOWN;
+  const shown = rows
+    .slice(0, AWAY_SHOWN)
+    .map((r) => `${r.name} ${r.from === r.to ? `le ${d(r.from)}` : `du ${d(r.from)} au ${d(r.to)}`}`)
+    .join(", ");
+  return rest > 0 ? `${shown} et ${pluriel(rest, "autre absence")}` : shown;
+};
 
 /** Service déjà prévu pendant une demande d'absence ; `place` : l'autre restaurant, s'il est en prêt. */
 export type PlannedShift = { date: string; startTime: string; endTime: string; place?: string | null };

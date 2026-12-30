@@ -8,7 +8,7 @@
  */
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { db as defaultDb, dbACote, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
@@ -87,6 +87,9 @@ export function mailAppUrl(stored: string | undefined | null, official: string =
     return official;
   }
 }
+
+/** Réglages de la plateforme lus pendant un enregistrement : jamais par une deuxième connexion du même pool (C10-184). */
+const horsTransaction = (dbx: DB | Tx): DB => (dbx === defaultDb ? defaultDb : dbACote);
 
 /** Organisation dont la boîte est la boîte d'envoi d'ALTAIR : ses e-mails partent au nom « ALTAIR ». */
 export async function platformOrgId(): Promise<string | null> {
@@ -321,7 +324,7 @@ export async function mailQuotaLeft(
  */
 export async function mailLimitReached(organizationId: string, dbx: DB | Tx = defaultDb): Promise<boolean> {
   if (await activeMailConfig(organizationId, dbx)) return false;
-  const p = await platformMail();
+  const p = await platformMail(horsTransaction(dbx));
   if (!p || !p.isTest || p.organizationId === organizationId) return false;
   return !(await fallbackQuotaLeft(organizationId, dbx));
 }
@@ -399,7 +402,7 @@ async function altairMailConfig(
     .where(eq(schema.organizations.id, organizationId))
     .limit(1);
   if (!org || org.isDemo || org.suspendedAt) return null;
-  const p = await platformMail();
+  const p = await platformMail(horsTransaction(dbx));
   if (!p || !p.isTest || p.organizationId === organizationId) return null;
   if (!(await fallbackQuotaLeft(organizationId, dbx, new Date(), part))) return null;
   return {

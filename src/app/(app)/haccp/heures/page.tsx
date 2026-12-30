@@ -173,6 +173,7 @@ export default async function HaccpHoursPage({
                     type="radio"
                     name="mode"
                     value="fixe"
+                    data-choix="fixe"
                     defaultChecked={settings.closedWeekdays !== null}
                     className="h-5 w-5"
                   />
@@ -180,7 +181,7 @@ export default async function HaccpHoursPage({
                 </label>
               </fieldset>
               {/* Cocher « Lundi » en laissant « Selon le planning » disait « Enregistré » sans rien garder (C01-185). */}
-              <fieldset className="hidden [[data-mode-jours]:has([value=fixe]:checked)~&]:block" data-jours-fermes>
+              <fieldset className="hidden [[data-mode-jours]:has([data-choix=fixe]:checked)~&]:block" data-jours-fermes>
                 <legend className="mb-2 text-sm font-medium">Fermé le</legend>
                 <div className="flex flex-wrap gap-2">
                   {WEEKDAYS.map((d, i) => (

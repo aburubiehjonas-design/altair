@@ -143,8 +143,9 @@ function AvisColumn({
         </EmptyState>
       ) : rows.length === 0 ? (
         <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>
-          Les avis Google arrivent ici automatiquement une fois votre fiche reliée (Réglages › Connexions), avec une
-          réponse écrite pour chacun.
+          {filter === "tous"
+            ? "Les avis Google arrivent ici automatiquement une fois votre fiche reliée (Réglages › Connexions), avec une réponse écrite pour chacun."
+            : "Aucun avis dans ce tri pour l'instant : les prochains s'afficheront ici dès leur arrivée."}
         </EmptyState>
       ) : (
         <ListeAvis rows={rows} gone={gone} pubs={pubs} tous={scope.selection === "all"} />

@@ -176,7 +176,8 @@ export function motsOublies(question: string, blocs: readonly Bloc[], noms: read
     ).map(net),
   );
   const montants = [...voulu.matchAll(/(?<= |^)(\d+(?:,\d+)?) ?(€|euros?|%)(?= |$)/g)]
-    .filter((m) => !lus.has(net(m[1]!)))
+    // « Le café de 2,50 à 3 € » : c'est l'écart entre les deux prix qui est calculé.
+    .filter((m) => !lus.has(net(m[1]!)) && !/^Changer un prix : /.test(blocs[0]!.titre))
     .map((m) => `${m[1]} ${m[2] === "%" ? "%" : "€"}`);
   // « Le fournisseur de légumes livre quand ? » : la réponse donne toutes les livraisons, elle doit le dire.
   const vend =

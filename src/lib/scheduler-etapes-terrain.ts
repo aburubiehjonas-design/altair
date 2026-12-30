@@ -2,6 +2,7 @@ import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { runMinorLateAlerts } from "@/lib/services/team/mineur-tard";
 import { runShiftReminders } from "@/lib/services/team/rappel-service";
+import { runLongBreakReminders } from "@/lib/services/team/pause-oubliee";
 import { runMissedOutReminders } from "@/lib/services/team/missed-out";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures-auto";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
@@ -108,6 +109,14 @@ export const etapesTerrain = (now: Date): SchedulerStep[] => [
     run: async () => {
       const mc = await runMissedClockAlerts(now);
       if (mc.sent) info(`oublis de pointage : ${mc.sent} rappel(s), ${mc.establishments} établissement(s)`);
+    },
+  },
+  // Tour 220 : pause ouverte depuis plus d'une heure alors que le service continue, rappel au salarié.
+  {
+    name: "pauses oubliées",
+    run: async () => {
+      const n = await runLongBreakReminders(now);
+      if (n) info(`pauses oubliées : ${n} rappel(s)`);
     },
   },
   // Tour 105 : une heure après la fin d'un shift publié sans départ pointé, rappel au salarié.

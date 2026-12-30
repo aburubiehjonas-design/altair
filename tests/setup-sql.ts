@@ -8,6 +8,8 @@
  * "organizations"."id" = "organizations"."id", et une société suspendue passait. Correction : renommer la table
  * (`FROM ${O} soc WHERE soc.id = …`), comme `organisationOuverte`.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
+import { NodePgSession } from "drizzle-orm/node-postgres/session";
 import pg from "pg";
 
 /**
@@ -30,9 +32,51 @@ export function comparaisonMuette(texte: string): string | null {
   return (ELLE_MEME.exec(texte) ?? ELLE_MEME_NOMMEE.exec(texte) ?? ID_SEUL.exec(texte))?.[0] ?? null;
 }
 
+/**
+ * Troisième garde-fou (C10-184) : une transaction d'un service qui demande une deuxième connexion au même pool. Seule, elle
+ * l'obtient ; dix à la fois tiennent les dix connexions et s'attendent 15 s, le serveur avec elles. Correction : passer `tx`,
+ * ou `dbACote` (src/lib/db/pool.ts) pour ce que le restaurant n'a pas le droit de lire. Un envoi remis à plus tard
+ * (setTimeout, setImmediate) n'est pas concerné : la transaction ne l'attend pas.
+ */
+/** Taille de la réserve à part (`getDbACote`). */
+const A_COTE = 2;
+const enCours = new AsyncLocalStorage<{ finie: boolean } | undefined>();
+function surveillerLesConnexions() {
+  for (const nom of ["setTimeout", "setImmediate"] as const) {
+    const avant = globalThis[nom] as (...a: unknown[]) => unknown;
+    const apres = (f: unknown, ...a: unknown[]) =>
+      avant(
+        typeof f === "function" ? (...x: unknown[]) => enCours.exit(() => Reflect.apply(f, undefined, x)) : f,
+        ...a,
+      );
+    Object.assign(globalThis, { [nom]: Object.defineProperties(apres, Object.getOwnPropertyDescriptors(avant)) });
+  }
+  const session = NodePgSession.prototype as unknown as {
+    transaction: (f: (tx: unknown) => Promise<unknown>, config?: unknown) => Promise<unknown>;
+  };
+  const transaction = session.transaction;
+  session.transaction = function (f, config) {
+    // Une transaction ouverte par le test lui-même imite un collègue qui tient un verrou : elle a le droit d'attendre.
+    if (!/[\\/]src[\\/](lib[\\/]services|app)[\\/]/.test(new Error().stack ?? ""))
+      return transaction.call(this, f, config);
+    const etat = { finie: false };
+    return transaction
+      .call(this, (tx) => enCours.run(etat, () => f(tx)), config)
+      .finally(() => {
+        etat.finie = true;
+      });
+  };
+  const connect = pg.Pool.prototype.connect as (...a: unknown[]) => unknown;
+  pg.Pool.prototype.connect = function (this: pg.Pool & { options: { max?: number } }, ...a: unknown[]) {
+    if (enCours.getStore()?.finie === false && this.options.max !== A_COTE)
+      throw new Error("Deuxième connexion demandée pendant une transaction : `tx` ou `dbACote` (tests/setup-sql.ts).");
+    return connect.apply(this, a);
+  } as typeof pg.Pool.prototype.connect;
+}
 const g = globalThis as { __altairSqlVerifie?: boolean };
 if (!g.__altairSqlVerifie) {
   g.__altairSqlVerifie = true;
+  surveillerLesConnexions();
   const original = pg.Client.prototype.query as (...a: unknown[]) => unknown;
   pg.Client.prototype.query = function (this: pg.Client, ...a: unknown[]) {
     const q = a[0];
