@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.30800.0 : Marketing, tours 187 à 189, recopie d'une publication et conseils impossibles à suivre (C04-449 à C04-451).
+- [x] v0.3503.0 : Marketing, tours 187 à 189, recopie d'une publication et conseils impossibles à suivre (C04-449 à C04-451).
 - [x] v0.3495.0 : Marketing, tours 184 à 186, photo d'une campagne du groupe et listes coupées (C04-445 à C04-448).
 - [x] v0.3486.0 : Marketing, tours 181 à 183, limites qui bloquaient un usage normal (C04-439 à C04-444).
 - [x] v0.3492.0 (30/12/2026) : aide, tours 248 à 250 : une vingtaine de réponses à des questions de tous les jours, guides « absents d'un mois » et « report du matin ».
