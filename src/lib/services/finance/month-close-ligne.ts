@@ -4,6 +4,7 @@ import { lesJours } from "@/lib/format/pluriel";
 import { contractKindLabel } from "@/lib/team/hr";
 import { cpCounted, type LeaveUnit } from "@/lib/team/leave";
 import { absenceShort } from "@/lib/team/planning";
+import { coverageText } from "@/lib/team/coverage";
 import { daysOf } from "@/lib/team/day-rate";
 import { isEmployment, movesBetween } from "@/lib/team/embauches";
 import { decimalHours } from "@/lib/team/payroll";
@@ -47,7 +48,7 @@ export function employeeMonth(data: MonthData, id: string) {
   const atHome = homeIds.includes(id);
   const myTransport = atHome ? transports.filter((t) => t.employeeId === id) : [];
   // Même règle pour la mutuelle : la part du salarié prêté partait dans les deux fichiers, donc retenue deux fois (C02-193).
-  const myHealth = health.filter((h) => h.employeeId === id).at(-1);
+  const myHealth = health.filter((h) => h.employeeId === id);
   const myPass = passText.get(id);
   const hasMoney = Boolean(
     d?.acompte || d?.saisie || myBonuses.length || myPass?.text || (own.length && myTransport.length),
@@ -153,11 +154,9 @@ function extraHours(r: Heures | undefined) {
   };
 }
 
-function healthText({ atHome, current, myHealth }: EmployeeMonth) {
+function healthText({ atHome, current, myHealth }: EmployeeMonth, first: string, last: string) {
   if (!atHome || !current || current.kind === "extra" || !isEmployment(current.kind)) return "";
-  if (!myHealth) return "Non renseignée";
-  if (myHealth.kind === "dispense") return `Dispense${myHealth.dispenseReason ? ` (${myHealth.dispenseReason})` : ""}`;
-  return `Adhésion${myHealth.employeeShare ? `, part salarié ${fmtAmount(myHealth.employeeShare)}` : ""}`;
+  return coverageText(myHealth, first, last, fmtAmount) || "Non renseignée";
 }
 
 /** Colonnes de la ligne. */
@@ -204,6 +203,6 @@ export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boo
     ]
       .filter(Boolean)
       .join(" · "),
-    mutuelle: sensitive ? healthText(m) : "",
+    mutuelle: sensitive ? healthText(m, first, last) : "",
   };
 }
