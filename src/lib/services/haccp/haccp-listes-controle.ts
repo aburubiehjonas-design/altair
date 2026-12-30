@@ -280,8 +280,8 @@ export async function submitChecklist(
     const p = proofPhoto(bytes, `La photo de « ${items[index]} »`);
     if (p) proofs.push({ index, ...p });
   }
-  // C01-300 : photo demandée pendant que la liste attendait le réseau. L'appareil ne garde pas les photos : le contrôle, déjà
-  // fait, était refusé à chaque envoi.
+  // C01-300 : photo demandée pendant que la liste attendait le réseau. Le contrôle, déjà fait, était refusé à
+  // chaque envoi ; pareil si l'appareil a effacé la photo, faute de place.
   const needPhoto = (changed || input.offline ? [] : (t.photoItems ?? [])).find(
     (i) => i < items.length && data.answers[i]!.answer !== "na" && !proofs.some((p) => p.index === i),
   );
