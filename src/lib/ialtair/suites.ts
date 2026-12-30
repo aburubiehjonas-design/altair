@@ -267,6 +267,29 @@ const SUITES: readonly Suite[] = [
     apres: ["matiere"],
     question: () => "comment baisser mon cout matiere",
   },
+  // Tour 197. « Qui a le plus d'absences ? », « c'est justifié ? », puis « je peux faire quoi ? ».
+  {
+    mots: seule("(?:et )?(?:je |on )(?:peux |peut |dois )?(?:faire|fais|fait) quoi(?: contre ca)?"),
+    apres: ["absences"],
+    dite: /(?<= |^)absen\w+(?= |$)/,
+    question: () => "un salarie toujours absent",
+  },
+  // Tour 196. « Combien je paie d'électricité ? », « ça augmente ? », puis « comment en consommer moins ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:comment )?(?:(?:je |on )(?:fais|fait) (?:comment )?pour )?(?:en )?(?:consommer moins|baisser|reduire|economiser)(?: (?:ca|la facture|la note))?(?: comment)?",
+    ),
+    apres: ["charges"],
+    dite: /(?<= |^)(?:electricite|energie|gaz|courant)(?= |$)/,
+    question: () => "comment baisser ma facture d electricite",
+  },
+  // « C'était comment samedi soir ? », puis « pourquoi c'était moins bien ? » : la baisse de ce jour-là.
+  {
+    mots: seule("(?:et )?pourquoi (?:c etait|ca a ete) (?:moins bien|moins bon|pire|nul|mauvais|calme)"),
+    apres: ["ca"],
+    question: (a) =>
+      a.quand ? `pourquoi mes ventes ont baisse ${a.quand}${/ (?:midi|soir)$/.exec(a.question)?.[0] ?? ""}` : null,
+  },
   // Tour 193. « Je prépare quoi pour demain ? », puis « y aura du monde ? » : le même jour, et non la semaine suivante.
   {
     mots: seule("(?:et )?(?:il )?(?:y )?(?:aura|va y avoir|y aura t il) (?:du|beaucoup de) (?:monde|clients)"),
@@ -10572,6 +10595,235 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:plats?|desserts?|entrees?)(?= |$).*(?<= |^)(?:moins|pire|rentables?)(?= |$)/,
     question: "retirer un plat qui se vend mal",
+  },
+  // Tour 196. « Un allergique aux noix ce soir », puis « je fais attention à quoi ? » : la règle, jamais la liste des choses à faire.
+  {
+    mots: seule(
+      "(?:et )?(?:du coup |alors )?(?:(?:je |on )(?:fais|fait|dois faire|doit faire) (?:gaffe |attention )?(?:a )?quoi|(?:je |on )(?:le |la |lui )?(?:sers|sert|propose|prepare) (?:quoi|comment)|(?:c est )?dangereux)",
+    ),
+    dite: /(?<= |^)(?:allergi\w+|intoleran\w+)(?= |$)/,
+    question: "un client est allergique aux noix",
+  },
+  // Tour 196. « J'ai reçu une facture que je comprends pas », puis « je la conteste comment ? », « je dois la payer quand même ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:comment )?(?:(?:je |on )(?:la )?(?:conteste|refuse|discute)(?: comment)?|(?:je |on )(?:dois|doit|peux|peut) (?:quand meme )?(?:la |ne pas la )(?:payer|contester|refuser|regler)(?: quand meme| en attendant)?)",
+    ),
+    dite: /(?<= |^)(?:contester une facture|facture (?:que je|bizarre|fausse|trop chere))(?= |$)/,
+    question: "contester une facture",
+  },
+  // Tour 196. « Combien je paie d'électricité ? », puis « comment en consommer moins ? » : les gestes, et non le guide du stock.
+  {
+    mots: seule(
+      "(?:et )?(?:comment )?(?:(?:je |on )(?:fais|fait) (?:comment )?pour )?(?:en )?(?:consommer moins|baisser|reduire|economiser)(?: (?:ca|la facture|la note))?(?: comment)?",
+    ),
+    dite: /(?<= |^)(?:electricite|energie|gaz|courant)(?= |$)/,
+    question: "comment baisser ma facture d electricite",
+  },
+  // Tour 196. « J'ai plus de tomates », puis « je remplace par quoi ? », « qui peut me livrer ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:du coup )?(?:je |on )(?:le |la |les |l )?(?:remplace|mets|sers) (?:par )?quoi(?: a la place)?",
+    ),
+    dite: /(?<= |^)(?:(?:plus|manque|a court|rupture) (?:de |d )?\w+|fini\w*)(?= |$)/,
+    question: "remplacer un produit qui manque",
+  },
+  {
+    mots: seule(
+      "(?:et )?qui (?:peut|pourrait) (?:me |nous )?(?:livrer|depanner)(?: (?:aujourd hui|ce soir|maintenant|vite|en urgence))?",
+    ),
+    dite: /(?<= |^)(?:(?:j ai|on a|y a|il y a) plus (?:de |d )\w+|remplacer un produit qui manque)(?= |$)/,
+    question: "j ai plus de tomates",
+  },
+  // Tour 196. « Je peux me payer ce mois-ci ? », puis « et si je prends plus ? ».
+  {
+    mots: seule("(?:et )?si (?:je |on )(?:me |m en )?(?:prends?|verse|paie|sors) (?:plus|davantage|moins)"),
+    dite: /(?<= |^)(?:me (?:payer|verser))(?= |$)/,
+    question: (_, d) => d,
+  },
+  // Tour 196. « Quel est le salaire minimum d'un cuisinier ? », puis « et avec de l'expérience ? », « les repas c'est en plus ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:avec de l experience|s il a de l experience|s il est experimente|s il a \d+ ans d experience|pour un (?:confirme|experimente|debutant))",
+    ),
+    dite: /(?<= |^)(?:smic|salaire minimum|minimum)(?= |$)/,
+    question: "grille des salaires hcr",
+  },
+  {
+    mots: seule("(?:et )?les repas (?:c est |ils sont |sont )?(?:en plus|compris|inclus|comptes?)"),
+    dite: /(?<= |^)(?:smic|salaire\w*|minimum|hcr)(?= |$)/,
+    question: "repas du personnel obligatoire",
+  },
+  // Tour 196. « Mon stock de vin vaut combien ? », puis « j'en ai trop », « je fais une promo ? » : jamais la masse salariale.
+  {
+    mots: seule(
+      "(?:et )?(?:du coup )?(?:(?:je |j |on )en (?:ai|a) (?:beaucoup )?trop|(?:je |on )(?:fais|fait) (?:quoi )?(?:une promo\w*|une offre|du trop))",
+    ),
+    dite: /(?<= |^)(?:stock)(?= |$)/,
+    question: "ecouler un stock qui dort",
+  },
+  // Tour 196. « Qui a oublié de pointer ? », puis « ça change sa paie ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:ca (?:change|baisse|joue sur)|c est (?:retire|enleve) (?:de|sur)) (?:sa |leur |la |le )?(?:paie|salaire|fiche de paie)",
+    ),
+    dite: /(?<= |^)(?:point\w+)(?= |$)/,
+    question: "un pointage oublie",
+  },
+  // Tour 196. « Augmenter mon chiffre de 10 % », puis « c'est faisable ? », « je m'y prends comment ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:c est (?:faisable|possible|realiste|jouable)|(?:comment )?(?:je m y|on s y) prends?(?: comment)?|(?:je |on )commence par quoi)",
+    ),
+    dite: /(?<= |^)(?:vendre plus)(?= |$)/,
+    question: "comment vendre plus",
+  },
+  // Tour 196. « Combien de clients il me faut demain ? », puis « on en attend combien ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:on |j )en (?:attends?|prevois|prevoit|aura) combien|combien (?:on |j )en (?:attends?|aura|prevoit))",
+    ),
+    dite: /(?<= |^)(?:(?:clients?|couverts?) .*demain|demain .*(?:clients?|couverts?))(?= |$)/,
+    question: "couverts prevus demain",
+  },
+  // Tour 196. « Y a des souris dans la réserve », puis « j'appelle qui ? ».
+  {
+    mots: seule("(?:et )?(?:du coup )?(?:(?:j |on )appelle qui|qui (?:j |on )appelle|il faut appeler qui)"),
+    dite: /(?<= |^)(?:souris|rats?|cafards?|blattes?|mites?|nuisibles?)(?= |$)/,
+    question: "y a des souris dans la reserve",
+  },
+  // Tour 196. « Deux salariés se disputent », puis « et si ça va plus loin ? » : jamais une prévision de ventes.
+  {
+    mots: seule(
+      "(?:et )?(?:si )?(?:ca |ils )(?:va|vont|degenere\w*|en viennent aux mains|se battent|tourne mal)(?: plus loin| mal)?",
+    ),
+    dite: /(?<= |^)(?:disput\w+|conflit|engueul\w+|s entendent (?:pas|plus))(?= |$)/,
+    question: "deux salaries se sont battus",
+  },
+  // Tour 196. « Je déclare quoi ce mois-ci ? », puis « c'est à payer quand ? », « et si je suis en retard ? ».
+  {
+    mots: seule("(?:et )?(?:c est |ca se |il faut |je dois )?(?:a payer|paie|payer|pour|regler) (?:ca )?quand"),
+    dite: /(?<= |^)echeances(?= |$)/,
+    question: "mes prochaines echeances fiscales",
+  },
+  {
+    mots: seule("(?:et )?si (?:je |on )(?:suis|est|paie|paye|declare) (?:en retard|trop tard)"),
+    dite: /(?<= |^)(?:echeances|urssaf|cotisations)(?= |$)/,
+    question: "payer l urssaf en retard",
+  },
+  // Tour 196. « Je veux vendre le restaurant », « il vaut combien ? », puis « par où je commence ? ».
+  {
+    mots: seule("(?:et )?(?:par ou |par quoi )?(?:je |on )commence(?: par (?:ou|quoi))?"),
+    dite: /(?<= |^)(?:(?:vendre|vaut|valeur|vend\w*) .*(?:restaurant|resto|affaire|fonds)|(?:restaurant|resto|affaire|fonds) .*(?:vaut|valeur))(?= |$)/,
+    question: "par ou commencer pour vendre le restaurant",
+  },
+  // Tour 196. « Tu peux m'envoyer le résumé par mail ? », puis « et tous les lundis ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:tous les (?:lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?|jours|matins|soirs|mois)|chaque (?:lundi|jour|matin|soir|semaine|mois)|toutes les semaines)",
+    ),
+    dite: /(?<= |^)(?:(?:envoyer?|envoie\w*|recevoir) .*mail)(?= |$)/,
+    question: (_, d) => d,
+  },
+  // Tour 196. « La commission d'hygiène passe demain », puis « je prépare quoi ce soir ? », « le personnel doit savoir quoi ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:prepare|range|verifie|fais|fait|montre|sors) quoi(?: (?:ce soir|avant|d ici la|demain))?|(?:le personnel|l equipe|les salaries|ils) (?:il |ils |elle )?(?:doit|doivent) (?:savoir|dire|faire) quoi)",
+    ),
+    dite: /(?<= |^)(?:preparer un controle d hygiene|commission d hygiene)(?= |$)/,
+    question: "preparer un controle d hygiene",
+  },
+  // Tour 196. « Mes dépenses inutiles ? », puis « je commence par laquelle ? ».
+  {
+    mots: seule("(?:et )?(?:je |on )(?:commence|attaque) par (?:laquelle|lequel|quoi|ou)"),
+    dite: /(?<= |^)reduire mes depenses(?= |$)/,
+    question: "ou reduire mes depenses",
+  },
+  // Tour 197. « Le gaz sent bizarre », puis « je sors tout le monde ? », « quand est-ce qu'on peut rentrer ? » : la consigne, jamais un guide ni des ventes.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:sors?|fais sortir|fait sortir|evacue)(?: tout le monde| les clients| l equipe)?|(?:quand|a partir de quand) (?:est ce qu |est ce que )?(?:on |je )?(?:peut |peux |pourra )?(?:rentrer|revenir|rouvrir|rentre|reprendre)(?: dedans| le service)?|(?:on |je )(?:peut|peux) (?:rentrer|revenir|rouvrir|reprendre)(?: quand)?)",
+    ),
+    dite: /(?<= |^)(?:gaz)(?= |$)/,
+    question: "odeur de gaz",
+  },
+  // Tour 197. « Mon loyer pèse trop lourd », puis « ça devrait être combien ? », « je peux le renégocier ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:ca |il )(?:devrait|doit) (?:etre|faire|peser) (?:de )?combien(?: maximum| normalement)?|(?:et )?combien (?:ca |il )(?:devrait|doit) (?:etre|faire|peser)",
+    ),
+    dite: /(?<= |^)(?:loyer)(?= |$)/,
+    question: "mon loyer est trop eleve",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |dois )?(?:le |la )?(?:re)?negocie(?:r)?(?: comment| avec le proprietaire)?",
+    ),
+    dite: /(?<= |^)(?:loyer|bail)(?= |$)/,
+    question: "renegocier mon loyer",
+  },
+  // Tour 197. « Il veut une augmentation », puis « je peux lui donner combien ? », « ça me coûterait combien ? », « et si je refuse ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:(?:je |on )(?:peux |peut )?(?:lui )?(?:donne|donner|accorde|accorder|propose|proposer|mets|mettre) combien)|combien (?:je |on )(?:peux |peut )?(?:lui )?(?:donne|donner)|si (?:je |on )(?:refuse|dis non|dit non|peux pas|ne peux pas)|(?:je |on )(?:peux|peut) (?:refuser|dire non))",
+    ),
+    dite: /(?<= |^)(?:augmentation)(?= |$)/,
+    question: (_, d) => (/^cout|combien coute/.test(d) ? "un salarie veut une augmentation" : d),
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca |cela )?(?:me |nous )?(?:coute|couterait|coutera|revient|reviendrait) combien(?: en vrai| charges comprises| par mois| au total)?",
+    ),
+    dite: /(?<= |^)(?:augmentation)(?= |$)/,
+    question: "combien coute une augmentation de 100 euros",
+  },
+  // Tour 197. « Le lave-vaisselle a rendu l'âme », puis « un neuf ça vaut combien ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:un |une )(?:neuf|neuve|nouveau|nouvelle|autre)(?: machine| appareil)? (?:ca )?(?:vaut|coute|revient a|fait) combien|(?:et )?combien (?:ca )?coute (?:un |une )(?:neuf|neuve|nouveau|nouvelle|autre)",
+    ),
+    dite: /(?<= |^)(?:panne|appareil|machine|vaisselle|four|frigo|lave \w+|marche plus)(?= |$)/,
+    question: "prix d un lave vaisselle",
+  },
+  // Tour 197. « Et si je fermais le dimanche ? », puis « je préviens l'équipe comment ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:du coup )?(?:comment )?(?:je |on )(?:previens|previent|annonce(?: ca)? a) l equipe(?: comment| quand)?",
+    ),
+    dite: /(?<= |^)(?:ferm\w+|planning|horaires?)(?= |$)/,
+    question: "prevenir l equipe d un changement de planning",
+  },
+  // Tour 197. « Je dois embaucher pour l'été », puis « à partir de quand je cherche ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:a partir de quand |quand |quand est ce que )(?:je |on )(?:cherche|recrute|commence|m y mets)(?: a chercher)?|(?:et )?(?:je |on )(?:prends|cherche|recrute|embauche) combien de (?:personnes|gens|monde)|(?:et )?combien de (?:personnes|saisonniers|gens)",
+    ),
+    dite: /(?<= |^)(?:embaucher .*(?:ete|saison\w*)|saisonnier)(?= |$)/,
+    question: "embaucher en contrat saisonnier",
+  },
+  // Tour 197. « Mon plat le plus rentable ? », puis « je peux monter son prix ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:peux |peut |dois )?(?:monter|augmenter|monte|augmente) (?:son|le|leur) prix)",
+    ),
+    dite: /(?<= |^)(?:plats?|desserts?|carte)(?= |$)/,
+    question: "augmenter le prix d un plat",
+  },
+  // Tour 197. « Combien il me reste après avoir payé tout le monde ? », puis « ça suffit pour janvier ? » : la banque, et non les ventes prévues.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:ca |c est )(?:suffit|suffira|suffisant|tient|assez) pour (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|le mois prochain)",
+    ),
+    dite: /(?<= |^)(?:reste|banque|tresorerie|argent)(?= |$)/,
+    question: (m) => `ai je assez en banque pour tenir jusqu a fin ${m[0].split(" pour ")[1]!.replace(/^le /, "")}`,
+  },
+  // Tour 197. « Je peux le congeler ? », puis « et le vendre comme frais ? » : une tromperie, et non les charges.
+  {
+    mots: seule(
+      "(?:et )?(?:je peux |on peut )?(?:le |la |les )?(?:vendre|servir|ecrire|mettre) (?:comme |en )?(?:du )?frais",
+    ),
+    dite: /(?<= |^)(?:de|re)?(?:congel\w+|surgel\w+)(?= |$)/,
+    question: "je peux servir du surgele",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
