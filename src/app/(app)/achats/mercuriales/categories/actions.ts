@@ -6,7 +6,6 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import {
-  FamilySettingsError,
   createFamily,
   deleteFamily,
   renameFamily,

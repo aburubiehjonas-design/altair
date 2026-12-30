@@ -1,4 +1,5 @@
 "use server";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { champsInchanges } from "@/lib/web/saisie-fusion";

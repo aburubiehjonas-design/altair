@@ -3,7 +3,6 @@ import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clearSessionCookie, currentSession, requestMeta, requirePage, takePushDeviceCookie } from "@/lib/auth/session";
-import { AccountError } from "@/lib/services/account/account";
 import { deleteMyAccount, renameAccount } from "@/lib/services/account/my-account";
 import { PHOTO_MAX_BYTES, removeProfilePhoto, saveProfilePhoto } from "@/lib/services/account/profile-photo";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
