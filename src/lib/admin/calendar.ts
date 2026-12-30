@@ -92,9 +92,10 @@ export function buildDeadlines(
   const missing: MissingSetting[] = [];
   for (const c of companies) {
     const base = { companyId: c.id, companyName: c.name };
-    // TVA : une déclaration par société (C07-294). Le régime est saisi par établissement : le même partout, une seule échéance.
+    // TVA : une déclaration par société (C07-294). Le régime est saisi par établissement : le même partout, une seule
+    // échéance, au nom de la société même avec un seul restaurant (elle ne change pas quand un second s'ajoute).
     const vat = c.establishments.map((e) => ({ ...e, ...vatInCompany(e, c.establishments) }));
-    const one = vat.length > 1 && vat.every((e) => e.vatRegime && e.vatDueDay && !e.differs);
+    const one = vat.every((e) => e.vatRegime && e.vatDueDay && !e.differs);
     for (const e of one ? vat.slice(0, 1) : vat) {
       if (!e.vatRegime || !e.vatDueDay) {
         missing.push({

@@ -528,7 +528,7 @@ describe("questions du quotidien, 24/12/2026", () => {
     ] as const)
       expect((await un(q)).titre, q).toBe(titre);
     // C07-198 : les jours fermés sont un réglage d'ALTAIR, la réponse dit où les lire.
-    expect((await un("on est fermé quel jour ?")).liens?.map((l) => l.href)).toEqual(["/haccp/heures"]);
+    expect((await un("on est fermé quel jour ?")).liens?.map((l) => l.href)).toEqual(["/administration/jours"]);
     expect((await poser("mon loyer représente combien du CA")).blocs.map((b) => b.sujet)).toEqual(["charges"]);
     expect((await un("combien de repas servis hier")).texte).not.toMatch(/isoler/);
   });

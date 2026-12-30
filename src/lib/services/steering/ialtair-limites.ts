@@ -768,7 +768,7 @@ export const LIMITES: readonly {
     // C07-198 : l'heure d'ouverture n'est pas un réglage d'ALTAIR, les jours fermés si ; la réponse dit où les lire.
     texte:
       "Je ne donne pas vos heures d'ouverture. Vos jours fermés se règlent dans Mes restaurants, « Jours de fermeture ». Pour un jour précis, demandez « Est-ce qu'on ouvre lundi ? ».",
-    lien: { href: "/administration", label: "Ouvrir Mes restaurants" },
+    lien: { href: "/administration/jours", label: "Ouvrir Jours de fermeture" },
   },
   {
     mots: /(?<= |^)(?:combien de|nombre de|faut il des|obligatoire\w* (?:\w+ ){0,2}) ?(?:toilettes?|wc|sanitaires)(?= |$)|(?<= |^)(?:toilettes?|wc) (?:\w+ ){0,3}(?:obligatoires?|clients?|handicapes?|pmr)(?= |$)/,
