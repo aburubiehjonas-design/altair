@@ -72,7 +72,7 @@ export type Est = Awaited<ReturnType<typeof requireEstablishment>>;
 /** Fermetures, fêtes et événements d'un restaurant, jour par jour. */
 export async function calendarNotes(ctx: AccessContext, est: Est, from: string, to: string, dbx: DB) {
   const E = schema.forecastEvents;
-  const [, events, closures] = await allFor(dbx, [
+  const [, events, noted, withRest] = await allFor(dbx, [
     () => ensureSchoolCalendar(dbx),
     () =>
       dbx
@@ -89,8 +89,11 @@ export async function calendarNotes(ctx: AccessContext, est: Est, from: string, 
         .orderBy(asc(E.fromDay)),
     // C19-134 : fermetures des Réservations et de HACCP ; un congé noté dans HACCP gardait son objectif.
     () => enteredClosuresUnchecked(ctx, [est.id], { from, to }, dbx),
+    // C07-292 : jour de repos hebdomadaire compris, comme le budget du planning ; seul un congé est écrit « Fermé ».
+    () => enteredClosuresUnchecked(ctx, [est.id], { from, to }, dbx, true),
   ]);
-  const closed = new Set(closures.map((c) => c.date));
+  const announced = new Set(noted.map((c) => c.date)),
+    closed = new Set(withRest.map((c) => c.date));
   const department = departmentOf(est.postalCode);
   return new Map<string, CalendarNote>(
     daysBetween(from, to).map((date) => {
@@ -102,7 +105,7 @@ export async function calendarNotes(ctx: AccessContext, est: Est, from: string, 
           date,
           closed: closed.has(date),
           labels: [
-            ...(closed.has(date) ? [CLOSED] : []),
+            ...(announced.has(date) ? [CLOSED] : []),
             ...(holiday ? [holiday] : []),
             ...notableDatesOn(date).filter((l) => !l.startsWith("Passage à l'heure")),
             ...own.map((e) => e.label),

@@ -47,7 +47,7 @@ import { dateFr } from "@/lib/format/premier-du-mois";
 
 /* ───────────── Lecture ───────────── */
 
-/** Jours où le restaurant est noté fermé (congés, travaux), pour prévenir quand une livraison y tombe (C03-311). */
+/** Jours où le restaurant est noté fermé (congés, travaux, jour de repos : C07-292), pour prévenir quand une livraison y tombe (C03-311). */
 export async function closedDeliveryDays(
   ctx: AccessContext,
   establishmentId: string,
@@ -57,7 +57,7 @@ export async function closedDeliveryDays(
   assertPermission(ctx, "purchases.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const period = { from: today, to: dayAdd(today, MAX_COVERAGE_DAYS) };
-  return (await enteredClosuresUnchecked(ctx, [establishmentId], period, dbx)).map((c) => c.date);
+  return (await enteredClosuresUnchecked(ctx, [establishmentId], period, dbx, true)).map((c) => c.date);
 }
 
 export async function listOrders(

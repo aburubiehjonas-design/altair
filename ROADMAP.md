@@ -1,6 +1,7 @@
 # Feuille de route
 
 **30/12/2026 (v0.3523.0)** : Marketing, tours 196 à 198 : photo illisible dite en clair, textes préparés montrés en entier, liste de fidélité plus courte au téléphone (C04-461 à C04-464).
+v0.3525.0 (30/12/2026) : aide, tours 255 à 257 : quelqu'un qui a trop bu, drogue sur place, huit réponses de tous les jours. Tour 256 : horaires Facebook, publication recopiée. Tour 257 : coup de chaleur, 16 réponses à côté corrigées.
 
 **30/12/2026 (v0.3516.0)** : Marketing, tours 193 à 195 : 34 pages relues à l'œil ; « Mes photos » deux fois et demie plus courte au téléphone, ponctuation qui ne passe plus seule à la ligne (C04-456 à C04-460).
 **30/12/2026 (v0.3519.0)** : HACCP, tours 161 à 163 : mêmes nombres entre l'accueil, IA.LTAIR, l'historique, le PDF et Excel ; une trentaine de questions de cuisine corrigées ; lignes des PDF mieux coupées (C01-592 à C01-602).

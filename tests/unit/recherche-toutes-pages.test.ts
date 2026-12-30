@@ -20,6 +20,8 @@ const LEFT_OUT: Record<string, string> = {
   "/recherche": "la recherche elle-même",
   "/rh/entretiens": "rubrique fermée à la demande du porteur (15/12/2026), renvoie au suivi RH",
   "/idees": "même page que /ialtair",
+  "/administration/jours":
+    "réglage « Jours de fermeture », proposé seulement sans le module HACCP (sinon Heures et rappels HACCP)",
   "/produits/credits": "mentions des photos, liées depuis les produits",
   "/rh/masse-salariale": "même sujet que /finance/masse-salariale, onglet du planning",
   "/planning/bande-heures": "même sujet que /rh/bande-heures",

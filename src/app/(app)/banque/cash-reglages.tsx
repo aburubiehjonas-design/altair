@@ -45,6 +45,13 @@ export function ReglagesTresorerie({ p, estId }: { p: CashPosition; estId: strin
               </option>
             ))}
           </KeptSelect>
+          {(p.vatShared || p.vatDiffers) && (
+            <p className={`mt-1 text-xs ${p.vatDiffers ? "text-warning" : "text-muted"}`} data-tva-societe>
+              {p.vatDiffers
+                ? "Un autre restaurant de la même société a une autre déclaration ou un autre jour. Une société n'en dépose qu'une : corrigez l'un des deux."
+                : "Repris de votre autre restaurant : une société ne dépose qu'une déclaration de TVA."}
+            </p>
+          )}
         </div>
         <div>
           <Label htmlFor="c-day">Jour de paiement de la TVA (mois suivant la période)</Label>

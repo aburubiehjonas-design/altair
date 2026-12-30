@@ -278,7 +278,7 @@ export async function periodCloseOverview(
   const period = { from: monthBounds(oldest).from, to: monthBounds(months[0]!).to };
   const [sold, noted] = await allFor(dbx, [
     () => dailyActuals(ctx, establishmentIds, { from: period.from, to: addDays(today, -1) }, dbx),
-    () => enteredClosures(ctx, establishmentIds, period, dbx),
+    () => enteredClosures(ctx, establishmentIds, period, dbx, true),
   ]);
   // Ventes et rythme d'ouverture de chaque restaurant, préparés une fois pour ses douze mois (vitesse, tour 110).
   const salesOf = new Map(
