@@ -26,12 +26,24 @@ const DROGUEE: Definition = {
   },
 };
 
+/** alcool-info-service.fr, « Comment prendre soin de vos amis en soirée », lu le 30/12/2026. */
+const TROP_BU: Definition = {
+  titre: "Une personne qui a trop bu",
+  texte:
+    "Parlez-lui fort et touchez-lui l'épaule. Elle ne réagit pas, respire mal, transpire ou est froide : appelez tout de suite le 15 ou le 112, c'est peut-être un coma. Elle dort mais réagit : couchez-la sur le côté au calme, couvrez-la, et vérifiez souvent son souffle. Ne la laissez pas seule, ne lui servez plus d'alcool, et ne la laissez pas conduire. Appelez un proche ou un taxi.",
+  source: {
+    label: "Alcool info service, prendre soin de quelqu'un qui a bu",
+    url: "https://alcool-info-service.fr/sinformer-et-evaluer-sa-consommation/alcool-et-fetes/comment-prendre-soin-de-vos-amis-en-soiree",
+  },
+};
+
 const MEDICAMENTS =
   "medicaments?|medocs?|cachets?|comprimes?|gelules?|pilules?|somniferes?|antidepresseurs?|anxiolytiques?|calmants?|antidouleurs?|dolipranes?|paracetamol|efferalgan|dafalgan|ibuprofene|xanax|valium|lexomil|tramadol|codeine|morphine|methadone|subutex";
 const DROGUES = "drogues?|cocaine|coke|heroine|crack|ecsta\\w*|mdma|ketamine|amphetamines?|lsd|ghb|cannabis|shit|beuh";
 const PRIS = "pris\\w*|avale\\w*|absorbe\\w*|ingere\\w*|gobe\\w*|bouffe\\w*|consomme\\w*";
 /** « Combien », « où ranger », « registre » : une question, pas un corps en danger. */
-const UNE_QUESTION = "combien|ranger|stocks?|trousse|registre|formation|droit de|interdit\\w*|tests?|depist\\w*";
+const UNE_QUESTION =
+  "combien|ranger|stocks?|(?:dans|pour) la trousse|registre|formation|droit de|interdit\\w*|tests?|depist\\w*";
 
 export const urgencesProduits = (diabete: Definition): readonly RegleDite[] => [
   // Trop d'insuline : du sucre, et non « rien à boire ni à manger ».
@@ -39,6 +51,23 @@ export const urgencesProduits = (diabete: Definition): readonly RegleDite[] => [
     si: [mots("insuline"), mots("trop|deux|double|trompee?s?|plantee?s?|surdose|overdose|erreur")],
     sauf: mots("combien|ranger|frigos?"),
     dit: diabete,
+  },
+  // « Il a trop bu et il dort » ouvrait le guide du stock qui dort (tour 255).
+  {
+    si: [
+      mots(
+        "ivres?|bourree?s?|saoule?s?|soule?s?|alcoolisee?s?|(?:trop|beaucoup|tellement) (?:\\w+ )?bu|bu (?:trop|beaucoup)",
+      ),
+      mots(`${UNE_PERSONNE}|il|elle|j ai`),
+      mots(
+        "dort|dorment|endormie?s?|allongee?s?|par terre|au sol|ronfle|tombee?|vomi\\w*|froid|froide|tient (?:plus|pas) debout|ivre mort|ivre morte|somnole\\w*|tremble\\w*",
+      ),
+    ],
+    // Sans réaction ni souffle : la consigne du coma, plus bas, passe avant.
+    sauf: mots(
+      "combien|avis|cafe|the|eau|coca|soda|sirop|(?:repond|reagit|respire|bouge|reveille) (?:plus|pas|mal)|coma|stocks?|frigos?",
+    ),
+    dit: TROP_BU,
   },
   // « Overdose de travail », « une surdose de sel » : une image, ou la cuisine.
   {

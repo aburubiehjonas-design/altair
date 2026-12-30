@@ -1392,7 +1392,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:sent l alcool|a (?:trop )?bu(?! (?:\w+ ){0,3}(?:cafe|eau|the|coca|jus|soda|sirop|chocolat) )|(?:est|arrive|arrivee|venu|venue) (?:ivre|bourre|bourree|saoul|soul|drogue|droguee|defonce|alcoolise)|boit (?:pendant|au|en|sur)|se drogue\w*|fume (?:du|de la) (?:shit|cannabi\w*|joint)|prend de la (?:drogue|cocaine|coke)) /.test(
         asked,
       ) &&
-      / (?:salarie|salariee|serveur|serveuse|cuisinier|commi|plongeur|employe|employee|chef|second|barman|apprenti) /.test(
+      / (?:salarie|salariee|serveur|serveuse|cuisinier|commi|plongeur|employe|employee|chef|second|barman|apprenti|collegue) /.test(
         asked,
       ),
     gerant: true,

@@ -128,10 +128,105 @@ export const QUOTIDIENNES: readonly Answer[] = [
     text: "Laissez-le entrer : il peut venir sans prévenir, et lui faire barrage est puni. Demandez à voir sa carte. Montrez le registre du personnel, les horaires de l'équipe et les contrats. Il manque un papier ? Dites-le, et notez la date à laquelle vous l'enverrez.",
     guide: "preparer-un-controle-urssaf",
   },
+  {
+    // Circulaire du 14/04/2026 (peps.sante.gouv.fr) : fermeture jusqu'à six mois, même sans complicité.
+    words: ["dealer", "dealers"],
+    when: (asked) =>
+      / (?:drogue|cocaine|coke|cannabi|shit|beuh|heroine|poudre blanche|sachet de poudre|fume\w* (?:un|des) joint) /.test(
+        asked,
+      ) &&
+      / (?:vend\w*|deal\w*|trafic|trouve\w*|laisse\w*|oublie\w*|cache\w*|client\w*|toilette|terrasse|table|devant) /.test(
+        asked,
+      ),
+    unless: ["frigo", "café", "lait", "sucre", "salarié"],
+    gerant: true,
+    text: "Appelez le 17, sans vous mettre en danger ni retenir personne. Un produit trouvé : n'y touchez pas, éloignez les gens et attendez la police. Notez l'heure et les faits, gardez les images : le préfet peut fermer jusqu'à 6 mois un lieu où la drogue se vend.",
+  },
+  {
+    // L'ivresse sans autre signe : la loi interdit de resservir.
+    words: [],
+    when: (asked) =>
+      / client\w* /.test(asked) &&
+      / (?:trop bu|boi\w* trop|ivre|bourree?|saoule?|soule?) /.test(asked) &&
+      !/ (?:cafe|bourree? de) /.test(asked),
+    unless: ["avis", "combien", "salarié", "serveur", "frapper", "frappe"],
+    gerant: true,
+    text: "Ne lui servez plus d'alcool : la loi l'interdit. Proposez de l'eau, à manger et un taxi, et ne le laissez pas conduire. Il s'endort, vomit ou répond mal : ne le laissez pas seul, et appelez le 15 au moindre doute. Il menace : le 17.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:sdf|sans? abri|clochard|a la rue) /.test(asked) &&
+      / (?:dort|dormir|couche\w*|devant|porte|froid) /.test(asked),
+    unless: ["salarié"],
+    text: "Parlez-lui doucement. Il ne répond pas, tremble ou respire mal : appelez le 15. Sinon, appelez le 115 avec son accord : c'est gratuit, jour et nuit, et une équipe peut venir. Une boisson chaude aide aussi. Ne jetez pas ses affaires.",
+  },
+  {
+    // service-public.fr A15510.
+    words: ["service compris", "carafe d'eau", "faire payer l'eau", "eau gratuite", "eau du robinet"],
+    unless: ["facture", "fuite", "coupée", "coupure", "machine"],
+    gerant: true,
+    text: "Le service est compris dans les prix, et la carte doit l'écrire : « prix service compris ». L'eau du robinet est gratuite pour un client qui la demande, et vous devez l'afficher. L'eau en bouteille se paie au prix de la carte.",
+  },
+  {
+    words: ["sali sa veste", "taché sa veste", "sali ses vêtements", "taché ses vêtements", "sali son manteau"],
+    when: (asked) =>
+      / client\w* /.test(asked) &&
+      / (?:sali\w*|tache\w*|renverse\w*) /.test(asked) &&
+      / (?:veste|vetement|manteau|chemise|robe|pantalon|pull|sac|costume) /.test(asked),
+    unless: ["brûlé", "brûlée", "bouillant"],
+    gerant: true,
+    text: "Excusez-vous tout de suite et aidez à nettoyer. Proposez de payer le pressing, sur facture. Prenez le nom, le numéro et une photo de la tache. Vêtement perdu ou cher ? Votre assurance professionnelle peut payer : appelez-la vite.",
+  },
+  {
+    words: ["bébé pleure", "enfant pleure", "enfants courent", "enfant court", "enfants font du bruit"],
+    gerant: true,
+    text: "Proposez de l'aide aux parents, sans reproche : un coin calme, une petite assiette servie vite, de quoi dessiner. Proposez une autre table aux voisins gênés. Des enfants courent ? Dites aux parents que les plats chauds sont un danger.",
+  },
+  {
+    words: ["apporter son gâteau", "apporter un gâteau", "apporte son gâteau", "apporter leur gâteau"],
+    gerant: true,
+    text: "C'est vous qui décidez. Si vous acceptez, préférez un gâteau de pâtissier avec son étiquette, gardez-le au froid et servez-le à part. Demandez s'il y a des allergies. Un prix pour le service ? Dites-le avant et écrivez-le sur la carte.",
+  },
+  {
+    // justice.fr : le maire peut obliger les riverains.
+    words: ["déneiger", "saler le trottoir", "verglas"],
+    when: (asked) => / (?:gele|gel|neige|glace) /.test(asked) && / (?:porte|trottoir|entree) /.test(asked),
+    unless: ["frigo", "congélateur", "vitrine", "dessert", "poisson", "goûter"],
+    gerant: true,
+    text: "Le maire peut demander à chacun de dégager le trottoir devant chez soi : regardez sur le site de la mairie. Dans tous les cas, salez l'entrée et mettez un tapis et un panneau, pour l'équipe et les clients. N'arrosez jamais une plaque de glace.",
+  },
 ];
 
 /** Du côté du salarié. */
 export const MES_QUOTIDIENNES: readonly Answer[] = [
+  {
+    // service-public.fr F20740.
+    words: [],
+    when: (asked) =>
+      / mutuelle /.test(asked) && / (?:refuser|refuse|oblige\w*|obligatoire|garder|dispense|deja) /.test(asked),
+    text: "En général, elle est obligatoire. Vous pouvez la refuser par écrit, dès l'embauche, si vous êtes déjà couvert, par exemple par celle de votre conjoint, si vous avez l'aide de la Sécurité sociale, ou pour certains contrats courts. Joignez la preuve.",
+    guide: "envoyer-un-papier-a-mon-responsable",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / client\w* /.test(asked) &&
+      / (?:mon numero|mon telephone|mon instagram|mon insta|mon snap|mon adresse|mon prenom) /.test(asked) &&
+      / (?:demande|veut|veu|insiste) /.test(asked),
+    text: "Vous pouvez dire non : « Je suis au travail, désolé. » Ne donnez ni votre numéro ni celui d'un collègue. La personne insiste ou vous attend dehors ? Dites-le tout de suite à votre responsable et ne partez pas seul. En danger, appelez le 17.",
+  },
+  {
+    words: [
+      "client m'a insulté",
+      "client m'a insultée",
+      "client m'insulte",
+      "cliente m'insulte",
+      "cliente m'a insulté",
+      "cliente m'a insultée",
+    ],
+    text: "Ne répondez pas sur le même ton : éloignez-vous et appelez votre responsable, c'est à lui de prendre la suite. Notez l'heure, la table et les mots. Menaces, insultes racistes ou sexistes : vous pouvez porter plainte. En danger, appelez le 17.",
+  },
   {
     // Code du travail, L3244-1 : les pourboires vont à ceux qui servent les clients.
     words: [],
