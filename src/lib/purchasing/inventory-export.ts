@@ -25,6 +25,7 @@ export function inventoryExport(
   inv: { countDate: string; label: string | null; validatedAt: Date | null },
   establishment: string,
   lines: readonly InventoryExportLine[],
+  opts: { withNote?: boolean } = {},
 ): ExportTable {
   const groups = INVENTORY_GROUPS.map((g) => g.code);
   const sorted = [...lines].sort(
@@ -37,9 +38,24 @@ export function inventoryExport(
   const euros = (m: Money) => frDecimal(m.toFixed(), 2);
   const total = (label: string, value: string) => [label, "", "", "", "", "", value];
   const validated = inv.validatedAt?.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+  const totalRows = [
+    ...totals.groups
+      .filter((g) => g.lines)
+      .map((g) => total(`Total ${g.label.toLowerCase()}`, g.lines === g.missing ? MISSING : euros(g.value))),
+    total("Total de l'inventaire HT", lines.length && missing === lines.length ? MISSING : euros(totals.total)),
+  ];
+  const title = `Inventaire du ${day(inv.countDate)}`;
+  const subtitle = [establishment, validated && `validé le ${validated}`, inv.label].filter(Boolean).join(" · ");
+  const note =
+    "Valeur = quantité × coût unitaire HT retenu à la validation, arrondie au centime par ligne." +
+    (missing
+      ? ` ${missing} produit${missing > 1 ? "s comptés n'ont" : " compté n'a"} pas de prix connu : ${missing > 1 ? "leur" : "sa"} valeur manque au total.`
+      : "");
+  // C07-284 : comme le PDF, le fichier Excel dit de quel restaurant et de quel jour il parle, et quels prix manquent.
+  const under = opts.withNote ? [note, `${title} · ${subtitle}`] : [];
   return {
-    title: `Inventaire du ${day(inv.countDate)}`,
-    subtitle: [establishment, validated && `validé le ${validated}`, inv.label].filter(Boolean).join(" · "),
+    title,
+    subtitle,
     fileBase: `inventaire-${fileSlug(establishment)}-${inv.countDate}`,
     head: ["Article", "Catégorie", "Zone", "Quantité", "Unité", "Coût unitaire HT", "Valeur HT"],
     money: ["Coût unitaire HT", "Valeur HT"],
@@ -54,16 +70,11 @@ export function inventoryExport(
         l.unitCost === null ? MISSING : frDecimal(l.unitCost, 6),
         l.value === null ? MISSING : frDecimal(l.value, 2),
       ]),
-      ...totals.groups
-        .filter((g) => g.lines)
-        .map((g) => total(`Total ${g.label.toLowerCase()}`, g.lines === g.missing ? MISSING : euros(g.value))),
-      total("Total de l'inventaire HT", lines.length && missing === lines.length ? MISSING : euros(totals.total)),
+      ...totalRows,
+      ...under.map((x) => [x, "", "", "", "", "", ""]),
     ],
+    tail: totalRows.length + under.length,
     footer: "valeurs HT · exporté via ALTAIR",
-    note:
-      "Valeur = quantité × coût unitaire HT retenu à la validation, arrondie au centime par ligne." +
-      (missing
-        ? ` ${missing} produit${missing > 1 ? "s comptés n'ont" : " compté n'a"} pas de prix connu : ${missing > 1 ? "leur" : "sa"} valeur manque au total.`
-        : ""),
+    note,
   };
 }

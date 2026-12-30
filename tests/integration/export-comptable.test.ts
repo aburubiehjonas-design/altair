@@ -70,9 +70,14 @@ it("Excel de Fin de mois : l'acompte est un montant qui s'additionne, pas un tex
   const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
   expect(sheet).toMatch(/s="2"><v>1250\.00<\/v>/);
   expect(sheet).toContain("<v>7.00</v>");
+  // C07-287 : le restaurant dans le nom du fichier et en bas de la feuille imprimée.
+  expect(r.headers.get("content-disposition")).toMatch(
+    /filename="altair-variables-paie-[a-z0-9-]*[a-z][a-z0-9-]*-2026-11\.xlsx"/,
+  );
+  expect(sheet).toContain("Variables de paie 11/2026 · ");
   const names = await db.select().from(schema.fileDownloads);
   expect(names.map((x) => x.fileName).sort()).toEqual([
-    "altair-paie-2026-11.csv",
+    expect.stringMatching(/^altair-paie-[a-z0-9-]*[a-z][a-z0-9-]*-2026-11\.csv$/),
     "altair-variables-paie-2026-11.xlsx",
   ]);
 });

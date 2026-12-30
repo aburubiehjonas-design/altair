@@ -87,7 +87,7 @@ export type PayrollRow = {
   /** Jours de chaque absence, par motif (RH-04) : le cabinet en a besoin pour les indemnités et la carence. */
   absenceDates: Record<string, { date: string; part: string }[]>;
   pendingClock: number;
-  /** Jours avec une arrivée pointée sans départ, non validés (RH-16) : heures non comptées, à corriger. */
+  /** Jours où il manque une arrivée ou un départ, non validés (RH-16) : heures non comptées, à corriger. */
   incompleteDays: string[];
   /** Jours validés « non venu » avec une arrivée pointée : 0 heure comptée, à trancher (C02-152). */
   absentClocked: string[];

@@ -4,6 +4,8 @@ import { closingSnapshot, monthVariables } from "@/lib/services/finance/month-cl
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { hoursAndUpcoming, visibleFields, type VariableKey, type VariableRow } from "@/lib/team/month-close";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { fileSlug } from "@/lib/web/csv";
 import { requestIp } from "@/lib/web/request-ip";
 import { fileFailure } from "@/lib/http/file-failure";
 
@@ -51,13 +53,19 @@ export async function GET(req: Request) {
   const heads = fields.flatMap((f) =>
     f.key === "heures" && upcoming ? [f.label, "Dont heures à venir (planning)"] : [f.label],
   );
+  const { name } = await requireEstablishment(s.ctx, est);
   const bytes = await xlsxDoc(
     `Variables ${month}`,
     ["Salarié", "Équipe", ...heads],
     rows.map((r) => [r.name, r.team, ...fields.flatMap((f) => cellsOf(f, r.values[f.key] ?? ""))]),
-    { moneyColumns: fields.filter((f) => AMOUNTS.has(f.key)).map((f) => f.label) },
+    {
+      moneyColumns: fields.filter((f) => AMOUNTS.has(f.key)).map((f) => f.label),
+      footer: `Variables de paie ${month.split("-").reverse().join("/")} · ${name}`,
+    },
   );
   const fileName = `altair-variables-paie-${month}${version ? `-v${version}` : ""}.xlsx`;
+  // C07-287 : deux restaurants, deux fichiers du même nom chez la comptable. Le nom enregistré, lui, sert au suivi d'envoi.
+  const shownName = fileName.replace("paie-", `paie-${fileSlug(name)}-`);
   await logGeneratedDownload(s.ctx, {
     // Le rôle Comptable lit la paie (clock.view + données sensibles) sans gérer la pointeuse : son téléchargement est
     // journalisé sous clock.view (avant le 20/12/2026, il échouait sur clock.manage).
@@ -73,7 +81,7 @@ export async function GET(req: Request) {
   return new Response(Buffer.from(bytes), {
     headers: {
       "Content-Type": XLSX,
-      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Content-Disposition": `attachment; filename="${shownName}"`,
       "Cache-Control": "no-store",
     },
   });

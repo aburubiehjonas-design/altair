@@ -6,7 +6,8 @@ import { payrollMonth } from "@/lib/services/team/payroll";
 import { daysOf } from "@/lib/team/day-rate";
 import { contractKindLabel } from "@/lib/team/hr";
 import { decimalHours } from "@/lib/team/payroll";
-import { csvCell as cell } from "@/lib/web/csv";
+import { csvCell as cell, fileSlug } from "@/lib/web/csv";
+import { requireEstablishment } from "@/lib/services/core/scope";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { absencesText, holidaysText } from "@/lib/services/finance/month-close-ligne";
 import { requestIp } from "@/lib/web/request-ip";
@@ -105,7 +106,8 @@ export async function GET(req: Request) {
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");
-  const fileName = `altair-paie-${month}.csv`;
+  // C07-287 : le nom du restaurant, sinon deux fichiers du même nom arrivent chez la comptable.
+  const fileName = `altair-paie-${fileSlug((await requireEstablishment(s.ctx, est)).name)}-${month}.csv`;
   // Journal des fichiers générés (ADR-110) : inscrit avant de remettre le fichier ; un échec d'inscription = erreur 500.
   await logGeneratedDownload(s.ctx, {
     permission: "clock.manage",
