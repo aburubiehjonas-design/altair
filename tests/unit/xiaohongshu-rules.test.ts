@@ -167,6 +167,28 @@ describe("réponses aux commentaires", () => {
     expect(head("太失望了")!.careful).toBe(true);
     expect(head("今天天气")).toMatchObject({ careful: true, head: expect.stringContaining("non reconnue") });
   });
+  it("vacances : toute la période, pas seulement trois jours (C04-477)", () => {
+    const f = {
+      ...FULL,
+      closedDays: Array.from({ length: 14 }, (_, i) => `2027-01-${String(i + 1).padStart(2, "0")}`).concat(
+        "2027-02-20",
+      ),
+    };
+    const a = head("你们几点营业？", f)!;
+    expect(a.text).toContain("1月1日至1月14日休息");
+    expect(a.french).toContain("fermé du 1er janvier au 14 janvier.");
+  });
+  it("plaintes, prix et compliments courants ; la carte en chinois seulement quand on la demande (C04-478)", () => {
+    for (const c of ["被宰了", "有苍蝇", "味道一般般", "等了一个小时", "贵死了"])
+      expect(head(c)!.head, c).toContain("mécontent");
+    for (const c of ["Combien coûte le menu ?", "贵不贵", "C'est cher ?", "How much is the menu?"])
+      expect(head(c)!.head, c).toBe("Question sur les prix");
+    for (const c of ["Vous avez un menu enfant ?", "Le menu change souvent ?", "不想吃"])
+      expect(head(c)!.head, c).toContain("non reconnue");
+    for (const c of ["有中文菜单吗", "Avez-vous une carte en chinois ?", "Do you have a Chinese menu?"])
+      expect(head(c)!.head, c).toBe("Question sur la carte");
+    for (const c of ["好想吃", "收藏了", "下次去打卡"]) expect(head(c)!.head, c).toBe("Compliment");
+  });
   it("un fait absent n'est jamais inventé", () => {
     for (const c of ["多少钱？", "几点开门？", "地址在哪？"]) expect(head(c, EMPTY)!.text).toContain("私信");
   });

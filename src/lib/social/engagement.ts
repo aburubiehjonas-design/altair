@@ -3,6 +3,7 @@
  * - `adaptCaption` : texte d'une publication recopiée vers un autre établissement (nom et quartier remplacés).
  * - `accountStats` / `compareAccounts` : comparaison de comptes Instagram publics (Business Discovery), en entiers.
  */
+import { placerNom } from "@/lib/format/lieu";
 import type { DiscoveredAccount } from "@/lib/social/meta";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -24,17 +25,51 @@ export function adaptCaption(caption: string, from: Place, to: Place): string {
   // Un mot remplacé est mis de côté jusqu'à la fin : « Brasserie de Lyon », nom de la cible, n'est pas relu comme la ville.
   const done: string[] = [];
   const keep = (v: string) => `\u0000${done.push(v) - 1}\u0000`;
-  const swap = (a: string | null, b: string | null) => {
+  const swap = (
+    a: string | null,
+    b: string | null,
+    skip: (before: string, found: string, after: string) => boolean,
+  ) => {
     if (!a || !b || a.trim().toLowerCase() === b.trim().toLowerCase()) return;
-    out = out.replace(wordRe(a.trim()), (_m, pre: string) => `${pre}${keep(b.trim())}`);
+    // « au Soleil », « du Soleil » : le nom « Le Soleil » sans son article, avec sa majuscule (« au soleil » est la terrasse).
+    const m = /^(le|les)\s+(\S.*)$/iu.exec(a.trim());
+    if (m)
+      out = out.replace(
+        new RegExp(
+          `(^|[^\\p{L}\\p{N}])(${m[1]!.length === 2 ? "[Aa]u|[Dd]u" : "[Aa]ux|[Dd]es"})\\s+${escape(m[2]!)}(?=$|[^\\p{L}\\p{N}])`,
+          "gu",
+        ),
+        (_m, pre: string, mot: string) =>
+          `${pre}${{ a: "à", A: "À", d: "de", D: "De" }[mot[0] as "a" | "A" | "d" | "D"]} ${keep(b.trim())}`,
+      );
+    out = out.replace(wordRe(a.trim()), (found: string, pre: string, at: number, all: string) => {
+      const word = found.slice(pre.length);
+      return skip(all.slice(0, at + pre.length), word, all.slice(at + found.length))
+        ? found
+        : `${pre}${keep(b.trim())}`;
+    });
     const tagA = `#${a.replace(/[^\p{L}\p{N}]/gu, "")}`,
       tagB = `#${b.replace(/[^\p{L}\p{N}]/gu, "")}`;
     if (tagA.length > 1 && tagB.length > 1) out = out.replace(wordRe(tagA), (_m, pre: string) => `${pre}${keep(tagB)}`);
   };
-  swap(from.name, to.name);
-  swap(from.place, to.place);
-  return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => done[Number(i)]!);
+  // « la table est prête » n'est pas le restaurant « La Table » : un nom d'un seul mot se reconnaît à sa majuscule.
+  const core = from.name.trim().replace(/^(?:(?:les?|la)\s+|l['’]\s*)/iu, "");
+  swap(from.name, to.name, (_b, found) => !/\s/.test(core) && /^\p{Lu}/u.test(core) && /^\P{Lu}*$/u.test(found));
+  // « Paris-Brest », « jambon de Paris » : un plat garde son nom dans l'autre ville.
+  swap(
+    from.place,
+    to.place,
+    (before, _f, after) => /[\p{L}\p{N}]-$/u.test(before) || /^-\p{L}/u.test(after) || DISH_OF.test(before),
+  );
+  // « d'Allard », « qu'Allard » : l'élision suit le nouveau nom.
+  out = out.replace(/(^|[^\p{L}\p{N}])(d|qu)['’](?=\u0000)/giu, "$1$2e ");
+  for (const [i, v] of done.entries()) out = placerNom(out, `\u0000${i}\u0000`, v);
+  return out;
 }
+
+/** Spécialités qui portent le nom d'une ville. */
+const DISH_OF =
+  /(?:jambons?|champignons?|saucissons?|saucisses?|cervelas|rosettes?|quenelles?|moutardes?|nougats?|macarons?|b[eê]tises?|savons?|andouilles?|andouillettes?|tripes|rillettes|pralines?|calissons?|g[aâ]teaux?|haricots?|choux?|noix|brie|brioches?|canards?|volailles?|poulets?|[eé]chalotes?|ail|piments?|bouillabaisse)(?:\s+\p{L}+)?\s+d(?:e\s+|['’])$/iu;
 
 export type AccountStats = {
   username: string;

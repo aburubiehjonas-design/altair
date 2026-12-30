@@ -26,6 +26,30 @@ describe("adaptCaption", () => {
   });
 });
 
+describe("recopie : petits mots et plats (C04-481)", () => {
+  const go = (t: string, from: [string, string | null], to: [string, string | null]) =>
+    adaptCaption(t, { name: from[0], place: from[1] }, { name: to[0], place: to[1] });
+  it("accorde le petit mot avec le nouveau nom", () => {
+    const s: [string, null] = ["Le Soleil", null];
+    expect(go("Ce soir au Soleil, l'équipe du Soleil vous attend. Au Soleil !", s, ["La Lune", null])).toBe(
+      "Ce soir à La Lune, l'équipe de La Lune vous attend. À La Lune !",
+    );
+    expect(go("Ce soir chez Allard, la carte d'Allard", ["Allard", null], ["Le Patio", null])).toBe(
+      "Ce soir au Patio, la carte du Patio",
+    );
+    expect(go("À Lyon, le goût de Lyon", ["A b", "Lyon"], ["C d", "Le Mans"])).toBe("Au Mans, le goût du Mans");
+  });
+  it("laisse les plats et les mots courants", () => {
+    const f: [string, string] = ["La Table", "Paris"],
+      t: [string, string] = ["Chez Paul", "Lyon"];
+    expect(go("Paris-Brest et jambon de Paris, à Paris. La table est prête à La Table", f, t)).toContain(
+      "Paris-Brest et jambon de Paris, à Lyon.",
+    );
+    expect(go("Votre table, la table du chef", f, t)).toBe("Votre table, la table du chef");
+    expect(go("Déjeunez au soleil", ["Le Soleil", null], ["La Lune", null])).toBe("Déjeunez au soleil");
+  });
+});
+
 describe("accountStats / compareAccounts", () => {
   const acc = (username: string, followers: number | null, step: number, likes: number) => ({
     username,

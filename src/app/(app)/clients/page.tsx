@@ -13,6 +13,8 @@ import { nombre } from "@/lib/format/nombre";
 import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Fiches clients" };
+/** Étiquettes montrées par client ; celle qu'on vient de choisir d'abord, le reste est compté. */
+const TAGS_SHOWN = 4;
 const fmt = (iso: string) =>
   dateFr({ timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
 
@@ -137,11 +139,16 @@ export default async function CustomersPage({
                         </Badge>
                       )}
                       {c.noShows > 0 && <Badge tone="warning">{pluriel(c.noShows, "non-venue")}</Badge>}
-                      {c.tags.slice(0, 4).map((t) => (
-                        <Badge key={t} tone="neutral">
-                          {t}
-                        </Badge>
-                      ))}
+                      {(tag ? c.tags.toSorted((a, b) => Number(b === tag) - Number(a === tag)) : c.tags)
+                        .slice(0, TAGS_SHOWN)
+                        .map((t) => (
+                          <Badge key={t} tone="neutral">
+                            {t}
+                          </Badge>
+                        ))}
+                      {c.tags.length > TAGS_SHOWN && (
+                        <Badge tone="neutral">+{pluriel(c.tags.length - TAGS_SHOWN, "étiquette")}</Badge>
+                      )}
                     </span>
                     <span className="block text-xs text-muted">
                       {[formatPhone(c.phone), c.email].filter(Boolean).join(" · ") || "Sans coordonnées"}
