@@ -55,6 +55,7 @@ const ORIGINES: readonly [RegExp, readonly CorrectiveSource[]][] = [
   [/(?<= |^)sondes?(?= |$)/, ["sonde_hors_plage", "sonde_muette"]],
   [/(?<= |^)(?:huiles?|friture|friteuses?)(?= |$)/, ["huile"]],
   [/(?<= |^)nettoyages?(?= |$)/, ["nettoyage_manquant"]],
+  [/(?<= |^)(?:receptions?|livraisons?)(?= |$)/, ["reception"]],
   [/(?<= |^)nuisibles?(?= |$)/, ["nuisibles"]],
   [/(?<= |^)refroidissements?(?= |$)/, ["refroidissement"]],
   [/(?<= |^)thermometres?(?= |$)/, ["thermometre"]],
@@ -82,14 +83,18 @@ async function ecartsNotes(d: Demande, p: { from: string; to: string }): Promise
   );
   // Le registre rend aussi les écarts d'avant, encore ouverts au début de la période.
   const duRegistre = venu(d);
-  const xs = lignes.filter(({ action: a }) => serviceDay(a.detectedAt) >= p.from && duRegistre(a.source));
+  // « Combien sont encore ouverts ? » après « les écarts de novembre » : ceux-là d'abord (C01-561).
+  const restants = /(?<= |^)ouverts?(?= |$)/.test(d.texte);
+  const xs = lignes
+    .filter(({ action: a }) => serviceDay(a.detectedAt) >= p.from && duRegistre(a.source))
+    .sort((a, b) => (restants ? Number(!!a.action.closedAt) - Number(!!b.action.closedAt) : 0));
   const ouverts = xs.filter(({ action: a }) => !a.closedAt).length;
   const plus = lignes.length === ECARTS_LUS ? "Au moins " : "";
   return blocChiffres("haccp", d, null, {
     titre: "Écarts notés",
     texte: xs.length
       ? `${plus}${pluriel(xs.length, "écart noté", "écarts notés")} : ${periodeTexte(p)}. ${ouverts ? `${pluriel(ouverts, "reste", "restent")} à traiter.` : "Tous sont clos."}`
-      : `Aucun écart n'est noté : ${periodeTexte(p)}.`,
+      : `Aucun écart ${ORIGINES.some(([re]) => re.test(d.texte)) ? "de ce type " : ""}n'est noté : ${periodeTexte(p)}.`,
     chiffres: [],
     certitude: "sure",
     sources: ["HACCP › actions correctives"],
@@ -602,6 +607,33 @@ async function avecImport(d: Demande, registre: Registre | null, passe: string |
   return [{ ...premier!, aSavoir: [...dits, ...(premier!.aSavoir ?? [])] }, ...suite];
 }
 
+/** Ces registres ne contiennent que du passé : rien n'y est noté pour la semaine prochaine. */
+const DEJA_FAITS: ReadonlySet<Registre> = new Set<Registre>([
+  "ecarts",
+  "clos",
+  "refusees",
+  "nettoyes",
+  "etiquettes",
+  "traces",
+  "releves",
+  "refroidissements",
+  "thermometres",
+  "huiles",
+  "plats",
+]);
+/** « Les écarts du 31 novembre » répondait pour le 31 octobre, « les relevés de la semaine prochaine » par ceux du jour (C01-562). */
+function dateRefusee(dit: string, registre: Registre | null, jourHaccp: string): Bloc | null {
+  const impossible = periodeImpossible(dit, jourHaccp);
+  if (impossible) return bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible });
+  const p = registre && DEJA_FAITS.has(registre) ? lirePeriode(dit, jourHaccp)?.entiere : null;
+  if (!p || p.from <= jourHaccp) return null;
+  return bloc({
+    sujet: "haccp",
+    titre: "Période à venir",
+    texte: `Rien n'est encore noté : ${periodeTexte(p)}. Ce registre se remplit au fur et à mesure des contrôles.`,
+  });
+}
+
 /** Une question sur un registre HACCP, ou `null` : elle suit alors son chemin habituel. */
 export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, today, now } = e;
@@ -633,6 +665,8 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   if (impossible) return c.refuser(bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible }), []);
   // Fermeture à 1 h du matin : « aujourd'hui » reste la journée HACCP commencée la veille, comme sur les pages (C01-393).
   const jourHaccp = serviceDay(now);
+  const refus = numero ? null : dateRefusee(dit, registre, jourHaccp);
+  if (refus) return c.refuser(refus, ["Que reste-t-il à faire en HACCP aujourd'hui ?"]);
   const d: Demande = {
     ctx,
     sites,
