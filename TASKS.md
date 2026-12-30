@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.3486.0 : Marketing, tours 181 à 183, limites qui bloquaient un usage normal (C04-439 à C04-444).
+- [x] v0.3492.0 (30/12/2026) : aide, tours 248 à 250 : une vingtaine de réponses à des questions de tous les jours, guides « absents d'un mois » et « report du matin ».
 - [x] v0.3479.0 : Marketing, tours 178 à 180, newsletter à une grande liste et suite pour ceux qui ne l'ont pas reçue (C04-435 à C04-438).
 - [x] v0.3487.0 (audit 360°, chantier 11, tours 163 à 165) : appareil trop ancien, un message dit quoi mettre à jour (C11-201) ; contraste élevé, choix annoncés, bouton de panne stable (C11-202 à C11-204).
 - [x] v0.3472.0 : Marketing, tours 175 à 177, avis en attente annoncés et publication annulée à remettre (C04-432 à C04-434).
