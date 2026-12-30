@@ -705,7 +705,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:avale\\w*|gobe\\w*|mange) (?:un |une |le |la |des |son |sa |du )?(?:petite? |gros |grosse |bout de |morceau de |eclat de |bouts de |morceaux de )*(?:cure dents?|verre|plastique|metal|pieces?|piles?|billes?|jouets?|objets?|capsules?|bouchons?|clous?|vis|agrafes?|epingles?|aimants?|bagues?|punaises?|pics?)",
+        "(?:avale\\w*|gobe\\w*|mange) (?:un |une |le |la |des |son |sa |du )?(?:petite? |gros |grosse |bout de |morceau de |eclat de |bouts de |morceaux de )*(?:cure dents?|pailles?|verre|plastique|metal|pieces?|piles?|billes?|jouets?|objets?|capsules?|bouchons?|clous?|vis|agrafes?|epingles?|aimants?|bagues?|punaises?|pics?)",
       ),
     ],
     sauf: mots("combien|verre d\\w* \\w+|formules?|menus?|etouff\\w*|gorge|travers"),

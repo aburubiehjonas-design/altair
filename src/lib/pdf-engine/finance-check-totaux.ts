@@ -1,5 +1,6 @@
 /** Vérification d'un document financier : totaux, TVA et net à payer. */
 import { D, toDecimal } from "@/lib/finance/decimal";
+import { pluriel } from "@/lib/format/pluriel";
 import { close, fr, LABEL, NO_VAT, PAID, type Extra, explainGap, isTotalName, type Lu } from "./finance-check-commun";
 
 /** Totaux lus, une TVA écrite deux fois ne comptant qu'une fois. */
@@ -23,13 +24,39 @@ export function totauxLus(lu: Lu) {
   // Facture qui n'écrit que « Net à payer » : c'est alors son total TTC.
   const ttcV = lu.ttc ?? dueV?.value ?? null;
   const ttcLine = !lu.ttc && dueV ? dueV.line : lu.ttcLine;
-  const labels = (list: Extra[]) =>
-    [...new Set(list.map((x) => x.line))]
-      .map((l) => `« ${rows[l - 1]!.trim().replace(/\s+/g, " ").slice(0, 60)} »`)
-      .join(" et ");
+  const labels = (list: Extra[]) => {
+    const at = [...new Set(list.map((x) => x.line))];
+    const named = at.slice(0, 4).map((l) => `« ${rows[l - 1]!.trim().replace(/\s+/g, " ").slice(0, 60)} »`);
+    return named.concat(at.length > 4 ? pluriel(at.length - 4, "autre ligne", "autres lignes") : []).join(" et ");
+  };
   return { htV, dueV, ttcV, ttcLine, labels };
 }
 export type Totaux = ReturnType<typeof totauxLus>;
+
+/**
+ * Lignes sans quantité ni prix (forfait, main d'œuvre) écrites avant le total et qui comblent l'écart. Il les faut toutes, et
+ * aucune ne doit ressembler à un sous-total : sinon l'explication reste à vérifier (`sure` faux). Une ligne à moitié lue est
+ * signalée, son calcul n'ayant pas pu être vérifié.
+ */
+function sansCalcul(lu: Lu, gap: D): { found: Extra[]; sure: boolean } | null {
+  const { findings, rows } = lu;
+  const bare = lu.bare.filter((x) => x.line < lu.htLine);
+  if (!bare.length) return null;
+  const all = bare.reduce((s, x) => s.plus(x.value), toDecimal(0));
+  const every = close(all, gap);
+  const found = every ? bare : explainGap(gap, bare);
+  if (!found) return null;
+  const used = new Set(found);
+  for (const x of bare.filter((b) => b.half && used.has(b)))
+    findings.push({
+      kind: "ligne",
+      status: "a_verifier",
+      line: x.line,
+      source: rows[x.line - 1]!.trim(),
+      message: "Quantité ou prix non lu : le calcul de cette ligne n'a pas pu être vérifié",
+    });
+  return { found, sure: every && !bare.some((x) => x.running) };
+}
 
 /** Somme des lignes = total HT, frais et remises compris. */
 export function verifierSomme(lu: Lu, { htV, ttcV, labels }: Totaux) {
@@ -37,20 +64,37 @@ export function verifierSomme(lu: Lu, { htV, ttcV, labels }: Totaux) {
   if (lu.articles && htV) {
     const sum = lu.articleSum;
     const same = close(sum.abs(), htV.abs());
-    const why = same ? null : explainGap(htV.minus(sum), extras);
+    const gap = htV.minus(sum);
+    const known = same ? null : explainGap(gap, extras);
+    const flat = same || known ? null : sansCalcul(lu, gap);
+    const why = known ?? flat?.found ?? null;
     // Carte de restaurant, ticket : les prix des lignes sont déjà TTC.
     const taxed = !same && !why && ttcV && close(sum.abs(), ttcV.abs());
+    // Une seule lecture possible d'un montant abîmé rend la somme juste : à relire, l'erreur n'est pas celle du fournisseur.
+    const reread = same || why || taxed ? null : explainGap(gap, lu.misread);
+    if (reread) {
+      findings.push({
+        kind: "total_ht",
+        status: "a_verifier",
+        line: lu.htLine,
+        source: rows[lu.htLine - 1]!.trim(),
+        message: `La somme des lignes donne le total HT ${fr(htV)} seulement si ${labels(reread)} se lit comme proposé`,
+      });
+      return;
+    }
     findings.push(
       same || why || taxed
         ? {
             kind: "total_ht",
-            status: "ok",
+            status: flat && !flat.sure ? "a_verifier" : "ok",
             line: lu.htLine,
             source: rows[lu.htLine - 1]!.trim(),
             message: taxed
               ? "Somme des lignes = total TTC (prix écrits TTC)"
               : why
-                ? `Somme des lignes et ${labels(why)} = total HT`
+                ? flat && !flat.sure
+                  ? `La somme des lignes ne donne le total HT ${fr(htV)} qu'en comptant ${labels(why)} : est-ce bien un article ?`
+                  : `Somme des lignes et ${labels(why)} = total HT`
                 : "Somme des lignes = total HT",
           }
         : {

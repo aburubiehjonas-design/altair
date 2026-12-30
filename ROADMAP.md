@@ -1,5 +1,8 @@
 # Feuille de route
 
+**30/12/2026 (v0.3537.0)** : Marketing, tours 202 à 204 : photos abîmées en série, étiquettes au-delà de vingt et alertes réglées qui restaient (C04-470 à C04-476).
+
+v0.3539.0 (30/12/2026) : aide, tours 258 et 259 : vingt-quatre réponses de plus, contre-visite en Alsace-Moselle corrigée.
 **30/12/2026 (v0.3529.0)** : Marketing, tours 199 à 201 : une photo incomplète n'est plus proposée à la publication, « Publiée le » seulement pour ce qui a paru (C04-465 à C04-469).
 **30/12/2026 (v0.3531.0)** : HACCP, tours 164 à 166 : consignes de secours sur la durée du rinçage, envoi repris après une coupure, guides ouverts sur « modifier le PMS » ou « ajouter une sonde », questions parlées de cuisine, obligation du HACCP, rappels comptés par période (C01-603 à C01-614).
 

@@ -19,6 +19,9 @@ const [HEAVIER, SURELY_BOLD] = [1.18, 0.15];
 const above = (s: string) => (/[\p{Lu}\d bdfhkltéèêàâîïôûù€%()]/u.test(s.replace(/\s/g, "")) ? 0.72 : 0.53);
 const below = (s: string) => (/[gjpqyçQ;,()]/.test(s) ? 0.21 : 0);
 
+/** Ligne d'écriture sous un mot lu : son cadre descend plus bas s'il porte un « g » ou une virgule. */
+export const footOf = ({ text, box }: OcrWord) => box.y + box.h - (below(text) / (above(text) + below(text))) * box.h;
+
 /** Mot retenu : ni tache, ni trait pris pour une lettre. */
 const isWord = (w: OcrWord) => w.conf >= SURE && !/^[|_—–\-~.'"`‘’“”=]+$/.test(w.text);
 

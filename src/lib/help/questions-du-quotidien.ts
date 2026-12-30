@@ -261,6 +261,104 @@ export const QUOTIDIENNES: readonly Answer[] = [
     text: "Appelez le fournisseur avant la date, proposez des dates et des montants précis, puis demandez son accord par écrit. Sans accord, il peut compter des pénalités de retard. Dans ALTAIR, la facture reste à payer jusqu'au dernier versement.",
     guide: "voir-les-factures-a-payer",
   },
+  {
+    // service-public F10999, relu le 30/12/2026. Tour 258.
+    words: [],
+    when: (asked) =>
+      / (?:livreu\w*|fournisseu\w*) /.test(asked) &&
+      / (?:en|du|veut du|demande du) (?:liquide|espece|cash)s? /.test(asked) &&
+      / (?:payer|paie|paye|payee?|regler|regle|reglement|paiement|veut du|demande du|veut etre) /.test(asked) &&
+      !/ (?:vaisselle|creme|azote|produit|savon) /.test(asked),
+    gerant: true,
+    text: "Entre professionnels, on peut payer en liquide jusqu'à 1 000 € par facture. Demandez toujours la facture marquée « payée », avec la date et une signature. Sans facture, ne payez pas : ce serait un achat non déclaré.",
+    guide: "saisir-une-facture-a-la-main",
+  },
+  {
+    // code.travail.gouv.fr, salarié en prison : absence à signaler, motif selon les faits.
+    words: ["en prison", "incarcéré", "incarcérée", "garde à vue", "en détention"],
+    unless: ["client", "cliente", "clients", "fournisseur"],
+    gerant: true,
+    text: "La prison seule ne permet pas de le renvoyer. Son contrat est en pause et il n'est pas payé tant qu'il ne travaille pas. Il doit vous dire qu'il est absent. Avant toute lettre, demandez conseil à un avocat ou à votre cabinet de paie.",
+    guide: "poser-une-absence",
+  },
+  {
+    // Une personne de l'équipe doit être le sujet : « la sauce sent mauvais » parle d'un produit (contre-audit de la 3093).
+    words: ["odeur corporelle", "sent la transpiration", "problème d'hygiène corporelle"],
+    when: (asked) =>
+      / (?:salariee?|employee?|collegue|commi|serveu\w*|cuisini\w*|chef|cheffe|second|plongeu\w*|barman|barmaid|apprentie?|stagiaire|extra|equipier|equipiere|manager)s? (?:\w+ ){0,3}(?:(?:sent|sentent|sentir) (?:(?:tre|vraiment|toujour) )?(?:mauvai|fort|la sueur)|pue|se lave pas)s? /.test(
+        asked,
+      ),
+    unless: ["client", "cliente", "clients", "dit que", "dit", "main", "mains"],
+    gerant: true,
+    text: "Parlez-lui seul à seul, avec douceur, en fin de service : ce peut être un souci de santé ou de logement. Parlez du travail, jamais de la personne. Une tenue propre de rechange et une douche aident. Cela dure ? La médecine du travail peut le recevoir.",
+  },
+  {
+    // Urssaf : la cotisation part avec la déclaration de paie (DSN), le 5 ou le 15 du mois.
+    words: ["payer l'urssaf", "payer urssaf", "cotisations urssaf", "régler l'urssaf"],
+    unless: ["contrôle", "retard", "délai", "ne peux pas", "peux pas", "pas de quoi"],
+    gerant: true,
+    text: "ALTAIR ne paie pas l'Urssaf. Les cotisations partent avec la déclaration de paie que fait votre cabinet, le 5 ou le 15 du mois. Notez ici le montant prévu : il sera compté dans votre trésorerie.",
+    guide: "noter-une-depense-a-venir",
+  },
+  {
+    words: ["déclarer la tva", "déclaration de tva", "payer la tva", "faire ma tva"],
+    unless: ["quand", "combien", "taux", "retard"],
+    gerant: true,
+    text: "ALTAIR estime la TVA à payer et la date, mais ne la déclare pas. La déclaration se fait sur impots.gouv.fr, le plus souvent par votre comptable, avec ses propres chiffres.",
+    guide: "prevoir-la-tva",
+  },
+  {
+    // economie.gouv.fr, plastique à usage unique, relu le 30/12/2026.
+    words: ["paille", "pailles", "couverts en plastique", "touillette", "touillettes"],
+    unless: ["avalé", "avalée", "avaler", "étouffe", "commander", "stock", "allergène", "commande"],
+    gerant: true,
+    text: "Pailles, couverts, touillettes et boîtes en mousse de plastique jetables sont interdits depuis 2021. Prenez du papier, du bois ou du réutilisable. Un client qui a besoin d'une paille pour sa santé peut en avoir une.",
+  },
+  {
+    words: ["dératisation combien", "dératiser combien de fois", "passage du dératiseur"],
+    when: (asked) =>
+      / (?:deratis\w*|nuisible|desinsectis\w*)s? /.test(asked) &&
+      / (?:combien de foi|frequence|tou les combien)s? /.test(asked),
+    gerant: true,
+    text: "Aucun texte ne fixe un nombre de passages : c'est à vous de montrer que vous surveillez. Un contrat prévoit en général plusieurs visites par an. Gardez chaque bon de passage, et rappelez l'entreprise dès une trace.",
+    guide: "suivre-les-nuisibles",
+  },
+  {
+    words: ["menu enfant obligatoire", "plat végétarien obligatoire", "bio obligatoire", "manger bio obligatoire"],
+    gerant: true,
+    text: "Non : dans un restaurant privé, c'est votre choix. Mais ce qui est écrit sur la carte doit être vrai : « bio », « maison » ou « frais » se prouvent avec vos factures et vos étiquettes.",
+  },
+  {
+    words: ["arrêter mon activité", "cesser mon activité", "mettre la clé sous la porte"],
+    when: (asked) =>
+      / fermer (?:\w+ ){0,3}definitivement | fermer definitivement /.test(asked) &&
+      / (?:restaurant|resto|etablissement|brasserie|bistrot|bar|cafe|societe|entreprise|affaire|commerce) /.test(asked),
+    unless: ["compte", "altair", "terrasse", "salle", "cuisine", "commande", "réservations"],
+    gerant: true,
+    text: "Parlez-en d'abord à votre comptable et à un avocat : salariés, bail, dettes et impôts ont chacun leurs délais. La fermeture se déclare ensuite sur le guichet unique des entreprises. Dans ALTAIR, ne supprimez rien avant d'avoir gardé vos papiers.",
+    guide: "telecharger-ses-donnees",
+  },
+  {
+    words: [
+      "combien de jours de vacances pour",
+      "combien de congés pour un salarié",
+      "combien de congés pour mes salariés",
+    ],
+    unless: ["noël", "août", "été", "pâques"],
+    gerant: true,
+    text: "Chacun gagne 2,5 jours par mois de travail, soit 30 jours pour une année complète : cinq semaines, samedis compris. À temps partiel aussi. ALTAIR tient le compte de chaque salarié.",
+    guide: "voir-les-soldes-de-conges",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:veux? plu|arrete\w*|arreter) (?:de |d )?(?:commander|travailler|acheter) (?:avec|chez|a|au) (?:\w+ ){0,2}fournisseurs? /.test(
+        asked,
+      ),
+    gerant: true,
+    text: "Archivez-le : il quitte vos listes de commande, et ses factures et ses prix restent gardés. Regardez d'abord si un contrat ou une commande en cours vous engage encore, et réglez ce qui reste dû.",
+    guide: "archiver-un-fournisseur",
+  },
 ];
 
 /**
@@ -499,5 +597,45 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   {
     words: ["client agressif", "client est agressif", "cliente agressive", "client violent", "client est violent"],
     text: "Restez calme, gardez vos distances et appelez votre responsable : ce n'est pas à vous de régler cela seul. Il menace, casse ou frappe ? Mettez-vous à l'abri et appelez le 17. Notez ensuite l'heure et les témoins.",
+  },
+  {
+    words: ["veut mon mot de passe", "demande mon mot de passe", "donner mon mot de passe", "donné mon mot de passe"],
+    text: "Ne le donnez à personne, même à votre responsable : il n'en a pas besoin, il a son propre accès. Votre mot de passe ouvre vos papiers et signe vos heures. Déjà donné ? Changez-le tout de suite.",
+    guide: "changer-mon-mot-de-passe",
+  },
+  {
+    words: ["récup", "récupération", "récupérer mes heures"],
+    unless: [
+      "mot de passe",
+      "compte",
+      "téléphone",
+      "demander",
+      "poser",
+      "prendre",
+      "clé",
+      "clés",
+      "colis",
+      "carton",
+      "affaires",
+      "marchandise",
+    ],
+    text: "Une « récup », c'est du repos à la place d'heures en plus payées : 1 heure en plus donne un peu plus d'1 heure de repos. Demandez à votre responsable ce qui est prévu, et regardez votre compteur d'heures.",
+    guide: "voir-mes-heures",
+  },
+  {
+    // Quelqu'un attend devant la porte ; « fermé lundi ? » demande le planning.
+    words: ["personne pour m'ouvrir", "personne n'ouvre", "personne n'est là pour ouvrir"],
+    when: (asked) =>
+      / (?:arrive|devant|dehor|attend|la porte) /.test(asked) &&
+      / (?:resto|restaurant|porte) (?:\w+ ){0,2}(?:ferme|fermee) /.test(asked),
+    unless: ["congé", "férié", "vacances", "vestiaire", "frigo"],
+    text: "Regardez d'abord votre planning : l'heure a peut-être changé. Puis appelez votre responsable. Envoyez-lui aussi un message avec l'heure de votre arrivée : c'est votre preuve si le temps d'attente doit être compté.",
+    guide: "voir-mon-planning",
+  },
+  {
+    // INRS : travail au froid. La réponse sur les chaussures ne parlait pas du froid.
+    words: ["froid dans la chambre froide", "froid dans la chambre négative", "froid dans le congélateur"],
+    unless: ["pas assez", "plus", "produit"],
+    text: "Votre employeur doit fournir gratuitement une veste chaude et des gants : demandez-les. Restez peu de temps à l'intérieur, et sortez vous réchauffer. Dites toujours à quelqu'un que vous y entrez, et vérifiez que la porte s'ouvre de l'intérieur.",
   },
 ];
