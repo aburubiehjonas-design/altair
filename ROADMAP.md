@@ -2,6 +2,8 @@
 
 v0.32000.0 (30/12/2026) : aide, tours 255 à 257 : quelqu'un qui a trop bu, drogue sur place, huit réponses de tous les jours. Tour 256 : horaires Facebook, publication recopiée. Tour 257 : coup de chaleur, 16 réponses à côté corrigées.
 
+**30/12/2026 (v0.3516.0)** : Marketing, tours 193 à 195 : 34 pages relues à l'œil ; « Mes photos » deux fois et demie plus courte au téléphone, ponctuation qui ne passe plus seule à la ligne (C04-456 à C04-460).
+**30/12/2026 (v0.3519.0)** : HACCP, tours 161 à 163 : mêmes nombres entre l'accueil, IA.LTAIR, l'historique, le PDF et Excel ; une trentaine de questions de cuisine corrigées ; lignes des PDF mieux coupées (C01-592 à C01-602).
 
 **30/12/2026 (v0.3510.0)** : Marketing, tours 190 à 192 : les pages les moins bien notées reprises : horaires Facebook à choisir, statistiques plus courtes au téléphone, pages vides expliquées (C04-452 à C04-455).
 **30/12/2026 (v0.3511.0)** : HACCP, tours 158 à 160 : IA.LTAIR lit un seuil sous zéro avec son signe, une vingtaine de questions de cuisine corrigées ; vitesse et affichage contrôlés sur 18 mois de registres (C01-586 à C01-591).

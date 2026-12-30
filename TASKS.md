@@ -3,6 +3,8 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.32000.0 (30/12/2026) : aide, tours 255 à 257 : quelqu'un qui a trop bu, drogue sur place, huit réponses de tous les jours. Tour 256 : horaires Facebook, publication recopiée. Tour 257 : coup de chaleur, 16 réponses à côté corrigées.
+- [x] v0.3516.0 : Marketing, tours 193 à 195, pages relues à l'œil (C04-456 à C04-460).
+- [x] v0.3520.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 128 : relevés et listes de prix scannés un peu de travers vers Excel et Word (CA20-296 à CA20-303).
 - [x] v0.3510.0 : Marketing, tours 190 à 192, pages les moins bien notées (C04-452 à C04-455).
 - [x] v0.3514.0 (30/12/2026) : aide, tours 253 et 254 : surdose, verre drogué, insuline et asthme donnent le 15 ; loyer impayé, inspection du travail, pourboires.
 - [x] v0.3503.0 : Marketing, tours 187 à 189, recopie d'une publication et conseils impossibles à suivre (C04-449 à C04-451).
@@ -15,6 +17,7 @@
 - [x] v0.3472.0 : Marketing, tours 175 à 177, avis en attente annoncés et publication annulée à remettre (C04-432 à C04-434).
 - [x] v0.3473.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 264 à 266. Rapports de contrôle : négation loin du mot (C06-478), constats courants et cases cochées (C06-479), date de visite et « dans 6 mois » (C06-481). Factures d'artisan : montant avant HT ou TTC, jour du paiement écarté (C06-480).
 - [x] v0.3475.0 (audit 360°, chantier 11, tour 162) : bande de l'heure claire dans les applis Android 15, même téléphone en mode sombre (C11-200).
+- [x] v0.3518.0 (30/12/2026) : appli Planning, tours 241 à 243 : écran du responsable gardé sans réseau, publication arrêtée une fois après les gestes d'un collègue, ancien horaire dit à côté du nouveau, état de l'annonce. Tours 238 à 240 : congé demandé longtemps avant comparé au solde prévu ce mois-là, shifts d'une personne en longue absence rendus à pourvoir d'un geste, très gros caractères et lecteur d'écran. Tours 235 à 237 : durée juste à la saisie les nuits du changement d'heure, semaines à cheval sur deux mois ou deux années relues, copie d'une autre semaine avec les raisons et une annulation.
 - [x] v0.3504.0 (30/12/2026) : appli Planning, tours 232 à 234 : extras et saisonniers (horaires et heures validées à partager, accès rouvert à la réembauche, lien d'invitation gardé), erreurs de saisie d'un shift dites avant l'enregistrement.
 - [x] v0.3497.0 (30/12/2026) : appli Planning, tours 229 à 231 : autorisations refusées puis accordées (notifications, appareil photo), mise à jour pendant un service essayée, émargement et vue Jour raccourcis pour une grande équipe.
 - [x] v0.3488.0 (30/12/2026) : appli Planning, tours 225 à 228 : semaine gérée depuis le téléphone (note du jour, absence, signature, confirmation de « Dépublier »), émargement ouvert dans l'appli, encadré « Avant de publier ».

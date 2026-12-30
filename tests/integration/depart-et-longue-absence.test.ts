@@ -5,6 +5,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { addContract, endContract } from "@/lib/services/team/team-contrats";
 import { leftAfterExit } from "@/lib/services/team/team-depart";
 import { clearPlanningAfterExit } from "@/lib/services/team/planning-apres-depart";
+import { freeAbsentShifts, shiftsOfAbsentees } from "@/lib/services/team/planning-shifts-absents";
 import { exitDay, runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { myLastDay, runExitNotices } from "@/lib/services/team/depart-annonce";
 import { contractDates, myEmployee, myLongLeave } from "@/lib/services/team/my-employee";
@@ -290,5 +291,39 @@ describe("tour 188 : longue absence", () => {
     await sendForSignature(A.ctx, est, "mois", "2026-05-01", [e.id], db);
     expect(await muted(e.userId)).toBe(kept);
     vi.setSystemTime(NOW);
+  });
+});
+
+describe("tour 239 : longue absence posée sur un planning déjà fait", () => {
+  it("les shifts des semaines suivantes sont comptés, puis rendus à pourvoir en un geste", async () => {
+    const e = await person();
+    const past = await shift(e.id, "2026-06-09");
+    const near = await shift(e.id, "2026-06-12");
+    const far = await shift(e.id, "2026-07-17");
+    const half = await shift(e.id, "2026-06-13");
+    const away = await shift(e.id, "2026-06-20", "18:00", "23:00", other);
+    const mine = async (ctx = A.ctx, from = "2026-06-08") =>
+      (await shiftsOfAbsentees(ctx, est, from)).filter((x) => x.employeeId === e.id);
+    expect(await mine()).toEqual([]);
+    await setAbsence(A.ctx, { employeeId: e.id, date: "2026-06-08", until: "2026-06-12", kind: "maladie" });
+    await setAbsence(A.ctx, { employeeId: e.id, date: "2026-06-13", kind: "maladie", part: "matin" });
+    await setAbsence(A.ctx, { employeeId: e.id, date: "2026-06-14", until: "2026-08-30", kind: "conge_maternite" });
+    // Ni le shift passé, ni la demi-journée, ni celui prêté à l'autre restaurant.
+    expect(await mine()).toEqual([{ employeeId: e.id, count: 2, first: "2026-06-12", last: "2026-07-17" }]);
+    expect(await mine(A.ctx, "2026-07-13")).toMatchObject([{ count: 1, first: "2026-07-17" }]);
+    await db.update(schema.planningWeeks).set({ changedAt: null }).where(eq(schema.planningWeeks.establishmentId, est));
+    const input = { establishmentId: est, employeeId: e.id, from: "2026-06-08" };
+    await expect(freeAbsentShifts(B.ctx, input)).rejects.toThrow();
+    await expect(freeAbsentShifts({ ...A.ctx, role: "staff" }, input)).rejects.toThrow();
+    expect(await freeAbsentShifts(A.ctx, input)).toEqual({ shifts: 2 });
+    expect(await freeAbsentShifts(A.ctx, input)).toEqual({ shifts: 0 });
+    const owner = async (id: string) =>
+      (await db.select().from(schema.shifts).where(eq(schema.shifts.id, id)))[0]!.employeeId;
+    expect([await owner(near.id), await owner(far.id)]).toEqual([null, null]);
+    for (const s of [past, half, away]) expect(await owner(s.id)).toBe(e.id);
+    expect(await mine()).toEqual([]);
+    // L'absence, elle, reste.
+    const left = await db.select().from(schema.planningAbsences).where(eq(schema.planningAbsences.employeeId, e.id));
+    expect(left.some((a) => a.date === "2026-07-17")).toBe(true);
   });
 });

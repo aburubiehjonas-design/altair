@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
+import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { ManifestSync } from "@/components/shell/manifest-sync";
 
@@ -9,6 +10,10 @@ export default function PlanningLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <ManifestSync prefix="/planning" />
+      {/* Appli rouverte (tour 242) : les gestes d'un collègue arrivent sans rien toucher, sauf pendant une saisie. */}
+      <Suspense fallback={null}>
+        <FreshSpace sauf="[data-planning-modal]" />
+      </Suspense>
       {children}
     </>
   );

@@ -17,7 +17,9 @@ import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/compone
 import { decideRequestAction } from "../space-actions";
 import { leaveBalancesFor, type LeaveRow } from "@/lib/services/team/leave";
 import { cpDaysBetween, cpTakenBy, fmtDays, fmtRestHours } from "@/lib/team/leave";
+import { debutDe } from "@/lib/team/leave-holidays";
 import { toDecimal } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
 
 export const metadata: Metadata = { title: "Demandes d'absence" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -103,6 +105,7 @@ export default async function AbsenceRequests() {
                   <LeaveHint
                     b={balances.get(r.employeeId)}
                     kind={r.kind}
+                    start={r.startDate}
                     taken={cpTakenBy(r, unit, kept).toString()}
                     others={pending
                       .filter((o) => o.r.id !== r.id && o.r.employeeId === r.employeeId && o.r.kind === "conge_paye")
@@ -209,23 +212,28 @@ function AwayHint({ away, team }: { away: AwayColleague[]; team: string }) {
 function LeaveHint({
   b,
   kind,
+  start,
   taken,
   others,
 }: {
   b: LeaveRow | undefined;
   kind: string;
+  /** Premier jour demandé : le solde est celui de ce mois-là. */
+  start: string;
   taken: string;
   others: string;
 }) {
   if (!b) return null;
   if (kind === "conge_paye" && b.cp.eligible) {
-    const left = toDecimal(b.cp.projected).minus(taken),
+    const then = b.forecast.find((f) => f.month === start.slice(0, 7));
+    const left = toDecimal(then?.projected ?? b.cp.projected).minus(taken),
       last = left.minus(others);
     const neg = left.isNegative();
     return (
       <p className={`mt-2 text-xs ${neg ? "font-semibold text-danger" : "text-muted"}`} data-request-balance>
         Solde CP : {fmtDays(b.cp.total)}
         {b.cp.upcoming !== "0.00" && <> · {fmtDays(b.cp.projected)} après les CP déjà posés</>}
+        {then && ` · environ ${fmtDays(then.projected)} ${debutDe(then.month, todayParis())}, congés posés déduits`}
         {` · ${fmtDays(left.toString())} si vous acceptez`}
         {neg && " (négatif)"}
         {!neg && last.isNegative() && (

@@ -133,8 +133,8 @@ describe("registres remplis", () => {
     ["Le dernier écart c'était quoi ?", "constaté le 23/12/2026 10:00. Il reste à traiter."],
     ["Quel fournisseur a le plus de refus ?", "Le plus souvent : Marée (1 fois)."],
     ["Quels écarts à cause des livraisons ?", "1 livraison refusée"],
-    ["Fais-moi le bilan HACCP du mois", "6 contrôles enregistrés, 2 écarts."],
-    ["On a fait combien de contrôles aujourd'hui ?", "1 contrôle enregistré, 1 écart."],
+    ["Fais-moi le bilan HACCP du mois", "6 contrôles enregistrés, dont 2 non conformes."],
+    ["On a fait combien de contrôles aujourd'hui ?", "1 contrôle enregistré, dont 1 non conforme."],
     ["Quels frigos n'ont pas été relevés ce matin ?", "Aucun appareil n'est suivi"],
     ["Qui a contrôlé la livraison de Marée ?", "La dernière : Marée, le 24/12/2026 08:00, refusée."],
     ["Quels produits périment demain ?", "aucun pour demain."],
@@ -295,6 +295,29 @@ describe("registres remplis", () => {
   it("le refroidissement en cours et le nettoyage qui reste", async () => {
     expect((await dire("Quels refroidissements sont en cours ?")).tableau!.lignes[0]![0]).toBe("Blanquette");
     expect((await dire("Le nettoyage est-il fait ?")).texte).toContain("Pas encore : 1 nettoyage reste à faire sur 1");
+  });
+  it("un nettoyage du mois fait il y a trois jours n'entre pas dans le total du jour", async () => {
+    // L'accueil dit 0 sur 1 ; IA.LTAIR disait 1 sur 2, comme si l'autre était fait aujourd'hui (C01-597).
+    const [plan] = await db
+      .select()
+      .from(schema.cleaningTasks)
+      .where(eq(schema.cleaningTasks.organizationId, A.ctx.organizationId))
+      .limit(1);
+    await saveCleaningTask(A.ctx, null, { zoneId: plan!.zoneId, name: "Murs", frequency: "mois", method: null });
+    const murs = (
+      await db.select().from(schema.cleaningTasks).where(eq(schema.cleaningTasks.organizationId, A.ctx.organizationId))
+    ).find((t) => t.name === "Murs")!;
+    await db.insert(schema.cleaningRecords).values({
+      ...org(),
+      taskId: murs.id,
+      doneAt: new Date(NOW.getTime() - 3 * 86_400_000),
+      recordedBy: A.userId,
+    });
+    try {
+      expect((await dire("Le nettoyage est-il fait ?")).texte).toContain("1 nettoyage reste à faire sur 1");
+    } finally {
+      await db.update(schema.cleaningTasks).set({ archivedAt: NOW }).where(eq(schema.cleaningTasks.id, murs.id));
+    }
   });
   it("à 1 h du matin, « aujourd'hui » reste la journée HACCP de la veille (C01-393)", async () => {
     const nuit = new Date("2026-12-25T00:30:00Z");

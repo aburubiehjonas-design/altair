@@ -43,13 +43,14 @@ export default async function MyProfilePage() {
   const missing = (await myMissingFields(s.ctx).catch(logged("mon-planning/moi", null))) ?? [];
   return (
     <>
-      <header className={`${card} mb-6 flex items-center gap-4`} data-identity>
+      <header className={`${card} mb-6 flex flex-wrap items-center gap-4`} data-identity>
         <Avatar
           initials={initials(e.firstName, e.lastName)}
           photo={photoUrl(s.user.id, s.user.photoAt)}
           className="h-14 w-14 text-lg"
         />
-        <div className="min-w-0 flex-1">
+        {/* Très gros caractères : le nom passe sous la photo au lieu de se couper au milieu. */}
+        <div className="min-w-0 flex-[1_1_9rem]">
           <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg [overflow-wrap:anywhere]">
             {e.firstName} {e.lastName}
           </h1>

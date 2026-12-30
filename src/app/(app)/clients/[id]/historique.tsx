@@ -24,8 +24,9 @@ function ReservationRow({
 }) {
   return (
     <>
-      <span className="w-40 text-muted first-letter:uppercase">
-        {fmt(h.day, { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · {h.time}
+      <span className="min-w-52 text-muted first-letter:uppercase">
+        {fmt(h.day, { weekday: "short", day: "numeric", month: "short", year: "numeric" })} ·{" "}
+        <span className="whitespace-nowrap">{h.time.replace(":", " h ")}</span>
       </span>
       <Badge tone="neutral">{h.covers} couv.</Badge>
       {h.tables.length > 0 && <Badge tone="accent">T. {h.tables.join(" + ")}</Badge>}

@@ -185,7 +185,9 @@ describe("Planning", () => {
     await setAbsence(A.ctx, { employeeId: waiter, date: NEXT, kind: "repos_hebdo" });
     await db.update(schema.shifts).set({ meals: 1 }).where(eq(schema.shifts.id, s1));
     const r = await duplicateWeek(A.ctx, est, MON, NEXT);
-    expect(r).toEqual({ copied: 3, skipped: 1 });
+    expect(r).toMatchObject({ copied: 3, skipped: 1 });
+    expect(r.ids).toHaveLength(3);
+    expect(r.ignores).toEqual([{ nom: expect.stringContaining("Tom"), date: NEXT, raison: "absence" }]);
     const w = await getWeek(A.ctx, est, NEXT);
     expect(w.rows.find((x) => x.employee.id === cook)!.shifts.map((s) => [s.date, s.startTime, s.tag])).toEqual([
       [NEXT, "09:00", "Matin"],
@@ -241,6 +243,10 @@ describe("Planning : salarié muté vers un autre établissement", () => {
     expect(w.cost!.toFixed(2)).toBe("60.00");
     expect((await getWeek(A.ctx, est2, W)).rows.find((x) => x.employee.id === moved)?.shifts ?? []).toHaveLength(0);
     // La duplication ne recrée pas de shift dans l'ancien établissement pour un salarié muté.
-    expect(await duplicateWeek(A.ctx, est, W, "2027-01-11")).toEqual({ copied: 0, skipped: 1 });
+    expect(await duplicateWeek(A.ctx, est, W, "2027-01-11")).toMatchObject({
+      copied: 0,
+      skipped: 1,
+      ignores: [{ raison: "prete" }],
+    });
   });
 });
