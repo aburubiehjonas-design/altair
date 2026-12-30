@@ -130,6 +130,14 @@ export const ALTAIR_BILLING: Readonly<Record<string, RegExp>> = {
   "regler-une-facture-altair": ABOUT_ALTAIR,
 };
 
+/** Tour 256. Recopier une publication, ou changer les horaires sur Facebook : seulement si la question en parle. */
+export const SOCIAL_ONLY: Readonly<Record<string, RegExp>> = {
+  "recopier-une-publication":
+    / (?:publication|publi|publier|post|poster|photo|insta|instagram|facebook|fb|story|storie|reseau\w*) /,
+  "changer-les-horaires-sur-facebook":
+    / (?:facebook|fb|face) .*(?:heure|horaire|ferme\w*|ouver\w*|ouvre\w*|jour|telephone|numero|adresse|mail|a jour) | (?:heure|horaire|ferme\w*|ouver\w*|ouvre\w*|jour|telephone|numero|mail) .*(?:facebook|fb|face) /,
+};
+
 const HOME_THING =
   / (?:machine a laver|lave linge|seche linge|aspirateur|tele|television|canape|lit|frigo|frigidaire|four|lave vaisselle|congelateur|chaudiere|cuisine|salon|jardin|baignoire|douche|evier|chauffage|climatisation|robinet) (?:\w+ ){0,3}(?:(?:de|a) la maison|chez (?:moi|nou)|(?:de|dan) (?:mon|notre) (?:appartement|appart|salon|logement)) /;
 

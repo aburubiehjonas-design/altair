@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.31800.0 (30/12/2026) : aide, tour 255 : quelqu'un qui a trop bu, drogue sur place, huit réponses de tous les jours.
+v0.31800.0 (30/12/2026) : aide, tours 255 et 256 : quelqu'un qui a trop bu, drogue sur place, huit réponses de tous les jours. Tour 256 : horaires Facebook, publication recopiée.
 
 v0.31500.0 (30/12/2026) : aide, tours 253 et 254 : surdose, verre drogué, insuline et asthme donnent le 15 ; loyer impayé, inspection du travail, pourboires.
 

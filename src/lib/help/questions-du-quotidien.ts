@@ -196,6 +196,33 @@ export const QUOTIDIENNES: readonly Answer[] = [
     gerant: true,
     text: "Le maire peut demander à chacun de dégager le trottoir devant chez soi : regardez sur le site de la mairie. Dans tous les cas, salez l'entrée et mettez un tapis et un panneau, pour l'équipe et les clients. N'arrosez jamais une plaque de glace.",
   },
+  {
+    // Tour 256. Une fiche technique appartient à la société, pas à un restaurant : il n'y a rien à recopier.
+    words: [],
+    when: (asked) =>
+      / (?:recette|fiche technique|plat|carte|menu)s? /.test(asked) &&
+      / (?:(?:autre|deuxieme|second|nouveau|2e|2eme|deux?|2|tous? me|chaque) (?:resto|restaurant|etablissement|adresse)s?) /.test(
+        asked,
+      ) &&
+      / (?:copie\w*|recopie\w*|meme|commun\w*|partage\w*|recette|fiche|mettre|retrouver) /.test(asked),
+    unless: ["publication", "publier", "post", "photo", "facebook", "instagram", "bancaire", "cadeau", "prix", "vend"],
+    gerant: true,
+    text: "Rien à recopier : vos fiches techniques servent à tous les restaurants de votre compte. Créez le plat une seule fois, il est là partout.",
+    guide: "creer-une-fiche-technique",
+  },
+  {
+    // Le champ « Chercher un salarié » : au-dessus de la grille, et au téléphone dans la vue du jour d'une grande équipe.
+    words: [],
+    when: (asked) =>
+      / planning /.test(asked) &&
+      / (?:trouver|retrouver|chercher|cherche|voir) (?:un |une |le |la |mon |ma |que |seulement |juste )*(?:quelqu un|salarie|serveu\w*|cuisinier|nom|employe|personne)s? /.test(
+        asked,
+      ),
+    unless: ["remplaçant", "remplacer", "extra", "embaucher"],
+    gerant: true,
+    text: "Sur le planning, écrivez son nom dans « Chercher un salarié » : seule sa ligne reste. Au téléphone, ce champ est là quand l'équipe du jour est grande. Effacez le nom pour revoir tout le monde.",
+    guide: "faire-le-planning",
+  },
 ];
 
 /** Du côté du salarié. */

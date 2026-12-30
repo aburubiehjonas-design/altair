@@ -30,6 +30,7 @@ import {
   HURT_GUIDES,
   NO_RETURN,
   PLAIN_SUBJECT,
+  SOCIAL_ONLY,
   atHome,
   erasesAccount,
   lostText,
@@ -4863,7 +4864,7 @@ export function searchTerms(raw: string): GlossaryTerm[] {
 }
 
 /** « Effacer définitivement » : tant que l'on ne dit pas quoi, un guide sans retour ne vient pas en premier. */
-const FIRST_ONLY_IF: Readonly<Record<string, RegExp | undefined>> = { ...NO_RETURN, ...ALTAIR_BILLING };
+const FIRST_ONLY_IF: Readonly<Record<string, RegExp | undefined>> = { ...NO_RETURN, ...ALTAIR_BILLING, ...SOCIAL_ONLY };
 function saferFirst(asked: string, found: readonly HelpGuide[]): readonly HelpGuide[] {
   const vague = (g: HelpGuide) => FIRST_ONLY_IF[g.slug]?.test(asked) === false;
   const plain = found.find((g) => PLAIN_SUBJECT[g.slug]?.test(asked));

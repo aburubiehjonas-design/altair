@@ -69,6 +69,7 @@ function screen(href: string): string {
 }
 /** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
 const NEXT_PAGE: Record<string, string> = {
+  "recopier-une-publication": "/reseaux-sociaux/[id]",
   "corriger-des-heures-comptees-deux-fois": "/pointeuse/emargement",
   "changer-un-produit": "/stocks/produits/[id]",
   "changer-une-fiche-de-poste": "/administratif/postes/[id]",
@@ -129,8 +130,11 @@ const NEXT_PAGE: Record<string, string> = {
 const pageFile = (href: string) =>
   ["src/app/(app)", "src/app"].map((r) => join(r, href === "/" ? "" : href, "page.tsx")).find(existsSync) ?? null;
 
-/** Exemples de recherche et mots d'un document, pas des boutons. */
-const NOT_LABELS = new Set(["frigo", "commande"]);
+/**
+ * Exemples de recherche et mots d'un document, pas des boutons. « Comme lundi toute la semaine » est écrit par le code avec
+ * le nom du premier jour (`horaires-page.tsx`), vérifié dans `help-tour-256.test.ts`.
+ */
+const NOT_LABELS = new Set(["frigo", "commande", "Comme lundi toute la semaine"]);
 
 describe("aide : contenu exact", () => {
   it("chaque guide a un identifiant unique, une zone connue et des étapes courtes", () => {
