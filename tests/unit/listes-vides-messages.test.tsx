@@ -40,8 +40,11 @@ import AvoirsPage from "@/app/(app)/achats/avoirs/page";
 import TracabilitePage from "@/app/(app)/haccp/tracabilite/page";
 
 type Page = (p: { searchParams: Promise<Record<string, string>> }) => Promise<React.ReactElement>;
+// L'écran colle « : » et les guillemets à leur mot : les phrases se comparent sans tenir compte du type d'espace.
 const lire = async (page: unknown, sp: Record<string, string> = {}) =>
-  renderToStaticMarkup(await (page as Page)({ searchParams: Promise.resolve(sp) })).replace(/&#x27;/g, "'");
+  renderToStaticMarkup(await (page as Page)({ searchParams: Promise.resolve(sp) }))
+    .replace(/&#x27;/g, "'")
+    .replaceAll("\u00a0", " ");
 
 beforeEach(() => {
   droits.clear();

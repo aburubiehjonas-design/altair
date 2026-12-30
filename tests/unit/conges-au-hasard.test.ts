@@ -74,6 +74,27 @@ describe("congés payés, recalcul exact (C02-203)", () => {
     expect(ecarts).toEqual([]);
   });
 
+  it("absence non payée d'un à 365 jours : 30 jours tant que 48 semaines sont travaillées, puis selon les semaines (C02-324)", () => {
+    const acquis = (kind: string, n: number, unit: LeaveUnit = "ouvrables", debut = "2025-06-01") =>
+      computeCp({
+        contracts: [cdi("2024-01-01")],
+        absences: jours(debut, addDays(debut, n - 1), kind),
+        adjustments: [],
+        unit,
+        today: "2026-06-15",
+      }).periods.find((p) => p.start === "2025-06-01")!.acquired;
+    for (let n = 1; n <= 365; n++) {
+      // Jours travaillés sur 28, fois 2,5 (ou 25/12), à l'entier supérieur : calcul en entiers.
+      expect(acquis("sans_solde", n), `${n} jours`).toBe(`${Math.min(30, Math.ceil(((365 - n) * 5) / 56))}.00`);
+      expect(acquis("greve", n, "ouvres"), `${n} jours ouvrés`).toBe(
+        `${Math.min(25, Math.ceil(((365 - n) * 25) / 336))}.00`,
+      );
+    }
+    // Deux semaines, quel que soit le mois ; l'arrêt maladie garde sa règle (trois mois : 29 jours).
+    for (let i = 0; i < 350; i += 7)
+      expect(acquis("sans_solde", 14, "ouvrables", addDays("2025-06-01", i))).toBe("30.00");
+    expect(acquis("maladie", 92)).toBe("29.00");
+  });
   it("reprise d'un bulletin : les compteurs donnent exactement les soldes tapés", () => {
     const h = tirage(20261226);
     const entre = (a: number, b: number) => a + Math.floor(h() * (b - a + 1));

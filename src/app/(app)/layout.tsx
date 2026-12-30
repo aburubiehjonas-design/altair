@@ -1,3 +1,4 @@
+import { EquipeSansReseau } from "@/components/pwa/equipe-sans-reseau";
 import { dansLeDelai } from "@/lib/delai";
 import { prevoirEveil } from "@/lib/ialtair/eveil-prevu";
 import "../application.css";
@@ -231,6 +232,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
             <NavCategoriesProvider value={categories}>
               <Breadcrumbs />
+              <EquipeSansReseau partout={storeApp?.code === "planning"} />
               {horsAcces && (
                 <Suspense fallback={null}>
                   <LienHorsAcces e={horsAcces.e}>{horsAcces.texte}</LienHorsAcces>

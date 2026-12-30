@@ -319,7 +319,7 @@ export function localScore(i: LocalScoreInput): { parts: ScorePart[]; earned: nu
       label: "Mots-clés utilisés",
       earned: share(Math.min(i.keywords.covered, i.keywords.total), i.keywords.total, 20),
       total: 20,
-      advice: "Reprenez vos mots-clés « À travailler » dans la description et les actualités Google.",
+      advice: "Reprenez vos mots-clés dans la description et les actualités Google.",
       href: "/referencement/mots-cles",
     },
     {

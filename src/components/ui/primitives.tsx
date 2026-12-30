@@ -36,6 +36,9 @@ export function Card({ className, ...props }: ComponentProps<"section">) {
   );
 }
 
+/** Une phrase simple garde ses signes et ses guillemets avec leur mot ; un contenu composé reste tel quel (C04-459). */
+const phrase = (n: ReactNode) => (typeof n === "string" ? insecable(n) : n);
+
 export function CardTitle({
   children,
   hint,
@@ -68,7 +71,7 @@ export function CardTitle({
               under && "max-sm:order-last max-sm:col-span-2 max-sm:mt-0",
             )}
           >
-            {hint}
+            {phrase(hint)}
           </p>
         )}
       </div>
@@ -233,8 +236,8 @@ export function PageHeader({
     <div className="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 sm:mb-6">
       <div className="min-w-[min(100%,18rem)] flex-1">
         <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">{title}</h1>
-        {meta && <p className="mt-1 text-sm leading-snug text-muted">{meta}</p>}
-        {description && <PageDescription>{description}</PageDescription>}
+        {meta && <p className="mt-1 text-sm leading-snug text-muted">{phrase(meta)}</p>}
+        {description && <PageDescription>{phrase(description)}</PageDescription>}
       </div>
       {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -254,7 +257,7 @@ export function EmptyState({ title, children, action }: { title: string; childre
     <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-border-strong px-6 py-8 text-center">
       <Inbox aria-hidden className="mb-3 h-5 w-5 text-muted" />
       <p className="text-body font-semibold text-fg">{title}</p>
-      {body && <div className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{body}</div>}
+      {body && <div className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{phrase(body)}</div>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );

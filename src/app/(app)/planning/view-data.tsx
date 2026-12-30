@@ -1,3 +1,5 @@
+import { weekAnnounced } from "@/lib/services/team/planning-collegue";
+import { shiftsOfAbsentees } from "@/lib/services/team/planning-shifts-absents";
 import { estTelephone } from "@/lib/web/telephone";
 import { requirePage } from "@/lib/auth/session";
 import { canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -210,6 +212,8 @@ export async function loadPlanningView(
   // v0.764 : vacances publiées par l'API officielle au-delà de la table intégrée (lecture en base au plus une fois par heure).
   await ensureSchoolCalendar();
   const today = todayParis();
+  // Avant les lectures : un geste fait pendant qu'elles tournent n'a peut-être pas été vu.
+  const vuA = new Date().toISOString();
   // RH-005 (audit 13/12/2026) : sur téléphone, /planning ouvre la vue Jour en cartes légères (pas la grille de 7 jours).
   const phone = await estTelephone();
   const { monday, vue, jour } = periodeAffichee(sp, today, phone);
@@ -258,7 +262,10 @@ export async function loadPlanningView(
   const month = sp.vue === "mois";
   // Unité des congés (réglage de l'établissement) et département : fériés compris dans un congé posé (C02-011).
   const leaveRule = { unit: [...leave.values()][0]?.cp.unit ?? ("ouvrables" as const), department };
-  const c = { leaveRule, establishmentId: est.id, vue: month ? ("mois" as const) : vue };
+  // Absence longue posée sur un planning déjà fait : ses shifts des semaines suivantes se voient d'ici (tour 239).
+  const absents = canManage ? await shiftsOfAbsentees(s.ctx, est.id, monday) : [];
+  const annonce = canManage && w.status === "modifie" ? await weekAnnounced(s.ctx, est.id, monday) : null;
+  const c = { leaveRule, vuA, establishmentId: est.id, vue: month ? ("mois" as const) : vue };
   const employees = salaries(w);
   const allShifts = [...w.rows.flatMap((r) => r.shifts), ...w.unassigned];
 
@@ -328,6 +335,8 @@ export async function loadPlanningView(
     monthTotals,
     monthLabel,
     unsigned,
+    absents,
+    annonce,
     w,
     canManage,
     canPayroll,

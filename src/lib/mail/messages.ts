@@ -141,6 +141,8 @@ export function planningMail(o: {
   link: string | null;
   sender: string;
   changedDays?: string[];
+  /** Ce que le salarié avait lu pour ces jours (tour 243). */
+  avant?: Record<string, string>;
   /** Restaurant d'accueil d'un salarié en prêt. */
   place?: string | null;
 }) {
@@ -152,7 +154,12 @@ export function planningMail(o: {
     .map((date) => ({ date, text: "plus de shift" }));
   const all = [...o.lines, ...off].sort((a, b) => (a.date < b.date ? -1 : 1));
   const days = all.length
-    ? all.map((l) => `- ${frDate(l.date)} : ${l.text}${mark.has(l.date) ? " (modifié)" : ""}`).join("\n")
+    ? all
+        .map(
+          (l) =>
+            `- ${frDate(l.date)} : ${l.text}${mark.has(l.date) ? ` (modifié${o.avant?.[l.date] ? `, avant ${o.avant[l.date]}` : ""})` : ""}`,
+        )
+        .join("\n")
     : "- Aucun shift cette semaine.";
   return {
     subject: o.changed
