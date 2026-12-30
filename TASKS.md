@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.33600.0 (30/12) : audit 360°, Aide, tours 264 et 265 : 9 423 phrases rejouées, réponses à côté resserrées, une vingtaine de nouvelles réponses, trois consignes de secours (PR 3114).
+- [x] v0.3553.0 (30/12) : audit 360°, Aide, tours 264 et 265 : 9 423 phrases rejouées, réponses à côté resserrées, une vingtaine de nouvelles réponses, trois consignes de secours (PR 3114).
 - [x] v0.32900.0 (30/12/2026) : aide, tours 262 et 263 : deux dangers dans la même phrase, nouveautés 0.3528 à 0.3539 expliquées.
 - [x] v0.3544.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
 - [x] v0.3537.0 : Marketing, tours 202 à 204, photos abîmées en série, étiquettes, alertes réglées (C04-470 à C04-476).
