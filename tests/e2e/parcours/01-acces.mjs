@@ -3,6 +3,26 @@ import { BASE, PW } from "../lib.mjs";
 
 /** Parcours e2e › Accès : connexion, icône de module, mot de passe. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
+  await step("fichiers de la page perdus une fois : la connexion marche quand même (C12-395)", async () => {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    const perdus = new Set();
+    // Chaque script de la page échoue à la première demande, comme pendant un redémarrage du serveur.
+    await p.route("**/_next/static/**/*.js*", (r) => {
+      const url = r.request().url();
+      if (perdus.has(url)) return r.continue();
+      perdus.add(url);
+      return r.fulfill({ status: 502, body: "" });
+    });
+    await p.goto(BASE + "/login");
+    await p.fill("#email", "demo.direction@altair.local");
+    await p.fill("#password", PW);
+    await p.click("button[type=submit]");
+    await p.waitForURL(BASE + "/");
+    assert.ok(perdus.size > 5, "les scripts de la page ont bien été perdus une fois");
+    await ctx.close();
+  });
+
   await step("site public : le menu du haut ne passe pas sous « Connexion » (v0.512)", async () => {
     // Bug v0.499 : à partir de 1536 px, les marges « 2xl » élargissaient le menu au-delà de la colonne de 1240 px et
     // « FAQ » s'affichait sous « Connexion ». Le dernier lien du menu doit finir avant le début des boutons de droite.

@@ -1,3 +1,4 @@
+import { fichierPerduScript } from "@/lib/web/fichier-perdu";
 import { grandTexteScript } from "@/lib/web/grand-texte";
 import { hauteurEcranScript } from "@/lib/web/hauteur-ecran";
 import { barreEtatScript } from "@/lib/web/barre-etat";
@@ -84,6 +85,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="fr" data-theme="light" style={police} suppressHydrationWarning>
       <head>
+        {/* En premier : un fichier de la page perdu en route est redemandé (C12-395). */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: fichierPerduScript }} />
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: vieuxNavigateurScript + themeInitScript + vieillesTeintesScript }}
