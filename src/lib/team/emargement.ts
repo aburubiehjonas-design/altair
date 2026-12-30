@@ -16,7 +16,7 @@ import {
   parisHHMM,
   plannedRange,
   serviceDay,
-  sessionRange,
+  periodRange,
   type ClockKind,
   type ClockSession,
 } from "./clock";
@@ -53,7 +53,7 @@ export function assignSessions(
       unassigned.push(se);
       continue;
     }
-    const best = shifts[bestShift(sessionRange(se, nowMin, day), ranges)]!;
+    const best = shifts[bestShift(periodRange(se, sessions, nowMin, day), ranges)]!;
     byShift.get(best.id)!.push(se);
   }
   return { byShift, unassigned };
@@ -263,6 +263,8 @@ export function emargementStatus(input: {
   pending?: boolean;
   /** Tous les pointages de la personne sont annulés : sans shift, il ne reste rien à regarder (tour 32). */
   cancelled?: boolean;
+  /** Une autre arrivée a suivi sans départ : le service est fini, son départ manque (tour 36). */
+  forgotOut?: boolean;
   day: string;
   today: string;
   now: Date;
@@ -274,7 +276,11 @@ export function emargementStatus(input: {
   if (pending) return "pointage_a_valider";
   // Journée passée restée sans départ : un oubli à traiter, pas un service « en cours » (hors service de nuit d'hier).
   const openFrom = sessions.filter((s) => !s.end).map((s) => s.start.getTime());
-  if (openFrom.length && (day >= today || now.getTime() - Math.min(...openFrom) < NIGHT_SERVICE_MAX_MS))
+  if (
+    openFrom.length &&
+    !input.forgotOut &&
+    (day >= today || now.getTime() - Math.min(...openFrom) < NIGHT_SERVICE_MAX_MS)
+  )
     return "en_cours";
   const morning = morningOf(now, day);
   if (day > today && !morning) return "a_venir";

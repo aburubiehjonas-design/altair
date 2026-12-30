@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { suivreAppareilPhoto } from "@/lib/web/appareil-photo-refuse";
 
@@ -36,5 +37,13 @@ describe("appareil photo refusé dans l'appli Android (tour 229)", () => {
     arreter();
     champ.dispatchEvent(new Event("cancel"));
     expect(dit).toHaveLength(2);
+  });
+  // Tour 240 : le bouton enveloppé dans un <div> au refus était recréé, son champ n'était plus suivi et le message restait
+  // après une photo réussie ; dans la vignette de 64 px, le message poussait la ligne de la Traçabilité hors de l'écran.
+  it("le bouton garde sa place au refus, et la vignette parle en bas de l'écran", () => {
+    const src = readFileSync("src/components/ui/appareil-photo.tsx", "utf8");
+    expect(src).toMatch(/return \(\s*<>\s*\{bouton\}\s*\{refuse && !vignette && \(/);
+    expect(src).not.toMatch(/refuse \?/);
+    expect(src).toContain('if (vignette && non) showToast(PHOTO_REFUSEE, "erreur")');
   });
 });

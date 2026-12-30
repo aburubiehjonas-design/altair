@@ -15,6 +15,7 @@ const row = (name: string, days: number): PresencePdfInput["rows"][number] => ({
     workedMin: 270,
     breakMin: 0,
     validated: true,
+    incomplete: false,
     proof: "valide" as const,
   })),
   plannedMin: 0,
@@ -22,6 +23,7 @@ const row = (name: string, days: number): PresencePdfInput["rows"][number] => ({
   daysPresent: days,
   daysEmarged: 0,
   daysMissing: 0,
+  daysIncomplete: 0,
   signature: { status: "a_signer", label: "Non signé", signedAt: null, png: null, detail: "" },
 });
 const pages = async (rows: PresencePdfInput["rows"], newPagePerEmployee: boolean) => {
