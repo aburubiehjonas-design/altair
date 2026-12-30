@@ -1,6 +1,6 @@
 # Feuille de route
 
-**30/12/2026 (v0.31700.0)** : Marketing, tours 193 à 195 : 34 pages relues à l'œil ; « Mes photos » deux fois et demie plus courte au téléphone, ponctuation qui ne passe plus seule à la ligne (C04-456 à C04-460).
+**30/12/2026 (v0.3516.0)** : Marketing, tours 193 à 195 : 34 pages relues à l'œil ; « Mes photos » deux fois et demie plus courte au téléphone, ponctuation qui ne passe plus seule à la ligne (C04-456 à C04-460).
 
 **30/12/2026 (v0.3510.0)** : Marketing, tours 190 à 192 : les pages les moins bien notées reprises : horaires Facebook à choisir, statistiques plus courtes au téléphone, pages vides expliquées (C04-452 à C04-455).
 **30/12/2026 (v0.3511.0)** : HACCP, tours 158 à 160 : IA.LTAIR lit un seuil sous zéro avec son signe, une vingtaine de questions de cuisine corrigées ; vitesse et affichage contrôlés sur 18 mois de registres (C01-586 à C01-591).

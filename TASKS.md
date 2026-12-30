@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.31700.0 : Marketing, tours 193 à 195, pages relues à l'œil (C04-456 à C04-460).
+- [x] v0.3516.0 : Marketing, tours 193 à 195, pages relues à l'œil (C04-456 à C04-460).
 - [x] v0.3510.0 : Marketing, tours 190 à 192, pages les moins bien notées (C04-452 à C04-455).
 - [x] v0.3503.0 : Marketing, tours 187 à 189, recopie d'une publication et conseils impossibles à suivre (C04-449 à C04-451).
 - [x] v0.3508.0 (30/12/2026) : aide, tours 251 et 252 : quinze réponses de tous les jours en plus, guide « note du jour » du planning.
