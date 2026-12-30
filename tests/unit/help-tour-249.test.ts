@@ -34,3 +34,17 @@ describe("tour 249 : questions du salarié", () => {
   it("« mon salaire est arrivé en retard » ne parle plus d'une retenue", () =>
     expect(salarie("mon salaire est arrivé en retard")).toMatch(/une fois par mois/));
 });
+
+describe("tour 250 : relecture de la PR 3044, les réponses justes le restent", () => {
+  it.each([
+    ["on me paye pas mes heures de dimanche", /fiche de paie/, /droit d'ouvrir/],
+    ["je suis payé quand dimanche", /^/, /droit d'ouvrir/],
+    ["mon chef a refusé mon congé après mon arrêt maladie", /^/, /arrêt signé par un médecin/],
+    ["je bois trop, j'ai un problème d'alcool", /^/, /Demandez d'abord/],
+  ])("salarié : « %s »", (q, yes, no) => {
+    expect(salarie(q)).toMatch(yes);
+    expect(salarie(q)).not.toMatch(no);
+  });
+  it("« le gaz sent » ne parle pas du prix de l'énergie", () =>
+    expect(gerant("le gaz sent, c'est trop cher à réparer")).not.toMatch(/comparateur/));
+});

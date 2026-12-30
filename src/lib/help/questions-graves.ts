@@ -38,6 +38,7 @@ const NOUVEAUTES: readonly Answer[] = [
     when: (asked) =>
       / (?:baisser|reduire|diminuer|payer moin|moin cher|trop cher\w*|economi\w*) /.test(asked) &&
       / (?:electricite|gaz|energie|courant) /.test(asked),
+    unless: ["sent", "odeur", "fuite", "réparer", "réparation"],
     gerant: true,
     text: "Regardez d'abord les joints des frigos, la hotte et les fours laissés allumés. Puis comparez les offres sur le comparateur gratuit du médiateur national de l'énergie. Suivez vos factures dans vos charges : ALTAIR ne change pas votre contrat.",
     guide: "ajouter-une-charge-fixe",
