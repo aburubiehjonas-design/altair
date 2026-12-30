@@ -184,7 +184,7 @@ function suiteDuProduitNomme(texte: string, avant: string): string | null {
 /** Le même geste pour autre chose, après un guide de l'aide. */
 function memeGeste(texte: string, avant: string): string | null {
   // « Et une sonde ? » après « comment ajouter un frigo ? » (C01-568).
-  const geste = /^(comment (?:ajouter|supprimer|creer|modifier|brancher|relier)) (?:une?|le|la) [a-z]+$/.exec(
+  const geste = /^(comment (?:ajouter|supprimer|retirer|creer|modifier|brancher|relier)) (?:une?|le|la) [a-z]+$/.exec(
     avant,
   )?.[1];
   const objet =
@@ -197,7 +197,8 @@ function memeGeste(texte: string, avant: string): string | null {
 
 /** « Et le four ? », « et hier ? », « il manque quoi ? » : la question d'avant, pour un autre poste ou un autre jour (C01-565). */
 function memeQuestion(texte: string, avant: string, registreLu: boolean): string | null {
-  if (!registreLu) return memeGeste(texte, avant);
+  const geste = memeGeste(texte, avant);
+  if (geste || !registreLu) return geste;
   // « Et hier ? » après « quand on a nettoyé le four ? » : les nettoyages de ce jour, pas la même réponse.
   const nettoye =
     /^quand (?:a t on|on a|avons nous) (?:nettoye|lave) (?:la |le |les |l )(.+?)(?: pour la derniere fois)?$/.exec(
@@ -205,6 +206,31 @@ function memeQuestion(texte: string, avant: string, registreLu: boolean): string
     )?.[1];
   const jourDit = nettoye && dateSeule(texte);
   if (jourDit) return `les nettoyages de la ${nettoye} ${jourDit}`;
+  // « Par qui ? » après la hotte donnait l'équipe du jour : le nom est noté dans le registre (C01-574).
+  if (nettoye && /^(?:et )?(?:c est |c etait )?(?:par )?qui(?: l a (?:fait|nettoyee?))?$/.test(texte))
+    return `qui a nettoye la ${nettoye}`;
+  // « Il était bon ? » après le dernier résultat du labo donnait le chiffre d'affaires de la semaine (C01-578).
+  if (
+    /(?<= |^)(?:labo\w*|analyses?|prelevements?)(?= |$)/.test(avant) &&
+    /^(?:et )?(?:il |elle |c )?(?:etait|est) (?:il |elle )?(?:bon|bonne|conforme|ok|mauvais|mauvaise)$/.test(texte)
+  )
+    return "le dernier resultat du labo";
+  // « Il est réglé ? » après « le dernier écart c'était quoi ? » : son état est dans la même réponse (C01-582).
+  if (
+    /(?<= |^)dernier ecart(?= |$)/.test(avant) &&
+    /^(?:et )?(?:il |c )est (?:regle|clos|traite|ferme|fini)$/.test(texte)
+  )
+    return "le dernier ecart";
+  // « Compare avec octobre » après « le bilan de novembre » : le même bilan, à l'autre mois.
+  const compare = /^(?:et )?(?:compare|comparer)(?: le| ca)? (?:avec |a )(?:celui de |celui d )?([a-z]+)$/.exec(
+    texte,
+  )?.[1];
+  if (compare && /(?<= |^)bilan (?:haccp|hygiene)(?= |$)/.test(avant) && dateSeule(`et ${compare}`))
+    return `le bilan haccp de ${compare}`;
+  if (/^(?:et )?(?:pour )?apres demain$/.test(texte) && registreDemande(avant) === "entames")
+    return "quels produits periment apres demain";
+  if (/(?<= |^)huile(?= |$)/.test(avant) && /^et (?:celui d )?avant$/.test(texte))
+    return "les controles d huile des 30 derniers jours";
   const poste = nettoye ? /^et (?:le |la |les |l )([a-z]{3,}(?: [a-z]+){0,2})$/.exec(texte)?.[1] : null;
   if (poste && !DATE.test(texte)) return `quand a t on nettoye la ${poste} pour la derniere fois`;
   const suite = suiteDuProduitNomme(texte, avant);

@@ -1,6 +1,5 @@
 import { HintedTextarea } from "@/components/marketing/hinted-textarea";
 import type { Metadata } from "next";
-import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -8,8 +7,8 @@ import { Money, formatEUR } from "@/lib/finance/money";
 import { CAMPAIGN_SITE_STATES, campaignPostState, type CampaignSiteState } from "@/lib/marketing/campaign";
 import { SOCIAL_NETWORKS } from "@/lib/social/rules";
 import { listGroupCampaigns, sharedCampaignPhotos } from "@/lib/services/marketing/group-campaigns";
+import { PhotoPicker } from "@/components/social/photo-picker";
 import { ActionForm } from "@/components/ui/action-form";
-import { Img } from "@/components/ui/img";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { createGroupCampaignAction } from "./actions";
@@ -42,9 +41,9 @@ export default async function GroupCampaignsPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const manage = hasPermission(s.ctx, "marketing.manage");
   const google = hasPermission(s.ctx, "reviews.manage");
-  const [campaigns, photos] = await Promise.all([
+  const [campaigns, shared] = await Promise.all([
     listGroupCampaigns(s.ctx),
-    manage ? sharedCampaignPhotos(s.ctx) : Promise.resolve([]),
+    manage ? sharedCampaignPhotos(s.ctx) : Promise.resolve({ photos: [], total: 0 }),
   ]);
   const now = requestNow();
   return (
@@ -90,34 +89,21 @@ export default async function GroupCampaignsPage({
                     </label>
                   ))}
                 </fieldset>
-                {photos.length ? (
-                  <fieldset className="mt-2">
-                    <legend className="mb-1 text-meta font-medium">Photo (photothèque partagée du groupe)</legend>
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                      {photos.map((p) => (
-                        <label
-                          key={p.id}
-                          className="block cursor-pointer rounded-card border border-border p-1 has-checked:border-primary"
-                        >
-                          <input type="radio" name="mediaId" value={p.id} className="sr-only" />
-                          <Img
-                            src={`/media/${p.id}?vignette=1`}
-                            alt={p.title}
-                            className="aspect-square w-full rounded object-cover"
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                ) : (
-                  <p className="mt-2 text-sm text-muted">
-                    Aucune photo partagée par le groupe : ajoutez-en une dans{" "}
-                    <LienIci href="/mes-fichiers" className="underline">
-                      Mes fichiers
-                    </LienIci>{" "}
-                    sans choisir d&apos;établissement.
+                <fieldset className="mt-2" data-campaign-photo>
+                  <legend className="mb-1 text-meta font-medium">Photo pour Instagram / Facebook</legend>
+                  <p className="mb-2 text-xs text-muted">
+                    La même pour tous. Une photo ajoutée ici rejoint « Mes photos » de tous vos restaurants.
                   </p>
-                )}
+                  {/* Photos communes : ajoutées sans restaurant. Aucun écran ne le permettait, et la campagne en exige une (C04-445). */}
+                  <PhotoPicker
+                    multiple={false}
+                    optional
+                    establishmentId=""
+                    photos={shared.photos.map((p) => ({ ...p, url: `/media/${p.id}?vignette=1`, used: true }))}
+                    total={shared.total}
+                    limitNote="les dernières ajoutées"
+                  />
+                </fieldset>
               </div>
               <div>
                 <Label htmlFor="c-at" required>

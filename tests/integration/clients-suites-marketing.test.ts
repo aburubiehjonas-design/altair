@@ -204,6 +204,6 @@ it("résultats d'une newsletter : clients revenus sans réserver et demandes de 
     groupRequests: 1,
   });
   // Restaurant sans programme de fidélité : rien à mesurer, pas « 0 ».
-  const list = await listCampaigns(A.ctx, "all");
+  const { rows: list } = await listCampaigns(A.ctx, "all");
   expect(list.find((c) => c.id === elsewhere)?.results).toMatchObject({ walkIns: null, groupRequests: 0 });
 });

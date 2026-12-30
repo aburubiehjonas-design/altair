@@ -5,7 +5,8 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { dayBoard, weekBoard } from "@/lib/services/team/clock-tableaux";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { opensEarly, serviceDay } from "@/lib/team/clock";
+import { serviceDay } from "@/lib/team/clock";
+import { todayParis } from "@/lib/web/scope";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { testPng } from "../fixtures/png";
@@ -192,12 +193,14 @@ describe("service en cours (jour et semaine)", () => {
       new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(
         new Date(ev!.at.getTime() + d * 3600_000),
       );
+    // Entre minuit et 4 h, l'arrivée appartient au service de la veille : un shift qui commencerait à cette heure-là serait
+    // daté 24 h trop tôt. Le service de nuit commence alors la veille à 22 h.
+    const nuit = todayParis(ev!.at) !== ev!.day;
     await createShift(A.ctx, {
       establishmentId: est,
       employeeId: max,
       date: ev!.day,
-      // Lancé entre 3 h et 5 h : un service qui commence à cette heure est une ouverture du matin, donc du jour d'après.
-      startTime: opensEarly(heure(0)) ? heure(-2) : heure(0),
+      startTime: nuit ? "22:00" : heure(0),
       endTime: heure(4),
     });
     const lundi = new Date(`${ev!.day}T12:00:00Z`);

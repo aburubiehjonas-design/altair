@@ -79,6 +79,36 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     ["résilier mon abonnement", "/administration/fermer"],
   ])("« %s » ouvre le bon réglage en premier", (q, href) => expect(first(q)[0]).toBe(href));
 
+  // C07-285 : un gérant pressé tape ce qu'il veut faire, pas le nom du réglage.
+  it.each([
+    ["réglages", "/administration/modules"],
+    ["paramètres", "/administration/modules"],
+    ["changer la raison sociale", "/administration"],
+    ["forme juridique", "/administration"],
+    ["mentions légales", "/administration/etablissements/courant?onglet=employeur"],
+    ["rcs", "/administration/etablissements/courant?onglet=employeur"],
+    ["signature sur les contrats", "/administration/etablissements/courant?onglet=signature"],
+    ["vacances du restaurant", "/haccp/heures"],
+    ["changer l'heure des relevés", "/haccp/heures"],
+    ["rappel température", "/haccp/heures"],
+    ["qui voit les salaires", "/administration/membres"],
+    ["je reçois trop de mails", "/notifications/preferences"],
+    ["arrêter les mails", "/notifications/preferences"],
+    ["notifications le soir", "/notifications/preferences"],
+    ["ne pas être dérangé la nuit", "/notifications/preferences"],
+    ["clé api", "/administration/connexions"],
+    ["adresse mail d'envoi", "/equipe/emails"],
+    ["mails envoyés avec mon adresse", "/equipe/emails"],
+    ["arrêter altair", "/administration/fermer"],
+    ["photo à la pointeuse", "/pointeuse/reglages"],
+    ["alerte prix", "/achats/reglages"],
+    ["qui a changé ce réglage", "/administration/journal"],
+    ["revenir en arrière", "/administration/journal"],
+    ["je n'utilise pas le haccp", "/?modules=1#gerer-modules"],
+    ["désactiver le marketing", "/?modules=1#gerer-modules"],
+    ["masquer un module", "/?modules=1#gerer-modules"],
+  ])("« %s » ouvre le bon réglage en premier", (q, href) => expect(first(q)[0]).toBe(href));
+
   it.each(["fermer pour travaux", "fermer une semaine", "fermer dimanche"])(
     "C08-273 : « %s » ouvre les jours de fermeture, jamais la fermeture du compte",
     (q) => {
