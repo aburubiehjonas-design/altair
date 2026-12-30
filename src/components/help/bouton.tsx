@@ -34,7 +34,7 @@ export function BoutonDemande({ button, mine = false }: { button: ButtonUse; min
       </p>
       {!mine && !many && (
         <Link href={guide.href} className={buttonClass("secondary")} data-help-button-open>
-          Ouvrir « {guide.open} »
+          <span>Ouvrir « {guide.open} »</span>
           <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
       )}

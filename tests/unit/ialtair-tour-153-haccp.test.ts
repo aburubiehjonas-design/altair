@@ -14,7 +14,8 @@ describe("IA.LTAIR et le HACCP, tour 153", () => {
     ["imprime les releves de novembre", "exporte les releves de novembre"],
     ["le refroidissement de la blanquette etait bon", "la blanquette a refroidi"],
     ["quelle temperature il faisait dans le frigo cuisine hier a 14h", "les temperatures du frigo cuisine hier"],
-    ["on a combien de retards", "combien de controles en retard"],
+    ["on a combien de retards en hygiene", "combien de controles en retard"],
+    ["la temperature du frigo hier a 14h", "les temperatures du frigo hier"],
     ["quelle est la prochaine tournee", "a quelle heure sont les releves"],
   ])("« %s »", (question, clair) => {
     expect(enClair(question, true)).toBe(clair);
@@ -33,12 +34,18 @@ describe("IA.LTAIR et le HACCP, tour 153", () => {
       "et ce mois ci",
       "quels jours on a oublie les controles ce mois ci",
     ],
+    ["quand a t on nettoye la four pour la derniere fois", "et hier", "les nettoyages de la four hier"],
     ["on est pret pour un controle", "il manque quoi", "on est pret pour un controle"],
     ["quel produit pour desinfecter le plan de travail", "et le frigo", "quel produit pour nettoyer la frigo"],
     ["quand nettoyer les sols", "et la hotte", "quand nettoyer la hotte"],
     ["qui a livre le jambon", "c etait quand", "qui a livre le jambon"],
   ])("« %s » puis « %s »", (avant, suite, attendu) => {
     expect(suiteDuRegistre(suite, avant)).toBe(attendu);
+  });
+
+  it("« combien de retards ? » reste une question d'équipe", () => {
+    expect(enClair("combien de retards", true)).toBeNull();
+    expect(enClair("on a combien de retards", true)).toBeNull();
   });
 
   it("l'origine d'un écart est gardée, un export n'est pas une liste", () => {

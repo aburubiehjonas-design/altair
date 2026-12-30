@@ -198,9 +198,14 @@ function memeGeste(texte: string, avant: string): string | null {
 /** « Et le four ? », « et hier ? », « il manque quoi ? » : la question d'avant, pour un autre poste ou un autre jour (C01-565). */
 function memeQuestion(texte: string, avant: string, registreLu: boolean): string | null {
   if (!registreLu) return memeGeste(texte, avant);
-  const poste = /^quand (?:a t on|on a|avons nous) (?:nettoye|lave) (?:la |le |les |l )/.test(avant)
-    ? /^et (?:le |la |les |l )([a-z]{3,}(?: [a-z]+){0,2})$/.exec(texte)?.[1]
-    : null;
+  // « Et hier ? » après « quand on a nettoyé le four ? » : les nettoyages de ce jour, pas la même réponse.
+  const nettoye =
+    /^quand (?:a t on|on a|avons nous) (?:nettoye|lave) (?:la |le |les |l )(.+?)(?: pour la derniere fois)?$/.exec(
+      avant,
+    )?.[1];
+  const jourDit = nettoye && dateSeule(texte);
+  if (jourDit) return `les nettoyages de la ${nettoye} ${jourDit}`;
+  const poste = nettoye ? /^et (?:le |la |les |l )([a-z]{3,}(?: [a-z]+){0,2})$/.exec(texte)?.[1] : null;
   if (poste && !DATE.test(texte)) return `quand a t on nettoye la ${poste} pour la derniere fois`;
   const suite = suiteDuProduitNomme(texte, avant);
   if (suite) return suite;

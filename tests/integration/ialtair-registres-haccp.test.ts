@@ -58,6 +58,12 @@ describe("registres vides", () => {
   });
 });
 
+it("à 1 h 30 du matin, « hier » reste hier (contre-audit de la PR 3035)", async () => {
+  const nuit = new Date("2026-12-24T00:30:00Z");
+  const b = (await repondre(A.ctx, "température du frigo hier à 14h", vue, null, nuit)).blocs[0]!;
+  expect(b.texte).toContain("Aucune température n'a été relevée sur cette période");
+});
+
 describe("registres remplis", () => {
   beforeAll(async () => {
     const CA = schema.haccpCorrectiveActions;

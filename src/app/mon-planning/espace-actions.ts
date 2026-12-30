@@ -7,6 +7,7 @@ import { SpaceError, describeRequest } from "@/lib/services/team/employee-commun
 import { cancelAbsenceRequest, requestAbsence, requestProfileCorrection } from "@/lib/services/team/employee-demandes";
 import { updateMyContact } from "@/lib/services/team/employee-space";
 import { ClockError } from "@/lib/services/team/clock-commun";
+import { tellLate } from "@/lib/services/team/annonce-retard";
 import { tellMissingBreakEnd, tellMissingOut } from "@/lib/services/team/tell-missing-out";
 import { CONTACT_FIELDS, readShownContact } from "@/lib/team/contact-shown";
 import { readShownAvailability } from "@/lib/team/availability";
@@ -104,6 +105,20 @@ export async function tellMissingOutAction(_p: FormState, f: FormData): Promise<
     `${back ? "Reprise" : "Départ"} à ${time.replace(":", " h ")} : heure envoyée à votre responsable.`,
     "/mon-planning/heures",
   );
+}
+
+/** Retard annoncé (tour 219) : l'heure d'arrivée est dite aux responsables, le planning ne change pas. */
+export async function tellLateAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("self.view");
+  const time = str(f, "time").slice(0, 5);
+  const r = await run(
+    () => tellLate(s.ctx, { shiftId: str(f, "shiftId"), time }),
+    `Votre responsable est prévenu : arrivée vers ${time.replace(":", " h ")}.`,
+    "/mon-planning",
+  );
+  if (r?.status === "error") revalidatePath("/mon-planning");
+  return r;
 }
 
 /** Audit ChatGPT PEO-14 : demande de correction d'une information de la fiche, envoyée aux responsables. */

@@ -283,7 +283,10 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^(?:est ce que )?(?:le |notre )?refroidissement (?:de la |de l |du |des |de )(.+?) (?:est|etait|a ete) (?:il )?(?:bon|conforme|reussi|ok|correct)$/,
     (m) => `la ${m[1]} a refroidi`,
   ],
-  [/^(?:on a |il y a |j ai )?combien de retards?(?: haccp| en hygiene)?$/, () => "combien de controles en retard"],
+  [
+    /^(?:on a |il y a |j ai )?combien de retards? (?:haccp|en hygiene|(?:de |dans les |sur les )controles?)$/,
+    () => "combien de controles en retard",
+  ],
   [
     /^(?:quelle est |quand est |c est quand )?la prochaine tournee(?: de releves?)?$/,
     () => "a quelle heure sont les releves",
@@ -312,7 +315,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     (m) => `exporte les ${m[1]}`,
   ],
   [
-    /^(?:quelle )?temperature (?:.* )?((?:frigo|congelateur|chambre froide|vitrine)(?: [a-z]+){0,3}?)(?: (hier|avant hier|ce matin|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))? (?:a |vers )\d{1,2} ?h(?:eures?)?(?: ?\d\d)?$/,
+    /^(?:quelle |la )?temperature (?:.* )?((?:frigo|congelateur|chambre froide|vitrine)(?: [a-z]+){0,3}?)(?: (hier|avant hier|ce matin|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))? (?:a |vers )\d{1,2} ?h(?:eures?)?(?: ?\d\d)?$/,
     (m) => `les temperatures du ${m[1]} ${m[2] ?? "aujourd hui"}`,
   ],
   // Tour 152 (C01-563)

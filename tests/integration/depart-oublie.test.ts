@@ -112,6 +112,26 @@ describe("départ oublié : le salarié est prévenu", () => {
   });
 });
 
+describe("renfort sans service au planning (tour 220)", () => {
+  it("prévenu le lendemain, une fois la nuit passée, une seule fois ; rien s'il a pointé son départ", async () => {
+    const FRI = "2026-12-11",
+      SAT = "2026-12-12";
+    await pointer(FRI, "in", at(FRI, "18:00"));
+    expect(await runMissedOutReminders(at(FRI, "22:30"))).toBe(0);
+    expect(await runMissedOutReminders(at(SAT, "09:00"))).toBe(0);
+    expect(await runMissedOutReminders(at(SAT, "10:05"))).toBe(1);
+    expect(await runMissedOutReminders(at(SAT, "10:20"))).toBe(0);
+    const [n] = await lus();
+    expect(n).toMatchObject({
+      title: "Votre départ du 11/12 n'est pas pointé",
+      href: "/mon-planning/heures?mois=2026-12",
+    });
+    await pointer(SAT, "in", at(SAT, "18:00"));
+    await pointer(SAT, "out", at(SAT, "23:00"));
+    expect(await runMissedOutReminders(at("2026-12-13", "15:30"))).toBe(0);
+  });
+});
+
 describe("à quel service manque le départ", () => {
   const midi = { date: MON, startTime: "10:00", endTime: "15:00" };
   const soir = { date: MON, startTime: "18:00", endTime: "23:00" };

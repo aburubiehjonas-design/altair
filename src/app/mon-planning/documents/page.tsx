@@ -181,7 +181,7 @@ export default async function MyDocuments() {
         className="mb-4 flex items-center justify-between rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
         data-transport-link
       >
-        Navigo et transport : déposer un justificatif{" "}
+        Navigo et transport : déposer un justificatif
         <span aria-hidden className="text-muted">
           ›
         </span>
@@ -230,7 +230,7 @@ export default async function MyDocuments() {
               className="-mb-2 inline-flex min-h-11 items-center text-sm font-medium text-accent"
               data-payslip-hours
             >
-              Comparer avec mes heures {deMois(monthLabel(payslips[0].period) ?? payslips[0].period)}
+              <span>Comparer avec mes heures {deMois(monthLabel(payslips[0].period) ?? payslips[0].period)}</span>
             </Link>
           )
         }

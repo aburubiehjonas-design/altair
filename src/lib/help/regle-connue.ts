@@ -28,11 +28,11 @@ function sansInvite(texte: string): string {
 }
 /** La question commence par un geste à faire dans ALTAIR. */
 const GESTE =
-  /^(?:(?:comment|ou|je veux|je voudrais|je dois|pour|il faut) (?:on |je )?)?(?:peux |peut )?(?:ajouter|annuler|archiver|bloquer|changer|completer|convertir|corriger|creer|declarer|enregistrer|envoyer|exporter|faire (?:un|une|le|la|l) |fermer|imprimer|importer|installer|masquer|mettre|modifier|noter|publier|remplir|retirer|retrouver|saisir|signer|supprimer|telecharger|voir)/;
+  /^(?:(?:comment|ou|je veux?|je voudrais?|je dois?|pour|il faut) (?:on |je )?)?(?:peux? |peut )?(?:ajouter|annuler|archiver|bloquer|changer|completer|convertir|corriger|creer|declarer|enregistrer|envoyer|exporter|faire (?:un|une|le|la|l) |fermer|imprimer|importer|installer|masquer|mettre|modifier|noter|publier|remplir|retirer|retrouver|saisir|signer|supprimer|telecharger|voir)/;
 
 /** « Combien d'heures sup ce mois-ci », « l'extincteur a été contrôlé » : un chiffre à lire ou un fait à noter, pas une règle. */
 const CHEZ_SOI =
-  /^combien .* (?:ce mois|cette semaine|cette annee|hier|le mois dernier|la semaine derniere)(?: |$)| (?:a|ont) ete (?:controle|verifie|nettoye|repare)e?s?$/;
+  /^combien .* (?:ce mois?|cette semaine|cette annee|hier|le mois? dernier|la semaine derniere)(?: |$)| (?:a|ont) ete (?:controle|verifie|nettoye|repare)e?s?$/;
 
 const mots = (re: string) => new RegExp(`(?:^| )(?:${re})(?: |$)`);
 const DEMANDE = mots(
