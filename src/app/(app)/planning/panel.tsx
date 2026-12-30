@@ -6,6 +6,8 @@ import { cn } from "@/components/ui/cn";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { AbsenceEditor, BulkDeleteForm, ShiftEditor, ValidationForm } from "./editors";
 import { PART } from "./format";
+import { PartagerHoraires } from "./partager-horaires";
+import { texteHeuresValidees, texteHoraires } from "@/lib/team/partage-horaires";
 import type { absenceSuites } from "@/lib/services/team/planning-absence-suite";
 import type { LeaveRule } from "./holiday-hint";
 
@@ -28,6 +30,7 @@ export function planningPanel({
   templates,
   today,
   clocked,
+  restaurant,
 }: {
   bulk: boolean;
   canManage: boolean;
@@ -44,8 +47,35 @@ export function planningPanel({
   templates: PlanningTemplates;
   today: string;
   clocked: PlanningClocked;
+  /** Nom écrit dans les horaires partagés. */
+  restaurant: string;
 }) {
   const pointe = editShift ? clocked?.get(`${editShift.employeeId}|${editShift.date}`)?.label : undefined;
+  // Semaine publiée seulement : un horaire encore en préparation ne part pas chez le salarié.
+  const ligne = editShift?.employeeId ? w.rows.find((r) => r.employee.id === editShift.employeeId) : undefined;
+  const publie =
+    w.status !== "brouillon" && !!editShift && (!w.publishedTeams || w.publishedTeams.includes(editShift.team));
+  const horaires =
+    ligne && publie
+      ? texteHoraires({
+          prenom: ligne.employee.firstName,
+          restaurant,
+          days: w.days,
+          shifts: ligne.shifts.filter(
+            (x) => !w.idleShifts.has(x.id) && (!w.publishedTeams || w.publishedTeams.includes(x.team)),
+          ),
+          today,
+        })
+      : null;
+  const heures =
+    ligne && editShift?.validatedAt
+      ? texteHeuresValidees({
+          prenom: ligne.employee.firstName,
+          restaurant,
+          days: w.days,
+          shifts: ligne.shifts,
+        })
+      : null;
   const modal = (title: string, body: React.ReactNode, wide = false) => (
     <div
       className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-fg/15 p-4 pt-[8vh]"
@@ -135,6 +165,30 @@ export function planningPanel({
                 employees={employees}
                 teams={w.teams}
                 shift={editShift}
+                semaine={{
+                  shifts: w.rows.flatMap((r) =>
+                    r.shifts
+                      .filter((x) => !w.idleShifts.has(x.id))
+                      .map((x) => ({
+                        id: x.id,
+                        employeeId: r.employee.id,
+                        date: x.date,
+                        startTime: x.startTime,
+                        endTime: x.endTime,
+                      })),
+                  ),
+                  sansContrat: Object.fromEntries(
+                    w.rows.map((r) => [r.employee.id, w.days.filter((d) => !r.contractByDay[d])]),
+                  ),
+                  absences: w.rows.flatMap((r) =>
+                    r.absences.map((x) => ({
+                      employeeId: r.employee.id,
+                      date: x.date,
+                      kind: x.kind,
+                      part: x.part,
+                    })),
+                  ),
+                }}
                 templates={templates.map((t) => ({
                   id: t.id,
                   name: t.name,
@@ -150,6 +204,8 @@ export function planningPanel({
                     : undefined
                 }
               />
+              {horaires && <PartagerHoraires texte={horaires} />}
+              {heures && <PartagerHoraires texte={heures} valide />}
               {editShift && editShift.employeeId && editShift.date <= today && (
                 <div className="mt-4">
                   {!editShift.validatedAt && pointe && (

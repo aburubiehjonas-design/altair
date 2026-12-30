@@ -16,6 +16,7 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { writeAudit } from "@/lib/services/core/audit";
 import { auditChannel } from "@/lib/services/platform/data-room";
 import { cleanErrorMessage } from "@/lib/services/platform/client-measures";
+import { derniersEvenements, motsDuJournal } from "@/lib/services/platform/journal-recherche";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import {
@@ -69,6 +70,7 @@ export async function readOnly<T>(dbx: DB, fn: (tx: Conn) => Promise<T>): Promis
   );
 }
 const rows = async <T>(tx: Conn, q: SQL) => (await tx.execute(q)).rows as T[];
+const parIds = (ids: string[]) => sql`l.id = ANY (${`{${ids.join(",")}}`}::uuid[])`;
 
 export type TableRow = {
   name: string;
@@ -350,6 +352,7 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
         : [],
     );
     const types = auditTypesFor(table);
+    const derniers = await derniersEvenements(tx, { actions: [], types, limit: 15 });
     const events = await rows<{
       action: string;
       entityId: string | null;
@@ -363,10 +366,7 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
       sql`
       SELECT l.action, l.entity_id AS "entityId", l.created_at AS at, ${WHO_ROLE} AS who, o.name AS org, ${LIVE_ORG} AS "orgId", l.source
       FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
-      WHERE l.entity_type IN (${sql.join(
-        types.map((x) => sql`${x}`),
-        sql`, `,
-      )}) ORDER BY l.created_at DESC LIMIT 15`,
+      WHERE ${parIds(derniers)} ORDER BY l.created_at DESC, l.id DESC`,
     );
     return {
       name: table,
@@ -526,6 +526,20 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** La page affiche les libellés français : la recherche les comprend, en plus des codes. */
+function motsCherches(q: string, journal: { actions: string[]; types: string[] }) {
+  const found = codesOfWords(q);
+  const mot = q.toLowerCase();
+  const sujets = new Set<string>(found.subjects);
+  const codes = new Set<string>(found.actions);
+  return {
+    actions: journal.actions.filter(
+      (a) => a.toLowerCase().includes(mot) || codes.has(a) || sujets.has(a.split(".")[0]!),
+    ),
+    types: journal.types.filter((t) => t.toLowerCase().includes(mot) || sujets.has(t)),
+  };
+}
+
 /** Qui a fait quoi, toutes organisations (valeurs personnelles déjà masquées à l'écriture du journal). */
 export async function dbActivity(
   userId: string,
@@ -535,34 +549,34 @@ export async function dbActivity(
   await assertDbAdmin(userId, dbx);
   const limit = Math.min(Math.max(filter.limit ?? 100, 1), 300);
   const offset = (Math.max(1, Math.trunc(filter.page ?? 1) || 1) - 1) * limit;
-  const conds: SQL[] = [];
-  if (filter.org && UUID.test(filter.org)) conds.push(sql`l.organization_id = ${filter.org}::uuid`);
+  const dates: SQL[] = [];
   // « Du » : ce qui s'est passé un jour précis, avec « Jusqu'au » (C14-229).
   if (filter.since && isCalendarDay(filter.since))
-    conds.push(sql`l.created_at >= (${filter.since}::date::timestamp AT TIME ZONE 'Europe/Paris')`);
+    dates.push(sql`l.created_at >= (${filter.since}::date::timestamp AT TIME ZONE 'Europe/Paris')`);
   // « Jusqu'au » : la fin du jour choisi à Paris, pour remonter le journal sans tourner deux cents pages (C14-187).
   if (filter.until && isCalendarDay(filter.until))
-    conds.push(sql`l.created_at < ((${filter.until}::date + 1)::timestamp AT TIME ZONE 'Europe/Paris')`);
+    dates.push(sql`l.created_at < ((${filter.until}::date + 1)::timestamp AT TIME ZONE 'Europe/Paris')`);
+  const org = filter.org && UUID.test(filter.org) ? filter.org : null;
   const q = (filter.q ?? "").trim().slice(0, 60);
-  if (q) {
-    // La page affiche les libellés français : la recherche les comprend, en plus des codes.
-    const found = codesOfWords(q);
-    const list = (codes: string[]) =>
-      sql.join(
-        codes.map((c) => sql`${c}`),
-        sql`, `,
-      );
-    const any = [sql`l.action ILIKE ${`%${q}%`}`, sql`l.entity_type ILIKE ${`%${q}%`}`];
-    if (found.actions.length) any.push(sql`l.action IN (${list(found.actions)})`);
-    if (found.subjects.length)
-      any.push(
-        sql`l.entity_type IN (${list(found.subjects)})`,
-        sql`split_part(l.action, '.', 1) IN (${list(found.subjects)})`,
-      );
-    conds.push(sql`(${sql.join(any, sql` OR `)})`);
-  }
-  const where = conds.length ? sql`WHERE ${sql.join(conds, sql` AND `)}` : sql``;
   return readOnly(dbx, async (tx) => {
+    const conds: SQL[] = [...dates];
+    if (org) conds.push(sql`l.organization_id = ${org}::uuid`);
+    let page = sql`LIMIT ${limit + 1} OFFSET ${offset}`;
+    if (q) {
+      const cherche = motsCherches(q, await motsDuJournal(tx));
+      if (org)
+        conds.push(sql`(l.action = ANY (${`{${cherche.actions.map((x) => JSON.stringify(x)).join(",")}}`}::text[])
+          OR l.entity_type = ANY (${`{${cherche.types.map((x) => JSON.stringify(x)).join(",")}}`}::text[]))`);
+      else {
+        conds.splice(
+          0,
+          conds.length,
+          parIds(await derniersEvenements(tx, { ...cherche, dates, limit: limit + 1, offset })),
+        );
+        page = sql``;
+      }
+    }
+    const where = conds.length ? sql`WHERE ${sql.join(conds, sql` AND `)}` : sql``;
     const events = await rows<{
       id: string;
       action: string;
@@ -581,7 +595,7 @@ export async function dbActivity(
         o.name AS org, ${LIVE_ORG} AS "orgId", l.source,
         (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(l.after) = 'object' THEN l.after ELSE '{}'::jsonb END) k) AS changed
       FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
-      ${where} ORDER BY l.created_at DESC, l.id DESC LIMIT ${limit + 1} OFFSET ${offset}`,
+      ${where} ORDER BY l.created_at DESC, l.id DESC ${page}`,
     );
     const orgs = await rows<{ id: string; name: string }>(
       tx,

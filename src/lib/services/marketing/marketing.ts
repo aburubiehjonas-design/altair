@@ -785,7 +785,13 @@ export async function sendCampaign(
     throw new CampaignError("Boîte d'envoi non configurée (Réglages › Connexions) : aucun e-mail ne peut partir.");
   const tous = await destinataires(ctx, c, today, dbx);
   const list = premiers && premiers > 0 && premiers <= MAX_PER_CAMPAIGN ? tous.slice(0, premiers) : tous;
-  if (!list.length) throw new CampaignError("Aucun client d'accord dans ce segment.");
+  if (!list.length)
+    throw new CampaignError(
+      // Double clic : le premier envoi vient de partir, et ses clients ne sont plus à servir.
+      (await load(ctx, id, dbx)).status === "brouillon"
+        ? "Aucun client d'accord dans ce segment."
+        : "Campagne déjà envoyée.",
+    );
   if (list.length > MAX_PER_CAMPAIGN)
     throw new CampaignError(
       `${list.length} destinataires : ${MAX_PER_CAMPAIGN} au plus par campagne (limite de Gmail). Choisissez un segment plus précis.`,

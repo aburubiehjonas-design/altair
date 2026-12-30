@@ -786,17 +786,27 @@ export function fromWeekToPublish(
   };
 }
 
-/** Départs non pointés et pointages faits sans réseau : tant qu'ils restent, les heures de la paie sont fausses. */
+/** Départs ou arrivées non pointés et pointages faits sans réseau : tant qu'ils restent, les heures de la paie sont fausses. */
 export function fromClockToFix(
-  c: { establishmentId: string; missing: number; offline: number; day: string; names: readonly string[] },
+  c: {
+    establishmentId: string;
+    missing: number;
+    arrivals: number;
+    offline: number;
+    day: string;
+    names: readonly string[];
+  },
   place: string | null,
 ): TodoTask {
-  const n = c.missing + c.offline;
-  const [one, many] = !c.offline
-    ? ["Départ non pointé", "Départs non pointés"]
-    : !c.missing
-      ? ["Pointage sans réseau à accepter", "Pointages sans réseau à accepter"]
-      : ["Pointage à corriger", "Pointages à corriger"];
+  const n = c.missing + c.arrivals + c.offline;
+  const [one, many] =
+    n === c.missing
+      ? ["Départ non pointé", "Départs non pointés"]
+      : n === c.arrivals
+        ? ["Arrivée non pointée", "Arrivées non pointées"]
+        : n === c.offline
+          ? ["Pointage sans réseau à accepter", "Pointages sans réseau à accepter"]
+          : ["Pointage à corriger", "Pointages à corriger"];
   const tally = { key: `rh-pointages-${one}`, n, one: one!, many: many!, end: "" };
   return {
     key: `rh-pointages-${c.establishmentId}`,
@@ -815,7 +825,7 @@ export function fromClockToFix(
     amount: null,
     minutes: Math.min(2 * n, 30),
     href: `/pointeuse/emargement?e=${c.establishmentId}&d=${c.day}`,
-    action: c.missing ? "Corriger" : "Vérifier",
+    action: c.missing || c.arrivals ? "Corriger" : "Vérifier",
     ...(place ? { place } : {}),
   };
 }

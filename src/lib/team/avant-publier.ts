@@ -9,7 +9,7 @@ import { pluriel } from "@/lib/format/pluriel";
 export interface SemaineAPublier {
   days: readonly string[];
   rows: readonly {
-    employee: { id: string };
+    employee: { id: string; email?: string | null; userId?: string | null };
     contract: { kind: string } | null;
     diffMinutes: number | null;
     shifts: readonly { id: string; date: string }[];
@@ -19,7 +19,7 @@ export interface SemaineAPublier {
   idleShifts: ReadonlySet<string>;
 }
 export interface PointAPublier {
-  cle: "a-pourvoir" | "au-dela" | "ferie" | "extras" | "sans-contrat";
+  cle: "a-pourvoir" | "au-dela" | "ferie" | "extras" | "sans-contrat" | "a-prevenir";
   titre: string;
   detail: string;
 }
@@ -79,6 +79,14 @@ export function avantDePublier(
       cle: "sans-contrat",
       titre: `${pluriel(sans.length, "personne")} sans contrat cette semaine`,
       detail: liste(sans.map((r) => nom(r.employee.id))),
+    });
+  // Ni adresse ni compte : rien ne peut lui parvenir, et la publication ne le disait pas (tour 232).
+  const muets = presents.filter((r) => r.employee.email === null && r.employee.userId === null);
+  if (muets.length)
+    out.push({
+      cle: "a-prevenir",
+      titre: `${pluriel(muets.length, "personne")} à prévenir vous-même`,
+      detail: `${liste(muets.map((r) => nom(r.employee.id)))} (ni e-mail ni accès : après la publication, touchez un de ses shifts puis « Copier ses horaires »)`,
     });
   return out;
 }

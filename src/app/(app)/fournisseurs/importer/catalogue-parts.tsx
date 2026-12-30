@@ -15,13 +15,7 @@ const DAY_SHORT = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
 
 type Supplier = CataloguePreview["suppliers"][number];
 
-export function CatalogueDone({
-  result: r,
-  logos,
-}: {
-  result: CatalogueImportResult;
-  logos: { candidates: number; found: number };
-}) {
+export function CatalogueDone({ result: r }: { result: CatalogueImportResult }) {
   return (
     <div className="space-y-4" data-catalogue-done>
       <Alert tone="success" title="Import terminé">
@@ -36,7 +30,8 @@ export function CatalogueDone({
         {r.offersRemoved
           ? ` ; ${r.offersRemoved} ancien${r.offersRemoved > 1 ? "s" : ""} prix remplacé${r.offersRemoved > 1 ? "s" : ""}`
           : ""}
-        . Logos trouvés sur le site des fournisseurs : {logos.found} sur {logos.candidates}.
+        . Les logos manquants sont cherchés sur le site de vos fournisseurs et arrivent d&apos;eux-mêmes dans les
+        minutes qui suivent.
         {r.skipped.length ? ` Non importés : ${r.skipped.join(", ")}.` : ""}
       </Alert>
       <div className="flex flex-wrap gap-2">

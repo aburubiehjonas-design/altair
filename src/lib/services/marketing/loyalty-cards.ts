@@ -558,7 +558,7 @@ async function refreshGoogle(card: PublicCard) {
 
 /**
  * Un tampon (une visite). Refusé s'il y a déjà eu un tampon dans les 2 dernières heures, ou si la visite du jour est déjà
- * comptée par une réservation honorée (pas de double compte).
+ * comptée par une réservation honorée (pas de double compte). La copie du téléphone suit après la réponse (`refreshCard`).
  */
 export async function stampCard(
   ctx: AccessContext,
@@ -617,10 +617,7 @@ export async function stampCard(
       tx,
     );
   });
-  const card = toPublic(r, state);
-  await refreshGoogle(card);
-  await refreshApple(r.card.id, dbx);
-  return card;
+  return toPublic(r, state);
 }
 
 /** Remise de la récompense depuis la carte. */
@@ -632,10 +629,7 @@ export async function redeemCard(ctx: AccessContext, code: string, today: string
     today,
     dbx,
   );
-  const card = toPublic(r, remaining);
-  await refreshGoogle(card);
-  await refreshApple(r.card.id, dbx);
-  return card;
+  return toPublic(r, remaining);
 }
 
 /* ───────────── Apple Wallet : service web (audit Marketing MK-08, v0.584) ───────────── */
@@ -858,6 +852,21 @@ export async function refreshCustomerCards(
       .select({ id: lc.id, code: lc.code })
       .from(lc)
       .where(and(eq(lc.organizationId, organizationId), eq(lc.customerId, customerId)));
+    await refreshEach(cards, today, dbx);
+  } catch (e) {
+    console.error("[cartes de fidélité]", e);
+  }
+}
+
+/** Tampon ou récompense depuis la carte : sa copie dans le téléphone du client, une fois le geste enregistré. */
+export async function refreshCard(organizationId: string, code: string, today: string, dbx: DB = defaultDb) {
+  const lc = schema.loyaltyCards;
+  try {
+    if (!isCode(code)) return;
+    const cards = await dbx
+      .select({ id: lc.id, code: lc.code })
+      .from(lc)
+      .where(and(eq(lc.organizationId, organizationId), eq(lc.code, code)));
     await refreshEach(cards, today, dbx);
   } catch (e) {
     console.error("[cartes de fidélité]", e);

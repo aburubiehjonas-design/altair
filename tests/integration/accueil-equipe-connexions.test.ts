@@ -1,6 +1,6 @@
 /** Audit 360°, chantier 08, tour 13 : planning à publier, pointages, transport et comptes en panne dans « À faire ». Fictif. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { isNull, and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { brokenConnections } from "@/lib/services/account/connect";
@@ -189,8 +189,25 @@ describe("pointages à corriger", () => {
     await punch("2026-12-16", "12:00", "break_start");
     await punch("2026-12-13", "09:00", "in", "a_valider");
     expect(await clockToFix(A.ctx, [est], TODAY, now)).toEqual([
-      { establishmentId: est, missing: 1, offline: 1, day: "2026-12-13", names: ["Lina Exemple"] },
+      { establishmentId: est, missing: 1, arrivals: 0, offline: 1, day: "2026-12-13", names: ["Lina Exemple"] },
     ]);
+  });
+
+  it("Pointeuse, tour 35 : un départ sans arrivée, et l'oubli du soir quand seul le midi est validé", async () => {
+    const [before] = await clockToFix(A.ctx, [est], TODAY, now);
+    await punch("2026-12-12", "15:00", "out");
+    expect(await clockToFix(A.ctx, [est], TODAY, now)).toEqual([{ ...before, arrivals: 1, day: "2026-12-12" }]);
+    // Le 15, le midi est validé et son départ manque : un soir ajouté, pas encore validé, rouvre la journée.
+    await shift("2026-12-15", { startTime: "18:00", endTime: "23:00" });
+    expect(await clockToFix(A.ctx, [est], TODAY, now)).toEqual([
+      { ...before, missing: 2, arrivals: 1, day: "2026-12-12" },
+    ]);
+    await db.delete(schema.shifts).where(and(eq(schema.shifts.date, "2026-12-15"), isNull(schema.shifts.validatedAt)));
+    await db
+      .update(schema.clockEvents)
+      .set({ status: "annule", reviewedBy: A.ctx.userId, cancelReason: "Essai" })
+      .where(eq(schema.clockEvents.day, "2026-12-12"));
+    expect((await clockToFix(A.ctx, [est], TODAY, now))[0]).toEqual(before);
   });
 });
 

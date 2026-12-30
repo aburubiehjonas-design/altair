@@ -1699,13 +1699,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR est à l'heure de Paris, été comme hiver : pointages, relevés, rappels et rapports. Il n'y a rien à régler.",
   },
   {
-    words: [
-      "papier à en-tête",
-      "logo sur les documents",
-      "logo sur mes documents",
-      "logo sur les contrats",
-      "logo sur les pdf",
-    ],
+    words: ["papier à en-tête", "logo sur les documents", "logo sur mes documents", "logo sur les contrats"],
+    // Marquer soi-même un PDF est possible : le guide d'ALTAIR PDF répond.
+    unless: ["filigrane", "altair pdf", "tampon"],
     text: "Vos contrats et vos bons de commande portent le nom et l'adresse de votre société, repris de vos réglages. Votre logo s'ajoute seulement sur la carte d'avis Google.",
   },
   {

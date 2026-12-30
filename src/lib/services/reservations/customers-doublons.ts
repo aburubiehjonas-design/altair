@@ -5,7 +5,6 @@ import { type SQL, sql, and, eq, isNull, or, asc, inArray } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
-import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { mergeTags } from "@/lib/customers/tags";
 import { seulementRefus } from "@/lib/errors";
 import { loadCustomer, type Tx, CustomerError, isUuid } from "@/lib/services/reservations/customers-commun";
@@ -240,6 +239,6 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
     });
     return { moved, google: cards.google };
   });
-  await closeGoogleCards(ctx, google, dbx);
-  return moved;
+  // Cartes en double encore actives chez Google : à désactiver après la réponse (`closeCardsAfterResponse`, C10-187).
+  return { ...moved, googleCards: google };
 }
