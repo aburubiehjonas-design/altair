@@ -4,6 +4,7 @@
  * valider » dans ses files habituelles, la relit, l'adapte et la valide ou la refuse. Rien ne part sans cette validation.
  * Le budget est un montant PRÉVU par établissement, additionné pour le groupe : ALTAIR ne dépense rien.
  */
+import { photosCoupees } from "@/lib/services/marketing/photos-coupees";
 import { PUBLICATION_TROP_LOIN, publicationTropLoin } from "@/lib/format/date-lointaine";
 import { SUMMARY_MAX } from "@/lib/google-posts/rules";
 import { texteTropLong } from "@/lib/format/trop-long";
@@ -391,5 +392,10 @@ export async function sharedCampaignPhotos(ctx: AccessContext, dbx: DB = default
       .from(M)
       .where(mine),
   ]);
-  return { photos, total: all!.n };
+  const cut = await photosCoupees(
+    ctx.organizationId,
+    photos.map((p) => p.id),
+    dbx,
+  );
+  return { photos: photos.filter((p) => !cut.has(p.id)), total: all!.n - cut.size };
 }

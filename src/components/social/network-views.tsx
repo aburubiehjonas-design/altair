@@ -286,9 +286,10 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
       : Promise.resolve(null),
   ]);
   // « Publier » depuis Mes photos : la photo touchée, même ancienne et hors du choix proposé.
-  const asked = typeof sp.photo === "string" && !reel ? lib.photos.find((p) => p.id === sp.photo) : undefined;
-  const ideaPhoto = asked ?? lib.photos.find((p) => p.id === idea?.mediaId);
-  const choices = newestUnusedFirst(lib.photos);
+  const asked =
+    typeof sp.photo === "string" && !reel ? lib.photos.find((p) => p.id === sp.photo && !p.coupee) : undefined;
+  const ideaPhoto = asked ?? lib.photos.find((p) => p.id === idea?.mediaId && !p.coupee);
+  const choices = newestUnusedFirst(lib.photos.filter((p) => !p.coupee));
   const pickable = ideaPhoto ? [ideaPhoto, ...choices.filter((p) => p.id !== ideaPhoto.id)] : choices;
   const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "12:00");
   const tab = (on: boolean) =>
@@ -349,14 +350,14 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
               key={`${kind}:${asked?.id ?? ""}`}
               multiple={kind === "carrousel"}
               establishmentId={est.id}
-              total={lib.photos.length}
+              total={lib.photos.filter((p) => !p.coupee).length}
               initial={ideaPhoto ? [ideaPhoto.id] : []}
               asked={!!asked}
               photos={pickable.map((p) => ({
                 id: p.id,
                 title: p.title,
                 url: `${p.url}?vignette=1`,
-                used: !!p.lastUse,
+                used: !!(p.lastUse ?? p.prevue),
               }))}
             />
           </Card>
@@ -482,11 +483,16 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
               />
               <div className="space-y-1 p-2">
                 <p className="truncate text-xs font-medium">{p.title}</p>
-                {p.lastUse ? (
+                {p.prevue ? (
+                  <Badge tone="info">Prévue le {fmt.format(p.prevue)}</Badge>
+                ) : p.lastUse ? (
                   <Badge tone="neutral">Publiée le {fmt.format(p.lastUse)}</Badge>
+                ) : p.coupee ? (
+                  <p className="text-xs text-muted">Fichier incomplet : ajoutez l&apos;original.</p>
                 ) : p.rank === null ? (
                   <Badge
                     tone="warning"
+                    className="whitespace-normal!"
                     title="ALTAIR ne la publie pas tout seul ici. Vous pouvez la publier vous-même."
                   >
                     Nomme un autre restaurant
@@ -494,7 +500,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
                 ) : (
                   <Badge tone="success">{p.rank <= 3 ? `Prochaine n° ${p.rank}` : "Jamais publiée"}</Badge>
                 )}
-                {manage && (
+                {manage && !p.coupee && (
                   <Link
                     href={`${base(network)}/programmer?e=${est.id}&photo=${p.id}`}
                     aria-label={`Publier ${p.title}`}
