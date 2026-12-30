@@ -15,6 +15,7 @@ import {
   extractPriceRows,
   isTotalRow,
   normalizeLabel,
+  notPurchasePrice,
   parseAmountCell,
   readTable,
   readSheets,
@@ -642,9 +643,8 @@ export function articlesFromPlainTable(table: string[][]): ArticleCandidate[] {
     if (e instanceof PriceListError && !/Trop de/.test(e.message)) return [];
     throw e;
   }
-  const said = normalizeLabel(list.columns.price);
   if (!list.columns.name) return [];
-  if (/\b(ttc|vente|public|conseille)\b/.test(said) && !/\bht\b/.test(said))
+  if (notPurchasePrice(list.columns.price))
     throw new PriceListError(
       `La colonne « ${list.columns.price} » n'est pas un prix d'achat HT. Ajoutez une colonne « Prix HT » à votre fichier, puis déposez-le de nouveau.`,
     );
@@ -899,7 +899,10 @@ export function parseOrderRule(raw: string): { leadTimeDays: number | null; orde
   const t = raw.trim();
   const m = /\b([A-Z])\s*\/\s*([A-Z])\b/i.exec(t);
   const lead = m ? m[2]!.toUpperCase().charCodeAt(0) - m[1]!.toUpperCase().charCodeAt(0) : null;
-  const h = /(\d{1,2})\s*(?:h|:)\s*(\d{2})?/i.exec(m ? t.slice(m.index + m[0].length) : t);
+  const rest = m ? t.slice(m.index + m[0].length) : t;
+  // « 24 h avant 10 h » : l'heure limite est celle qui suit « avant », pas le délai (C12-403).
+  const hour = /(\d{1,2})\s*(?:h|:)\s*(\d{2})?/i;
+  const h = hour.exec(rest.replace(/^.*\bavant\b/i, "")) ?? hour.exec(rest);
   const hh = h ? Number(h[1]) : NaN,
     mm = h?.[2] ? Number(h[2]) : 0;
   return {

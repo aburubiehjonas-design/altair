@@ -64,6 +64,14 @@ export function PriceSummary({
           <Badge>{pluriel(counts.unknown, "ligne non applicable", "lignes non applicables")}</Badge>
         )}
       </div>
+      {state.notHt && (
+        <Alert tone="danger" title={`La colonne « ${state.columns.price} » n'est pas un prix d'achat HT`}>
+          <p className="text-sm" data-price-not-ht>
+            ALTAIR enregistre des prix hors taxes : ces prix seraient trop élevés dans vos coûts. Demandez à votre
+            fournisseur un tarif avec une colonne « Prix HT », puis déposez-le ici.
+          </p>
+        </Alert>
+      )}
       <CheckAll onCheck={onCheck} />
       {counts.unit > 0 && (
         <Alert
