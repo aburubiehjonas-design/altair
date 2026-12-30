@@ -2548,11 +2548,11 @@ const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => st
   ],
   // « Je suis dans les clous niveau personnel ? »
   [
-    /^(?:est ce que )?(?:je suis |on est )(?:dans les clous|dans la norme|bon|bien|large) (?:niveau|cote|sur le|au niveau du|pour le) (personnel|salaires|equipe|matiere|marchandises?|nourriture)$/,
+    /^(?:est ce que )?(?:je suis |on est )(?:dans les clous|dans la norme|bon|bien|large) (?:niveau|cote|sur le|au niveau du|pour le) (personnel|salaires|equipe|matiere|marchandises?|nourriture)( (?:en |de |ce |cette |la |le |hier)[a-z0-9 ]+)?$/,
     (m) =>
       /^(?:personnel|salaires|equipe)$/.test(m[1]!)
-        ? "ma masse salariale est dans les clous"
-        : "mon cout matiere est dans les clous",
+        ? `ma masse salariale est dans les clous${m[2] ?? ""}`
+        : `mon cout matiere est dans les clous${m[2] ?? ""}`,
   ],
   // « Combien de temps je tiens si demain je ferme tout ? »
   [

@@ -269,6 +269,7 @@ describe("le verdict ou le calcul demandé d'abord", () => {
         ...vente,
         businessDate: "2026-11-10",
         ticketRef: "grosse-vente",
+        rowHash: "grosse-vente",
         amountHt: "1000000",
         vatRate: "0",
         vatAmount: "0",
