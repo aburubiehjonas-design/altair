@@ -409,16 +409,22 @@ export const QUOTIDIENNES: readonly Answer[] = [
   {
     when: (asked) =>
       / pret(?:e|ee)? /.test(asked) &&
-      / (?:planning|tableau du moi|case|feuille du moi)s? /.test(asked) &&
-      / (?:c est quoi|veut dire|signifie|pourquoi) /.test(asked),
+      / (?:planning|tableau du moi|case|feuille du moi) /.test(asked) &&
+      / (?:c est quoi|veut dire|signifie|(?:ecrit|marque|affiche) pret) /.test(asked),
     words: [],
     gerant: true,
     text: "« Prêt » veut dire que la personne travaille ce jour-là dans un autre de vos restaurants. Ce n'est ni un repos ni une absence. La case du planning dit lequel, et à quelles heures.",
     guide: "preter-un-salarie",
   },
   {
+    // Une photo à publier, jamais celle d'un papier, d'un relevé ou d'une personne (contre-audit de la 3108).
     when: (asked) =>
-      / photo /.test(asked) && / (?:incomplete|coupee|illisible|abimee|a moitie grise|moitie grise) /.test(asked),
+      / photo (?:\w+ ){0,3}?(?:incomplete|coupee|illisible|abimee|moitie grise) /.test(asked) &&
+      !/ photo (?:de|du|d|des) /.test(asked) &&
+      (/^ (?:pourquoi )?(?:ma |me |mes |la |une |cette )?photo (?:est |sont )?(?:incomplete|coupee|illisible|abimee|a moitie grise) (?:pendant l envoi )?$/.test(
+        asked,
+      ) ||
+        / (?:instagram|facebook|google|publier|publication|reseau|marketing) /.test(asked)),
     words: [],
     unless: ["fiche", "plat", "étiquette", "facture"],
     gerant: true,
@@ -426,16 +432,18 @@ export const QUOTIDIENNES: readonly Answer[] = [
     guide: "publier-une-photo-deja-la",
   },
   {
-    when: (asked) => / (?:prevue|publiee) le /.test(asked) && / photo /.test(asked),
+    when: (asked) =>
+      / (?:c est quoi|veut dire|signifie|(?:ecrit|marque|affiche)) (?:\w+ ){0,2}?(?:prevue|publiee) le /.test(asked) &&
+      / photo /.test(asked),
     words: [],
     gerant: true,
     text: "« Prévue le » : la photo attend dans une publication programmée. « Publiée le » : elle a vraiment paru. Si l'envoi a échoué, elle redevient « jamais publiée ».",
   },
   {
     when: (asked) =>
-      / (?:que|seulement|limite a|plu que) 50 (?:ligne|nettoyage|releve|refroidissement|temperature|huile|controle)s? /.test(
-        asked,
-      ),
+      / (?:que|seulement|limite a) 50 (?:nettoyage|releve|refroidissement|temperature|huile|controle) /.test(asked) ||
+      (/ (?:que|seulement|limite a) 50 ligne /.test(asked) &&
+        / (?:registre|haccp|nettoyage|releve|temperature) /.test(asked)),
     words: [],
     gerant: true,
     text: "Rien n'est perdu : les registres s'affichent par pages de 50 lignes. Touchez « Suivant » en bas de la liste pour lire les plus anciennes.",
@@ -738,9 +746,9 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   },
   {
     when: (asked) =>
-      / (?:envoye|transmi|donne)\w* /.test(asked) &&
       / (?:comptable|cabinet) /.test(asked) &&
-      / (?:moi|me|mon|ma) /.test(asked),
+      (/ (?:heure|absence|ferie|paie|paye) (?:\w+ ){0,3}?(?:envoye|transmi|partie|parti)\w* /.test(asked) ||
+        / (?:envoye|transmi)\w* (?:\w+ ){0,2}?(?:heure|absence|ferie|paie|paye|quoi) /.test(asked)),
     words: [],
     text: "Ouvrez « Mes heures » et descendez à « Ma paie » : vos heures, vos jours fériés travaillés et vos absences envoyés au cabinet y sont, avec leurs dates. Une erreur ? Dites-le à votre responsable avant la paie.",
     guide: "voir-mes-heures",

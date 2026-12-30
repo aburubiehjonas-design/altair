@@ -184,3 +184,30 @@ describe("tour 263", () => {
     expect(gerant("il me reste que 50 couverts")).not.toMatch(/pages de 50/);
   });
 });
+
+describe("contre-audit de la 3108 : une réponse sûre d'elle ne parle pas à côté", () => {
+  const TOUR_263 = /autre de vos restaurants|pas arrivée en entier|vraiment paru|pages de 50/;
+  it.each([
+    "pourquoi mon planning n'est pas prêt",
+    "pourquoi le planning n'est jamais prêt à temps",
+    "photo de la carte d'identité illisible",
+    "la photo du bon de livraison est illisible",
+    "photo de réception abîmée",
+    "la photo du salarié est incomplète",
+    "la livraison est prévue le lundi avec photo",
+    "la photo de nettoyage est prévue le lundi",
+    "on a commandé seulement 50 lignes",
+    "seulement 50 lignes dans l'export",
+    "je n'ai que 50 lignes de facture",
+  ])("« %s »", (q) => expect(gerant(q)).not.toMatch(TOUR_263));
+  it.each(["qui a envoyé mes heures au comptable", "est-ce que mes heures sont transmises au cabinet comptable"])(
+    "« %s » → Ma paie",
+    (q) => expect(salarie(q)).toMatch(/Ma paie/),
+  );
+  it.each(["j'ai donné mon RIB au comptable", "mon fournisseur a donné la facture au comptable"])(
+    "« %s » : pas Ma paie",
+    (q) => expect(salarie(q)).not.toMatch(/Ma paie/),
+  );
+  it("la peur d'un chien n'appelle pas le 17", () =>
+    expect(helpEmergency("mon commis a peur du chien qui traîne dehors")).toBeNull());
+});
