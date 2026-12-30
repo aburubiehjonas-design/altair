@@ -46,7 +46,7 @@ import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export { CASHPAD_PROVIDER, CashpadError };
 
-/** Première lecture : les clôtures des 60 derniers jours seulement (l'historique plus ancien s'importe en fichier). */
+/** Première lecture : les clôtures des 60 derniers jours (plus loin si la caisse avait déjà été reliée, C07-279). */
 export const FIRST_SYNC_DAYS = 60;
 /** Clôtures lues au plus par passage : la suite au passage suivant (toutes les heures). */
 export const CLOSURES_PER_RUN = 40;
@@ -538,6 +538,26 @@ async function readClosure(
 }
 const euro = (v: { toFixed(n: number): string }) => `${v.toFixed(2).replace(".", ",")} €`;
 
+/**
+ * Dernier jour déjà venu de Cashpad. Caisse déconnectée plus de 60 jours puis reliée : la lecture repart de là, sinon les
+ * semaines entre les deux manquaient aux ventes sans que rien ne le dise (C07-279).
+ */
+async function lastCashpadDay(organizationId: string, establishmentId: string, dbx: DB): Promise<string | null> {
+  const B = schema.salesImportBatches;
+  const [b] = await dbx
+    .select({ day: sql<string | null>`max(${B.periodTo})::text` })
+    .from(B)
+    .where(
+      and(
+        eq(B.organizationId, organizationId),
+        eq(B.establishmentId, establishmentId),
+        eq(B.source, CASHPAD_PROVIDER),
+        eq(B.status, "completed"),
+      ),
+    );
+  return b?.day ?? null;
+}
+
 async function runLocked(
   c: Connection,
   by: SyncBy,
@@ -558,7 +578,9 @@ async function runLocked(
       const today = parisDay(now);
       let list = by.only === undefined ? await listClosures(access, cursor, fetcher) : [];
       if (cursor === null) {
-        const from = addDays(today, -FIRST_SYNC_DAYS);
+        const recent = addDays(today, -FIRST_SYNC_DAYS);
+        const reprise = await lastCashpadDay(c.organizationId, establishmentId, dbx);
+        const from = reprise && reprise < recent ? reprise : recent;
         list = list.filter((x) => (parisDateTime(x.beginsAt)?.date ?? today) >= from);
       }
       const read = async (cl: CashpadClosure) => {

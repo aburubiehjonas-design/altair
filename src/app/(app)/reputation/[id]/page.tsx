@@ -48,6 +48,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const editable = !!pub && ["scheduled", "blocked", "failed"].includes(pub.status) && (!r.replyText || !!pub.replaces);
   /** Réponse déjà prête à publier : une seule carte pour la relire, pas un deuxième formulaire. */
   const ready = canPublish && editable;
+  /** Réponse en train de partir : un second envoi serait refusé, le formulaire revient à la fin (C04-437). */
+  const enRoute = pub?.status === "publishing";
+  const sansFormulaire = ready || deleted || enRoute;
   /** Une réponse attend ou peut partir : ce qui la retient est dit avant l'appui, pas découvert le lendemain. */
   const hold = !deleted && (canPublish || editable) ? await replyHold(s.ctx) : null;
   const cancelled = manage ? cancelledReplyText(pub, r.replyText, requestNow()) : null;
@@ -71,7 +74,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             <ReponseDonnee
               r={{ ...r, repliedAt: r.repliedAt, replyText: r.replyText }}
               pub={pub}
-              removable={canPublish && online && !editable && pub?.status !== "publishing"}
+              removable={canPublish && online && !editable && !enRoute}
             />
           )}
           {editable && pub && (
@@ -86,7 +89,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             />
           )}
         </div>
-        {manage && !ready && !deleted && (
+        {manage && !sansFormulaire && (
           <Repondre
             g={g}
             sent={sent}
@@ -99,7 +102,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         )}
         {/* Au téléphone : l'avis, puis la réponse, puis le suivi interne. */}
         {manage && (
-          <div className={`min-w-0 space-y-6 ${ready || deleted ? "xl:col-start-2 xl:row-span-2 xl:row-start-1" : ""}`}>
+          <div className={`min-w-0 space-y-6 ${sansFormulaire ? "xl:col-start-2 xl:row-span-2 xl:row-start-1" : ""}`}>
             <Responsable g={g} people={people} moi={s.ctx.userId} />
             <NoteInterne r={r} />
             <Supprimer id={r.id} canPublish={canPublish} />

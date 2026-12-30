@@ -260,3 +260,34 @@ it("stagiaire : ni congés payés ni charges sous la franchise, même chiffre pa
   expect([f.grossHt.value, f.loadedHt.value]).toEqual(["131.50", "171.50"]);
   expect(f.expenses.map((x) => new D(x.amountHt).toFixed(2))).toEqual(["171.50"]);
 });
+
+it("dirigeant non salarié rémunéré : charges comptées, sans congés payés, dans les deux calculs (C02-315)", async () => {
+  const { id: max } = await createEmployee(A.ctx, {
+    establishmentId: other,
+    team: "Direction",
+    firstName: "Max",
+    birthName: "Fictif",
+    contract: {
+      kind: "dirigeant",
+      startDate: "2026-10-01",
+      position: "Gérant",
+      weeklyHours: "35",
+      hourlyRateGross: "20",
+    },
+  });
+  const jour = "2026-11-04";
+  await createShift(A.ctx, {
+    establishmentId: other,
+    employeeId: max,
+    date: jour,
+    startTime: "10:00",
+    endTime: "17:00",
+  });
+  await savePayrollParameters(A.ctx, { establishmentId: other, effectiveFrom: "2026-01-01", employerChargePct: "40" });
+  const period = { from: jour, to: jour };
+  // 7 h × 20 € = 140 € ; × 1,40 = 196 €.
+  const t = await getPayrollTracking(A.ctx, other, period, jour);
+  expect([t.plannedGross.value, t.plannedLoaded.value]).toEqual(["140.00", "196.00"]);
+  const pi = await payrollCostInputs(A.ctx, [other], period);
+  expect(pi.days.map((d) => d.noLeave)).toEqual(pi.days.map(() => true));
+});

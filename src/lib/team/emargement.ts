@@ -234,7 +234,15 @@ export function offPlan(plannedHHMM: string, at: Date): boolean {
 
 /** Statut d'une ligne d'émargement côté responsable. */
 export type EmargementStatus =
-  "valide" | "absent_valide" | "a_traiter" | "pointage_a_valider" | "en_cours" | "en_retard" | "a_venir" | "sans_shift";
+  | "valide"
+  | "absent_valide"
+  | "a_traiter"
+  | "pointage_a_valider"
+  | "en_cours"
+  | "en_retard"
+  | "a_venir"
+  | "sans_shift"
+  | "annule";
 export const EMARGEMENT_STATUS_LABEL: Record<EmargementStatus, string> = {
   valide: "Validé",
   absent_valide: "Absence validée",
@@ -244,6 +252,7 @@ export const EMARGEMENT_STATUS_LABEL: Record<EmargementStatus, string> = {
   en_retard: "En retard",
   a_venir: "À venir",
   sans_shift: "Sans shift",
+  annule: "Pointage annulé",
 };
 export function emargementStatus(input: {
   shift: PlannedShift | null;
@@ -252,12 +261,14 @@ export function emargementStatus(input: {
   sessions: ClockSession[];
   /** Pointages faits sans réseau, pas encore acceptés par le responsable. */
   pending?: boolean;
+  /** Tous les pointages de la personne sont annulés : sans shift, il ne reste rien à regarder (tour 32). */
+  cancelled?: boolean;
   day: string;
   today: string;
   now: Date;
 }): EmargementStatus {
   const { shift, validated, noShow, sessions, pending, day, today, now } = input;
-  if (!shift) return "sans_shift";
+  if (!shift) return input.cancelled ? "annule" : "sans_shift";
   if (validated) return noShow ? "absent_valide" : "valide";
   // Il a pointé sans réseau : ni en retard, ni « pas venu ». Ses pointages s'acceptent d'abord.
   if (pending) return "pointage_a_valider";

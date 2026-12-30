@@ -18,6 +18,7 @@ import {
   mergeConfig,
 } from "@/lib/services/finance/pennylane-commun";
 import { biensRattaches, type TraceDeconnexion } from "@/lib/services/finance/pennylane-societe";
+import { travailSurPieces, type TravailPennylane } from "@/lib/services/finance/pennylane-reprise";
 import { reclasserAvisPaiement } from "@/lib/services/purchasing/avis-paiement-reprise";
 import { syncPennylane } from "@/lib/services/finance/pennylane";
 
@@ -250,6 +251,7 @@ export async function disconnectPennylane(
           ),
         );
     const assets = await biensRattaches(tx, ctx.organizationId, establishmentId);
+    const travail: TravailPennylane = await travailSurPieces(tx, ctx.organizationId, establishmentId);
     const mine = await tx
       .delete(schema.pennylaneRecords)
       .where(
@@ -301,24 +303,21 @@ export async function disconnectPennylane(
           sql`${schema.integrationConnections.secretEnc} IS NOT NULL`,
         ),
       );
-    const mappingsDeleted = still?.n
-      ? 0
-      : (
-          await tx
-            .delete(schema.pennylaneCategoryMappings)
-            .where(eq(schema.pennylaneCategoryMappings.organizationId, ctx.organizationId))
-            .returning({ id: schema.pennylaneCategoryMappings.id })
-        ).length;
-    // Étalements par catégorie : la liste effacée (catégorie, mois) est gardée dans le journal d'audit.
-    const spreadsDeleted = still?.n
-      ? []
-      : await tx
-          .delete(schema.pennylaneCategorySpreads)
-          .where(eq(schema.pennylaneCategorySpreads.organizationId, ctx.organizationId))
-          .returning({
-            categoryKey: schema.pennylaneCategorySpreads.categoryKey,
-            months: schema.pennylaneCategorySpreads.months,
-          });
+    // Leur liste reste au journal : la même société reliée de nouveau les retrouve (C07-280).
+    const M = schema.pennylaneCategoryMappings,
+      S = schema.pennylaneCategorySpreads;
+    if (!still?.n) {
+      const postes = await tx
+        .delete(M)
+        .where(eq(M.organizationId, ctx.organizationId))
+        .returning({ categoryKey: M.categoryKey, label: M.label, target: M.target, updatedBy: M.updatedBy });
+      const etalements = await tx
+        .delete(S)
+        .where(eq(S.organizationId, ctx.organizationId))
+        .returning({ categoryKey: S.categoryKey, label: S.label, months: S.months, updatedBy: S.updatedBy });
+      if (postes.length) travail.postes = postes;
+      if (etalements.length) travail.etalements = etalements;
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -336,8 +335,9 @@ export async function disconnectPennylane(
         fromThisEstablishment: mine.length,
         leftovers: orphans.length,
         historyDeleted: runs.length,
-        mappingsDeleted,
-        spreadsDeleted,
+        mappingsDeleted: travail.postes?.length ?? 0,
+        spreadsDeleted: (travail.etalements ?? []).map(({ categoryKey, months }) => ({ categoryKey, months })),
+        ...(Object.keys(travail).length ? { travail } : {}),
       },
     });
     if (c?.secretEnc) await reclasserAvisPaiement(tx, ctx.organizationId, establishmentId);

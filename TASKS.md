@@ -2,10 +2,11 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.3479.0 : Marketing, tours 178 à 180, newsletter à une grande liste et suite pour ceux qui ne l'ont pas reçue (C04-435 à C04-438).
 - [x] v0.3472.0 : Marketing, tours 175 à 177, avis en attente annoncés et publication annulée à remettre (C04-432 à C04-434).
 - [x] v0.3473.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 264 à 266. Rapports de contrôle : négation loin du mot (C06-478), constats courants et cases cochées (C06-479), date de visite et « dans 6 mois » (C06-481). Factures d'artisan : montant avant HT ou TTC, jour du paiement écarté (C06-480).
 - [x] v0.3475.0 (audit 360°, chantier 11, tour 162) : bande de l'heure claire dans les applis Android 15, même téléphone en mode sombre (C11-200).
-- [x] v0.30300.0 (30/12/2026) : appli Planning, tours 225 à 228 : semaine gérée depuis le téléphone (note du jour, absence, signature, confirmation de « Dépublier »), émargement ouvert dans l'appli, encadré « Avant de publier ».
+- [x] v0.30500.0 (30/12/2026) : appli Planning, tours 225 à 228 : semaine gérée depuis le téléphone (note du jour, absence, signature, confirmation de « Dépublier »), émargement ouvert dans l'appli, encadré « Avant de publier ».
 - [x] v0.3458.0 : Marketing, tours 172 à 174, arrêt d'un envoi groupé de réponses aux avis (C04-429 à C04-431).
 - [x] v0.3461.0 (audit 360°, chantier 11, tours 161 et 162) : haut de l'écran des 5 applis lu sur l'iPhone et l'Android simulés, aucune bande beige, trait ou bandeau.
 - [x] v0.3476.0 (29/12/2026) : aide, tours 245 à 247 : une personne qui a le menu du responsable et un patron reçoit la réponse du salarié, mots jamais reconnus corrigés, guide de l'arrêt maladie reçu.
@@ -689,6 +690,7 @@
 - [x] Audit 360° chantier 07, tours 163-164 (v0.3437) : pages des réglages au téléphone, étapes de suppression, anciennes notifications reconnues (C07-262 à C07-267).
 - [x] Audit 360° chantier 07, tours 165-168 (v0.3452.0) : réglages changés sans toucher au passé, 2e restaurant réglé en un geste, notifications par rôle (C07-268 à C07-275).
 - [x] Audit 360° chantier 07, tours 169-170 (v0.3469.0) : droits poussés à bout, ancienne valeur d'un réglage lisible et remise depuis le journal (C07-276 à C07-278).
+- [x] Audit 360° chantier 07, tours 171-172 (v0.3481.0) : Pennylane et Cashpad rebranchés sans perte, suppressions et archive relues (C07-279 à C07-281).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

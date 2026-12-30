@@ -3,6 +3,7 @@
  * pointé), chargé avec le coefficient versionné, ratio au CA HT importé, projection et jours au-dessus du seuil.
  * Lecture seule : aucune écriture, donc aucun audit. Le calcul est fait par le moteur pur `computePayrollTracking`.
  */
+import { withoutLeave } from "@/lib/services/team/payroll-cost-taux";
 import { internChargedRate } from "@/lib/team/internships";
 import { mealValueFor } from "@/lib/team/meal-value";
 import { and, asc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
@@ -470,6 +471,7 @@ async function trackingOf(read: PeriodRead, period: Period) {
     contractWeeklyMinutes: weeklyOn(x.employeeId!, x.date),
     flatRate: workRegime(contractOn(x.employeeId!, x.date)) !== "heures",
     internCharged: internOn(x.employeeId!, x.date),
+    noLeave: withoutLeave(contractOn(x.employeeId!, x.date)),
     startTime: x.startTime,
     published: publishedForTeam(weekOf.get(mondayOf(x.date)), x.team),
     position: contractOn(x.employeeId!, x.date)?.position ?? null,
@@ -513,6 +515,7 @@ async function trackingOf(read: PeriodRead, period: Period) {
       contractWeeklyMinutes: weeklyOn(v.emp, v.day),
       flatRate: workRegime(contractOn(v.emp, v.day)) !== "heures",
       internCharged: internOn(v.emp, v.day),
+      noLeave: withoutLeave(contractOn(v.emp, v.day)),
       position: contractOn(v.emp, v.day)?.position ?? null,
     });
   });
@@ -526,7 +529,7 @@ async function trackingOf(read: PeriodRead, period: Period) {
     kind: "prime",
     gross: new D(x.amountGross).toFixed(2),
     label: x.label,
-    intern: contractOn(x.employeeId, x.date)?.kind === "stage",
+    noLeave: withoutLeave(contractOn(x.employeeId, x.date)),
     position: contractOn(x.employeeId, x.date)?.position ?? null,
   }));
   // Audit RH 20/12 (lot 4) : au moins 1 minimum garanti par repas (HCR), même si la valeur saisie est ancienne.

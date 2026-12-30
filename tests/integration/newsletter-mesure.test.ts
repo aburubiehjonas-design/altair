@@ -62,7 +62,7 @@ describe("newsletter : ouvertures, clics et réservations, avec accord séparé 
       subject: "Soirée jazz",
       body: "Bonjour {prénom},\n\nRéservez ici : https://resto.example/reserver.\n\nMenu https://resto.example/menu",
     });
-    expect(await sendCampaign(A.ctx, camp.id, TODAY)).toEqual({ recipients: 2, heldUntil: null });
+    expect(await sendCampaign(A.ctx, camp.id, TODAY)).toEqual({ recipients: 2, heldUntil: null, left: 0 });
     const mails = await db
       .select()
       .from(schema.emailOutbox)

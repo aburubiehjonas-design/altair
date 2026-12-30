@@ -1,4 +1,4 @@
-import { and, eq, inArray, between } from "drizzle-orm";
+import { and, eq, inArray, isNull, between } from "drizzle-orm";
 import { schema, db } from "@/lib/db/pool";
 import { hasPermission, assertPermission } from "@/lib/auth/permissions";
 import { toDecimal, D } from "@/lib/finance";
@@ -246,6 +246,48 @@ const enTete = (texte: string, xs: readonly Arrivee[]) => {
   return LA_PLUS_GROSSE.test(texte) ? `La plus grosse : ${pluriel(r.covers, "couvert")}, le ${dite}. ` : "";
 };
 
+/** « Il reste des tables ce soir ? », « on est complet ? » : la question porte sur les places, et non sur les réservations. */
+const PLACES_LIBRES =
+  /(?<= |^)(?:libres?|disponibles?|complets?|de la place|reste (?:\w+ ){0,3}(?:places?|tables?))(?= |$)/;
+/** Les places dessinées dans le plan de salle, face aux couverts réservés. */
+async function placesDites(d: Demande, couverts: number, service: string | null) {
+  const F = schema.floorItems;
+  const tables = await db
+    .select({ seats: F.seats })
+    .from(F)
+    .where(
+      and(
+        eq(F.organizationId, d.ctx.organizationId),
+        inArray(
+          F.establishmentId,
+          lus(d).map((s) => s.id),
+        ),
+        eq(F.kind, "table"),
+        isNull(F.archivedAt),
+      ),
+    );
+  const places = tables.reduce((n, t) => n + (t.seats ?? 0), 0);
+  if (!places)
+    return "Je ne sais pas combien de places il reste : ALTAIR ne connaît pas le nombre de vos tables. Comparez vous-même avec ce qui est réservé. ";
+  const quand = service ? `le ${service}` : "dans la journée";
+  return couverts >= places
+    ? `Vos tables ont ${pluriel(places, "place")} et ${pluriel(couverts, "couvert")} sont réservés ${quand} : il n'en reste que si des tables servent deux fois. `
+    : `Environ ${pluriel(places - couverts, "place")} libres sur ${places}, si chaque table sert une seule fois et sans les clients qui viennent sans réserver. `;
+}
+
+/** Une phrase sur les places d'un jour à venir, quand la question la demande. */
+async function placesLibres(
+  d: Demande,
+  { cherche, absents, annulees, groupes, p }: Visees,
+  exact: boolean,
+  couverts: number,
+  service: string | null,
+) {
+  if (cherche || absents || annulees || groupes || exact) return "";
+  if (p.entiere.from !== p.entiere.to || p.entiere.to < d.today) return "";
+  return PLACES_LIBRES.test(`${d.texte} ${d.ecrit}`) ? placesDites(d, couverts, service) : "";
+}
+
 export const reservations: Reponseur = async (d) => {
   // `reservations` est lue ici directement : le droit et l'établissement sont contrôlés avant.
   assertPermission(d.ctx, "reservations.view");
@@ -301,16 +343,17 @@ export const reservations: Reponseur = async (d) => {
   // Les groupes du Club ne sont pas des réservations : dits à part, avec leur heure s'il n'y en a qu'un (C04-322).
   const club = cherche || absents || annulees || exact ? [] : await clubAttendu(d, vise, service);
   const enPlus = groupesDuClub(club, xs.length > 0);
+  const libres = await placesLibres(d, vise, !!exact, couverts, service);
   return blocChiffres("reservations", d, p, {
     ...(annulees && !absents ? { titre: "Réservations annulées" } : {}),
     ...(groupes ? { titre: `Tables de ${mini} couverts et plus` } : {}),
     ...(exact ? { titre: `Tables de ${pluriel(parseInt(exact, 10), "couvert")}` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
-      ? `${enTete(d.texte, xs)}${reservationsComptees(vise, xs.length)}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${enPlus}${repere}`
-      : aucuneReservation(vise, { exact, service, sur: lues.length, enPlus, repere }),
+      ? `${libres}${enTete(d.texte, xs)}${reservationsComptees(vise, xs.length)}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${enPlus}${repere}`
+      : libres + aucuneReservation(vise, { exact, service, sur: lues.length, enPlus, repere }),
     chiffres: [],
-    certitude: xs.length && !repere ? "sure" : "partielle",
+    certitude: xs.length && !(repere + libres) ? "sure" : "partielle",
     sources: [
       "Réservations enregistrées dans ALTAIR",
       ...(club.length ? ["Groupes du Club"] : []),

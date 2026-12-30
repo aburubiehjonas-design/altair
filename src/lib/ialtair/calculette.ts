@@ -116,7 +116,66 @@ const montantDeTva: Regle[1] = (m) => {
   };
 };
 
+/** Ce qu'il faut rembourser chaque mois : la formule des banques, sans assurance ni frais. */
+function mensualite(prix: D, ans: D, taux: D): D {
+  const mois = ans.times(12);
+  const r = taux.div(1200);
+  return r.isZero() ? prix.div(mois) : prix.times(r).div(new D(1).minus(new D(1).plus(r).pow(mois.negated())));
+}
+/** Sans taux dans la question : un exemple, dit comme tel. */
+const TAUX_EXEMPLE = new D(4);
+const CONTENANCES: Record<string, string> = { demi: "25", biere: "25", pinte: "50", galopin: "12.5" };
+
 const REGLES: readonly Regle[] = [
+  // « Combien de demis dans un fût de 30 litres ? », « combien de verres de 25 cl dans 30 litres ? » (tour 188).
+  [
+    new RegExp(
+      `^combien (?:de |d )(?:(demi|biere|pinte|galopin)s?(?: pression)?|verres?)(?: (?:de |a )${N} ?cl)?(?: de \\w+)? (?:dans|avec|pour) (?:un |une |le |mon )?(?:fut |bidon |cubi |bib )?(?:de )?${N} ?(?:l|litres?)(?: de \\w+)?$`,
+    ),
+    (m) => {
+      const verre = m[2] ? lire(m[2]) : m[1] ? toDecimal(CONTENANCES[m[1]]!) : null;
+      if (!verre || verre.isZero()) return null;
+      const total = lire(m[3]!).times(100);
+      const n = total.div(verre).toDecimalPlaces(0, D.ROUND_DOWN);
+      if (n.isZero()) return null;
+      const reel = n.times("0.95").toDecimalPlaces(0, D.ROUND_DOWN);
+      return {
+        titre: "Verres par fût",
+        texte: `${pluriel(n, "verre")} de ${dit(verre)} cl au plus. Comptez plutôt ${dit(reel)} avec 5 % de mousse et de pertes.`,
+        detail: [`${dit(total)} cl ÷ ${dit(verre)} cl`],
+      };
+    },
+  ],
+  // « J'ai 3 500 € de factures et 5 000 sur le compte, ça passe ? » : les deux nombres sont dans la question (tour 188).
+  ...(
+    [
+      [
+        `${N}${E}? de (?:factures?|depenses|charges|salaires?|dettes?) (?:et|avec|pour) ${N}${E}? (?:sur le compte|en banque|a la banque|de cote|en caisse)`,
+        1,
+        2,
+      ],
+      [
+        `${N}${E}? (?:sur le compte |en banque |a la banque |de cote )?et ${N}${E}? de (?:factures?|depenses|charges|salaires?|dettes?)(?: a payer)?`,
+        2,
+        1,
+      ],
+    ] as const
+  ).map(([mots, du, avoir]): Regle => [
+    new RegExp(
+      `^(?:si )?(?:j ai |on a )${mots}(?: (?:ca passe|ca suffit|c est bon|ca va|il (?:me |nous )?reste combien|je peux payer|ca fait combien))?$`,
+    ),
+    (m) => {
+      const [doit, a] = [lire(m[du]!), lire(m[avoir]!)];
+      const reste = a.minus(doit);
+      return {
+        titre: "Calcul",
+        texte: reste.isNegative()
+          ? `Non : il manque ${eur(reste.abs())}.`
+          : `Oui, il reste ${eur(reste)} une fois tout payé. Pensez à la TVA, aux salaires et au loyer qui arrivent.`,
+        detail: [`${eur(a)} − ${eur(doit)}`],
+      };
+    },
+  ]),
   // « Une bouteille achetée 8 €, je la vends combien ? » : la boisson suit la TVA de l'alcool.
   [
     new RegExp(
@@ -430,6 +489,33 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Un prêt de 30 000 €, je rembourse combien par mois ? », « emprunter 30 000 € sur 5 ans à 4 % » (tour 188).
+  [
+    new RegExp(
+      `^(?=.*(?<= |^)(?:rembours\\w*|mensualites?|par mois|ans|annees)(?= |$))(?:(?:si )?(?:je|on) (?:veux |voudrais |veut |vais )?(?:emprunte|emprunter|prends?|prendre|fais|faire|demande|demander)? ?)?(?:emprunte[rz]? )?(?:un |le |mon )?(?:pret|emprunt|credit)? ?(?:bancaire )?(?:de |d )?${N}${E}(?: (?:sur|pendant|en) (\\d{1,2}) (?:ans|annees))?(?: (?:a|avec un taux de) ${N} ?(?:%|pour ?cent))?(?: (?:sur|pendant|en) (\\d{1,2}) (?:ans|annees))?(?: (?:(?:je |on )?(?:vais |va |dois |doit )?rembours\\w*(?: combien)?(?: par mois| chaque mois)?|(?:quelle |quelle est la |c est quoi la |la )?mensualites?|(?:ca (?:fait|coute) )?combien par mois))?$`,
+    ),
+    (m) => {
+      const prix = lire(m[1]!);
+      const dits = m[2] ?? m[4];
+      if (prix.lt(500) || (dits && toDecimal(dits).isZero())) return null;
+      const taux = m[3] ? lire(m[3]) : TAUX_EXEMPLE;
+      if (taux.gt(30)) return null;
+      const durees = dits ? [toDecimal(dits)] : [new D(3), new D(5), new D(7)];
+      const lignes = durees.map((ans) => {
+        const parMois = mensualite(prix, ans, taux);
+        return { ans, parMois, interets: parMois.times(ans).times(12).minus(prix) };
+      });
+      const milieu = lignes[lignes.length > 1 ? 1 : 0]!;
+      return {
+        titre: "Remboursement d'un prêt",
+        ...(m[3] ? {} : { exemple: true as const }),
+        texte: `Environ ${eur(milieu.parMois)} par mois pendant ${dit(milieu.ans)} ans, à ${dit(taux)} % par an${m[3] ? "" : " (un taux d'exemple : prenez celui de votre banque)"}. S'y ajoutent l'assurance et les frais de dossier.`,
+        detail: lignes.map(
+          (l) => `Sur ${dit(l.ans)} ans : ${eur(l.parMois)} par mois, dont ${eur(l.interets)} d'intérêts en tout`,
+        ),
+      };
+    },
+  ],
   // « Combien de temps pour rembourser un prêt de 50 000 à 1 000 par mois ? »
   [
     new RegExp(
@@ -535,17 +621,22 @@ const REGLES: readonly Regle[] = [
   // « Combien de portions dans 5 kg à 180 grammes »
   [
     new RegExp(
-      `^combien (?:de |d )(?:portions?|parts?|assiettes?|steaks?|paves?)(?: \\w+){0,3}? (?:dans|avec|pour|sur) ${N} ?(kg|kilos?|g|grammes?)(?: (?:de |d )\\w+)? (?:a|de|avec) (?:des (?:portions|parts) de )?${N} ?g(?:rammes?)?(?: (?:la portion|par (?:portion|personne|assiette)|chacune?))?$`,
+      `^combien (?:de |d )(?:portions?|parts?|assiettes?|steaks?|paves?)(?: \\w+){0,3}? (?:dans|avec|pour|sur) ${N} ?(kg|kilos?|g|grammes?)(?: (?:de |d )\\w+)? (?:a|de|avec) (?:des (?:portions|parts) de )?${N} ?g(?:rammes?)?(?: (?:la portion|par (?:portion|personne|assiette)|chacune?))?(?: (?:avec|et) (\\d{1,2}) ?(?:%|pour ?cent) (?:de |d )?(?:pertes?|dechets?|parage|epluchage))?$`,
     ),
     (m) => {
-      const total = lire(m[1]!).times(/^k/.test(m[2]!) ? 1000 : 1);
+      // « Avec 15 % de perte » : le poids qui reste, et le résultat dit que la perte est déjà retirée.
+      const brut = lire(m[1]!).times(/^k/.test(m[2]!) ? 1000 : 1);
+      const total = m[4] ? brut.times(100 - Number(m[4])).div(100) : brut;
       const part = lire(m[3]!);
       if (part.isZero()) return null;
       const n = total.div(part).toDecimalPlaces(0, D.ROUND_DOWN);
       return {
         titre: "Nombre de portions",
-        texte: `${pluriel(n, "portion")} de ${dit(part)} g, avant pertes (épluchage, parage, cuisson).`,
-        detail: [`${dit(total)} g ÷ ${dit(part)} g, il reste ${dit(total.minus(n.times(part)))} g`],
+        texte: `${pluriel(n, "portion")} de ${dit(part)} g, ${m[4] ? `une fois ${m[4]} % de pertes retirés` : "avant pertes (épluchage, parage, cuisson)"}.`,
+        detail: [
+          ...(m[4] ? [`${dit(brut)} g moins ${m[4]} % : ${dit(total)} g`] : []),
+          `${dit(total)} g ÷ ${dit(part)} g, il reste ${dit(total.minus(n.times(part)))} g`,
+        ],
       };
     },
   ],
@@ -945,7 +1036,7 @@ const REGLES: readonly Regle[] = [
   // « Combien de TVA sur 3 500 € de ventes TTC à 10 % », « 150 € TTC à 20 %, ça fait combien de TVA » (C19-349).
   [
     new RegExp(
-      `^(?:(?:combien de |quelle est la |calcule la |montant de la |la )?tva (?:sur|dans|pour|de) )${N}${E}(?: de \\w+)? (ht|ttc)(?: a)? ${N} ?%$`,
+      `^(?:(?:combien de |quelle est la |calcule la |montant de la |la )?tva (?:sur|dans|pour|de) )${N}${E}(?: de \\w+)? (ht|ttc)(?: a)? ${N}(?: ?(?:%|pour ?cent))?$`,
     ),
     montantDeTva,
   ],
@@ -1155,8 +1246,8 @@ export function calculette(texte: string): Calcul | null {
     )
     // « Combien de portions de 180 g dans 5 kilos ? »
     .replace(
-      /^(combien (?:de |d )(?:portions?|parts?|assiettes?|steaks?|paves?)(?: de [a-z]+)?) de (\d+(?:,\d+)? ?g(?:rammes?)?) ((?:dans|avec|pour|sur) \d+(?:,\d+)? ?(?:kg|kilos?|g|grammes?)(?: (?:de |d )[a-z]+)?)$/,
-      "$1 $3 a $2",
+      /^(combien (?:de |d )(?:portions?|parts?|assiettes?|steaks?|paves?)(?: de [a-z]+)?) de (\d+(?:,\d+)? ?g(?:rammes?)?) ((?:dans|avec|pour|sur) \d+(?:,\d+)? ?(?:kg|kilos?|g|grammes?)(?: (?:de |d )[a-z]+)?)((?: (?:avec|et) \d{1,2} ?(?:%|pour ?cent) (?:de |d )?(?:pertes?|dechets?|parage|epluchage))?)$/,
+      "$1 $3 a $2$4",
     );
   for (const [re, faire] of REGLES) {
     const m = re.exec(q);

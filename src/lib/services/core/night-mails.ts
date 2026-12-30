@@ -24,7 +24,7 @@ export async function settleNightMails(
   dbx: DB,
   now: Date,
   /** Adresse du site écrite dans les liens ; lue seulement s'il y a un résumé à écrire. */
-  appUrl: () => Promise<string | null>,
+  appUrl: (dbx: DB) => Promise<string | null>,
 ) {
   // La nuit : un e-mail du soir dont l'envoi a échoué ou pris du retard rejoint ceux du matin, au lieu de sonner à 3 h.
   const morning = untilMorning("", now);
@@ -67,7 +67,7 @@ async function gather(
   dbx: DB,
   now: Date,
   mode: "night" | "grouped",
-  appUrl: () => Promise<string | null>,
+  appUrl: (dbx: DB) => Promise<string | null>,
 ) {
   const day = mode === "grouped";
   await dbx.transaction(async (tx) => {
@@ -136,7 +136,7 @@ async function gather(
     const groups = [...byPerson.values()].filter(
       (g) => g.length > (day ? GROUP_OVER : NIGHT_SUMMARY_OVER) && g.some((r) => r.mail.at! <= now),
     );
-    const base = groups.length ? await appUrl() : null;
+    const base = groups.length ? await appUrl(tx as unknown as DB) : null;
     if (!base) return;
     const [org] = await tx
       .select({ name: schema.organizations.name })

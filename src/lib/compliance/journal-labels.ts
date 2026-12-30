@@ -356,6 +356,7 @@ const EXACT: Record<string, string> = {
   "credit_request.settlement": "Avoir : règlement enregistré",
   "credit_request.waive_remainder": "Avoir : reste abandonné",
   "pennylane.assets_relinked": "Pennylane : biens du registre rattachés à leur facture",
+  "pennylane.work_restored": "Pennylane : vos choix d'avant la déconnexion remis",
   "pennylane.category.map": "Pennylane : catégorie associée",
   "pennylane.category.spread": "Pennylane : catégorie répartie sur plusieurs mois",
   "bank_tx.category": "Opération bancaire : catégorie modifiée",

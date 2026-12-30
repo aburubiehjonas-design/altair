@@ -11,7 +11,7 @@ import { currentTenant, rlsEnabled, syncConnection } from "./tenant";
 import { suivreEmprunt } from "./travail-demande";
 
 type Db = NodePgDatabase<typeof schema> & { $client: Pool };
-const globalForDb = globalThis as unknown as { altairPool?: Pool; altairDb?: Db };
+const globalForDb = globalThis as unknown as { altairPool?: Pool; altairDb?: Db; altairDbACote?: Db };
 
 type ConnectCallback = (
   err: Error | undefined,
@@ -133,6 +133,31 @@ function getDb(): Db {
   return globalForDb.altairDb;
 }
 
+/**
+ * Petite réserve à part, pour ce qu'une transaction doit lire hors de sa propre connexion (réglages de la plateforme, que le
+ * restaurant n'a pas le droit de lire). Prise dans le pool principal, cette deuxième connexion pouvait ne jamais venir : dix
+ * enregistrements à la même seconde tenaient les dix connexions et s'attendaient les uns les autres 15 s, tout ALTAIR avec eux
+ * (C10-184). Lectures courtes et sans verrou seulement ; fermée après une minute sans servir.
+ */
+function getDbACote(): Db {
+  if (!globalForDb.altairDbACote) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL manquant : copier .env.example vers .env.local");
+    const pool = new TenantPool({
+      connectionString: url,
+      ...poolLimits(),
+      max: 2,
+      idleTimeoutMillis: 60_000,
+      allowExitOnIdle: true,
+    });
+    const coupee = (e: Error) => console.warn(`[base] connexion à part coupée : ${e.message}`);
+    pool.on("error", coupee);
+    pool.on("connect", (client) => client.on("error", coupee));
+    globalForDb.altairDbACote = drizzle(pool, { schema });
+  }
+  return globalForDb.altairDbACote;
+}
+
 function lazy<T extends object>(resolve: () => T): T {
   return new Proxy({} as T, {
     get: (_t, key) => {
@@ -147,6 +172,8 @@ function lazy<T extends object>(resolve: () => T): T {
 
 export const pool = lazy(getPool);
 export const db = lazy(getDb);
+/** Pour lire hors de la transaction en cours sans jamais bloquer les autres : voir `getDbACote`. */
+export const dbACote = lazy(getDbACote);
 /**
  * Base OU transaction (audit d'architecture ARC-12, v0.620) : les services reçoivent `dbx: DB` et peuvent être appelés
  * dans la transaction d'un autre service sans conversion de type. Une transaction Drizzle est une PgDatabase.

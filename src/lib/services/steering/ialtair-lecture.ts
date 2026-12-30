@@ -183,19 +183,30 @@ async function deLaMemePersonne({ ctx, today, tousSites }: Demandeur, brut: stri
   const sesConges =
     /^(?:et )?(?:(?:il|elle) (?:a|lui reste) combien de (?:jours de )?conges?|combien (?:de conges? (?:il|elle) a|il lui reste de (?:jours de )?conges?)|il lui reste combien de (?:jours de )?conges?)(?: restants?)?$/.test(
       normaliser(brut),
-    );
+    ) ||
+    // « Lou a pris combien de congés ? », puis « il lui en reste ? ».
+    (/(?<= |^)(?:conges?|vacances)(?= |$)/.test(normaliser(avant?.precision ?? avant?.question ?? "")) &&
+      /^(?:et )?(?:combien )?il lui (?:en )?reste(?: combien)?(?: encore)?$/.test(normaliser(brut)));
+  // « Lou travaille samedi ? », puis « qui peut la remplacer ? » : son remplaçant, le même jour.
+  const remplacer = /^(?:et )?qui (?:(?:peut|va|pourrait) )?(?:la |le |l )remplace(?:r|ra)?(?= |$)/.test(
+    normaliser(brut),
+  );
   const surQui = avant?.precision ?? avant?.question;
   if (
     surQui &&
     avant!.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) &&
-    (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)) || sien || sesConges)
+    (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)) || sien || sesConges || remplacer)
   ) {
     const d = { ctx, ids: tousSites.map((s) => s.id), today };
     const cites = (await presenceCommun.personnesDites(d, normaliser(surQui), true))?.cites ?? [];
     // « Combien ça me coûte ? » après ses heures : sa rémunération, qui reste dans sa fiche.
     if (cites.length === 1 && COUTE.test(normaliser(brut)))
       brut = `combien coute ${normaliser(presenceCommun.nomDe(cites[0]!)).split(" ")[0]}`;
-    else if (cites.length === 1 && sesConges)
+    else if (cites.length === 1 && remplacer) {
+      const suite = normaliser(brut).replace(/^.*?remplace(?:r|ra)? ?/, "");
+      const quand = suite || motsDePeriode(avant!.periode ?? "", today);
+      brut = `qui peut remplacer ${normaliser(presenceCommun.nomDe(cites[0]!)).split(" ")[0]} ${quand}`.trim();
+    } else if (cites.length === 1 && sesConges)
       brut = `solde de conges de ${normaliser(presenceCommun.nomDe(cites[0]!)).split(" ")[0]}`;
     else if (cites.length === 1 && sien)
       brut = `${sien[1]} de ${normaliser(presenceCommun.nomDe(cites[0]!)).split(" ")[0]}${sien[2] ?? ""}`;

@@ -50,6 +50,8 @@ export interface Portee {
   sujets: IntentionId[];
   /** La réponse prolonge celle d'avant. */
   reprend: boolean;
+  /** La période de la réponse d'avant est gardée sans que la personne l'ait redite : c'est écrit sous la réponse. */
+  memeMoment: boolean;
   /** « Samedi et dimanche » : la seconde période, à laquelle on répond à part. */
   seconde: string | null;
   deduite: string | null;
@@ -233,6 +235,40 @@ function sansRedite(dits: IntentionId[], principal: string) {
   return sujets;
 }
 
+/** Ce qui se mesure sur une période passée : des ventes d'un samedi aux couverts de ce samedi. */
+const D_UN_MOMENT: ReadonlySet<IntentionId> = new Set<IntentionId>([
+  "ca",
+  "couverts",
+  "resultat",
+  "marge",
+  "matiere",
+  "prime_cost",
+  "personnel",
+  "achats",
+  "charges",
+  "tva",
+  "paiements",
+  "meilleures_ventes",
+  "ventes_detail",
+]);
+/** « On a eu combien de clients ? » : une phrase au passé. */
+const AU_PASSE = /(?<= |^)(?:a|ai|as|ont|avons|avez|avait|avais|avaient|avions|etait|etaient|etions|t il eu)(?= )/;
+/** « Combien de couverts ? », « le ticket moyen du coup ? » : rien d'autre que le sujet. */
+const SUJET_SEUL =
+  /^(?:et |du coup |alors )*(?:combien (?:de |d )|quel(?:le)? |le |la |les |l )\w+(?: \w+){0,2}(?: (?:du coup|alors|donc))?$/;
+/** Un repère, un geste ou une habitude ne sont pas ceux de ce jour-là. */
+const SANS_MOMENT =
+  /(?<= |^)(?:mon|ma|mes|nos|notre|normal\w*|moyenne|d habitude|chaque|par (?:jour|mois|semaine|an)|toujours|depuis|jamais|deja|encore|record|objectif|seuil|faut|doit|dois|peut|peux)(?= |$)/;
+
+/** « On a fait combien samedi ? », puis « on a eu combien de clients ? » : ceux de samedi, et non ceux du mois. */
+export function gardeLeMoment({ avant, rel, l, ditBrut, today }: Echange, aPeriode: boolean): boolean {
+  if (aPeriode || rel || !avant?.periode || !avant.sujets.length || !l.intentions.length) return false;
+  if (!D_UN_MOMENT.has(avant.sujets[0]!) || !l.intentions.every((x) => D_UN_MOMENT.has(x))) return false;
+  const p = lirePeriode(avant.periode, today);
+  if (!p || p.entiere.from > today) return false;
+  return !SANS_MOMENT.test(ditBrut) && (AU_PASSE.test(ditBrut) || SUJET_SEUL.test(ditBrut));
+}
+
 /** Le même moment que la réponse d'avant, sans qu'il soit redit. */
 function resteAuMemeMoment({ avant, rel, l, ditBrut }: Echange, aPeriode: boolean) {
   // « Combien hier ? », puis « quel plat a le mieux marché ? » ou « qui travaillait ? » : le passé parle du même jour.
@@ -307,8 +343,10 @@ export function lirePortee(e: Echange, a: Aides): Portee {
   const { principal, contre } = separerPeriodes(e);
   const aPeriode = !!relative || lirePeriode(principal, today) !== null;
   let sujets = sujetsEcrits(l, dansDocuments);
+  const memeMoment = gardeLeMoment(e, aPeriode);
   const reprend =
     !!rel ||
+    memeMoment ||
     resteAuMemeMoment(e, aPeriode) ||
     (!!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0));
   if (!sujets.length && reprend) sujets = avant!.sujets;
@@ -326,6 +364,7 @@ export function lirePortee(e: Echange, a: Aides): Portee {
     contre,
     sujets,
     reprend,
+    memeMoment,
     seconde,
     deduite,
     aPeriode,

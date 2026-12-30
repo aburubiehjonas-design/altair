@@ -61,6 +61,27 @@ afterAll(async () => {
 });
 
 describe("boîte ALTAIR en secours", () => {
+  // C10-184 : chaque enregistrement prenait une deuxième connexion du même pool ; dix à la fois s'attendaient 15 s, puis échouaient.
+  it("dix enregistrements qui préviennent par e-mail à la même seconde ne se bloquent pas", async () => {
+    let entres = 0;
+    let ouvrir = () => {};
+    const tousEntres = new Promise<void>((r) => (ouvrir = r));
+    const debut = performance.now();
+    const boites = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        withTenant(R.org.id, () =>
+          db.transaction(async (tx) => {
+            if (++entres === 10) ouvrir();
+            await tousEntres;
+            return teamMailConfig(R.org.id, tx);
+          }),
+        ),
+      ),
+    );
+    expect(boites.map((b) => b?.via)).toEqual(Array(10).fill("plateforme"));
+    expect(performance.now() - debut).toBeLessThan(5_000);
+  });
+
   it("newsletter : jamais par la boîte ALTAIR, seulement par la boîte du restaurant (audit sécurité N-04, choix de Jonas 19/12)", async () => {
     expect((await teamMailConfig(R.org.id))?.via).toBe("plateforme");
     const co = await createCompany(R.ctx, { legalName: "Bistrot SAS" });
