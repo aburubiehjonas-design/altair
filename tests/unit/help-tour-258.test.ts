@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guidesFor, SALARIE_ANSWERS, SALARIE_GUIDES, searchHelp } from "@/lib/help";
+import { helpEmergency } from "@/lib/help/urgence";
 import { knownRule } from "@/lib/help/regle-connue";
 
 const ALL = guidesFor({ can: () => true, open: () => true } as never);
@@ -47,4 +48,55 @@ describe("tour 258 : côté salarié", () => {
     ["le chef veut mon mot de passe", /à personne/],
     ["mes chaussures sont cassées", /gratuitement/],
   ])("« %s »", (q, texte) => expect(salarie(q).missing).toMatch(texte));
+});
+
+describe("contre-audit de la 3093 : pas de réponse à côté", () => {
+  it.each([
+    ["le saumon sent mauvais", /seul à seul/],
+    ["la sauce sent mauvais", /seul à seul/],
+    ["la chambre froide sent mauvais", /seul à seul/],
+    ["le lave-vaisselle sent mauvais", /seul à seul/],
+    ["ça sent mauvais dans la salle", /seul à seul/],
+    ["un client sent mauvais", /seul à seul/],
+    ["le livreur sent mauvais", /seul à seul/],
+    ["le cuisinier dit que le saumon sent mauvais", /seul à seul/],
+    ["un enfant a avalé une paille", /interdits/],
+    ["la crème liquide est en rupture chez le fournisseur", /1 000 €/],
+    ["le fournisseur d'azote liquide", /1 000 €/],
+    ["commander du liquide vaisselle au fournisseur", /1 000 €/],
+    ["le livreur a renversé un liquide", /1 000 €/],
+    ["fermer définitivement la terrasse", /guichet unique/],
+    ["un client est en prison", /contrat/],
+    ["gobelets en plastique autorisés ?", /interdits depuis 2021/],
+    ["arrêter de commander des fraises au fournisseur", /Archivez-le/],
+  ])("responsable : « %s »", (q, non) => expect(gerant(q).missing ?? "").not.toMatch(non));
+
+  it.each([
+    ["mon commis sent mauvais", /seul à seul/],
+    ["le fournisseur veut être payé en espèces", /1 000 €/],
+    ["payer le livreur en liquide", /1 000 €/],
+    ["arrêter de travailler avec un fournisseur", /Archivez-le/],
+  ])("responsable, toujours juste : « %s »", (q, oui) => expect(gerant(q).missing).toMatch(oui));
+
+  it.each([
+    ["le restaurant est fermé lundi ?", /preuve/],
+    ["le restaurant est fermé demain ?", /preuve/],
+    ["récupération des clés", /heures en plus/],
+  ])("salarié : « %s »", (q, non) => expect(salarie(q).missing ?? "").not.toMatch(non));
+  it.each([
+    ["il y a le feu en cuisine", "18"],
+    ["il y a le feu", "18"],
+    ["je suis enfermé dans la chambre froide", "18"],
+    ["un enfant a avalé une paille", "15"],
+  ])("la consigne d'urgence passe d'abord : « %s »", (q, numero) =>
+    expect(helpEmergency(q)?.numbers).toContain(numero),
+  );
+  it("fermé un jour précis : pas la réponse de la porte close", () => {
+    for (const q of ["le restaurant est fermé lundi ?", "le restaurant est fermé à noël"])
+      expect(salarie(q).missing ?? "").not.toMatch(/forcer la porte/);
+    expect(salarie("je suis arrivé mais le resto est fermé").missing).toMatch(/responsable/);
+    expect(salarie("combien je touche si je pars en vacances").missing ?? "").not.toMatch(/dernier jour/);
+  });
+  it("le froid parle de veste chaude", () =>
+    expect(salarie("j'ai froid dans la chambre froide").missing).toMatch(/veste chaude/));
 });
