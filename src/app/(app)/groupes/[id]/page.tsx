@@ -199,7 +199,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
       {g.toValidate && !d.over && g.state !== "annulee" && (
         <div className="mb-4">
           <Alert tone="warning" title="Fiche à valider sous 48 h sur le site du Club">
-            Validez-la avec le bouton « OK » du site du Club.
+            Validez-la avec le bouton «&nbsp;OK&nbsp;» du site du Club.
           </Alert>
         </div>
       )}

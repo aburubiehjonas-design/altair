@@ -32,7 +32,7 @@ export function ReplyBox({
           setCopied(false);
         }}
         aria-describedby={blocked.length ? "reply-blocked" : undefined}
-        className="min-h-48 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
+        className="min-h-48 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm field-sizing-content"
       />
       {blocked.length > 0 && (
         <div

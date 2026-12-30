@@ -1,7 +1,7 @@
 import { trouveMots } from "@/lib/format/sans-accent";
 import { PhotoSearch, photoQuery } from "@/components/social/photo-search";
 import { fr } from "@/lib/site/typo";
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
@@ -43,7 +43,7 @@ export const metadata: Metadata = { title: "Mes photos pour Google" };
 export const dynamic = "force-dynamic";
 const small =
   "inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2";
-const volet = "inline-flex min-h-11 cursor-pointer items-center text-muted hover:text-fg lg:min-h-0";
+const volet = "inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent hover:underline lg:min-h-0";
 const fmt = dateFr({
   day: "numeric",
   month: "long",
@@ -93,7 +93,7 @@ export default async function GooglePhotosPage({
         <div className="mb-4">
           <Alert tone="warning" title="Photos désactivées dans le rythme des actualités.">
             <Link href={`/reputation/actualites/reglages?e=${est.id}`} className="underline">
-              Cocher « Mes photos »
+              Cocher «&nbsp;Mes photos&nbsp;»
             </Link>
           </Alert>
         </div>
@@ -153,7 +153,7 @@ export default async function GooglePhotosPage({
         >
           {items.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-xl border border-border bg-surface">
-              <Img
+              <PhotoOuMot
                 src={`${p.url}?vignette=1`}
                 alt={p.title}
                 className="aspect-[4/3] w-full object-cover"
@@ -183,9 +183,7 @@ export default async function GooglePhotosPage({
                     </Badge>
                   )}
                   {p.unusable ? (
-                    <Badge tone="danger" title="Google demande une photo entière, d’au moins 250 × 250 pixels.">
-                      Trop petite ou incomplète
-                    </Badge>
+                    <Badge tone="danger">Trop petite ou incomplète</Badge>
                   ) : (
                     !p.subject && (
                       <Badge
@@ -200,6 +198,12 @@ export default async function GooglePhotosPage({
                 <p className="line-clamp-2 text-sm font-semibold wrap-anywhere" title={p.title}>
                   {p.title}
                 </p>
+                {p.unusable && (
+                  <p className="text-xs text-muted">
+                    Google demande une photo entière, d&apos;au moins 250 × 250 pixels : ajoutez le fichier
+                    d&apos;origine.
+                  </p>
+                )}
                 {hasPermission(s.ctx, "reviews.manage") && !p.unusable && (
                   <Link
                     href={`/reputation/actualites/nouvelle?e=${est.id}&photo=${p.id}`}
@@ -240,7 +244,7 @@ export default async function GooglePhotosPage({
           <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {listing.leftOnline.map((p) => (
               <li key={p.id} className="flex items-start gap-3 rounded-xl border border-border bg-surface p-3">
-                <Img
+                <PhotoOuMot
                   src={`/media/${p.id}?vignette=1`}
                   alt={p.title}
                   className="size-20 shrink-0 rounded-lg object-cover"
@@ -270,7 +274,7 @@ export default async function GooglePhotosPage({
           <ul className="mt-2 divide-y divide-border rounded-card border border-border bg-surface px-3">
             {removed.map((p) => (
               <li key={p.id} className="flex items-center gap-3 py-2">
-                <Img
+                <PhotoOuMot
                   src={`/media/${p.id}?vignette=1`}
                   alt=""
                   className="size-14 shrink-0 rounded-lg object-cover"

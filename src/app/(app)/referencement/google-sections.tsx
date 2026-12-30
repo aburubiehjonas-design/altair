@@ -18,7 +18,8 @@ import {
 import { saveGoogleAttributesAction, saveGoogleSectionAction } from "./actions";
 import { CategoryPicker } from "./category-picker";
 
-const area = "w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const area =
+  "w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm field-sizing-content";
 const box = "rounded-xl border border-border p-3";
 const EXTRA_SPECIAL_ROWS = 3;
 
@@ -234,7 +235,7 @@ export function GoogleSections({
         >
           <p className="text-sm font-medium">Horaires exceptionnels (jours fériés, vacances, événements)</p>
           <p className="mb-2 text-xs text-muted">
-            Un jour par ligne : cochez « Fermé » ou donnez une plage. Videz la date pour retirer une ligne.
+            Un jour par ligne : cochez «&nbsp;Fermé&nbsp;» ou donnez une plage. Videz la date pour retirer une ligne.
           </p>
           <div className="space-y-2">
             {special.map((d, n) => (

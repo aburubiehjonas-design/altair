@@ -132,7 +132,7 @@ export function Fermetures({ c }: { c: Campagne }) {
       {c.bookingClosed && (
         <div className="mb-4" data-campaign-booking-closed>
           <Alert tone="warning" title="La réservation en ligne est fermée">
-            Le lien « Réserver » de cette newsletter mène à une page fermée.{" "}
+            Le lien «&nbsp;Réserver&nbsp;» de cette newsletter mène à une page fermée.{" "}
             <Link href={`/reservations-google?e=${c.establishmentId}`} className="underline">
               Rouvrez-la
             </Link>{" "}

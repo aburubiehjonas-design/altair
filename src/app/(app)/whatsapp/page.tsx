@@ -124,7 +124,7 @@ export default async function WhatsappPage({
             )}
           </Card>
 
-          <H2>Bouton « Écrire sur WhatsApp »</H2>
+          <H2>Bouton «&nbsp;Écrire sur WhatsApp&nbsp;»</H2>
           <Card data-wa-contact>
             <p className="mb-3 text-sm text-muted">
               Sur votre page de réservation : le client vous écrit sur WhatsApp en un geste. Gratuit.

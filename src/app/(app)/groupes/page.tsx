@@ -288,8 +288,8 @@ export default async function GroupesPage({
           </Card>
           {list.stats.toValidate > 0 && (
             <Alert tone="warning" title={`${pluriel(list.stats.toValidate, "fiche")} à valider sous 48 h`}>
-              La validation se fait sur le site du Club, avec le bouton « OK » de chaque fiche. ALTAIR ne valide jamais
-              à votre place.
+              La validation se fait sur le site du Club, avec le bouton «&nbsp;OK&nbsp;» de chaque fiche. ALTAIR ne
+              valide jamais à votre place.
             </Alert>
           )}
         </div>

@@ -43,10 +43,10 @@ export function DirectoryList({
             Où inscrire le restaurant
           </CardTitle>
           <p className="mb-3 text-xs text-muted">
-            État suivi automatiquement : un site est « détecté » dès qu&apos;un autre module le prouve (lien enregistré,
-            bouton Réserver, avis reçus, compte relié) et passe « à mettre à jour » dès que le nom, l&apos;adresse, le
-            téléphone ou le site changent. Les informations à coller sont reprises de votre fiche : rien à ressaisir.
-            Contenu vérifié le 01/12/2026.
+            État suivi automatiquement : un site est «&nbsp;détecté&nbsp;» dès qu&apos;un autre module le prouve (lien
+            enregistré, bouton Réserver, avis reçus, compte relié) et passe «&nbsp;à mettre à jour&nbsp;» dès que le
+            nom, l&apos;adresse, le téléphone ou le site changent. Les informations à coller sont reprises de votre
+            fiche : rien à ressaisir. Contenu vérifié le 01/12/2026.
           </p>
           <nav aria-label="Catégorie" className="mb-2 flex flex-wrap gap-2">
             {[{ code: "", label: "Toutes" }, ...DIRECTORY_CATEGORIES].map((c) => (

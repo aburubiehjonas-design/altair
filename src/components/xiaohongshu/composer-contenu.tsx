@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { trouveMots } from "@/lib/format/sans-accent";
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import { cn } from "@/components/ui/cn";
 import { Card, CardTitle, Input, Label, buttonClass } from "@/components/ui/primitives";
 import { StagedRows } from "@/components/ui/staged-rows";
@@ -71,7 +71,12 @@ export function CartePhotos({ r, p }: Props) {
                     rank >= 0 ? "border-accent" : "border-transparent hover:border-border-strong",
                   )}
                 >
-                  <Img src={`/media/${p.id}?vignette=1`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  <PhotoOuMot
+                    src={`/media/${p.id}?vignette=1`}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
                   {rank >= 0 && (
                     <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-white">
                       {rank + 1}

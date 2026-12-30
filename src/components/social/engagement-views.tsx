@@ -31,7 +31,8 @@ import {
 type Session = Awaited<ReturnType<typeof requirePage>>;
 type SP = Record<string, string | string[] | undefined>;
 const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
-const area = "min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const area =
+  "min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm field-sizing-content";
 const dash = "—";
 const fmt = (n: number | null) => (n === null ? dash : new Intl.NumberFormat("fr-FR").format(n));
 /** Rien à faire : la page a répondu, ou une personne a noté qu'il n'y a pas de réponse à écrire. */
@@ -337,7 +338,8 @@ export async function InstagramCompare({ s, sp }: { s: Session; sp: SP }) {
             </table>
           </div>
           <p className="mt-2 text-xs text-muted">
-            Moyennes sur les 12 dernières publications de chaque compte. « — » : Instagram ne donne pas ce chiffre.
+            Moyennes sur les 12 dernières publications de chaque compte. «&nbsp;—&nbsp;» : Instagram ne donne pas ce
+            chiffre.
           </p>
         </Card>
       )}
