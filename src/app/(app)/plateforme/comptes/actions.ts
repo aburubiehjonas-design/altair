@@ -1,4 +1,5 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
@@ -9,11 +10,10 @@ import {
   unlockAccount,
   type LienNonParti,
 } from "@/lib/services/platform/platform-accounts";
-import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
+import { PlatformAccessError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { resendVerificationByAltair } from "@/lib/services/account/signup";
-import { AccountError } from "@/lib/services/account/account";
 import { adminCodeError } from "../admin-code";
 import { asForm } from "@/lib/web/action-args";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
@@ -27,7 +27,7 @@ async function admin() {
 
 function fail(e: unknown): FormState {
   if (e instanceof PlatformAccessError) notFound();
-  if (e instanceof PlatformActionError || e instanceof AccountError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[plateforme, comptes]", e);
   return { status: "error", message: "Erreur technique : rien n'a été modifié." };
 }

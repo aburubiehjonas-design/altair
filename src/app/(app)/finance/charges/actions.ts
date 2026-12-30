@@ -1,11 +1,11 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import {
   DoubleCountDecisionError,
-  StopExpenseError,
   createExpense,
   deleteExpense,
   doubleCountWarning,
@@ -14,7 +14,6 @@ import {
 } from "@/lib/services/finance/expenses";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { PeriodClosedError } from "@/lib/services/finance/period-guard";
 import type { FormState } from "@/components/ui/action-form";
 import { logged } from "@/lib/fallback";
 import { asForm } from "@/lib/web/action-args";
@@ -70,8 +69,7 @@ export async function createExpenseAction(_prev: ExpenseFormState, form: FormDat
     }
     if (e instanceof FinancialInputError)
       return { status: "error", message: e.message, fieldErrors: { vatRate: e.message }, values };
-    if (e instanceof PermissionDeniedError || e instanceof PeriodClosedError)
-      return { status: "error", message: e.message, fieldErrors: {}, values };
+    if (e instanceof DomainError) return { status: "error", message: e.message, fieldErrors: {}, values };
     console.error("[charges] création", e);
     return {
       status: "error",
@@ -99,8 +97,7 @@ export async function stopExpenseAction(_prev: FormState, form: FormData): Promi
   try {
     await stopExpense(s.ctx, { id: String(form.get("id") ?? ""), lastDay });
   } catch (e) {
-    if (e instanceof StopExpenseError || e instanceof PermissionDeniedError || e instanceof PeriodClosedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[charges] arrêt", e);
     return { status: "error", message: "Erreur technique : la charge n'a pas été arrêtée. Réessayez dans un instant." };
   }

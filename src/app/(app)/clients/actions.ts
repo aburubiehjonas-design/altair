@@ -1,18 +1,16 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { TagError } from "@/lib/customers/tags";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { CustomerError } from "@/lib/services/reservations/customers-commun";
 import { anonymizeCustomer } from "@/lib/services/reservations/customers-effacement";
 import { mergeCustomers } from "@/lib/services/reservations/customers-doublons";
 import { setConsent, updateCustomer, type CustomerInput } from "@/lib/services/reservations/customers";
 import type { FormState } from "@/components/ui/action-form";
 import {
-  LoyaltyError,
   adjustLoyalty,
   getProgram,
   programVisiblyChanged,
@@ -29,13 +27,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (
-    e instanceof CustomerError ||
-    e instanceof LoyaltyError ||
-    e instanceof TagError ||
-    e instanceof PermissionDeniedError
-  )
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof TagError) return { status: "error", message: e.message };
   console.error("[clients]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

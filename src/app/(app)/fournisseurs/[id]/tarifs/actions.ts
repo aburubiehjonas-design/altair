@@ -1,11 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MAX_PRICE_LIST_BYTES, PriceListError, readPriceFile, type PriceList } from "@/lib/imports/price-list";
 import {
-  PriceImportError,
   importPriceList,
   previewPriceList,
   priceListThreshold,
@@ -16,7 +15,7 @@ import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-va
 import { priceImportMessage } from "@/lib/purchasing/price-import-message";
 import { fmtThreshold } from "@/lib/finance";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
-import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
+import { PlatformAccessError } from "@/lib/services/platform/platform";
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform/platform-price-list";
 import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -111,14 +110,7 @@ async function scanText(f: FormData, file: File, mime: OcrMime): Promise<string>
 
 const fail = (e: unknown, scope: string): string => {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
-  if (
-    e instanceof PriceListError ||
-    e instanceof PriceImportError ||
-    e instanceof OcrError ||
-    e instanceof PermissionDeniedError ||
-    e instanceof PlatformActionError
-  )
-    return e.message;
+  if (e instanceof DomainError || e instanceof OcrError) return e.message;
   if (e instanceof PlatformAccessError) return "Réservé à l'administration ALTAIR.";
   console.error(`[${scope}]`, e);
   return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";

@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { creerGarde, FichiersEnTropError, MAX_PAR_JOUR, RESERVE_DISQUE } from "@/lib/db/garde-fichiers";
 import { exitCell, registerCsv } from "@/lib/team/register-csv";
@@ -31,6 +32,22 @@ describe("Garde-fou des fichiers en base (chantier 13, tour 18)", () => {
     libre = null;
     t = 60_000;
     expect(() => garde("a", 10)).not.toThrow();
+  });
+});
+
+describe("Refus montrés par les écrans (C12-394)", () => {
+  // Une liste fermée de classes oublie les refus communs à tous (serveur plein) : ils passaient pour « Erreur technique ».
+  const LISTE = /if \(\s*(e instanceof \w+(?:\s*\|\|\s*e instanceof \w+)+)\s*\)\s*\{?\s*return [^;]*?e\.message/g;
+  const fermees = (code: string) =>
+    [...code.matchAll(LISTE)].filter((m) => m[1]!.includes("PermissionDeniedError") && !/\bDomainError\b/.test(m[1]!));
+
+  it("une action reconnaît un refus par `DomainError`, jamais par une liste de classes", () => {
+    expect(
+      fermees("if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { message: e.message };"),
+    ).toHaveLength(1);
+    const fichiers = globSync("src/app/(app)/**/*.{ts,tsx}");
+    expect(fichiers.length).toBeGreaterThan(500);
+    expect(fichiers.filter((f) => fermees(readFileSync(f, "utf8")).length)).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
 "use server";
-import { SharedSettingError } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 import { COOKIE_ANNONCE_ERREURS, SUIVI_ERREURS_DEBUT } from "@/lib/site/legal";
 import { quietAction } from "@/lib/actions/quiet";
 import { switchBack } from "@/lib/web/switch-back";
@@ -22,7 +22,7 @@ import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib
 import { SIDES, pathHidden, viewFor } from "@/lib/modules/packs";
 import { endAssistance, startAssistance } from "@/lib/services/platform/platform-admin";
 import { moveSessionToOrganization, organizationModulePacks } from "@/lib/services/account/session-organization";
-import { ModulePacksError, setModulePacks } from "@/lib/services/account/module-packs";
+import { setModulePacks } from "@/lib/services/account/module-packs";
 import { PACK_LABEL } from "@/lib/modules/packs";
 import type { FormState } from "@/components/ui/action-form";
 import { HOME_ITEMS } from "@/lib/home/prefs";
@@ -135,8 +135,7 @@ export async function saveModulePacksAction(_p: FormState, form: FormData): Prom
     revalidatePath("/", "layout");
     return { status: "success", message: `Modules enregistrés : ${packs.map((p) => PACK_LABEL[p]).join(", ")}.` };
   } catch (e) {
-    if (e instanceof ModulePacksError || e instanceof SharedSettingError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     throw e;
   }
 }

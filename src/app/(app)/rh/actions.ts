@@ -4,17 +4,17 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { DomainError } from "@/lib/errors";
-import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
+import { type Permission } from "@/lib/auth/permissions";
 import {
   HourBankError,
   addHourBankCorrection,
   deleteHourBankAdjustment,
   reportHourBank,
 } from "@/lib/services/team/hour-bank";
-import { PayrollDeductionError, decideAdvance, markAdvancePaid } from "@/lib/services/team/payroll-deductions";
-import { MonthCloseError, closeMonth } from "@/lib/services/finance/month-close";
-import { RhLockError, lockRhMonth, unlockRhMonth } from "@/lib/services/team/rh-lock";
-import { EmargementError, validateMatching } from "@/lib/services/team/emargement";
+import { decideAdvance, markAdvancePaid } from "@/lib/services/team/payroll-deductions";
+import { closeMonth } from "@/lib/services/finance/month-close";
+import { lockRhMonth, unlockRhMonth } from "@/lib/services/team/rh-lock";
+import { validateMatching } from "@/lib/services/team/emargement";
 import { monthLabel } from "@/lib/team/month-close";
 import { parseSignedHours } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
@@ -37,15 +37,7 @@ async function run(
     if (e instanceof DomainError && e.code === "conflit") for (const p of paths) revalidatePath(p);
     if (e instanceof ZodError)
       return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-    if (
-      e instanceof HourBankError ||
-      e instanceof PayrollDeductionError ||
-      e instanceof MonthCloseError ||
-      e instanceof RhLockError ||
-      e instanceof EmargementError ||
-      e instanceof PermissionDeniedError
-    )
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[rh]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

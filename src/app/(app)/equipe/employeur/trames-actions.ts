@@ -1,10 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { deleteTrame, uploadTrames } from "@/lib/services/team/contract-trames";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
-import { TrameError } from "@/lib/team/contract-trames";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -37,8 +36,7 @@ export async function uploadTramesAction(_p: FormState, f: FormData): Promise<Fo
       : "";
     return { status: r.saved.length ? "success" : "error", message: `${ok}${ko}`.slice(0, 1500) };
   } catch (e) {
-    if (e instanceof TrameError) return { status: "error", message: e.message };
-    if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[trames]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -51,7 +49,7 @@ export async function deleteTrameAction(_p: FormState, f: FormData): Promise<For
   try {
     await deleteTrame(s.ctx, establishmentId, String(f.get("position") ?? ""));
   } catch (e) {
-    if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[trames]", e);
     return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
   }

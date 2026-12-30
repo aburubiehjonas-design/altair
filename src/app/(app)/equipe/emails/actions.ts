@@ -1,10 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MailError, teamMailState, testMail } from "@/lib/services/core/mail";
+import { teamMailState, testMail } from "@/lib/services/core/mail";
 import { deliverOutbox, retryFailedMails } from "@/lib/services/core/mail-envoi";
 import { connectMailbox, disconnectMailbox } from "@/lib/services/account/connect";
 import { publicOrigin } from "@/lib/http/public-origin";
@@ -18,7 +18,7 @@ async function origin() {
 
 function fail(e: unknown, where: string): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
-  if (e instanceof MailError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error(`[e-mails] ${where}`, e);
   return { status: "error", message: "Erreur technique : réessayez dans un instant." };
 }

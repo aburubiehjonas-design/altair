@@ -1,10 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { refusPrenom, requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { HaccpError } from "@/lib/haccp/errors";
 import { startSupplierRecall, startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
 import { asForm } from "@/lib/web/action-args";
 import { str } from "@/app/(app)/haccp/champ";
@@ -22,8 +21,7 @@ const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", da
 function fail(e: unknown): AlertState {
   if (e instanceof ZodError)
     return { ...idleState, status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
-  if (e instanceof HaccpError || e instanceof PermissionDeniedError)
-    return { ...idleState, status: "error", message: e.message };
+  if (e instanceof DomainError) return { ...idleState, status: "error", message: e.message };
   console.error("[haccp alerte]", e);
   return {
     ...idleState,

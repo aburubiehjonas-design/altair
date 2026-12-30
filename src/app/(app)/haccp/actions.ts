@@ -1,4 +1,5 @@
 "use server";
+import { DomainError, FichiersEnTropError } from "@/lib/errors";
 import { lirePoints } from "@/lib/haccp/points-controle";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { recalledLotNotice } from "@/lib/services/haccp/haccp-alerts";
@@ -11,7 +12,6 @@ import { ZodError, z } from "zod";
 import { currentSession, refusPrenom, requirePage } from "@/lib/auth/session";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 import { findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { HaccpError } from "@/lib/haccp/errors";
 import { closureTooFar } from "@/lib/haccp/opening";
@@ -93,11 +93,15 @@ import { str } from "@/app/(app)/haccp/champ";
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof HaccpError || e instanceof PermissionDeniedError || e instanceof PurchaseError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[haccp]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
+
+/** Panne ou serveur plein : l'appareil garde la saisie et la renvoie. Un refus, lui, ne passera jamais. */
+const aRenvoyer = (e: unknown, f: FormState) =>
+  e instanceof FichiersEnTropError ||
+  f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 
 /**
  * Tournée envoyée en direct, avec les identifiants créés sur l'appareil : si la réponse se perd (réseau coupé), l'appareil
@@ -127,7 +131,7 @@ export async function submitRoundAction(
     revalidatePath("/haccp", "layout");
     return {
       ok: false,
-      retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+      retry: aRenvoyer(e, f),
       message: f.message ?? "Envoi impossible.",
     };
   }
@@ -197,7 +201,7 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
     const f = toError(e);
     return {
       ok: false,
-      retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+      retry: aRenvoyer(e, f),
       message: f.message ?? "Envoi impossible.",
     };
   }
@@ -284,7 +288,7 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
     const f = toError(e);
     return {
       ok: false,
-      retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+      retry: aRenvoyer(e, f),
       message: f.message ?? "Envoi impossible.",
     };
   }

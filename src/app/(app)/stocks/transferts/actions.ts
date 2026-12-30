@@ -1,4 +1,5 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -6,7 +7,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { StockTransferError, cancelTransfer, createTransfer } from "@/lib/services/purchasing/stock-transfers";
+import { cancelTransfer, createTransfer } from "@/lib/services/purchasing/stock-transfers";
 import { asForm } from "@/lib/web/action-args";
 
 export type TransferState = { status: "idle" | "success" | "error"; message: string | null };
@@ -14,8 +15,7 @@ export type TransferState = { status: "idle" | "success" | "error"; message: str
 function toError(e: unknown): TransferState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof StockTransferError || e instanceof FinancialInputError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   if (e instanceof PermissionDeniedError)
     return { status: "error", message: "Vous devez avoir accès aux deux établissements pour ce transfert." };
   console.error("[transferts]", e);

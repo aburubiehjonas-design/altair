@@ -2,11 +2,10 @@
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
-import { CustomerRefError, setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
+import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import type { FormState } from "@/components/ui/action-form";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  SupplierImportError,
   fetchSupplierLogos,
   importCatalogue,
   previewCatalogue,
@@ -15,9 +14,7 @@ import {
   type CatalogueImportResult,
 } from "@/lib/services/purchasing/supplier-import";
 import { DomainError } from "@/lib/errors";
-import { PriceListError } from "@/lib/imports/price-list";
 import { todayParis } from "@/lib/web/scope";
-import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 import {
   setSupplierDeliveryDay,
   setSupplierPlanningTerms,
@@ -26,7 +23,6 @@ import {
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import type { AddressLookupState } from "../equipe/actions";
 import {
-  SupplierDeletionError,
   deleteSuppliers,
   previewSupplierDeletion,
   type SupplierDeletionPreview,
@@ -34,7 +30,6 @@ import {
 import { ZodError } from "zod";
 import {
   DirectoryError,
-  SupplierLogoError,
   saveSupplierLogo,
   suggestSuppliers,
   type SupplierSuggestion,
@@ -60,7 +55,7 @@ export async function lookupSupplierAction(q: string): Promise<LookupState> {
   try {
     return { ok: true, results: await suggestSuppliers(s.ctx, String(q ?? "")) };
   } catch (e) {
-    if (e instanceof DirectoryError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
+    if (e instanceof DomainError || e instanceof DirectoryError) return { ok: false, error: e.message };
     console.error("[fournisseurs] annuaire", e);
     return { ok: false, error: "Recherche impossible pour le moment : remplissez la fiche à la main." };
   }
@@ -101,8 +96,7 @@ export async function supplierLogoAction(_p: LogoState, f: FormData): Promise<Lo
       await saveSupplierLogo(s.ctx, id, await octetsRecus(file));
     }
   } catch (e) {
-    if (e instanceof SupplierLogoError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[fournisseurs] logo", e);
     return { status: "error", message: "Erreur technique : logo non enregistré. Réessayez dans un instant." };
   }
@@ -127,8 +121,7 @@ async function filesOf(f: FormData) {
   return Promise.all(list.map(async (x) => ({ name: x.name, bytes: await octetsRecus(x) })));
 }
 const importError = (e: unknown): CatalogueState => {
-  if (e instanceof SupplierImportError || e instanceof PriceListError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[fournisseurs] import", e);
   return { status: "error", message: "Erreur technique : fichier non importé. Réessayez dans un instant." };
 };
@@ -196,8 +189,7 @@ async function packageOf(f: FormData) {
   return { name: file.name, pkg: readSupplierPackage(await octetsRecus(file)) };
 }
 const packageError = (e: unknown): PackageState => {
-  if (e instanceof SupplierPackageError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof SupplierPackageError) return { status: "error", message: e.message };
   console.error("[fournisseurs] import paquet", e);
   return { status: "error", message: "Erreur technique : fichier non importé. Réessayez dans un instant." };
 };
@@ -263,8 +255,7 @@ export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promis
         : "Aucun changement.",
     };
   } catch (e) {
-    if (e instanceof CustomerRefError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[numeros-client]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -285,7 +276,7 @@ export async function toggleDeliveryDayAction(supplierId: string, day: number, o
     revalidatePath("/achats", "layout");
     return { ok: true, days };
   } catch (e) {
-    if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
+    if (e instanceof DomainError) return { ok: false, error: e.message };
     console.error("[fournisseurs] planning", e);
     return { ok: false, error: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -295,7 +286,7 @@ export type SupplierDeletionState = { ok: true; preview: SupplierDeletionPreview
 export type SupplierDeletedState = { ok: true; deleted: number; keptAsName: number } | { ok: false; error: string };
 
 const deletionError = (e: unknown, what: string) => {
-  if (e instanceof SupplierDeletionError || e instanceof PermissionDeniedError) return e.message;
+  if (e instanceof DomainError) return e.message;
   if (e instanceof ZodError) return e.issues[0]?.message ?? "Sélection invalide.";
   console.error(`[fournisseurs] ${what}`, e);
   return "Erreur technique : rien n'a été supprimé. Réessayez dans un instant.";
@@ -344,7 +335,7 @@ export async function setSuppliersFamilyAction(ids: string[], family: string): P
     revalidatePath("/fournisseurs", "layout");
     return { ok: true, ...r };
   } catch (e) {
-    if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
+    if (e instanceof DomainError) return { ok: false, error: e.message };
     console.error("[fournisseurs] famille", e);
     return { ok: false, error: "Changement de famille impossible pour le moment." };
   }
@@ -385,7 +376,7 @@ export async function savePlanningTermsAction(
     revalidatePath("/achats", "layout");
     return { ok: true, ...row };
   } catch (e) {
-    if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
+    if (e instanceof DomainError) return { ok: false, error: e.message };
     console.error("[fournisseurs] planning conditions", e);
     return { ok: false, error: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

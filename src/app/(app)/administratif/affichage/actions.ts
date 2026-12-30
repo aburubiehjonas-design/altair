@@ -1,10 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { postingByCode } from "@/lib/compliance/postings";
-import { ComplianceError } from "@/lib/services/compliance/compliance";
 import {
   fillPostingFields,
   markPostingsPosted,
@@ -43,8 +43,7 @@ export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<F
       scopeOf(s.ctx),
     );
   } catch (e) {
-    if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[affichage]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -78,8 +77,7 @@ export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<
       message: [n > 1 ? `${n} affiches mises à jour.` : "Affiche mise à jour.", other].filter(Boolean).join(" "),
     };
   } catch (e) {
-    if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[affichage]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -104,8 +102,7 @@ export async function markRhPostedAction(_p: FormState, f: FormData): Promise<Fo
     revalidatePath("/administratif", "layout");
     return { status: "success", message: n > 1 ? `${n} affiches notées au mur.` : "Notée au mur." };
   } catch (e) {
-    if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[affichage]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

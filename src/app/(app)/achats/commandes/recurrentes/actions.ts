@@ -1,13 +1,11 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import {
-  OrderTemplateError,
   prepareFromTemplate,
   saveOrderTemplate,
   setOrderTemplateActive,
@@ -20,8 +18,7 @@ import { changedByOther } from "@/lib/services/core/edit-conflict";
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof OrderTemplateError || e instanceof OrderError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[commandes récurrentes]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

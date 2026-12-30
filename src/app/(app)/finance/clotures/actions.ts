@@ -1,8 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PeriodCloseError, closePeriod, reopenPeriod } from "@/lib/services/finance/period-close";
+import { closePeriod, reopenPeriod } from "@/lib/services/finance/period-close";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -27,8 +27,7 @@ export async function closePeriodAction(_p: FormState, f: FormData): Promise<For
         : "Mois clôturé : ses chiffres sont figés.",
     };
   } catch (e) {
-    if (e instanceof PeriodCloseError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[clotures]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
@@ -50,8 +49,7 @@ export async function reopenPeriodAction(_p: FormState, f: FormData): Promise<Fo
       message: "Mois rouvert : les écritures sont de nouveau possibles. Pensez à le clôturer à nouveau.",
     };
   } catch (e) {
-    if (e instanceof PeriodCloseError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[clotures]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
