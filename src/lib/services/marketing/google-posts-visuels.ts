@@ -165,7 +165,7 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
       prevue: u?.prevue ? new Date(u.prevue) : null,
     };
   });
-  return { photos, unused: photos.filter((p) => !p.posts).length };
+  return { photos, unused: photos.filter((p) => !p.posts && !cut.has(p.id)).length };
 }
 
 /** Photos proposées pour une actualité écrite à la main, les dernières ajoutées d'abord. `wanted` : photo demandée, proposée même ancienne. */

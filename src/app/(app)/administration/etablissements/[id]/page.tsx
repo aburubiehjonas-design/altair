@@ -4,7 +4,7 @@ import Link from "next/link";
 import { adresseEnLigne } from "@/lib/format/adresse";
 import { notFound, redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
 import { contractsOffered, viewOf } from "@/lib/modules/packs";
 import { contractMentionsMissing } from "@/lib/team/documents";
@@ -24,6 +24,8 @@ import { CURRENT_ESTABLISHMENT } from "@/lib/shell/settings-index";
 import { loadScope } from "../../../scope-data";
 import { EstablishmentEditForm } from "../../forms";
 import { Reprise } from "./reprise";
+import { Societe } from "./societe";
+import { changementSociete } from "@/lib/services/account/changement-societe";
 import { sourcesReprise } from "@/lib/services/account/reprise-reglages";
 import { listEstablishments, siretOtherCompany } from "@/lib/services/account/structure";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
@@ -194,6 +196,14 @@ async function reprisesDe(s: Awaited<ReturnType<typeof requirePage>>, id: string
   return sourcesReprise(s.ctx, id, viewOf(s.org).packs).catch(logged("etablissements/[id] reprise", []));
 }
 
+/** « Changer de société » (C07-298) : rien quand le compte n'en a qu'une. */
+async function CarteSociete({ ctx, e }: { ctx: AccessContext; e: { id: string; name: string } }) {
+  const choix = await changementSociete(ctx, e.id).catch(logged("etablissements/[id] société", null));
+  if (!choix) return null;
+  const actuelle = (await listEstablishments(ctx)).find((x) => x.e.id === e.id)?.companyName ?? "sa société";
+  return <Societe establishmentId={e.id} name={e.name} actuelle={actuelle} choix={choix} />;
+}
+
 /** Adresse de la fiche du restaurant retenu, ou du premier. */
 async function ficheCourante(ctx: Parameters<typeof loadScope>[0], asked: string | string[] | undefined) {
   const { establishments, selection } = await loadScope(ctx, {}, { allowAll: false });
@@ -358,6 +368,7 @@ export default async function EstablishmentPage({
               need={need}
             />
             <Reprise key={e.id} establishmentId={e.id} sources={reprises} />
+            <CarteSociete ctx={s.ctx} e={e} />
           </div>
         </div>
       )}

@@ -5497,7 +5497,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "amie?s?|copains?|copines?|famille|cousine?s?|freres?|soeurs?|femme|mari|conjointe?|parents?|benevoles?|quelqu un",
+        "amie?s?|copains?|copines?|famille|cousine?s?|freres?|soeurs?|femme|mari|conjointe?|parents?|benevoles?|quelqu un|(?:mon|ma|mes) (?:fils|filles?|enfants?|neveux?|nieces?|pere|mere)",
       ),
       mots(
         "(?:vien\\w* |peut |peuvent |veut )?(?:m |nous )?(?:aider?|aident)|coup de main|benevole\\w*|sans (?:le |la |les )?(?:contrat|declarer|etre declaree?)|depanner?",

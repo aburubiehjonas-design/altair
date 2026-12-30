@@ -716,12 +716,18 @@ export async function eraseImages(dir: string, name: string): Promise<void> {
 
 /** Même image, remise droite si la page est scannée de travers, et sans les traits de ses tableaux ; `seen` les a encore. */
 export async function pageForOcr(dir: string, p: PreparedPdf, page: number): Promise<UprightImage & { seen: string }> {
-  const upright = await uprightForOcr(dir, await pageImage(dir, p, page), { slight: true });
-  const bare = await withoutRules(await loadImageSafe(await readFile(upright.path)), 300).catch(
+  return readyForOcr(dir, await pageImage(dir, p, page), 300);
+}
+
+/** Même préparation pour une photo ou une image seule. `dpi` : 0 si sa définition n'est pas connue, celle d'une page A4 est alors prise. */
+export async function readyForOcr(dir: string, image: string, dpi: number): Promise<UprightImage & { seen: string }> {
+  const upright = await uprightForOcr(dir, image, { slight: true });
+  const img = await loadImageSafe(await readFile(upright.path));
+  const bare = await withoutRules(img, dpi || Math.max(img.width, img.height) / 11.7).catch(
     logged("altair-pdf-traits", null),
   );
   if (!bare) return { ...upright, seen: upright.path };
-  const path = join(dir, `ocr-${page}-sans-traits.png`);
+  const path = image.replace(/\.[a-z]+$/i, "-sans-traits.png");
   await writeFile(path, await bare.encode("png"));
   return { ...upright, path, seen: upright.path };
 }

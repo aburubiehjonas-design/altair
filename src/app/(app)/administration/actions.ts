@@ -14,8 +14,10 @@ import {
   updateEstablishment,
   sameSiretName,
   siretOtherCompany,
+  restaurantsHorsSiren,
 } from "@/lib/services/account/structure";
 import { membresSansAcces } from "@/lib/services/account/members";
+import { changerDeSociete } from "@/lib/services/account/changement-societe";
 import { reprendreReglages, sourcesReprise } from "@/lib/services/account/reprise-reglages";
 import { viewOf } from "@/lib/modules/packs";
 import { saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
@@ -82,8 +84,8 @@ export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<
   f = asForm(f);
   const s = await requirePage("structure.manage");
   return run(
-    () =>
-      updateCompany(
+    async () => {
+      const c = await updateCompany(
         s.ctx,
         String(f.get("companyId") ?? ""),
         {
@@ -93,8 +95,10 @@ export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<
         },
         undefined,
         champsInchanges(f),
-      ),
-    (c) => `Fiche de la société enregistrée.${vatNote(c)}`,
+      );
+      return { c, autres: await restaurantsHorsSiren(s.ctx, c).catch(logged("administration/siren", [])) };
+    },
+    ({ c, autres }) => `Fiche de la société enregistrée.${vatNote(c)}${sirenNote(autres)}`,
   );
 }
 
@@ -130,6 +134,9 @@ async function siretNote(ctx: AccessContext, e: { id: string; companyId: string;
     (other ? ` Attention : ce SIRET n'est pas celui de « ${other.legalName} » (SIREN ${other.siren}).` : "")
   );
 }
+/** SIREN changé (C07-297) : le SIRET de chaque restaurant en dépend, et rien ne le rappelait. */
+const sirenNote = (noms: string[]) =>
+  noms.length ? ` Attention : SIRET à corriger, d'un autre SIREN, pour ${noms.map((n) => `« ${n} »`).join(", ")}.` : "";
 /** Numéro de TVA d'une autre entreprise (C07-108) : signalé, jamais refusé (groupe de TVA). */
 const vatNote = (c: { vatNumber: string | null; siren: string | null }) =>
   vatHorsSiren(c.vatNumber, c.siren) ? " Attention : le numéro de TVA ne contient pas le SIREN de cette société." : "";
@@ -230,6 +237,23 @@ export async function updateEstablishmentAction(_p: AdminState, f: FormData): Pr
     (note) => `Fiche de l'établissement enregistrée.${note}`,
   );
 }
+/** Restaurant rangé dans la mauvaise société (C07-298). */
+export async function changerDeSocieteAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
+  const s = await requirePage("structure.manage");
+  return run(
+    async () => {
+      const r = await changerDeSociete(s.ctx, {
+        establishmentId: String(f.get("establishmentId") ?? ""),
+        companyId: String(f.get("companyId") ?? ""),
+      });
+      return { ...r, note: await siretNote(s.ctx, r.establishment) };
+    },
+    (r) =>
+      `« ${r.establishment.name} » est maintenant dans ${r.vers}. Vérifiez son SIRET et ses mentions employeur.${r.note}`,
+  );
+}
+
 export async function createHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {
   f = asForm(f);
   const s = await requirePage("structure.manage");

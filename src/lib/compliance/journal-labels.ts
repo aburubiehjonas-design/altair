@@ -579,6 +579,7 @@ const EXACT: Record<string, string> = {
   "clock.phone_refused": "Pointage par téléphone refusé",
   "clock.phone_settings": "Réglages du pointage par téléphone modifiés",
   "establishment.update": "Fiche de l'établissement modifiée",
+  "establishment.company_changed": "Restaurant passé dans une autre société",
   "establishment.settings_copy": "Réglages repris d'un autre restaurant",
   "company.update": "Fiche de la société modifiée",
   "calendar.settings": "Exercice et impôt modifiés",

@@ -288,10 +288,10 @@ export async function segmentCounts(ctx: AccessContext, establishmentId: string,
   const counts: Record<string, number> = Object.fromEntries(
     SEGMENTS.map((s) => [s.code, all.filter((x) => inSegment(s.code, x, today)).length]),
   );
-  // Étiquettes portées par au moins un client d'accord : un segment chacune (les plus fréquentes d'abord, 20 au plus).
+  // Étiquettes portées par au moins un client d'accord : un segment chacune (les plus fréquentes d'abord).
   const tags = new Map<string, number>();
   for (const x of all) for (const t of x.tags) tags.set(t, (tags.get(t) ?? 0) + 1);
-  for (const [t, n] of [...tags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20))
+  for (const [t, n] of [...tags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])))
     counts[tagSegment(t)] = n;
   return counts;
 }
