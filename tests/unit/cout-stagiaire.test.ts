@@ -13,9 +13,10 @@ const stagiaire = (rate: string) => ({
   employeeId: "ines",
   rate,
   flatRate: true,
+  noLeave: true,
   internCharged: internChargedRate({ kind: "stage" }, rate, jour),
 });
-type Personne = { employeeId: string; rate: string; flatRate?: boolean; internCharged?: string };
+type Personne = { employeeId: string; rate: string; flatRate?: boolean; internCharged?: string; noLeave?: boolean };
 
 const estimation = (gens: Personne[]) => {
   const e = computePayrollEstimate({
@@ -94,6 +95,13 @@ describe("coût estimé d'un stagiaire", () => {
     expect(estimation(seul)).toEqual(["42.00", "46.20"]);
     expect(suivi(seul)).toEqual(["42.00", "46.20"]);
     expect(planning(seul)).toBe("46.20");
+  });
+
+  it("dirigeant non salarié : chargé, sans congés payés (C02-315)", () => {
+    // 7 h × 20 € = 140 € ; × 1,40 = 196 €.
+    const seul = [{ employeeId: "max", rate: "20", flatRate: true, noLeave: true }];
+    expect(estimation(seul)).toEqual(["140.00", "196.00"]);
+    expect(suivi(seul)).toEqual(["140.00", "196.00"]);
   });
 
   it("le salarié à côté garde ses congés payés et ses charges", () => {

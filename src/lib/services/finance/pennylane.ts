@@ -29,6 +29,7 @@ import { autoLinkInvoices } from "@/lib/services/compliance/maintenance-factures
 import { writeAudit } from "@/lib/services/core/audit";
 import { lectureTropAncienne, reclasserAvisPaiement } from "@/lib/services/purchasing/avis-paiement-reprise";
 import { autreSocieteJusqua, rattacherBiens } from "@/lib/services/finance/pennylane-societe";
+import { rendreTravail } from "@/lib/services/finance/pennylane-reprise";
 import { connexionTenue } from "@/lib/services/core/sync-journal";
 import { booksMonthsToRead, lastMonths, readBooksRevenue, BOOKS_RECENT_MONTHS } from "@/lib/pennylane/trial-balance";
 import {
@@ -244,6 +245,10 @@ async function runPennylaneSyncLocked(
     } catch (e) {
       console.error("[pennylane] prix des articles", e);
     }
+    // Même société reliée de nouveau : les choix faits dans ALTAIR reviennent, avant tout rattachement automatique (C07-280).
+    await rendreTravail(c, result.supplier_invoice, by.userId, dbx).catch((e) =>
+      console.error("[pennylane] choix d'avant la déconnexion", e),
+    );
     // Factures de réparation : rattachées aux pannes dont le devis est validé (même réparateur, montant proche). Jamais bloquant.
     await autoLinkInvoices(c.organizationId, establishmentId, now, dbx).catch((e) =>
       console.error("[pennylane] factures de réparation", e),

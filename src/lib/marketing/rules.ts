@@ -32,12 +32,25 @@ export const SEGMENTS = [
     hint: "Plus qu'une visite avant la prochaine récompense (programme actif), pas prévenus depuis 30 jours.",
   },
 ] as const;
-export const segmentLabel = (c: string) => {
+/**
+ * Suite d'une newsletter (C04-435) : `suite:<première newsletter>:<ses destinataires>`, soit les mêmes clients moins ceux qui
+ * l'ont déjà reçue. Au-delà de 400 clients, ou arrêtée en route, elle ne pouvait plus être finie sans récrire à tout le monde.
+ */
+const SUITE = /^suite:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):(.+)$/u;
+export const suiteSegment = (racine: string, base: string) => `suite:${racine}:${base}`;
+export function suiteDe(segment: string): { racine: string; base: string } | null {
+  const m = SUITE.exec(segment);
+  return m ? { racine: m[1]!, base: m[2]! } : null;
+}
+export const segmentLabel = (c: string): string => {
+  const suite = suiteDe(c);
+  if (suite) return `${segmentLabel(suite.base)}, sauf ceux qui l'ont déjà reçue`;
   const tag = segmentTag(c);
   return tag !== null ? `Clients avec l'étiquette « ${tag} »` : (SEGMENTS.find((s) => s.code === c)?.label ?? c);
 };
 /** Segment connu : un des segments fixes, ou une étiquette de fiche (`tag:…`). */
-export const isSegment = (c: string) => SEGMENTS.some((s) => s.code === c) || /^tag:\S.{0,29}$/u.test(c);
+const isBase = (c: string) => SEGMENTS.some((s) => s.code === c) || /^tag:\S.{0,29}$/u.test(c);
+export const isSegment = (c: string) => isBase(suiteDe(c)?.base ?? c);
 
 /**
  * Gmail limite un compte ordinaire à environ 500 destinataires par jour. Une campagne ne part que si tous les e-mails de la

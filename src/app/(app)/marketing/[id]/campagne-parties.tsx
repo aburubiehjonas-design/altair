@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { versionCampagne } from "@/lib/marketing/version-vue";
 import { departNewsletter } from "@/lib/marketing/heures-envoi";
-import { MAX_PER_CAMPAIGN, RESULT_DAYS, personalize, rate, smsParts } from "@/lib/marketing/rules";
+import { RESULT_DAYS, personalize, rate, smsParts } from "@/lib/marketing/rules";
 import type { getCampaign } from "@/lib/services/marketing/marketing";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, Input, Label } from "@/components/ui/primitives";
@@ -12,6 +12,7 @@ import {
   resendCampaignAction,
   sendCampaignAction,
   stopCampaignAction,
+  suiteCampaignAction,
   testCampaignAction,
 } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -81,6 +82,29 @@ export function Remise({
             buttonClass={small}
           />
         )}
+      </Alert>
+    </div>
+  );
+}
+
+/** Envoyée à une partie du groupe seulement : grande liste envoyée en plusieurs jours, ou envoi arrêté (C04-435). */
+export function Suite({ c }: { c: Campagne }) {
+  const n = c.restants;
+  return (
+    <div className="mb-4" data-suite>
+      <Alert
+        tone="info"
+        title={`${pluriel(n, "client d'accord n'a pas reçu", "clients d'accord n'ont pas reçu")} cette newsletter`}
+      >
+        Le même texte est prêt pour {n > 1 ? "eux" : "lui"} seulement : vous le relisez, puis vous l&apos;envoyez.
+        <ActionForm
+          action={suiteCampaignAction}
+          hidden={{ id: c.id }}
+          submit={n > 1 ? `Écrire à ces ${nombre(n)} clients` : "Écrire à ce client"}
+          pending="…"
+          className="mt-2 space-y-1"
+          buttonClass={small}
+        />
       </Alert>
     </div>
   );
@@ -274,8 +298,10 @@ export function Resultats({ results, recipients }: { results: Res; recipients: n
 
 export function Envoi({ c, mail, isDemo, email }: { c: Campagne; mail: boolean; isDemo: boolean; email: string }) {
   const hid = { id: c.id };
-  // Limite dépassée, boîte non reliée ou démonstration : le service refuse, pas de bouton qui échoue à coup sûr (C04-114, C12-307).
-  const tooMany = (c.audienceCount ?? 0) > MAX_PER_CAMPAIGN;
+  // Limite du jour atteinte, boîte non reliée ou démonstration : pas de bouton qui échoue à coup sûr (C04-114, C12-307).
+  const tous = c.audienceCount ?? 0;
+  const n = Math.min(tous, c.possibles ?? 0);
+  const partie = n < tous;
   return (
     <Card className="min-w-0 space-y-4">
       <h2 className="text-lead font-semibold text-fg">Envoi</h2>
@@ -300,16 +326,19 @@ export function Envoi({ c, mail, isDemo, email }: { c: Campagne; mail: boolean; 
         </Alert>
       )}
       {isDemo && <Alert tone="info" title="Organisation de démonstration : aucun e-mail n'est envoyé à des clients." />}
-      {tooMany && (
-        <Alert
-          tone="warning"
-          title={`${MAX_PER_CAMPAIGN} destinataires au plus par campagne (limite de Gmail) : l'envoi est bloqué.`}
-        >
-          <Link href={`/marketing/${c.id}/modifier`} className="underline">
-            Choisissez des destinataires plus précis
-          </Link>
-          .
-        </Alert>
+      {mail && !isDemo && partie && (
+        <div data-limite-jour>
+          {n > 0 ? (
+            <Alert tone="info" title={`Gmail laisse encore partir ${pluriel(n, "e-mail")} aujourd'hui`}>
+              Les autres clients la recevront demain : un brouillon sera prêt pour eux, sans récrire à ceux qui
+              l&apos;ont déjà reçue.
+            </Alert>
+          ) : (
+            <Alert tone="warning" title="Gmail ne laisse plus rien partir aujourd'hui">
+              Votre boîte a déjà envoyé beaucoup d&apos;e-mails en 24 h. Votre brouillon est gardé : envoyez-le demain.
+            </Alert>
+          )}
+        </div>
       )}
       {mail && (
         <ActionForm
@@ -331,13 +360,15 @@ export function Envoi({ c, mail, isDemo, email }: { c: Campagne; mail: boolean; 
           </Link>{" "}
           ou recueillez l&apos;accord de vos clients.
         </p>
-      ) : tooMany || !mail || isDemo ? null : (
+      ) : !n || !mail || isDemo ? null : (
         <ActionForm
           action={sendCampaignAction}
-          hidden={{ ...hid, vue: versionCampagne(c) }}
-          submit={`Envoyer à ${pluriel(c.audienceCount, "client")}`}
+          hidden={{ ...hid, vue: versionCampagne(c), ...(partie ? { premiers: String(n) } : {}) }}
+          submit={
+            partie ? `Envoyer à ${pluriel(n, "client")} sur ${nombre(tous)}` : `Envoyer à ${pluriel(n, "client")}`
+          }
           pending="Envoi…"
-          confirm={`Envoyer « ${c.subject} » à ${pluriel(c.audienceCount, "client")} ? ${departNewsletter(new Date()) ? "Elle partira à 9 h. " : ""}L'envoi ne peut pas être annulé.`}
+          confirm={`Envoyer « ${c.subject} » à ${pluriel(n, "client")} ? ${departNewsletter(new Date()) ? "Elle partira à 9 h. " : ""}Un e-mail parti ne se reprend pas ; « Arrêter l'envoi » retient ceux qui attendent encore.`}
           buttonClass="inline-flex h-11 w-full items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"
         />
       )}

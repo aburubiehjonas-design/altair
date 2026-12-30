@@ -613,6 +613,8 @@ export interface Calcul {
   titre: string;
   texte: string;
   detail: string[];
+  /** Un nombre du calcul est un exemple, et non celui de la question. */
+  exemple?: true;
   /** Le prix et le coût lus dans la question, pour refaire le calcul avec un autre. */
   marge?: { prix: string; cout: string; taxe?: string; alcool: boolean };
 }

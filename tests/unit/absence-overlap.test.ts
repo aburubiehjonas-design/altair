@@ -48,3 +48,15 @@ it("absences d'une semaine : une ligne par période, coupée au changement de mo
     { kind: "maladie", part: "journee", from: "2027-02-12", to: "2027-02-12" },
   ]);
 });
+
+it("grande équipe : six absences écrites, les autres comptées (C02-316)", () => {
+  const rows = Array.from({ length: 9 }, (_, i) => ({
+    name: `Fictif ${i}`,
+    from: "2027-02-01",
+    to: "2027-02-01",
+    waiting: true,
+  }));
+  expect(awayText(rows)).toMatch(/Fictif 5 le 01\/02 et 3 autres absences$/);
+  expect(awayText(rows.slice(0, 7))).toMatch(/Fictif 5 le 01\/02 et 1 autre absence$/);
+  expect(awayText(rows.slice(0, 6))).not.toContain("autre");
+});

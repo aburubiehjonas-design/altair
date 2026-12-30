@@ -142,7 +142,14 @@ function CleEtDeconnexion({ o, connected, hidden }: { o: PennylaneOverview; conn
           <p className="text-xs text-muted">
             Déconnecter efface la clé <strong>et tout ce qu&apos;ALTAIR a lu dans Pennylane</strong> pour cet
             établissement (factures fournisseurs, factures clients, transactions). Rien n&apos;est supprimé dans
-            Pennylane. Vous pourrez reconnecter Pennylane plus tard : tout sera relu.
+            Pennylane. La même société reliée plus tard : tout est relu, et vos choix reviennent (catégories, « ne pas
+            payer », réparations).
+            {o.settings.status === "error" && (
+              <>
+                {" "}
+                <strong>Clé expirée ? Remplacez-la ci-dessus, sans déconnecter.</strong>
+              </>
+            )}
           </p>
           <ActionForm
             action={disconnectAction}

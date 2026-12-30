@@ -361,9 +361,20 @@ export async function remplacant(d: Demande): Promise<Bloc> {
   const qui = cites[0]!;
   // « Samedi soir » : le service demandé, et non celui du midi.
   const moment = momentDemande(d.texte);
-  const [shift, ...autres] = (await horaires(d, ids, [qui.id], p.entiere.from, p.entiere.to)).filter(
+  const siens = (await horaires(d, ids, [qui.id], p.entiere.from, p.entiere.to)).filter(
     (x) => !moment || travailleAu(moment, x.startTime, x.endTime),
   );
+  // « Qui peut la remplacer cette semaine ? » : le prochain horaire, et non celui de lundi, déjà fait.
+  const restants = siens.filter((x) => x.date >= d.today);
+  const [shift, ...autres] = restants.length ? restants : siens;
+  const tous = shift ? [] : (await listEmployees(d.ctx, ids)).map((x) => x.employee.id);
+  if (!shift && !(await horaires(d, ids, tous, p.entiere.from, p.entiere.to)).length)
+    return blocChiffres("equipe_jour", d, p, {
+      ...base,
+      texte: `Aucun horaire n'est encore posé au planning sur cette période, pour personne : je ne peux pas dire qui remplacera ${nomDe(qui)}.`,
+      certitude: "absente",
+      sources: ["Planning"],
+    });
   if (!shift)
     return blocChiffres("equipe_jour", d, p, {
       ...base,

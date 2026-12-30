@@ -61,7 +61,7 @@ const AUTRES: readonly {
   },
   // « C'est plus que le mois dernier ? », « et par rapport à l'an dernier ? » : le même chiffre, comparé.
   {
-    mots: /^(?:(?:mais )?pourquoi )?(?:et )?(?:(?:il|elle|ils|elles) (?:est|sont|a ete|etait) (?:si |aussi |bien )?(?:plus|moins|mieux|pire)(?: \w+)? (?:que|qu)|par rapport (?:a|au|aux)|compare a|contre|versus|vs|(?:c est|on est|est ce) (?:plus ou moins|plus|moins|mieux|pire|moins bien)(?: eleve| haut| bas| cher)? (?:que|qu)) /,
+    mots: /^(?:(?:mais )?pourquoi )?(?:et )?(?:(?:il|elle|ils|elles) (?:est|sont|a ete|etait) (?:si |aussi |bien )?(?:plus|moins|mieux|pire)(?: \w+)? (?:que|qu)|par rapport (?:a|au|aux)|compare a|contre|versus|vs|(?:c est|c etait|on est|on etait|est ce) (?:plus ou moins|plus|moins|mieux|pire|moins bien)(?: eleve| haut| bas| cher)? (?:que|qu)) /,
   },
   {
     mots: toute(

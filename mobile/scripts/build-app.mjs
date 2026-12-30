@@ -20,6 +20,7 @@
  *    voir mobile/scripts/apple-register.mjs --push).
  * Sans elles, l'application est construite sans le module de notifications : le site le voit et ne propose rien.
  */
+import { bandeClaire } from "./bande-heure-android.mjs";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -96,6 +97,8 @@ writeFileSync(
           showSpinner: false,
           androidScaleType: "CENTER_INSIDE",
         },
+        // Android 15 et plus : boutons du bas toujours foncés sur fond clair, même téléphone en mode sombre (C11-200).
+        SystemBars: { style: "LIGHT" },
         StatusBar: { style: "LIGHT", backgroundColor: GRIS_EN_TETE, overlaysWebView: false },
         ...(push ? { PushNotifications: { presentationOptions: ["badge", "sound", "banner", "list"] } } : {}),
       },
@@ -224,6 +227,7 @@ if (wantAndroid) {
           `$1\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />`,
         ),
   );
+  edit("android/app/src/main/res/values/styles.xml", (s) => bandeClaire(s, GRIS_EN_TETE));
   edit("android/app/src/main/res/values/strings.xml", (s) =>
     s
       .replace(/<string name="app_name">[^<]*<\/string>/, `<string name="app_name">${xml(app.shortName)}</string>`)

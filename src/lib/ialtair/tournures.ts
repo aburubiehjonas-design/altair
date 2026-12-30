@@ -2,6 +2,8 @@
  * Des tournures de tous les jours, dites avec les mots qu'IA.LTAIR sait déjà lire. Une ligne par tournure ; la première qui
  * correspond gagne. Le sens ne change jamais : une question à laquelle rien ne répond garde ses mots.
  */
+import { toDecimal } from "@/lib/finance";
+import { SALARIE_DITES } from "./salarie";
 import { enChiffres } from "./nombres";
 import { ALIMENT } from "./constats";
 import { PERIODE_VOISINE, seulementPeriode } from "./periode";
@@ -2443,7 +2445,218 @@ const TROIS_MOIS = new RegExp(
 const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split(
   " ",
 );
-const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => string)])[] = [
+  // Tour 188. « Il y a des vacances scolaires en ce moment ? » : le calendrier, et non les absents.
+  [
+    /^(?:est ce qu |est ce que )?(?:il y a|y a t il|on est|c est|on est pendant)(?: (?:des|les|en|dans les|pendant les))? vacances scolaires(?: (?:en ce moment|aujourd hui|cette semaine|la semaine prochaine|bientot|ce mois ci|en ce moment a paris))?$/,
+    "vacances scolaires",
+  ],
+  // « Si je perds 10 % de clients, il se passe quoi ? » : la même simulation que des ventes en moins.
+  [
+    /^(?:et (?!.* ventes))?(?:si (?:je perds|j ai|on perd|on a|il y a)) (\d{1,2}) ?(?:%|pour ?cent) (?:de |d )?(?:mes |la )?(?:clients?|clientele|couverts|ventes|chiffre|monde)(?: (?:en moins|de moins))?(?: (?:il se passe quoi|ca donne quoi|ca fait quoi|je gagne combien|il me reste combien|je suis dans le rouge|je perds combien|je m en sors))?$/,
+    (m) => `si je fais ${m[1]} % de ventes en moins je gagne combien`,
+  ],
+  [
+    /^si (?:mon|le) (?:chiffre(?: d affaires?)?|ca) baisse de (\d{1,2}) ?(?:%|pour ?cent) (?:il me reste combien|je gagne combien|je suis dans le rouge|ca donne quoi)$/,
+    (m) => `si je fais ${m[1]} % de ventes en moins je gagne combien`,
+  ],
+  // « Combien de temps avant d'être à sec ? » : les mois tenus sans vente.
+  [
+    /^(?:dans )?combien de (?:temps|mois) (?:avant (?:d etre a sec|que je sois a sec|de ne plus avoir d argent)|je tiens (?:sans (?:clients?|ventes?|ouvrir)|avec ce que j ai))$|^je tiens combien de (?:temps|mois) (?:sans (?:clients?|ventes?|ouvrir|rien vendre)|si je ferme|avec ce que j ai)$/,
+    "combien de temps je peux tenir avec ma tresorerie",
+  ],
+  // « Par rapport aux autres restaurants ? » : les repères du métier, seule comparaison possible.
+  [
+    /^(?:par rapport aux autres(?: restaurants?)?(?: (?:je suis comment|on est comment|je me situe ou|ca va|je suis bien))?|(?:est ce que )?(?:je suis|on est|mon restaurant est) (?:dans la (?:moyenne|norme)|comme les autres|meilleur que les autres|bien place)(?: (?:des|du|par rapport aux) (?:autres )?(?:restaurants?|metier|secteur))?|(?:est ce que )?mes (?:couts|charges|depenses) sont (?:normaux|normales|dans la norme))$/,
+    "donne moi trois choses a ameliorer",
+  ],
+  // « J'ai un contrôle d'hygiène demain, je suis prêt ? » : l'état de mes dossiers, et non la liste générale.
+  [
+    /^(?:j ai un controle (?:d hygiene|sanitaire|hygiene|haccp)?(?: ?(?:demain|bientot|la semaine prochaine|cette semaine|aujourd hui))? )?(?:est ce que )?(?:je suis|on est) prets?(?: pour (?:un|le|mon) controle(?: (?:d hygiene|sanitaire|hygiene|haccp))?(?: (?:demain|bientot))?)?$/,
+    "documents prets pour un controle",
+  ],
+  // « Le midi je fais combien de couverts en moyenne ? » : ce service seul, avec sa moyenne par jour.
+  [
+    /^(?=.*(?<= |^)(?:en moyenne|par jour)(?= |$))(?=.*(?<= |^)(midi|soir)(?= |$))(?=.*(?<= |^)(?:couverts?|clients?)(?= |$))(?!.*(?<= |^)(?:ticket|panier|depens\w*|semaine)(?= |$))(?:(?:le|les|a|du|midi|soir|en|moyenne|par|jour|je|on|fais|fait|ai|a|sert|sers|combien|de|d|couverts?|clients?|nombre|mon|mes|y|il) ?)+$/,
+    (m) => `combien de couverts le ${m[1]}`,
+  ],
+  // « Le café me rapporte combien ? » : ses ventes, et non son prix d'achat.
+  [
+    /^(?:le |la |les |mon |ma |mes )(?!(?:livraison|terrasse|midi|soir|restaurant|resto|service|banque|equipe|placement|fete|noel|barman|barmaid|serveur|serveuse|cuisinier|cuisiniere|chef|meilleur|pire|premier|dernier)s? |\w+ (?:ont|a|avait|avaient) )([a-z]{3,}(?: (?:du |de |d |a )?[a-z]{3,})?) (?:me |nous )?(?:rapporte(?:nt)?|ramene(?:nt)?) combien(?: (ce mois ci|le mois dernier|cette semaine|la semaine derniere|hier|cette annee|l an dernier|en [a-z]+))?$/,
+    (m) => `combien de ${m[1]} vendus ${m[2] ?? "ce mois ci"}`,
+  ],
+  [/^(?:quelles sont |c est quoi |donne moi )?(?:mes|les|nos) (?:depenses|frais|couts) fixes$/, "mes charges fixes"],
+  // « J'ai dépensé combien en tout le mois dernier ? » : toutes les charges, et non les seules marchandises.
+  [
+    /^(?:(?:j ai|on a) depense combien|combien (?:j ai|on a) depense) (?:en tout|au total|en tout et pour tout)(?: (ce mois ci|le mois dernier|cette semaine|la semaine derniere|hier|cette annee|l an dernier|en [a-z]+))?$/,
+    (m) => `total des depenses ${m[1] ?? "ce mois ci"}`,
+  ],
+  // « J'ai du saumon en stock ? » : ce produit, et non les produits sous leur minimum.
+  [
+    /^(?:est ce que |est ce qu )?(?:j ai|on a|il (?:me |nous )?reste|il y a|y a t il|y a)(?: encore)? (?:du |de la |de l |des |d )(?!(?:produits?|marchandises?|stock|choses?|trucs?) )([a-z]{3,}(?: [a-z]{3,})?) en (?:stock|reserve|cave|chambre froide)$/,
+    (m) => `combien de ${m[1]} en stock`,
+  ],
+  [
+    /^(?:quand (?:est ce que )?(?:j ai|on a) (?:publie|poste)(?: (?:pour )?la derniere fois)?|(?:ma |la )?derniere (?:publication|photo postee))(?: (?:sur )?(?:instagram|insta|facebook|google))?$/,
+    "la derniere publication instagram",
+  ],
+  [
+    /^combien de (?:cartes?|bons|cheques) cadeaux? (?:vendues?|vendus?|j ai vendues?|on a vendues?|achetees?|utilisees?)(?: (ce mois ci|le mois dernier|cette semaine|la semaine derniere|hier|cette annee|l an dernier|en [a-z]+))?$/,
+    (m) => `encaissements en carte cadeau ${m[1] ?? "ce mois ci"}`,
+  ],
+  [
+    /^combien de (?:plats|produits|articles) differents (?:j ai |on a )?(?:vendus?|a la carte|sur la carte)?$/,
+    "combien de plats a ma carte",
+  ],
+  // « Combien de personnes mangent chez moi le dimanche ? » : tous les dimanches, et non le dernier.
+  [
+    /^combien de (?:personnes|clients|gens|couverts) (?:(?:mangent|viennent)(?: (?:chez moi|chez nous|ici|au restaurant))?|(?:je|on) (?:fais|fait|ai|a|sers|sert)) (?:le |les )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$/,
+    (m) => `combien de couverts en moyenne le ${m[1]}`,
+  ],
+  // « Pourquoi j'ai fait moins hier ? » : hier face au même jour d'avant ; la cause reste à chercher.
+  [
+    /^pourquoi (?:(?:j ai|on a) (?:fait|vendu) (?:moins|si peu|aussi peu|plus)|(?:c etait|ca a ete) (?:calme|mort|nul|mauvais|vide)) hier$/,
+    "hier par rapport a la semaine derniere",
+  ],
+  [
+    /^(?:c est quoi |quel (?:est|etait|a ete) )?(?:mon |notre |le )record(?: (?:de ventes?|de ca|absolu|de tous les temps|historique))?$/,
+    "quelle a ete ma meilleure journee depuis toujours",
+  ],
+  [
+    /^combien (?:je fais |je gagne |on fait )?par (?:place(?: assise)?|chaise|siege)$/,
+    "combien je fais par metre carre",
+  ],
+  [
+    /^combien de jours (?:(?:dans le|par|du) mois )?(?:je travaille |on travaille |il (?:me )?faut (?:travailler )?)?pour (?:payer |couvrir )(?:le |mon )?loyer$/,
+    "combien faut il vendre pour payer mon loyer",
+  ],
+  [
+    /^(?:quelle (?:part|proportion)|quel (?:pourcentage|%)|combien) (?:part|passe|s en va|file|va)(?: de mes ventes| de mon ca)? (?:en|dans les?|pour les?) (?:salaires?|personnel|paies?)$/,
+    "ma masse salariale est trop elevee",
+  ],
+  [
+    /^(?:est ce que )?(?:mes salaires sont trop (?:eleves|hauts|lourds)|je paie trop de salaires?|(?:les |mes )salaires (?:me )?(?:pesent|coutent) trop(?: lourd| cher)?)$/,
+    "ma masse salariale est trop elevee",
+  ],
+  [
+    /^combien (?:vaut|rapporte|produit|genere) (?:une |chaque )heure (?:de travail|travaillee)(?: chez (?:moi|nous))?$|^combien (?:je produis|on produit|je fais|on fait|je vends|on vend) par heure (?:travaillee|de travail)$/,
+    "ventes par heure travaillee ce mois ci",
+  ],
+  // « Si je supprime un serveur, je gagne combien ? » : ce qui se compte, et ce que la loi permet.
+  [
+    /^(?:combien (?:j economise|je gagne|on economise|on gagne) )?si (?:je|on) (?:supprime|enleve|retire|vire|me passe d|me separe d) ?(?:un |une )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|commis|plongeur|poste|barman|extra)(?: (?:je gagne combien|j economise combien|on gagne combien|on economise combien|ca change quoi))?$/,
+    "economiser un poste",
+  ],
+  // « Si je passe mon menu de 18 à 20 € ? » : l'écart, sur ce seul produit.
+  [
+    /^(?:et )?si (?:je|on) (?:passe|monte|mets|augmente|baisse) (?:le |la |mon |ma |les |mes )([a-z]{3,}(?: [a-z]{3,})?) de (\d{1,4}(?:,\d+)?)(?: ?(?:€|euros?))? a (\d{1,4}(?:,\d+)?) ?(?:€|euros?)(?: .{0,30})?$/,
+    (m) => {
+      const ecart = toDecimal(m[3]!.replace(",", ".")).minus(toDecimal(m[2]!.replace(",", ".")));
+      return `si je ${ecart.isNegative() ? "baisse" : "monte"} le ${m[1]} de ${ecart.abs().toString().replace(".", ",")} €`;
+    },
+  ],
+  [
+    /^(?:est ce que )?(?:j ai|on a) (?:bien )?(?:recu |eu )(?:toutes (?:mes|les|nos)) factures(?: .{0,25})?$/,
+    "il manque des factures",
+  ],
+  [
+    /^(?:est ce que )?(?:j ai|on a) (?:paye|regle) (?:deux|2) fois (?:une |des )factures?$|^(?:j ai|on a) (?:paye|regle) (?:une |la meme )facture (?:deux|2) fois$/,
+    "j ai paye deux fois la meme facture",
+  ],
+  [
+    /^qui (?:peut|pourrait|sait|doit) (?:faire (?:la fermeture|la ferm)|fermer(?: le restaurant)?)(?: (?:ce soir|aujourd hui))?$/,
+    "qui fait la fermeture ce soir",
+  ],
+  [
+    /^(?:a quelle heure (?:est ce que )?)?(?:la )?(?:cuisine|salle|restaurant) (?:ferme|ouvre)(?: a quelle heure)?$|^combien de services (?:(?:je fais|on fait|j ai|on a) )?par (?:semaine|jour)$/,
+    "mes horaires d ouverture",
+  ],
+  [
+    /^(?:c est quoi |quel(?:le)? est |donne moi |ou est |je cherche )?(?:l |mon |le |notre |ma )?(?:numero (?:de )?)?(?:siret|siren|rcs|code ape|code naf|raison sociale|adresse)(?: (?:du restaurant|de la societe|du resto|de l entreprise|de l etablissement))?$/,
+    "les numeros de ma societe",
+  ],
+  [
+    /^combien (?:de |d )(?:femmes?|hommes?)(?: et (?:de |d )(?:femmes?|hommes?))?(?: (?:dans l equipe|dans mon equipe|chez moi|au restaurant))?$/,
+    "femmes et hommes dans l equipe",
+  ],
+  // « C'est quoi le jour où je bosse pour rien ? » : le résultat de chaque jour, et non l'équipe d'aujourd'hui.
+  [
+    /^(?:c est )?(?:quoi|quel)(?: est)? (?:le |mon )?jour ou (?:je|on) (?:bosse|travaille|ouvre)(?:ons)? pour rien$|^quels? jours? (?:je|on) (?:bosse|travaille|ouvre) pour rien$/,
+    "quel jour est le moins rentable de la semaine",
+  ],
+  // « Mets-moi les chiffres de la semaine » : une lecture, et non une action.
+  [
+    /^(?:mets|met|sors|balance|file|envoie|affiche)(?: moi| nous)? (?:les|mes) chiffres(?: (?:de|d|du) (?:la )?(semaine|mois|hier|journee|jour))$/,
+    (m) =>
+      m[1] === "hier" || m[1] === "mois"
+        ? `quels sont les chiffres ${m[1] === "mois" ? "du mois" : "d hier"}`
+        : m[1] === "semaine"
+          ? "quels sont les chiffres de la semaine"
+          : "quels sont les chiffres d aujourd hui",
+  ],
+  // « Le chef commande trop, non ? », « trop de gaspi ou pas ? ».
+  [
+    /^(?:est ce que )?(?:le |mon |la |ma )(?:chef|cheffe|cuisine|cuisinier|second) (?:commande|achete) trop (?:non|hein|ou pas)$/,
+    "mon equipe commande trop de marchandises",
+  ],
+  [
+    /^(?:est ce que )?(?:on a |j ai |on fait |il y a |y a )?trop de (?:gaspi|gaspillage|pertes?)(?: (?:ou pas|non|ce mois ci|en ce moment))?$/,
+    "combien j ai perdu en gaspillage ce mois ci",
+  ],
+  // « Pourquoi il me reste rien à la fin du mois ? » : ce qui pèse trop, et non une prévision.
+  [
+    /^(?:pourquoi|comment ca se fait qu|comment ca se fait que) (?:il (?:ne )?(?:me |nous )?reste rien|j ai (?:plus|jamais) (?:rien|d argent)|je (?:ne )?gagne (?:rien|pas d argent|pas assez)|on (?:ne )?gagne (?:rien|pas d argent))(?: (?:a la fin du mois|en fin de mois|a la fin|sur le compte))?$/,
+    "pourquoi mon resultat est faible",
+  ],
+  // « Faut que j'appelle qui si Lou vient pas ce soir ? ».
+  [
+    /^(?:il )?(?:faut que j|je dois|j) ?(?:appelle|appeler)? ?qui si ([a-z]{2,}) (?:ne )?(?:vient|peut|est|arrive) pas(?: (?:venir|la))? (?:pour )?(ce soir|ce midi|demain(?: soir| midi| matin)?|aujourd hui|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))$/,
+    (m) => `qui peut remplacer ${m[1]} ${m[2]}`,
+  ],
+  [
+    /^si ([a-z]{2,}) (?:ne )?(?:vient|peut|est|arrive) pas(?: (?:venir|la))? (ce soir|ce midi|demain(?: soir| midi| matin)?|aujourd hui|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)) (?:j |je |on |il faut )?(?:appelle|appeler|prends|mets) qui$/,
+    (m) => `qui peut remplacer ${m[1]} ${m[2]}`,
+  ],
+  // « Mme Durand a réservé pour quand ? » : sa réservation, et non celles du jour.
+  [
+    /^(?:est ce que )?(?:mme|mr|m|monsieur|madame|la famille|famille) ([a-z]{3,}) (?:a (?:reserve|une (?:table|reservation|resa))|vient|est attendue?)(?: (?:pour )?(?:quand|quel jour|a quelle heure|combien de personnes))?$/,
+    (m) => `quand est la reservation de ${m[1]}`,
+  ],
+  // « J'augmente le menu de 2 €, ça change quoi ? » : un seul produit, en euros.
+  [
+    /^(?:si )?(?:j|je|on) (augmente|monte|baisse) (?:le |la |mon |ma |un )(?!(?:salaire|salariee?|serveu\w+|cuisini\w+|chef|cheffe|commis|plongeu\w+|equipe|barman|barmaid|manager|second|runner|extra|loyer|objectif|budget|ticket|panier)(?: |$))([a-z]{3,}(?: [a-z]{3,})?) de (\d+(?:,\d+)?) ?(?:€|euros?)(?: (?:ca change quoi|ca fait quoi|je gagne combien(?: de plus)?|ca rapporte combien|il se passe quoi|ca donne quoi))?$/,
+    (m) => `si je ${m[1] === "baisse" ? "baisse" : "monte"} le ${m[2]} de ${m[3]} €`,
+  ],
+  // « C'est quoi le plat du jour ? » : ALTAIR ne le connaît pas ; ce qui aide à le choisir.
+  [
+    /^(?:c est quoi |quel est |on a quoi comme |on fait quoi comme )(?:le |notre |mon )?plat du jour(?: (?:demain|aujourd hui|ce midi|ce soir))?$/,
+    "le plat du jour a choisir",
+  ],
+  [
+    /^(?:(?:tu as |t as |donne moi |j ai besoin d |je cherche )?(?:une |des |un )?)?idees? (?:de |d )(?:desserts?|plats?|menus?|entrees?|recettes?|cocktails?)(?: (?:pour|de|du|d) (?:le |la |les )?[a-z]+(?: [a-z]+)?)?$/,
+    "idee de plat du jour",
+  ],
+  // « J'ouvre à quelle heure le 31 ? », « c'est ouvert demain ? ».
+  [
+    /^(?:je|on|j|le restaurant|c est) ?(?:suis |est )?(?:ouvre|ouverts?|ferme) (demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|le \d{1,2}(?: [a-z]+)?)$/,
+    (m) => `est ce qu on ouvre ${m[1]}`,
+  ],
+  [
+    /^(?:je |on |j )(?:ouvre|ferme) a quelle heure(?: (?:demain|ce soir|aujourd hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|le \d{1,2}(?: [a-z]+)?))?$/,
+    "mes horaires d ouverture",
+  ],
+  // « Combien je gagne par bière ? » : la marge d'un verre se calcule avec son prix.
+  [
+    /^combien (?:je|on) (?:gagne|marge|me fais|se fait) par (?:biere|pinte|demi|verre de vin|cocktail)$/,
+    "ma marge sur un verre",
+  ],
+  // « La clim consomme trop » : la note d'énergie.
+  [
+    /^(?:la |le |ma |mon |les )(?:clim|climatisation|chauffage|chambre froide|frigos?|fours?|hotte) (?:consomme(?:nt)?|coute(?:nt)?|tire(?:nt)?) trop(?: (?:cher|d electricite|de courant))?$/,
+    "baisser ma facture d electricite",
+  ],
+  // Tour 187. Un salarié parle de lui : « mon patron refuse mes congés ».
+  ...SALARIE_DITES,
   // « Je reçois trop de notifications » : le guide de l'Aide, et non une règle du métier.
   [
     /^(?!.*(?<= |^)(?:temperatures?|stocks?|allergenes?|combien)(?= |$))(?=.*(?<= |^)(?:notifications?|alertes?)(?= |$))(?=.*(?<= |^)(?:trop|couper?|desactiver|arreter|stop|enlever|moins|supprimer|plus recevoir|reduire)(?= |$)).+$/,
@@ -2473,6 +2686,32 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
   [
     /^(?:mon |le |un )(?:livreur|fournisseur|boucher|poissonnier|primeur|maraicher|boulanger) (?:ne |n )?(?:m |nous )?a (?:pas livre|oublie) (?:les |le |la |l |mes |mon |ma |du |des |une partie )[a-z ]{3,30}$/,
     "il manque un produit a la livraison",
+  ],
+  // Tour 186. « Mon patron me demande de démissionner » : le salarié, et non le guide du responsable.
+  [
+    /^(?:mon |ma |le |la )?(?:patron(?:ne)?|chef|cheffe|responsable|directeur|directrice|employeur|gerant|gerante|on) (?:me |veut que je |voudrait que je )(?:demande (?:de |que je )|force (?:a |de )|oblige (?:a |de )|pousse (?:a |vers )(?:la )?|dit de |menace (?:pour que je )?)?(?:demissionner?|demission|signer? (?:une |ma )(?:lettre de )?demission)(?: .+)?$/,
+    "mon employeur me pousse a demissionner",
+  ],
+  [
+    /^(?:je (?:veux|voudrais|vais|souhaite|pense)|comment(?: je peux)?) (?:demissionner|donner ma demission|poser ma demission)$/,
+    "je veux demissionner de mon emploi",
+  ],
+  // « Je peux écrire fait maison sur une pizza surgelée ? » : la mention, et non la rentabilité des plats.
+  [
+    /^(?:est ce que )?(?:je peux |on peut |j ai le droit d |puis je )(?:ecrire|mettre|marquer|afficher|indiquer|dire) (?:que c est |la mention |le logo )?fait maison (?:sur|pour|a cote de|en face de|si) .+$/,
+    "la mention fait maison",
+  ],
+  // « De quoi se plaignent les clients ce mois-ci ? » : les mauvais avis de ce mois.
+  [
+    /^(?:de quoi )(?:se plaignent les clients|les clients se plaignent|ils se plaignent) (.+)$/,
+    (m) => `mauvais avis ${m[1]}`,
+  ],
+  // « On a acheté pour combien ? » : les achats, et non les ventes.
+  [/^(?:on a|j ai) (?:achete|commande) pour combien((?: .+)?)$/, (m) => `combien j ai achete${m[1]}`],
+  // « Lou peut partir une semaine en février ? » : une demande de congé, et non les absences déjà notées.
+  [
+    /^(?:est ce que )?(?!(?:je|on|qui|quand|combien|tout|personne|quelqu) )[a-z]{2,} (?:peut|pourrait) (?:partir|prendre|poser) (?:en (?:conges?|vacances)|(?:une|deux|trois|1|2|3|ses|des|quelques) (?:semaines?|jours?|conges?|vacances)(?: de (?:conges?|vacances))?)(?: (?:en|a|au|la|le|du|pour) .+)?$/,
+    "un salarie demande ses conges",
   ],
   // Tour 184 : les plats, leur prix et la carte.
   [

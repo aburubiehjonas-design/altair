@@ -66,13 +66,22 @@ export default async function KioskSettingsPage({
               ) : (
                 report.byName && <p className="mt-1 text-sm text-muted">Activé par {report.byName}.</p>
               )}
-              {canReport && report.stopped && (
-                <ActionForm
-                  action={setAutoReportAction}
-                  hidden={{ establishmentId: est.id, enabled: "1" }}
-                  submit="Reprendre à mon nom"
-                  className="mt-3"
-                />
+              {report.stopped && (
+                <div className="mt-3 flex flex-wrap gap-3">
+                  {canReport && (
+                    <ActionForm
+                      action={setAutoReportAction}
+                      hidden={{ establishmentId: est.id, enabled: "1" }}
+                      submit="Reprendre à mon nom"
+                    />
+                  )}
+                  <ActionForm
+                    action={setAutoReportAction}
+                    hidden={{ establishmentId: est.id }}
+                    submit="Couper le report"
+                    buttonClass="inline-flex min-h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 pointer-coarse:min-h-12"
+                  />
+                </div>
               )}
               {!report.stopped && (canReport || report.enabled) && (
                 <ActionForm
@@ -109,14 +118,21 @@ export default async function KioskSettingsPage({
             >
               {PHOTO_MODES.map((m) => (
                 <label key={m} className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="radio" name="photoMode" value={m} defaultChecked={photoMode === m} className="h-5 w-5" />
+                  <input
+                    type="radio"
+                    name="photoMode"
+                    value={m}
+                    data-choix={m}
+                    defaultChecked={photoMode === m}
+                    className="h-5 w-5"
+                  />
                   {PHOTO_MODE_LABEL[m]}
                   {m === "hasard" ? " (conseillé)" : ""}
                 </label>
               ))}
               {/* Demandé seulement pour « À chaque pointage » : ailleurs, le motif écrit était ignoré sans le dire (C07-131). */}
               <label
-                className="mb-2 mt-1 hidden w-full text-sm [form:has([value=toujours]:checked)_&]:block"
+                className="mb-2 mt-1 hidden w-full text-sm [form:has([data-choix=toujours]:checked)_&]:block"
                 data-photo-motif
               >
                 <span className="text-muted">Motif, obligatoire (gardé au journal)</span>

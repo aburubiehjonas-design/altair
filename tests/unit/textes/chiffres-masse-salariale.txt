@@ -7,7 +7,7 @@ byEstablishment
       - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
       - pièce masse-salariale:A:2026-11-02:2026-11-03
       - 5 h reprises du planning publié (ni validées, ni pointées).
-      - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
+      - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, indemnités de fin de contrat, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
       - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
     loadedHt : Masse salariale chargée estimée = 207.60 (EUR, estimated, medium)
       = Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)
@@ -18,7 +18,7 @@ byEstablishment
       - À valider par l'expert-comptable — Cabinet (fictif).
       - Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour).
       - 5 h reprises du planning publié (ni validées, ni pointées).
-      - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
+      - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, indemnités de fin de contrat, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
       - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
     coefficient : Coefficient de charges patronales = 50.00 (percent, estimated, low)
       = Pourcentage du brut saisi par l'établissement, version en vigueur le jour travaillé
@@ -52,7 +52,7 @@ byEstablishment
     confidential : false
     warnings
       0 : "5 h reprises du planning publié (ni validées, ni pointées)."
-      1 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas)."
+      1 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, indemnités de fin de contrat, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas)."
       2 : "Coefficient de charges patronales : 50 % (à valider par l'expert-comptable — Cabinet (fictif))."
       3 : "Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour)."
   1
@@ -61,7 +61,7 @@ byEstablishment
       = (Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total
       - source Shifts validés, pointages et planning publié — module ALTAIR Équipe
       - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
-      - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
+      - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, indemnités de fin de contrat, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
       - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
     loadedHt : Masse salariale chargée estimée = Donnée manquante (EUR, missing, none)
       = Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)
@@ -94,7 +94,7 @@ byEstablishment
     injected : false
     confidential : false
     warnings
-      0 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas)."
+      0 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, indemnités de fin de contrat, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas)."
       1 : "Coefficient de charges patronales non renseigné : masse salariale chargée « Donnée manquante », rien n'est injecté dans le résultat estimé."
 grossHt : Masse salariale brute estimée = 164.00 (EUR, estimated, medium)
   = (Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total
@@ -102,7 +102,7 @@ grossHt : Masse salariale brute estimée = 164.00 (EUR, estimated, medium)
   - source Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe
   - pièce masse-salariale:A:2026-11-02:2026-11-03
   - 5 h reprises du planning publié (ni validées, ni pointées).
-  - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
+  - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, indemnités de fin de contrat, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
   - Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
 loadedHt : Masse salariale chargée estimée = 207.60 (EUR, estimated, low)
   = Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)
@@ -112,7 +112,7 @@ loadedHt : Masse salariale chargée estimée = 207.60 (EUR, estimated, low)
   - pièce masse-salariale:A:2026-11-02:2026-11-03
   - 1 établissement sans coefficient de charges patronales : leur masse salariale chargée est « Donnée manquante » et n'est pas injectée.
   - 5 h reprises du planning publié (ni validées, ni pointées).
-  - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
+  - Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, indemnités de fin de contrat, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas).
   - Coefficient de charges patronales : 50 % (à valider par l'expert-comptable — Cabinet (fictif)).
   - Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour).
   - Coefficient de charges patronales non renseigné : masse salariale chargée « Donnée manquante », rien n'est injecté dans le résultat estimé.
@@ -136,7 +136,7 @@ confidential : false
 warnings
   0 : "1 établissement sans coefficient de charges patronales : leur masse salariale chargée est « Donnée manquante » et n'est pas injectée."
   1 : "5 h reprises du planning publié (ni validées, ni pointées)."
-  2 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas)."
+  2 : "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 % (sauf stagiaires et dirigeants non salariés), primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, indemnités de fin de contrat, intérimaires, réductions de cotisations propres à chaque salarié (apprenti : coût réel plus bas)."
   3 : "Coefficient de charges patronales : 50 % (à valider par l'expert-comptable — Cabinet (fictif))."
   4 : "Coefficients différents sur la période : 40 % à partir du 01/01/2026, 50 % à partir du 03/11/2026 (appliqués jour par jour)."
   5 : "Coefficient de charges patronales non renseigné : masse salariale chargée « Donnée manquante », rien n'est injecté dans le résultat estimé."

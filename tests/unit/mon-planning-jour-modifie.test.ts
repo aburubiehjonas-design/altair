@@ -12,9 +12,9 @@ const day = (changed: string[]) =>
 describe("semaine du salarié : un jour modifié (tour 139)", () => {
   it("la colonne du jour s'élargit pour « Modifié », au lieu de recouvrir le poste", () => {
     expect(day(["2026-12-30"])).toContain("Modifié");
-    expect(day(["2026-12-30"])).toContain("w-14");
+    expect(day(["2026-12-30"])).toContain("w-16");
     // Toute la semaine garde le même alignement, jours inchangés compris.
-    expect(day(["2026-12-31"])).toContain("w-14");
+    expect(day(["2026-12-31"])).toContain("w-16");
     expect(day(["2026-12-31"])).not.toContain("Modifié");
     expect(day([])).toContain("w-10");
   });

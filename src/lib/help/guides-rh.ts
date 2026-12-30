@@ -539,7 +539,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Reporter les heures pointées tout seul chaque matin",
     steps: [
       "Sous « Heures pointées au planning chaque matin », cochez ou décochez la case, puis touchez « Enregistrer ».",
-      "« Le report est arrêté » ? La personne qui l'avait activé n'a plus les droits : touchez « Reprendre à mon nom ».",
+      "« Le report est arrêté » ? La personne qui l'avait activé n'a plus les droits : touchez « Reprendre à mon nom », ou « Couper le report ».",
     ],
     tip: "Le report se fait à partir de 6 h, pour la veille. Une journée incomplète reste à faire à la main.",
     href: "/pointeuse/reglages",

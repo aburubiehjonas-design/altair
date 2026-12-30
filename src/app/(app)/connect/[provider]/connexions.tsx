@@ -114,7 +114,7 @@ function UneConnexion({ d, c, manage, canSync, wholeAccount }: { d: Connecteur; 
 /** Ce que la déconnexion efface vraiment : les données lues seulement si le service les retire (C12-146). */
 function demandeDeconnexion(d: Connecteur, lieu: string | null): string {
   const efface = d.erasesData
-    ? "L'accès, toutes les données lues et l'historique des lectures seront effacés d'ALTAIR."
+    ? "L'accès, toutes les données lues et l'historique des lectures seront effacés d'ALTAIR. Vos choix reviennent si vous reliez la même société."
     : d.syncable
       ? "L'accès et l'historique des lectures seront effacés d'ALTAIR. Les ventes déjà importées restent : elles se retirent depuis la page Ventes."
       : "L'accès sera effacé d'ALTAIR.";
