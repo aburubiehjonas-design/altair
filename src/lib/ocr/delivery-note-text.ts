@@ -140,7 +140,16 @@ const near = (a: D, b: D) =>
     .abs()
     .lte(D.max(new D("0.02"), b.abs().times("0.005")));
 
-function isoDate(s: string): string | null {
+const MONTHS = ["jan", "fev", "mar", "avr", "mai", "juin", "juil", "aou", "sep", "oct", "nov", "dec"];
+/** « 28/12/2026 », « 28 décembre 2026 » (C12-407). */
+function isoDate(raw: string): string | null {
+  const s = raw.replace(
+    /\b(\d{1,2})(?:er)? ([a-zéû]{3,9})\.? (\d{4})\b/gi,
+    (all, d: string, month: string, y: string) => {
+      const n = MONTHS.findIndex((x) => normalizeLabel(month).startsWith(x)) + 1;
+      return n ? `${d}/${n}/${y}` : all;
+    },
+  );
   const m = s.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})\b/);
   if (!m) return null;
   const y = m[3]!.length === 2 ? `20${m[3]}` : m[3]!;
@@ -450,6 +459,7 @@ function readProductLine(
 /** Libellé sans les colonnes chiffrées qui le suivent (« Beurre doux 250g   20 » : 20 est la quantité commandée). */
 function cleanLabel(raw: string): string {
   return raw
+    .replace(/^\s*[x×]\s+/i, "")
     .replace(/(?:[-:;*•.]+|\s[x×])\s*$/i, "")
     .replace(/\t[\d.,\s]*$/, "")
     .replace(/\s+/g, " ")
@@ -516,9 +526,10 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
-  let number: string | null = null,
-    date: string | null = null;
-  for (const row of rows.slice(0, 40)) {
+  let number: string | null = null;
+  let numberAt = rows.length;
+  const dates: string[] = [];
+  for (const [at, row] of rows.slice(0, 40).entries()) {
     const r = row.replace(/\s+/g, " ");
     const n = normalizeLabel(r);
     if (!number) {
@@ -526,23 +537,30 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
         r.match(
           /\b(?:BL|B\.L\.|bon de livraison|livraison) ?(?:n[°o]|num(?:[ée]ro)?)? ?[:.#]? ?([A-Z0-9][A-Z0-9/-]{2,24})/i,
         ) ?? r.match(/\bn[°o] ?(?:de )?(?:bl|bon)? ?[:.#]? ?([A-Z0-9][A-Z0-9/-]{2,24})/i);
-      if (m && /\d/.test(m[1]!)) number = m[1]!;
+      if (m && /\d/.test(m[1]!)) [number, numberAt] = [m[1]!, at];
     }
-    if (!date && /\b(date|livre|livraison|le)\b/.test(n)) date = isoDate(r);
+    const day = isoDate(r);
+    if (!day) continue;
+    // Le jour de la commande ou celui prévu pour la livraison n'est pas la date du bon (C12-407).
+    const other = /\b(commande|prevue?|souhaitee?|echeance|dlc|ddm|dluo)\b/.test(n);
+    dates[other ? 2 : /\b(date|livre|livraison|bl|le|du)\b/.test(n) ? 0 : 1] ??= day;
   }
-  date ??=
-    rows
-      .slice(0, 40)
-      .map(isoDate)
-      .find((d) => d !== null) ?? null;
+  const date = dates.find(Boolean) ?? null;
+  // « Beurre 2 colis » est un produit du bon, pas son fournisseur ; « Les 3 Fermes », avant le numéro, reste un nom (C12-407).
+  const isProduct = (r: string, at: number) => {
+    const p = parseProductLine(r);
+    return !!p && (at > numberAt || p.unit !== null || p.unitPriceHt !== null);
+  };
   const supplierName =
     rows
+      .slice(0, 40)
       .find(
-        (r) =>
+        (r, at) =>
           /[a-z]{3}/i.test(r) &&
           !/\d{3}|%|€/.test(r) &&
           r.length <= 60 &&
           !/livraison|facture|date|client|\bBL\b/i.test(r) &&
+          !isProduct(r, at) &&
           !SKIP.test(normalizeLabel(r)),
       )
       ?.slice(0, 150) ?? null;
