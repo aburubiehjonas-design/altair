@@ -3,6 +3,10 @@
  * jamais un script perdu : la page s'affichait, mais aucun bouton ne répondait, sans un mot. Ce script, placé en tête de
  * page, redemande le fichier (Next attend son arrivée, la page devient active sans être rechargée ni rien perdre de tapé).
  *
+ * - Next place ses fichiers avant ce script : ceux qui ont échoué plus tôt ne sont vus de personne. Une feuille de style perdue
+ *   se reconnaît tout de suite (`sheet` vide). Pour les scripts : page chargée mais jamais démarrée par React, ceux dont on n'a
+ *   vu ni l'arrivée ni l'échec sont redemandés (un script reçu deux fois est sans effet pour Next).
+ * - Page coupée en route : rien à redemander, le bandeau propose de la rouvrir.
  * - Hors ligne : attend le retour du réseau. Après trois essais, un bandeau le dit ; il s'efface quand tout est arrivé.
  * - Les fichiers demandés plus tard par la page ont leur propre reprise (`onerror` posé par Next, `nouvelle-version.ts`).
  */
@@ -10,7 +14,7 @@ export const PAGE_INCOMPLETE = "La page finit de se charger : ses boutons ne ré
 const DELAIS = [300, 1000, 2000, 4000, 8000, 15000];
 
 export const fichierPerduScript = `(function(){try{
-var D=${JSON.stringify(DELAIS)},A=new Set(),B=null,X=new WeakMap();
+var D=${JSON.stringify(DELAIS)},A=new Set(),Y=new Set(),B=null,X=new WeakMap();
 function V(){
 if(B||!document.body)return;
 B=document.createElement("div");B.setAttribute("role","status");
@@ -30,10 +34,23 @@ if(s.tagName==="SCRIPT")n.async=true;
 X.set(n,k);
 n.addEventListener("load",function(){F(u)});
 if(s.tagName==="SCRIPT"){s.remove();document.head.appendChild(n)}else s.after(n)}
-addEventListener("error",function(e){
-var s=e.target,g=s&&s.tagName,u=g==="SCRIPT"?s.src:g==="LINK"&&s.rel==="stylesheet"?s.href:"";
-if(!u||u.indexOf("/_next/static/")<0||s.onerror)return;
+function U(s){var g=s&&s.tagName,u=g==="SCRIPT"&&!s.noModule?s.src:g==="LINK"&&s.rel==="stylesheet"?s.href:"";
+return u&&u.indexOf("/_next/static/")>0?u:""}
+function P(s){
+var u=U(s);
+if(!u||s.onerror)return;
+Y.add(u);
 var k=X.get(s)||0;A.add(u);
 if(k>=2)V();
-if(k<D.length)setTimeout(function(){G(s,u,k+1)},D[k])},true);
+if(k<D.length)setTimeout(function(){G(s,u,k+1)},D[k])}
+addEventListener("error",function(e){P(e.target)},true);
+document.addEventListener("load",function(e){var u=U(e.target);if(u)Y.add(u)},true);
+document.querySelectorAll("link").forEach(function(s){if(!s.sheet)P(s)});
+function H(){return Object.keys(document).some(function(k){return k.indexOf("__reactContainer$")===0})}
+addEventListener("load",function(){setTimeout(function(){
+if(H())return;
+document.querySelectorAll("script[src]").forEach(function(s){if(!Y.has(U(s)))P(s)});
+var n=0,m=setInterval(function(){
+if(H()){clearInterval(m);if(!A.size)F("")}
+else if(++n===8)V()},1000)},700)});
 }catch(e){}})();`;

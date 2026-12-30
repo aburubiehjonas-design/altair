@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createServer, request } from "node:http";
 import { BASE, PW } from "../lib.mjs";
 
 /** Parcours e2e › Accès : connexion, icône de module, mot de passe. Lancé par tests/e2e/smoke.mjs. */
@@ -18,9 +19,61 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await p.fill("#email", "demo.direction@altair.local");
     await p.fill("#password", PW);
     await p.click("button[type=submit]");
-    await p.waitForURL(BASE + "/");
+    await p.waitForURL(BASE + "/").catch(async (e) => {
+      const etat = await p.evaluate(() => ({
+        active: Object.keys(document).some((k) => k.startsWith("__reactContainer$")),
+        etat: document.readyState,
+        email: document.querySelector("#email")?.value.length,
+        scripts: document.querySelectorAll("script[src]").length,
+      }));
+      assert.fail(`page restée sur la connexion : ${JSON.stringify(etat)}, ${perdus.size} perdus (${e.message})`);
+    });
     assert.ok(perdus.size > 5, "les scripts de la page ont bien été perdus une fois");
     await ctx.close();
+  });
+
+  await step("page reçue en deux morceaux, scripts perdus avant la suite : elle repart seule (C12-395)", async () => {
+    // Next place ses scripts en tête : sur un réseau lent, ils échouaient avant que la reprise soit là pour le voir.
+    const perdus = new Set();
+    const cible = new URL(BASE);
+    const relais = createServer((q, r) => {
+      const url = q.url.split("?")[0];
+      if (/^\/_next\/static\/.*\.js$/.test(url) && !perdus.has(url)) {
+        perdus.add(url);
+        return r.writeHead(502).end();
+      }
+      const headers = { ...q.headers, "accept-encoding": "identity" };
+      const suite = request({ host: cible.hostname, port: cible.port, path: q.url, method: q.method, headers }, (s) => {
+        r.writeHead(s.statusCode, s.rawHeaders);
+        if (url !== "/login" || q.method !== "GET") return s.pipe(r);
+        let html = "";
+        s.setEncoding("utf8");
+        s.on("data", (d) => (html += d));
+        s.on("end", () => {
+          const coupe = html.indexOf('<meta name="theme-color"');
+          r.write(html.slice(0, coupe));
+          setTimeout(() => r.end(html.slice(coupe)), 500);
+        });
+      });
+      suite.on("error", () => r.destroy());
+      q.pipe(suite);
+    });
+    await new Promise((ok) => relais.listen(0, ok));
+    const ctx = await browser.newContext();
+    try {
+      const adresse = `http://localhost:${relais.address().port}`;
+      const p = await ctx.newPage();
+      await p.goto(adresse + "/login");
+      await p.fill("#email", "demo.direction@altair.local");
+      await p.fill("#password", PW);
+      await p.click("button[type=submit]");
+      await p.waitForURL(adresse + "/");
+      assert.ok(perdus.size > 5, "les scripts de la page ont bien été perdus une fois");
+    } finally {
+      await ctx.close();
+      relais.closeAllConnections();
+      relais.close();
+    }
   });
 
   await step("site public : le menu du haut ne passe pas sous « Connexion » (v0.512)", async () => {
