@@ -8,8 +8,11 @@ import { pluriel } from "@/lib/format/pluriel";
 import { hm } from "./format";
 import type { PlanningView } from "./view-data";
 import { StaffStrip } from "./staff-strip";
+import { LISTE_LONGUE } from "@/lib/team/emargement-liste";
 import { DayMarks } from "./day-marks";
 import { DayNoteForm } from "./editors";
+import { ChercheEquipe } from "./cherche-equipe";
+import { sansAccent } from "@/lib/format/sans-accent";
 
 export function PhoneDay({ v }: { v: PlanningView }) {
   const {
@@ -98,6 +101,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
         </Link>
       )}
       <StaffStrip v={v} compact />
+      {w.rows.length > LISTE_LONGUE && <ChercheEquipe />}
       <div className="space-y-4">
         {shownTeams.map((team) => {
           const people = w.rows.filter((r) => r.employee.team === team && !r.employee.archivedAt);
@@ -123,6 +127,11 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                       key={r.employee.id}
                       className="flex flex-wrap items-center gap-2 px-3 py-2"
                       data-phone-row={r.employee.id}
+                      data-nom={
+                        w.rows.length > LISTE_LONGUE
+                          ? sansAccent(`${r.employee.firstName} ${r.employee.lastName}`)
+                          : undefined
+                      }
                     >
                       {/* RHP-13 (v0.596) : le prénom reste lisible ; les shifts passent à la ligne s'il le faut. */}
                       <span className="min-w-16 flex-1 text-sm [overflow-wrap:anywhere]">
