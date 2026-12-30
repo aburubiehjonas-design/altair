@@ -25,6 +25,7 @@ import { definir } from "@/lib/ialtair/savoir";
 import { deuxProduits, entreesEtSorties } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { commeElleSecrit } from "@/lib/ialtair/oreille";
 import { accentuer, majuscule, normaliser } from "@/lib/ialtair/texte";
 import { demandeLesGestes, renvoieALaRegle, reponseAuHasard, suiteEgaree } from "@/lib/ialtair/renvoi";
 import { nommeLeSujet } from "@/lib/ialtair/lexique";
@@ -176,6 +177,9 @@ async function reposee(
   // « Euh combien euh on a fait hier » : une question dictée à voix haute, sans ses hésitations.
   const net = sansHesitations(brut);
   if (net) return repondre(ctx, net, vue, avant, now);
+  // « Conbien ma raporter la terasse », « c'est quand que je dois payer la TVA déjà » : la question comme elle s'écrit.
+  const ecrite = commeElleSecrit(brut);
+  if (ecrite) return repondre(ctx, ecrite, vue, avant, now);
   // « Fire in the kitchen », « 厨房着火了 » : la consigne, d'abord dans la langue de la personne (chantier 17, tour 204).
   const etranger = autreLangue(brut);
   if (etranger?.danger && etranger.fr) {

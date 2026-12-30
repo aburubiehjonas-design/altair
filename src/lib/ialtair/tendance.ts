@@ -5,7 +5,7 @@
 import type { Bloc } from "./reponse";
 
 const BOUGE =
-  "(?:baiss\\w*|chut\\w*|recul\\w*|diminu\\w*|mont(?:e|ent)|augment\\w*|progress\\w*|grimp\\w*|(?:s )?amelior\\w*|stables?)";
+  "(?:baiss\\w*|chut\\w*|recul\\w*|diminu\\w*|mont(?:e|ent)|augment\\w*|progress\\w*|grimp\\w*|(?:s )?amelior\\w*|bouge|bougent|evolue|evoluent|stables?)";
 const dit = (nom: string) =>
   new RegExp(
     `(?<= |^)(?:${nom})(?: \\w+){0,3}? ${BOUGE}(?= |$)|(?<= |^)${BOUGE} (?:mon |mes |le |les |ma |la )?(?:${nom})(?= |$)|^depuis quand (?:mon |mes |le |les |ma |la )?(?:${nom})(?= |$)`,
