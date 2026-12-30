@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { photoInterne } from "@/lib/google-posts/photo-interne";
 import {
   cleanKeywords,
   displayName,
@@ -25,9 +26,9 @@ describe("noms donnés par un téléphone ou une appli (C04-236)", () => {
   it("la date à la fin d'un vrai nom est retirée, le nom reste", () => {
     expect(photoSubject("plat du jour 12-10")).toBe("plat du jour");
     expect(photoSubject("Tarte du 03/10/2026")).toBe("Tarte");
-    expect(photoSubject("Photo du brunch 2")).toBe("Photo du brunch 2");
+    expect(photoSubject("Photo du brunch 2")).toBe("brunch");
     expect(photoSubject("Menu 3 plats")).toBe("Menu 3 plats");
-    expect(photoSubject("Image du marché")).toBe("Image du marché");
+    expect(photoSubject("Image du marché")).toBe("marché");
     expect(photoSubject("Thé")).toBe("Thé");
   });
 });
@@ -36,7 +37,7 @@ describe("titre de photo utilisable comme sujet (v0.280)", () => {
   it("vrai nom gardé, noms de fichiers d'appareil écartés", () => {
     expect(photoSubject("Burger maison")).toBe("Burger maison");
     expect(photoSubject("terrasse_au_soleil.jpg")).toBe("terrasse au soleil");
-    expect(photoSubject("Photo du brunch 2")).toBe("Photo du brunch 2");
+    expect(photoSubject("Photo du brunch 2")).toBe("brunch");
     for (const t of [
       "Unnamed (1)",
       "unnamed",
@@ -149,5 +150,57 @@ describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom 
       expect(s.length).toBeLessThanOrEqual(1500);
       expect(s).not.toMatch(/ {2}| \n|\n{3}/);
     }
+  });
+});
+
+describe("noms de photos donnés par une équipe (C04-486, C04-487)", () => {
+  it("une photo interne ne part jamais seule, et son nom ne se publie pas", () => {
+    for (const t of [
+      "facture metro.jpg",
+      "frigo_2",
+      "À supprimer",
+      "test.jpg",
+      "logo resto",
+      "Thermomètre chambre froide",
+      "photo floue",
+    ]) {
+      expect(photoInterne(t), t).toBe(true);
+      expect(photoSubject(t), t).toBeNull();
+    }
+    for (const t of ["Tarte au citron", "Ratatouille", "Dorade", "Frites maison", "Terrasse", "Pannequet", null])
+      expect(photoInterne(t), String(t)).toBe(false);
+  });
+  it("le plat sans le numéro, la retouche ni le mot « photo »", () => {
+    for (const [t, s] of [
+      ["tarte_citron_2.jpg", "tarte citron"],
+      ["photo burger.jpg", "burger"],
+      ["photo de la terrasse", "terrasse"],
+      ["tiramisu (final)", "tiramisu"],
+      ["tiramisu 1080x1080", "tiramisu"],
+      ["BURGER MAISON", "burger maison"],
+      ["Menu à 25", "Menu à 25"],
+      ["Pizza 4 fromages", "Pizza 4 fromages"],
+      ["Noël 2026", "Noël 2026"],
+    ] as const)
+      expect(photoSubject(t), t).toBe(s);
+    for (const t of [
+      "photo insta",
+      "plat 1",
+      "menu.jpg",
+      "eiliv-aceron-ZuIDLSz3XLg-unsplash.jpg",
+      "AdobeStock_123.jpeg",
+    ])
+      expect(photoSubject(t), t).toBeNull();
+  });
+  it("des gens ou un moment ne sont jamais « à savourer »", () => {
+    for (const t of ["Anniversaire Marie", "Alice et Hugo", "Noël 2026"])
+      expect(
+        templateDraft(
+          { source: "photo", key: t, title: t, mediaId: "m" },
+          { name: "Le Patio", city: "Lyon", today: "2026-12-30" } as never,
+          0,
+        ).summary,
+        t,
+      ).not.toMatch(/savourer|goûter|découvrir|partager ou/);
   });
 });

@@ -83,6 +83,7 @@ import { Pager } from "@/components/ui/pager";
 import { nombre } from "@/lib/format/nombre";
 import { pageDemandee } from "@/lib/format/pagination";
 import { photoSubject } from "@/lib/google-posts/rules";
+import { miseDeCote } from "@/lib/google-posts/photo-interne";
 import { pluriel } from "@/lib/format/pluriel";
 import { newestUnusedFirst, nextThenNewest, photoPage } from "@/lib/social/photo-order";
 import { PhotoPicker } from "@/components/social/photo-picker";
@@ -495,7 +496,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
                     className="whitespace-normal!"
                     title="ALTAIR ne la publie pas tout seul ici. Vous pouvez la publier vous-même."
                   >
-                    Nomme un autre restaurant
+                    {miseDeCote(p)}
                   </Badge>
                 ) : (
                   <Badge tone="success">{p.rank <= 3 ? `Prochaine n° ${p.rank}` : "Jamais publiée"}</Badge>

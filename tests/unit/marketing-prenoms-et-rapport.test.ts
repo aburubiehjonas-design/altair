@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CAMPAIGN_TEMPLATES, greetingName, inSegment, personalize, smsParts } from "@/lib/marketing/rules";
+import {
+  CAMPAIGN_TEMPLATES,
+  campaignLinks,
+  greetingName,
+  inSegment,
+  marqueurInconnu,
+  personalize,
+  smsParts,
+} from "@/lib/marketing/rules";
 import { reportLines, type MonthlyReport } from "@/lib/marketing/monthly-report";
 
 describe("prénom écrit dans un message", () => {
@@ -30,6 +38,52 @@ describe("prénom écrit dans un message", () => {
   it("sans prénom après deux-points : ni « : , » ni majuscule", () => {
     expect(personalize("Soirée jazz : {prénom}, venez nombreux", null)).toBe("Soirée jazz : venez nombreux");
     expect(personalize("Bonjour {prénom} : la carte change", null)).toBe("Bonjour : la carte change");
+  });
+});
+
+describe("ce que l'équipe tape à côté du prénom ou des marqueurs (C04-489, C04-490)", () => {
+  it("une note d'équipe ne s'écrit jamais au client", () => {
+    for (const [t, w] of [
+      ["Marie (VIP)", "Marie"],
+      ["marie - allergie noix", "Marie"],
+      ["Léa (table 12)", "Léa"],
+      ["Zoé.", "Zoé"],
+      ['"Marie"', "Marie"],
+      ["Marie, amie de Paul", "Marie"],
+      ["Jean-Paul", "Jean-Paul"],
+      ["d'Artagnan", "d'Artagnan"],
+      ["marie & paul", "Marie & Paul"],
+      ["محمد", "محمد"],
+    ] as const)
+      expect(greetingName(t), t).toBe(w);
+    for (const t of ["M et Mme Durand", "walk-in", "Passage", "null", "prénom", "TheFork", "Société Dupont", "(VIP)"])
+      expect(greetingName(t), t).toBeNull();
+  });
+  it("les autres écritures de {prénom} sont comprises, les marqueurs inconnus signalés", () => {
+    for (const t of ["{ prenom }", "{{prenom}}", "[prénom]", "{firstname}", "%prenom%", "{Prénom}"])
+      expect(personalize(`Bonjour ${t},`, "Léa"), t).toBe("Bonjour Léa,");
+    expect(personalize("Ce soir chez [restaurant]", null, "Le Patio")).toBe("Ce soir au Patio");
+    expect(marqueurInconnu("Bonjour {nom}, venez")).toBe("{nom}");
+    expect(marqueurInconnu("Rendez-vous le [date]")).toBe("[date]");
+    for (const t of ["[Nouveau] La carte d'hiver", "Bonjour {prénom} et [prénom]", "Soirée :-} jeudi", null])
+      expect(marqueurInconnu(t), String(t)).toBeNull();
+  });
+  it("sans prénom, le petit mot part aussi", () => {
+    for (const [t, w] of [
+      ["Merci à {prénom} !", "Merci !"],
+      ["Le menu de {prénom}", "Le menu"],
+      ["Avec {prénom} et l'équipe", "Avec l'équipe"],
+      ["Pour {prénom} : un dessert offert", "Un dessert offert"],
+      ["{prénom} !", "Bonjour !"],
+    ] as const)
+      expect(personalize(t, null), t).toBe(w);
+  });
+  it("liens : ni « … », ni guillemet, et la parenthèse du lien reste", () => {
+    const l = (t: string) => campaignLinks(t)[0];
+    expect(l("Voir https://a.fr/x…")).toBe("https://a.fr/x");
+    expect(l("“https://a.fr/x”")).toBe("https://a.fr/x");
+    expect(l("(https://a.fr/x_(y))")).toBe("https://a.fr/x_(y)");
+    expect(l("HTTPS://a.fr/x")).toBe("HTTPS://a.fr/x");
   });
 });
 

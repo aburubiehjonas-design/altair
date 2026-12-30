@@ -4,6 +4,7 @@
  * moments de l'année (calendrier fixe), extrait d'avis anonymisé, lecture prudente d'une suggestion de l'IA.
  * Aucune valeur inventée : une source sans donnée est simplement ignorée.
  */
+import { photoInterne } from "@/lib/google-posts/photo-interne";
 import { isQuotable, withoutStaffNames } from "@/lib/reputation/quotable";
 import { aLieu, chezLieu, displayName, unSeulPoint } from "@/lib/format/lieu";
 import { ALCOHOL_WARNING } from "@/lib/marketing/alcohol";
@@ -607,7 +608,7 @@ export function templateDraft(
       const subject = f.title ? photoSubject(f.title) : null;
       summary = subject
         ? end(
-            isPlacePhoto(subject)
+            isPlacePhoto(subject) || !readsAsDish(subject)
               ? `📸 ${cap(subject)}, ${chezLieu(where)}.\n\n${pick(f.key, ["Une bonne raison de passer nous voir ! 😊", "Venez partager un bon moment avec nous ! 😊", "Réservez votre table, nous vous attendons ! 😊"])}`
               : `${foodEmoji(subject) ?? "📸"} ${cap(subject)}${pick(`${f.key}:debut`, [" : à découvrir dès maintenant", ", à savourer", ", à partager ou à garder pour vous,"])} ${chezLieu(where)} !\n\n${pick(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋", "Alors, on vous garde une table ? 😋", "Et vous, avec qui viendrez-vous y goûter ? 😋"])}`,
           )
@@ -744,30 +745,64 @@ export function pickSource(candidates: PostFacts[], recentSources: string[]): Po
  * Titre de photo utilisable comme sujet d'actualité : un vrai nom (« Burger maison »), pas un nom de fichier d'appareil
  * (« IMG_1234.jpg », « DSC0042 », « photo 3 »). Renvoie le titre nettoyé, ou null.
  */
+/** « Anniversaire Marie », « Jonas et Marie » : des gens ou un moment, jamais « à savourer ». */
+const readsAsDish = (subject: string) =>
+  !!foodEmoji(subject) ||
+  !(
+    /(?:^|[^\p{L}])(?:anniversaires?|mariages?|bapt[eê]mes?|communions?|no[eë]l|halloween|f[eê]tes?|clients?|visites?|travaux|ouverture)(?!\p{L})/iu.test(
+      subject,
+    ) || /^\p{Lu}\p{Ll}+ (?:et|&) \p{Lu}\p{Ll}+$/u.test(subject)
+  );
+
 /** Mots mis par un téléphone ou une appli dans un nom de fichier, dates comprises : seuls, ils ne nomment rien. */
 const DEVICE_WORDS = new Set(
   (
     "img image images photo photos picture video whatsapp signal messenger facebook instagram snapchat telegram received creation inshot photoroom " +
+    "insta story stories post posts reel pour bonne belle jolie ok foto fotos google tiktok reseaux réseaux sociaux nouvelle " +
+    "unsplash pexels pixabay freepik shutterstock adobestock istockphoto adobe stock " +
     "canva design gemini generated chatgpt dall screenshot dji gopro gopr sans titre untitled pasted collée collee modifié modifie edited " +
     "copie copy scan du le de à a at am pm janv janvier févr fév février mars avr avril mai juin juil juillet août sept septembre oct octobre " +
     "nov novembre déc décembre jan feb apr may jun jul aug sep dec"
   ).split(" "),
 );
 
+const RETOUCHE =
+  /[\s-][(\[]?(?:final|def|v|version|hd|4k|retouch[ée]e?|modifi[ée]e?|recadr[ée]e?|resized|min|insta|instagram|facebook|\d{3,4}x\d{3,4})[\s-]?\d{0,3}[)\]]?$/iu;
+/** « Tiramisu HD 4K (final) » : une mention à la fois, une seule expression qui les répétait ne finissait pas sur un titre répétitif. */
+function sansRetouche(titre: string): string {
+  let t = titre.replace(/[\s-]+/g, (e) => (e.includes("-") && e.length === 1 ? "-" : " ")).trim();
+  for (let i = 0; i < 6 && RETOUCHE.test(t); i++) t = t.replace(RETOUCHE, "").trim();
+  return t;
+}
+
 export function photoSubject(title: string | null | undefined): string | null {
-  const t = (title ?? "")
-    .slice(0, 300)
-    .replace(/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i, "")
-    .replace(/[_]+/g, " ")
-    .replace(/\s*[(\[]\d+[)\]]\s*$/, "")
-    .replace(/^(copie de|copy of)\s+/i, "")
+  // « Facture metro » choisie à la main : le texte reste général (C04-486).
+  if (photoInterne(title)) return null;
+  // Photo achetée ou gratuite : le nom de la banque d'images ne nomme aucun plat.
+  if (
+    /(?:^|[-_ ])(?:unsplash|pexels|pixabay|freepik|shutterstock|adobestock|istockphoto)(?:[-_ .]|$)/i.test(title ?? "")
+  )
+    return null;
+  const t = sansRetouche(
+    (title ?? "")
+      .slice(0, 300)
+      .replace(/(?:\.(?:jpe?g|png|webp|heic|heif|gif|avif|pdf))+$/i, "")
+      .replace(/[_]+/g, " ")
+      .replace(/\s*[(\[]\d+[)\]]\s*$/, "")
+      .replace(/^(copie de|copy of)\s+/i, ""),
+  )
     // « IMG 2034 burger », « 20270105 terrasse », « burger-maison-final2 » : le nom du fichier autour du vrai sujet.
     .replace(/^(?:img|dsc|dscn|dscf|pxl|mvimg)[\s-]*\d*[\s-]+(?=\p{L}{3})/iu, "")
     .replace(/^\d{6,}[\s-]+(?=\p{L}{3})/u, "")
-    .replace(/[\s-]+(?:final|def|v|version|hd|retouch[ée]e?|modifi[ée]e?)[\s-]*\d*$/iu, "")
     .replace(/^\S+$/u, (w) => (/^\p{Ll}+(?:-\p{Ll}+){2,}$/u.test(w) ? w.replace(/-/g, " ") : w))
     .replace(/\s+(-\s*)?(copie|copy)(\s*\d+)?$/i, "")
     .replace(/\s+/g, " ")
+    // « Photo burger », « image de la terrasse » : le sujet, sans le mot photo.
+    .replace(/^(?:photos?|images?|fotos?)\s+(?:(?:de\s+la|de\s+l['’]|du|des|de|d['’])\s*)?(?=\p{L}{3})/iu, "")
+    // « Tarte citron 2 » : la deuxième photo de la tarte. « Menu à 25 » et « Burger n° 2 » gardent leur chiffre.
+    .replace(/(\p{L}+)\s*\d{1,2}$/u, (tout, mot: string) =>
+      /^(?:à|a|n|no|num[ée]ro|pour|les|top)$/iu.test(mot) ? tout : mot,
+    )
     // « Plat du jour 12-10 » : la date de la photo ne se publie pas.
     .replace(/\s+(?:(?:du|le|au)\s+)?\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?$/i, "")
     // « Salle. », « Dessert du jour ! » : la phrase continue après le titre.
@@ -789,9 +824,12 @@ export function photoSubject(title: string | null | undefined): string | null {
   // « WhatsApp Image 2026-09-01 at 12.00.01 », « Photo du 01-09-2026 à 12.00 » (C04-236).
   if (!(t.toLowerCase().match(/\p{L}+/gu) ?? []).some((w) => w.length > 2 && !DEVICE_WORDS.has(w))) return null;
   if (/^(screenshot|capture d['’]écran|capture)\b/i.test(t)) return null;
+  // Un mot de la carte tout seul ne dit pas quel plat.
+  if (/^(?:menus?|cartes?|plats?|entr[ée]es?|desserts?)$/i.test(t)) return null;
   if (!/\p{L}{3,}/u.test(t) || /^[\d\s-]+$/.test(t)) return null;
   if (/^[0-9a-f-]{16,}$/i.test(t) || /\d{6,}/.test(t)) return null;
-  return t;
+  // « BURGER MAISON » ne crie pas dans la publication ; un sigle (« BBQ ») reste.
+  return /\p{Lu}{4}/u.test(t) && !/\p{Ll}/u.test(t) ? t.toLocaleLowerCase("fr-FR") : t;
 }
 
 /**

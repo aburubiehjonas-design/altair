@@ -1,3 +1,4 @@
+import { miseDeCote } from "@/lib/google-posts/photo-interne";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { PhotoSearch, photoQuery } from "@/components/social/photo-search";
 import { fr } from "@/lib/site/typo";
@@ -180,7 +181,7 @@ export default async function GooglePhotosPage({
                       className="whitespace-normal!"
                       title="ALTAIR ne la publie pas tout seul ici. Vous pouvez la choisir vous-même pour une actualité."
                     >
-                      Nomme un autre restaurant
+                      {miseDeCote(p)}
                     </Badge>
                   )}
                   {p.unusable ? (

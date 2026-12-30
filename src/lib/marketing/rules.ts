@@ -1,4 +1,5 @@
 /** Règles des campagnes e-mail : segments, personnalisation, limites d'envoi (Gmail). */
+import { LIEN_DANS_TEXTE, finDeLien } from "@/lib/format/liens";
 import { segmentTag } from "@/lib/customers/tags";
 import { placerNom } from "@/lib/format/lieu";
 
@@ -187,7 +188,17 @@ export function mergeContacts<T extends AudienceStats & { tags: readonly string[
 }
 
 const CIVILITY = /^(?:m|mr|mme|mlle|monsieur|madame|mademoiselle)(?:\.\s*|\s+|$)/i;
-const NOT_A_NAME = /^(?:client|cliente|clients|inconnu|inconnue|anonyme|test|x+|n\/?a|sans nom)$/i;
+const NOT_A_NAME =
+  /^(?:client|cliente|clients|inconnue?|anonyme|test|x+|n\/?a|sans nom|null|undefined|pr[ée]nom|nom|vip|walk[ -]?in|passage|r[ée]sa|r[ée]servations?|direct|comptoir|terrasse|google|the ?fork|opentable|zenchef|web|site|t[ée]l(?:[ée]phone)?|(?:soci[ée]t[ée]|groupe|entreprise) .*|(?:et|&) .*)$/iu;
+/**
+ * Ce que l'équipe note à côté du prénom ne s'écrit jamais au client : « Marie (VIP) », « marie - allergie noix » donnaient
+ * « Bonjour Marie - Allergie Noix, » dans la newsletter (C04-489).
+ */
+const sansNote = (v: string) =>
+  v
+    .replace(/\s*[([{,;:*#|].*$/su, "")
+    .replace(/\s+[-–—]\s+.*$/su, "")
+    .replace(/^[^\p{L}\p{N}@]+|[^\p{L}\p{M}\p{N}@]+$/gu, "");
 const LINK_WORD = /^(?:et|ou|de|du|des|d|la|le)$/;
 
 /**
@@ -195,7 +206,7 @@ const LINK_WORD = /^(?:et|ou|de|du|des|d|la|le)$/;
  * « Mme Claire » devient « Claire ». Une initiale, un numéro ou « Client » n'est pas un prénom : null (C04-239).
  */
 export function greetingName(raw: string | null | undefined): string | null {
-  const name = (raw ?? "").trim().replace(/\s+/g, " ").replace(CIVILITY, "").trim();
+  const name = sansNote((raw ?? "").trim().replace(/\s+/g, " ").replace(CIVILITY, "").trim());
   if (!/\p{L}{2}|\p{Script=Han}/u.test(name) || /[\d@]/.test(name) || NOT_A_NAME.test(name)) return null;
   const lower = name.toLocaleLowerCase("fr-FR"),
     upper = name.toLocaleUpperCase("fr-FR");
@@ -209,6 +220,32 @@ export function greetingName(raw: string | null | undefined): string | null {
   });
 }
 
+/**
+ * Autres façons d'écrire les deux marqueurs (« [prénom] », « { Prenom } », « {{prenom}} », « {firstname} », « {etablissement} »).
+ * Elles partaient telles quelles à tous les clients (C04-490).
+ */
+const lireMarqueurs = (text: string, restaurantConnu: boolean) => {
+  const t = text.replace(
+    /\{\{?\s*(?:pr[ée]noms?|first ?_?name)\s*\}?\}|\[\s*pr[ée]noms?\s*\]|%\s*pr[ée]nom\s*%/giu,
+    "{prénom}",
+  );
+  // Les réponses aux avis remplissent elles-mêmes {etablissement} : on n'y touche que si le nom est donné.
+  if (!restaurantConnu) return t;
+  return t.replace(
+    /\{\{?\s*(?:restaurant|(?:nom du )restaurant|[ée]tablissement)\s*\}?\}|\[\s*(?:nom du )?(?:restaurant|[ée]tablissement)\s*\]/giu,
+    "{restaurant}",
+  );
+};
+/** Premier marqueur qu'ALTAIR ne sait pas remplir (« {nom} », « [date] »), ou null. « [Nouveau] » est un texte, pas un marqueur. */
+export function marqueurInconnu(text: string | null | undefined): string | null {
+  const t = lireMarqueurs(text ?? "", true).replace(/\{(?:prénom|restaurant)\}/g, "");
+  return (
+    /\{[^{}\n]{1,40}\}|\[\s*(?:votre |ton |le |la )?(?:nom|date|heure|jour|lien|ville|adresse|t[ée]l[ée]phone|num[ée]ro|client|table)\s*\]/iu.exec(
+      t,
+    )?.[0] ?? null
+  );
+}
+
 /** Remplace {restaurant} par le nom de l'établissement : un SMS ne dit pas de lui-même qui écrit (C04-240). */
 const nameRestaurant = (text: string, establishment: string | null | undefined) =>
   establishment ? placerNom(text, "{restaurant}", establishment) : text;
@@ -218,9 +255,11 @@ const nameRestaurant = (text: string, establishment: string | null | undefined) 
  * phrase, « {prénom}, vous nous manquez » → « Vous nous manquez » (l'objet commençait par une virgule, C04-124).
  */
 export function personalize(raw: string, firstName: string | null, establishment?: string | null): string {
-  const text = nameRestaurant(raw, establishment);
+  const text = nameRestaurant(lireMarqueurs(raw, !!establishment), establishment);
   const f = greetingName(firstName);
   if (f) return text.replace(/\{pr[ée]nom\}/gi, () => f);
+  // Un objet fait du seul prénom (« {prénom} ! ») arrivait vide.
+  if (/^[^\p{L}\p{N}]*\{pr[ée]nom\}[^\p{L}\p{N}]*$/iu.test(text)) return text.replace(/\{pr[ée]nom\}/giu, "Bonjour");
   return (
     text
       // « Cher {prénom}, » sans prénom : « Bonjour, », jamais « Cher, ».
@@ -233,6 +272,13 @@ export function personalize(raw: string, firstName: string | null, establishment
       // « Soirée jazz : {prénom}, venez » : ni « : , venez », ni majuscule après les deux-points.
       .replace(/([:;–—][ \t]+)\{pr[ée]nom\}[ \t]*[,:!]+[ \t]*/giu, "$1")
       .replace(/,[ \t]*\{pr[ée]nom\}(?=[ \t]*(?:[,.!?;:]|$))/gimu, "")
+      // « Merci à {prénom} », « avec {prénom} et l'équipe », « Pour {prénom} : … » : le petit mot part avec le prénom.
+      .replace(/((?:^|[^\p{L}])(?:à|de|pour|avec|chez)[ \t]+)\{pr[ée]nom\}[ \t]+et[ \t]+/giu, "$1")
+      .replace(
+        /(^|\n)(?:à|pour|avec|chez)[ \t]+\{pr[ée]nom\}[ \t]*[:,]?[ \t]*(\p{L}?)/giu,
+        (_m, a: string, l: string) => a + l.toLocaleUpperCase("fr-FR"),
+      )
+      .replace(/[ \t]+(?:à|de|pour|avec|chez)[ \t]+\{pr[ée]nom\}/giu, "")
       .replace(/[ \t]?\{pr[ée]nom\}/gi, "")
   );
 }
@@ -252,23 +298,16 @@ export function campaignText(
 
 /* ───────────── v0.570 : mesure des ouvertures et des clics (avec accord séparé du client, CNIL) ───────────── */
 
-const LINK_RE = /https?:\/\/[^\s<>"']+/g;
-/** Ponctuation finale qui n'appartient pas au lien (même règle que la mise en page HTML des e-mails). */
-const splitTail = (u: string) => {
-  const m = /[).,;:!?»]+$/.exec(u);
-  return m ? { url: u.slice(0, m.index), rest: m[0] } : { url: u, rest: "" };
-};
-
 /** Liens du message, dans l'ordre : le lien suivi n° i renvoie toujours vers le i-ième (jamais vers une adresse reçue). */
 export function campaignLinks(text: string): string[] {
-  return [...text.matchAll(LINK_RE)].map((m) => splitTail(m[0]).url).filter((u) => u.length > 0);
+  return [...text.matchAll(LIEN_DANS_TEXTE)].map((m) => finDeLien(m[0]).url).filter((u) => u.length > 0);
 }
 
 /** Remplace chaque lien du message par son lien suivi (n° d'ordre), sans toucher au texte autour. */
 export function trackLinks(text: string, link: (index: number) => string): string {
   let i = 0;
-  return text.replace(LINK_RE, (m) => {
-    const { url, rest } = splitTail(m);
+  return text.replace(LIEN_DANS_TEXTE, (m) => {
+    const { url, rest } = finDeLien(m);
     return url ? link(i++) + rest : m;
   });
 }

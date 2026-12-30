@@ -99,6 +99,44 @@ describe("carte d'avis : chat", () => {
   });
 });
 
+describe("carte d'avis : demandes écrites comme on parle (C04-483 à C04-485)", () => {
+  const base = defaultCard({ ...D, telephone: "01 23 45 67 89" });
+  it("« ne mets pas », « n'affiche pas », « je ne veux plus » retirent, sans jamais ajouter", () => {
+    expect(say("ne mets pas l'adresse").card.infos.adresse).toBe("");
+    expect(say("n'affiche pas le téléphone", base).card.infos.telephone).toBe("");
+    expect(say("je ne veux plus du logo").card.logo).toBe(false);
+    expect(say("recto seulement").card.verso).toBe(false);
+  });
+  it("deux couleurs : le fond puis les textes, aucune perdue", () => {
+    for (const m of ["noir et or", "fond noir texte doré", "or sur noir", "fond noir, écriture dorée"])
+      expect(say(m).card.colors, m).toMatchObject({ fond: "#111111", texte: "#e8b931" });
+    expect(say("fond noir et étoiles dorées").card.colors).toMatchObject({ fond: "#111111", accent: "#e8b931" });
+    // Une couleur dite pour autre chose ne repeint pas le fond.
+    for (const m of ["logo en bleu", "ajoute un cadre doré", "bleu blanc rouge"])
+      expect(say(m).card, m).toEqual(defaultCard(D));
+    expect(say("fond plus clair").card.colors.fond).not.toBe(defaultCard(D).colors.fond);
+  });
+  it("tailles, textes et réponses", () => {
+    expect(say("format 10x15").card.custom).toEqual({ w: 100, h: 150 });
+    expect(say("90 x 60").card.custom).toEqual({ w: 90, h: 60 });
+    expect(say("format vertical").card.custom).toEqual({ w: 55, h: 85 });
+    expect(say('écris "Merci !" en bas').card.phrase).toBe("Merci !");
+    expect(say("mets Donnez votre avis à la place de la phrase").card.phrase).toBe("Donnez votre avis");
+    expect(say("l'adresse est 3 rue du Port, 13000 Marseille").card.infos.adresse).toBe(
+      "3 rue du Port, 13000 Marseille",
+    );
+    expect(say("adresse 3 rue du Port et fond noir").card).toMatchObject({
+      infos: { adresse: "3 rue du Port" },
+      colors: { fond: "#111111" },
+    });
+    expect(say("le nom est coupé").card.titre).toBe(D.name);
+    const wifi = say("fond noir et ajoute le wifi");
+    expect(wifi.card.colors.fond).toBe("#111111");
+    expect(wifi.replies.join(" ")).toMatch(/Écris/);
+    expect(say("annule").replies[0]).toMatch(/Annuler/);
+  });
+});
+
 describe("carte d'avis : mise en page", () => {
   const inside = (ops: CardOp[], w: number, h: number) =>
     textOps(ops).every((t) => {

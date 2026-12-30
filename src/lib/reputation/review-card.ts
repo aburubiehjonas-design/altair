@@ -527,6 +527,30 @@ export const COLOR_WORDS: [string, string][] = [
   // « Vert foncé » ne rend pas le vert moyen : une nuance dite est une nuance imprimée.
   ["bleu fonce", "#123a73"],
   ["bleu clair", "#a7cdec"],
+  ["bleu petrole", "#0f4c5c"],
+  ["petrole", "#0f4c5c"],
+  ["vert menthe", "#a8dcc4"],
+  ["menthe", "#a8dcc4"],
+  ["vert emeraude", "#0f7a55"],
+  ["emeraude", "#0f7a55"],
+  ["saumon", "#f4a58a"],
+  ["corail", "#ee6c5b"],
+  ["terracotta", "#b9593b"],
+  ["brique", "#a5452f"],
+  ["moutarde", "#d6a01f"],
+  ["ocre", "#c98a2b"],
+  ["caramel", "#b3702d"],
+  ["taupe", "#7d6f63"],
+  ["sable", "#e3d3b3"],
+  ["kaki", "#6f6b3f"],
+  ["anthracite", "#2f343b"],
+  ["lavande", "#b9a7dc"],
+  ["lilas", "#c9b1e0"],
+  ["fuchsia", "#c8237d"],
+  ["prune", "#5a2348"],
+  ["aubergine", "#3f1d3a"],
+  ["bronze", "#8a6432"],
+  ["cuivre", "#b36a3c"],
   ["bleu turquoise", "#1aa3a3"],
   ["bleu canard", "#0f5c66"],
   ["vert fonce", "#1f4a33"],
@@ -572,6 +596,24 @@ export const COLOR_WORDS: [string, string][] = [
   ["turquoise", "#1aa3a3"],
   ["argent", "#c0c4cc"],
 ];
+/** Même entre-deux, vers le noir ou le blanc : « plus foncé », « plus clair ». */
+const nuance = (hex: string, vers: 0 | 255) =>
+  `#${[1, 3, 5]
+    .map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16);
+      return Math.round(v + (vers - v) / 4)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+/** Une couleur dite toute seule (« mets du rouge », « je préfère en vert ») est celle du fond ; « logo en bleu », non. */
+const REMPLISSAGE =
+  /\b(?:je|j|on|veux|voudrais|prefere|aimerais|mets?|mettre|passe|change|choisis|en|du|de|la|le|les|un|une|tout|toute|plutot|bien|svp|stp|merci|couleur|colore|colorie|s'il|vous|te|plait)\b/g;
+function couleurSeule(n: string): boolean {
+  const w = COLOR_WORDS.find(([w]) => new RegExp(`(^|[^a-z])${w}(?:e|s|es)?([^a-z]|$)`).test(n));
+  const reste = n.replace(/#[0-9a-f]{6}\b/, "").replace(REMPLISSAGE, " ");
+  return !(w ? reste.replace(new RegExp(`${w[0]}(?:e|s|es)?`), "") : reste).replace(/[^a-z]/g, "");
+}
 function findColor(n: string): string | null {
   const h = n.match(/#([0-9a-f]{6})\b/);
   if (h) return `#${h[1]}`;
@@ -590,7 +632,7 @@ const FONT_WORDS: [RegExp, PosterFont][] = [
   [/impact|anton/, "impact"],
   [/abril|fatface/, "chic"],
   [/retro|lobster/, "retro"],
-  [/manuscrit|ecrite a la main|dancing/, "manuscrite"],
+  [/manuscrit|a la main|dancing/, "manuscrite"],
   [/decontract|pacifico/, "plage"],
   [/ardoise|craie|amatic/, "ardoise"],
 ];
@@ -608,7 +650,7 @@ const TARGETS: [RegExp, "stars" | "logo" | "verso" | "phrase" | InfoField][] = [
   [/verso|dos\b/, "verso"],
 ];
 const REMOVE =
-  /\b(enleve|enlever|retire|retirer|supprime|supprimer|cache|cacher|efface|effacer|sans|plus de|pas de|vire)\b|\bpas d'/;
+  /\b(?:ne |n')(?!oublie).*\b(?:pas|plus)\b|\b(enleve|enlever|retire|retirer|supprime|supprimer|cache|cacher|efface|effacer|sans|plus de|pas de|vire)\b|\bpas d'/;
 const ADD = /\b(ajoute|ajouter|affiche|afficher|remets|remettre|mets|mettre|avec|rajoute|montre)\b/;
 
 /** Champs dont la valeur se donne après « : » (« téléphone : 01 43 … »). */
@@ -631,6 +673,35 @@ const SETTER_MAX: Record<"titre" | "phrase" | InfoField, number> = {
   reseau: 60,
 };
 
+/** Ce que la carte ne sait pas faire, ou qui se fait ailleurs sur la page : une vraie réponse, jamais un changement au hasard. */
+const REPONSES: [RegExp, string][] = [
+  [
+    /^(?:non )?(?:annule|annuler|reviens|revenir|retour|remets comme avant|defais)\b/,
+    "Touchez « Annuler » sous la réponse concernée. « Recommence » remet la carte de départ.",
+  ],
+  [
+    /^(?:merci|ok|okay|d'accord|super|parfait|c'est (?:parfait|bon|super|beau|tres bien)|top|genial|bonjour|bonsoir|salut)\b[^a-z]*$/,
+    "Avec plaisir. La carte est prête à télécharger quand elle vous convient.",
+  ],
+  [/^(?:imprime|imprimer|telecharge|telecharger)\b/, "Touchez « Télécharger pour imprimer (PDF) », sous la carte."],
+  [
+    /\b(?:wi-?fi|e-?mail|mail|facebook|tiktok|whatsapp|snapchat|tripadvisor)\b/,
+    "La carte n'a pas de place à part pour cela. Mettez-le dans la phrase : « Écris : … ».",
+  ],
+  [
+    /\b(?:cadre|bordure|contour|photo|image|coins?|arrondi\w*|ombre|degrade)\b/,
+    "La carte n'a ni cadre, ni photo, ni coins arrondis. Couleurs, police, format et textes se changent.",
+  ],
+  [
+    /\blogo\b.*\b(?:grand|gros|petit|centre|gauche|droite|haut|bas)\b|\b(?:agrandi\w*|grossi\w*|redui\w*|centre\w*|deplace\w*|bouge\w*)\b.*\blogo\b/,
+    "La taille et la place du logo suivent le format de la carte. Un format plus grand l'agrandit.",
+  ],
+  [
+    /\bqr\b.*\b(?:haut|bas|gauche|droite|centre)\b/,
+    "La place du QR code suit le format de la carte. Sa taille se change.",
+  ],
+];
+
 /** Message le plus long lu par la carte. */
 const MESSAGE_MAX = 400;
 /** Un texte trop long n'est jamais coupé : la carte serait imprimée avec une phrase sans fin. */
@@ -639,11 +710,16 @@ const tropLong = (n: number, max: number) =>
 
 /** Sans les deux-points : « téléphone 06 12 34 56 78 », « change le titre en … ». Seulement si la valeur est évidente. */
 const SANS_POINTS: RegExp[] = [
-  /^(?:(?:mon|notre|le)\s+)?(t[ée]l[ée]phone|tel|num[ée]ro(?: de t[ée]l[ée]phone)?)\s+(?:est\s+(?:le\s+)?)?(\+?\d[\d\s.]{7,})$/i,
+  /^(?:(?:change|changer|remplace|remplacer|modifie|mets)\s+)?(?:(?:mon|notre|le)\s+)?(t[ée]l[ée]phone|tel|num[ée]ro(?: de t[ée]l[ée]phone)?)\s+(?:(?:c['’])?est\s+(?:le\s+)?|par\s+(?:le\s+)?|en\s+)?(\+?\d[\d\s.]{7,})$/i,
   /^([ée]cris|[ée]crire)\s+(?!:|(?:en|plus|moins)\s|(?:le|la|les|l['’]|mon|notre)\s*(?:nom|titre|phrase|texte|slogan|lettres?|adresse|t[ée]l|num|horaires?|site)\b)([\s\S]+)$/i,
   /^(?:(?:nos|mes|les)\s+)?(horaires?)\s+((?:\d|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|du\s|tous\s)[\s\S]*)$/i,
   /^(?:(?:mon|notre|le)\s+)?(site(?: web| internet)?)\s+(\S+\.\S+)$/i,
-  /^(?:(?:mon|notre)\s+)?(instagram|insta)\s+(@\S+)$/i,
+  /^(?:(?:mon|notre|l['’])\s*)?(instagram|insta)\s+(?:(?:c['’])?est\s+)?(@\S+|\w+[._\d][\w.]*)$/i,
+  // « Adresse 3 rue du Port, 13000 Marseille » : toute l'adresse, virgule comprise, mais pas la consigne qui suivrait.
+  /^(?:(?:mon|notre|la|l['’])\s*)?(adresse)\s+(?:(?:c['’])?est\s+(?:le\s+|au\s+)?)?(?![\s\S]*(?:\set\s|,\s*)(?:(?:le|la|les|un|en|sans|avec|mets|ajoute|enl[èe]ve|retire)\s|fond|texte|[ée]toiles?|logo|verso|qr\b|t[ée]l|site|horaires?|insta|police))(\d[\s\S]*[a-z]{3}[\s\S]*)$/i,
+  // « Le nom est Chez Paul » : une majuscule, sinon « le nom est coupé » deviendrait le nom.
+  /^(?:[Ll]e|[Nn]otre|[Mm]on)\s+(nom|titre)\s+(?:est|c['’]est)\s+(?=[«"“]?\s*[A-ZÀ-Þ])([\s\S]+)$/,
+  /^(?:[Aa]joute|[Mm]ets|[Rr]ajoute|[Ii]mprime)\s+(?:la|une)\s+(phrase)\s+(?=[«"“]|[A-ZÀ-Þ])([\s\S]+)$/,
   /^(?:change|changer|remplace|remplacer|modifie|modifier|mets|mettre)\s+(?:le|la|l['’]|notre|mon)\s*(titre|nom|phrase|slogan|adresse)\s+(?:en|par)\s+(?!(?:plus|moins)\s)([\s\S]+)$/i,
 ];
 
@@ -677,10 +753,14 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
   if (/^tradui(?:s|re|t)\b/.test(norm(raw))) return { card: c, replies: [ASK_TRANSLATION], understood: true };
 
   // Consigne de texte sur tout le message : « mot : valeur » (la valeur peut contenir « et » ou des virgules).
-  const whole = trySetter(c, raw);
+  // « Mets Merci à tous à la place de la phrase. »
+  const uni = raw.replace(/\s+/g, " ");
+  const fin = norm(uni).search(/ a la place de la phrase\b/);
+  const debut = /^(?:mets|mettre|[ée]cris) /i.exec(uni)?.[0].length;
+  const whole = trySetter(c, debut && fin > debut ? `phrase : ${uni.slice(debut, fin)}` : raw);
   if (whole) return { card: c, replies: [whole], understood: true };
 
-  const clauses = raw
+  const clauses = deuxCouleurs(raw)
     // « 8,5 x 5,5 cm » : la virgule d'un nombre ne sépare pas deux consignes. « Texte blanc sur fond noir » en fait deux.
     .split(
       /\s+et\s+|\s*(?:[;\n]|,(?!\d))\s*|\s+puis\s+|\s+sur\s+(?:un\s+)?(?=fond\b)|\s+(?=(?:sans|avec)\s+(?:le |la |les |un )?(?:logo|verso|[ée]toiles?)(?=\s|$))/i,
@@ -723,6 +803,26 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
   return { card: c, replies, understood };
 }
 
+/**
+ * « Noir et or » : fond noir, textes dorés, alors que la seconde couleur remplaçait la première. « Fond noir texte doré » : deux
+ * consignes sans « et » ni virgule, dont la première était perdue.
+ */
+function deuxCouleurs(raw: string): string {
+  const pair = raw.match(/^(.+?)\s+(et|sur)\s+(.+?)[.!\s]*$/i);
+  if (pair) {
+    const [un, deux] = [norm(pair[1]!), norm(pair[3]!)];
+    if (findColor(un) && findColor(deux) && couleurSeule(un) && couleurSeule(deux))
+      return pair[2]!.toLowerCase() === "sur" ? `fond ${deux}, textes ${un}` : `fond ${un}, textes ${deux}`;
+  }
+  return raw.replace(/\s+(?=(?:textes?|[ée]critures?|lettres?|[ée]toiles?|fond)\s)/gi, (space, at: number) => {
+    const avant = raw
+      .slice(0, at)
+      .split(/[,;\n]|\s+et\s+/)
+      .at(-1)!;
+    return findColor(norm(avant)) && !/\s(?:et|du|des|de|le|les|la|sur|un)$/i.test(avant) ? ", " : space;
+  });
+}
+
 /** « Mets la phrase en anglais » : ALTAIR ne traduit pas, et n'imprime surtout pas le mot « anglais ». */
 const LANGUES = /^(?:anglais|espagnol|italien|allemand|portugais|chinois|japonais|arabe|neerlandais|russe|francais)$/;
 const ASK_TRANSLATION =
@@ -746,7 +846,7 @@ function trySetter(c: ReviewCard, text: string): string | null {
   if (!colon) return null;
   // « Ajoute les horaires : 12 h – 14 h 30 et 19 h – 22 h 30 » : le verbe et l'article ne changent rien au champ.
   const key = norm(colon[1]!).replace(
-    /^(?:(?:ajoute|ajouter|rajoute|affiche|afficher|mets|mettre|change|changer|remplace|remplacer)\s+)?(?:le |la |les |l'|nos |notre |mon |mes )?(?=\S)/,
+    /^(?:(?:ajoute|ajouter|rajoute|affiche|afficher|mets|mettre|change|changer|remplace|remplacer)\s+)?(?:nouvelle |nouveau |nouveaux |le |la |les |l'|nos |notre |mon |mes )?(?=\S)/,
     "",
   );
   const hit = SETTERS.find(([re]) => re.test(key));
@@ -754,7 +854,14 @@ function trySetter(c: ReviewCard, text: string): string | null {
   const field = hit[1];
   const translate = libre && field === "phrase" && LANGUES.test(norm(libre[2]!));
   if (translate) return ASK_TRANSLATION;
-  const value = colon[2]!.trim().replace(/^[«"“]\s*|\s*[»"”]$/g, "");
+  let value = colon[2]!.trim();
+  // « Écris "Merci !" en bas » : seulement ce qui est entre guillemets. « Écris Merci en doré » : la couleur n'est pas du texte.
+  const cite = value.match(/^[«"“]([^»"”]+)[»"”]/);
+  const teinte = libre && field === "phrase" ? value.match(/^(.*\S)\s+en\s+(.+?)[.\s]*$/i) : null;
+  const couleur = teinte ? COLOR_WORDS.find(([w]) => w === norm(teinte[2]!))?.[1] : undefined;
+  if (cite) value = cite[1]!.trim();
+  else if (couleur) value = teinte![1]!;
+  value = value.replace(/^[«"“]\s*|\s*[»"”]$/g, "");
   if (value.length > SETTER_MAX[field]) return tropLong(value.length, SETTER_MAX[field]);
   if (field === "titre") {
     c.titre = value;
@@ -762,6 +869,10 @@ function trySetter(c: ReviewCard, text: string): string | null {
   }
   if (field === "phrase") {
     c.phrase = value;
+    if (couleur) {
+      c.colors.texte = couleur;
+      return `Phrase du recto remplacée. Textes du recto : ${colorName(couleur)}.`;
+    }
     return value ? "Phrase du recto remplacée." : "Phrase retirée.";
   }
   c.infos[field] = value;
@@ -784,11 +895,13 @@ type Clause = { card: ReviewCard; reply: string | null };
 
 /** Taille de la carte. */
 function applyFormat(c: ReviewCard, n: string): Clause | null {
-  const dims = n.match(/(\d{1,3}(?:[.,]\d)?)\s*(?:mm|cm)?\s*(?:x|×|sur)\s*(\d{1,3}(?:[.,]\d)?)\s*(mm|cm)?/);
+  const dims = n.match(/(\d{1,3}(?:[.,]\d)?)\s*(?:mm|cm)?\s*(?:x|×|sur|par)\s*(\d{1,3}(?:[.,]\d)?)\s*(mm|cm)?/);
   if (dims && !/\bqr\b/.test(n)) {
-    const k = dims[3] === "cm" ? 10 : 1;
-    const w = Number(dims[1]!.replace(",", ".")) * k,
-      h = Number(dims[2]!.replace(",", ".")) * k;
+    const [a, b] = [Number(dims[1]!.replace(",", ".")), Number(dims[2]!.replace(",", "."))];
+    // « Format 10 x 15 » : des centimètres, une carte de 10 mm n'existe pas.
+    const k = dims[3] === "cm" || (!dims[3] && Math.max(a, b) <= CARD_MAX_MM / 10) ? 10 : 1;
+    const w = a * k,
+      h = b * k;
     if (w < CARD_MIN_MM || h < CARD_MIN_MM || w > CARD_MAX_MM || h > CARD_MAX_MM)
       return { card: c, reply: `Taille possible : de ${CARD_MIN_MM} à ${CARD_MAX_MM} mm de côté.` };
     c.format = "libre";
@@ -803,6 +916,37 @@ function applyFormat(c: ReviewCard, n: string): Clause | null {
     c.format = "autocollant";
     return { card: c, reply: "Format autocollant 10 × 10 cm." };
   }
+  const autre = /\ba5\b/.test(n) ? { w: 148, h: 210 } : /carte postale/.test(n) ? { w: 148, h: 105 } : null;
+  if (autre) {
+    c.format = "libre";
+    c.custom = autre;
+    return { card: c, reply: `Format ${autre.w} × ${autre.h} mm.` };
+  }
+  const sens = /paysage|horizontal/.test(n) ? "large" : /portrait|vertical/.test(n) ? "haut" : null;
+  if (sens) {
+    const { w, h } = cardSize(c);
+    const [min, max] = [Math.min(w, h), Math.max(w, h)];
+    if (min === max)
+      return { card: c, reply: "Le format est carré : donnez la taille voulue, par exemple « 90 x 60 mm »." };
+    if (w > h !== (sens === "large")) {
+      c.format = "libre";
+      c.custom = sens === "large" ? { w: max, h: min } : { w: min, h: max };
+    }
+    return {
+      card: c,
+      reply: sens === "large" ? `Format ${fmt(max)} × ${fmt(min)} mm.` : `Format ${fmt(min)} × ${fmt(max)} mm.`,
+    };
+  }
+  if (
+    /\b(?:carte|format)\b.*\b(?:grande?|petite?)\b|\b(?:grande?|petite?)\b.*\b(?:carte|format)\b|\b(?:agrandi|redui)\w*\b.*\bcarte\b/.test(
+      n,
+    ) &&
+    !/petite carte/.test(n)
+  )
+    return {
+      card: c,
+      reply: "Dites la taille : « carte de visite », « chevalet », « autocollant », ou « 90 x 60 mm ».",
+    };
   if (/carte de visite|format carte|petite carte/.test(n)) {
     c.format = "carte";
     return { card: c, reply: "Format carte de visite 85 × 55 mm." };
@@ -816,8 +960,9 @@ function applyQr(c: ReviewCard, n: string): Clause | null {
     const mm = n.match(/(\d{1,2}(?:[.,]\d)?)\s*(mm|cm)/);
     let next = c.qrMm;
     if (mm) next = Number(mm[1]!.replace(",", ".")) * (mm[2] === "cm" ? 10 : 1);
-    else if (/plus grand|agrandi|grossi|plus gros|plus visible/.test(n)) next = c.qrMm + 4;
-    else if (/plus petit|reduis|reduire|diminue|moins grand|retreci|rapetiss/.test(n)) next = c.qrMm - 4;
+    else if (/plus grand|agrandi|grossi|plus gros|plus visible|trop petit/.test(n)) next = c.qrMm + 4;
+    else if (/plus petit|reduis|reduire|diminue|moins grand|retreci|rapetiss|trop g(?:rand|ros)/.test(n))
+      next = c.qrMm - 4;
     else return { card: c, reply: null };
     next = Math.max(QR_MIN_MM, Math.min(80, Math.round(next)));
     const fitMax = (() => {
@@ -837,7 +982,11 @@ function applyQr(c: ReviewCard, n: string): Clause | null {
 
 /** Police et taille des textes. */
 function applyFont(c: ReviewCard, n: string): Clause | null {
-  if (/police|ecriture|typo|caractere/.test(n)) {
+  if (
+    /police|ecriture|typo|caractere|\b(?:plus|style|look|carte)\b.*\b(?:moderne|elegant|chic|raffine|classique|retro|sobre|decontract)/.test(
+      n,
+    )
+  ) {
     const f = FONT_WORDS.find(([re]) => re.test(n));
     if (f) {
       c.font = f[1];
@@ -848,17 +997,36 @@ function applyFont(c: ReviewCard, n: string): Clause | null {
         card: c,
         reply: TEXT_FULL,
       };
-    return { card: c, reply: null };
+    if (/police|typo/.test(n) && !findColor(n))
+      return { card: c, reply: "Quelle police ? Moderne, élégante, classique, manuscrite, rétro ou ardoise." };
+    // « Écriture blanche » : la couleur se lit ensuite.
+    if (!findColor(n)) return { card: c, reply: null };
   }
 
-  const BIGGER = /(?:texte|lettre|nom|titre|phrase)s?\b.*\bplus (?:grand|gros)/;
+  const BIGGER =
+    /(?:texte|lettre|nom|titre|phrase)s?\b.*\b(?:plus (?:grand|gros)|en gros|trop petit)|\b(?:agrandi|grossi)\w*\b.*\b(?:texte|lettre|nom|titre|phrase)/;
   if (BIGGER.test(n)) return { card: c, reply: TEXT_FULL };
   return null;
 }
 
 /** Couleur du fond, des textes, des détails ou du verso. */
-function applyColor(c: ReviewCard, n: string, original: string): Clause | null {
+function applyColor(c: ReviewCard, n: string): Clause | null {
   const color = findColor(n);
+  const plus = n.match(/\bplus (fonce|sombre|clair)/);
+  if (!color && plus) {
+    const k = /verso|dos\b/.test(n)
+      ? "verso"
+      : /texte|ecri|lettre|nom|titre/.test(n)
+        ? "texte"
+        : /etoile|detail/.test(n)
+          ? "accent"
+          : "fond";
+    c.colors[k] = nuance(c.colors[k], plus[1] === "clair" ? 255 : 0);
+    if (k === "fond" && contrast(c.colors.texte, c.colors.fond) < 2)
+      c.colors.texte = lum(c.colors.fond) < 0.5 ? "#ffffff" : "#1f2633";
+    const quoi = { verso: "Fond du verso", texte: "Textes du recto", accent: "Couleur des détails", fond: "Fond" }[k];
+    return { card: c, reply: `${quoi} plus ${plus[1] === "clair" ? "clair" : "foncé"}${k === "texte" ? "s" : ""}.` };
+  }
   if (color) {
     const set = (k: keyof ReviewCard["colors"], label: string) => {
       c.colors[k] = color;
@@ -870,7 +1038,7 @@ function applyColor(c: ReviewCard, n: string, original: string): Clause | null {
       return set("accent", /etoile/.test(n) ? "Étoiles" : "Couleur des détails");
     }
     if (/texte|ecri[ts]|lettre|nom|titre|police/.test(n)) return set("texte", "Textes du recto");
-    if (/fond|couleur|arriere|carte/.test(n) || (n === norm(original) && n.split(" ").length <= 3)) {
+    if (/fond|couleur|arriere|carte/.test(n) || couleurSeule(n)) {
       c.colors.fond = color;
       // Garder le texte lisible : blanc sur fond foncé, encre foncée sur fond clair.
       if (Math.abs(lum(c.colors.fond) - lum(c.colors.texte)) < 0.4 || contrast(c.colors.texte, c.colors.fond) < 2)
@@ -938,6 +1106,9 @@ function applyElement(c: ReviewCard, n: string, original: string, d: CardDefault
 
 function applyClause(card: ReviewCard, n: string, original: string, d: CardDefaults): Clause {
   const c = card;
+  const langue = /\ben (\w+)$/.exec(n)?.[1];
+  const dit = REPONSES.find(([re]) => re.test(n))?.[1] ?? (langue && LANGUES.test(langue) ? ASK_TRANSLATION : null);
+  if (dit) return { card: c, reply: dit };
   if (/reinitialis|par defaut|recommence|repars de zero/.test(n))
     return { card: defaultCard(d), reply: "Carte remise comme au départ." };
   if (/couleurs? (du logo|de (la|ma|notre) charte|de (la|ma) marque)/.test(n)) {
@@ -950,13 +1121,16 @@ function applyClause(card: ReviewCard, n: string, original: string, d: CardDefau
     return { card: c, reply: "Couleurs de votre charte appliquées." };
   }
 
+  // « Recto seulement », « un seul côté » : pas de verso. « Recto verso » en veut un.
+  if (/recto (?:seul|uniquement)|que le recto|seul cote/.test(n)) return applyElement(c, "verso", original, d, false)!;
+  if (/^(?:en )?recto[ -]?verso$/.test(n)) return applyElement(c, "verso", original, d, true)!;
   const removing = REMOVE.test(n),
     adding = !removing && ADD.test(n);
   const done =
     applyFormat(c, n) ??
     applyQr(c, n) ??
     applyFont(c, n) ??
-    (removing ? null : applyColor(c, n, original)) ??
+    (removing ? null : applyColor(c, n)) ??
     (removing || adding ? applyElement(c, n, original, d, adding) : null);
   return done ?? { card: c, reply: null };
 }
@@ -976,6 +1150,8 @@ const COLOR_LABELS: Record<string, string> = {
   "#8e1f24": "rouge foncé",
   "#f8dbe3": "rose pâle",
   "#f9e9a9": "jaune pâle",
+  "#0f4c5c": "bleu pétrole",
+  "#0f7a55": "vert émeraude",
 };
 const colorName = (h: string) => COLOR_LABELS[h] ?? COLOR_WORDS.find(([, c]) => c === h)?.[0] ?? h;
 
