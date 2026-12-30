@@ -40,16 +40,19 @@ const MOIS = [
   ["novembre", "nov"],
   ["decembre", "dec"],
 ];
+/** « Lundi midi », « Lundi soir » : le même jour sur deux colonnes. */
+const MOMENTS = new Set(["matin", "midi", "soir", "nuit", "dejeuner", "diner"]);
 const deux = (n: number | string) => String(n).padStart(2, "0");
 
 /** Jour écrit dans une case (année absente : la date la plus proche de la semaine choisie). Null : ce n'est pas un jour. */
 export function jourDe(raw: string, monday: string): string | null {
-  const v = raw.trim();
+  // Date et heure des exports de logiciels : « 04/01/2027 00:00:00 ».
+  const v = raw.trim().replace(/^(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})[ T]\d{1,2}:\d{2}(?::\d{2})?$/, "$1");
   if (!v || v.length > 40) return null;
   const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/.exec(v);
   if (iso) return valide(`${iso[1]}-${iso[2]}-${iso[3]}`);
   const n = nameKey(v.replace(/[.,]/g, " ")).replace(/\s+/g, " ").trim();
-  const mots = n.split(/[^a-z]+/).filter(Boolean);
+  const mots = n.split(/[^a-z]+/).filter((m) => m && !MOMENTS.has(m));
   const semaine = JOURS.findIndex((j) => mots.some((m) => m.length >= 2 && (m === j || m === j.slice(0, 3))));
   const chiffres = /(?:^|\D)(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}|\d{2}))?(?!\d)/.exec(v);
   if (chiffres && (semaine >= 0 || /^[\d\s/.-]+$/.test(v)))
@@ -86,38 +89,85 @@ export function heureDe(raw: string): string | null {
   return `${deux(h === 24 ? 0 : h)}:${deux(min)}`;
 }
 
-const H = String.raw`\d{1,2}(?:\s*[h:.]\s?\d{2}(?!\s*[h:\d])|\s*[h:.])?`;
-const PLAGE = new RegExp(String.raw`(?<![\d:.,])(${H})\s*(?:-|–|—|à|>|→|/|\ba\b|\n)\s*(${H})(?![\d:])`, "gi");
-const PAUSE =
-  /(?:p\.|pause)\s*:?\s*(?:(\d)\s*h\s*(\d{2})?|(\d{1,3})\s*(?:min|mn|m|')?)(?![\d:])|\(\s*(\d{1,3})\s*(?:min|mn|')\s*\)/i;
-const minutesDe = (m: RegExpExecArray) =>
-  m[1] !== undefined ? Number(m[1]) * 60 + Number(m[2] ?? 0) : Number(m[3] ?? m[4]);
+/**
+ * Une heure dans une case. Les minutes sont collées à « h », « : » ou « . » : dans « 10h-15h 18-23 », 18 n'est pas les minutes
+ * de 15 h. « 10 h 30 », écrit avec les deux espaces, se lit aussi, sauf si la suite montre une autre heure ou une durée.
+ */
+const COLLEE = String.raw`\d{1,2}(?:[h:.]\d{2}(?!\d)|\s?h(?![a-z\d]))?`;
+const DEBUT = String.raw`\d{1,2} h \d{2}(?!\d|\s*(?:h|min|mn|m\b|'))|${COLLEE}`;
+const FIN = String.raw`\d{1,2} h \d{2}(?!\d|\s*(?:h|min|mn|m\b|'|-|/|>|à|a\b))|${COLLEE}`;
+const PLAGE = new RegExp(
+  String.raw`(?<![\d:.,])(${DEBUT})\s*(?:-|/|>|à|\ba\b|\n)\s*(${FIN})(?![\d:']|\.\d|\s?h(?![a-z])|\s*(?:min|mn)\b)`,
+  "gi",
+);
+const DUREE = String.raw`(\d)\s?[h:]\s?(\d{2})?(?!\d)|(\d{1,3})\s*(?:min(?:utes?)?\b|mn\b|m\b|')?(?![\d:h])`;
+/** « pause 30 », « P30 », « (p. 1h) » ; « 30 min », « dont 1h de pause » ; durée seule entre parenthèses ou après « = ». */
+const PAUSES = [
+  new RegExp(String.raw`\bp(?:auses?)?(?![a-z])\.?\s*(?:de\s+)?[:=]?\s*(?:${DUREE})`, "i"),
+  new RegExp(String.raw`(?:${DUREE})\s*(?:de\s+|d')?pause\b`, "i"),
+  /()()(?<![\d:.,])(\d{1,3})\s*(?:min(?:utes?)?\b|mn\b|')/i,
+];
+const ENTRE_PARENTHESES = /(?:\(\s*=?|=)\s*(\d{1,2})\s?[h:]\s?(\d{2})?\s*\)?/i;
+/** « Terrasse 2 », « poste 3 » : un numéro d'endroit, pas une heure. */
+const ENDROIT =
+  /\b(?:terrasse|salle|poste|equipe|équipe|bar|zone|rang|caisse|cuisine|station)\s*\d(?!\d|\s*(?:h|:|\.\d|min|mn|'))/gi;
+/** « 2-3 couverts » : un nombre de choses, pas un horaire. */
+const COMPTE =
+  /^\s*(?:couverts?|cvts?|pers(?:onnes?)?|pax|tables?|clients?|places?|serveu(?:r|se)s?|extras?|equipiers?|équipiers?|jours?|semaines?|mois|fois)\b/i;
+const minutesDe = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
 
-/** Horaires d'une case. Null : la case n'en contient pas, ou un morceau ressemble à une heure sans se lire. */
+const dansLeService = (s: { start: string; end: string }, heure: string) =>
+  s.start < s.end ? heure >= s.start && heure < s.end : heure >= s.start || heure < s.end;
+
+/** Horaires d'une case. Null : la case n'en contient pas, ou un morceau ressemble à une heure ou à une durée sans se lire. */
 export function horairesDe(raw: string): { start: string; end: string; breakMinutes: number }[] | null {
+  const v = raw
+    .replace(/[\u00a0\u202f]/g, " ")
+    .replace(/[–—→]/g, "-")
+    .replace(/’/g, "'")
+    .replace(/\r/g, "")
+    // Vraie heure d'Excel : « 10:00:00 ».
+    .replace(/(\d{1,2}:\d{2}):\d{2}(?!\d)/g, "$1");
+  const trouves = [...v.matchAll(PLAGE)];
+  if (!trouves.length) return null;
   const out: { start: string; end: string; breakMinutes: number }[] = [];
-  let reste = raw;
-  const pauses = (t: string) => {
-    const m = PAUSE.exec(t);
-    return m ? minutesDe(m) : 0;
-  };
-  const trouves = [...raw.matchAll(PLAGE)];
+  let reste = v.slice(0, trouves[0]!.index);
   for (const [i, m] of trouves.entries()) {
     const start = heureDe(m[1]!),
       end = heureDe(m[2]!);
+    const nue = /^\d+$/.test(m[1]!) && /^\d+$/.test(m[2]!);
     // « 04/01 » est une date, « 10h/15h » un horaire.
-    if (!start || !end || start === end || /^\d+\s*\/\s*\d+$/.test(m[0].trim())) return null;
-    const breakMinutes = pauses(raw.slice(m.index + m[0].length, trouves[i + 1]?.index ?? raw.length));
+    if (!start || !end || start === end || (nue && m[0].includes("/"))) return null;
+    // « 9h-17h (12h-13h) » : une plage dans l'autre est une pause écrite en heures, pas un second service.
+    const avant = out.at(-1);
+    if (avant && dansLeService(avant, start)) return null;
+    let suite = v.slice(m.index + m[0].length, trouves[i + 1]?.index ?? v.length);
+    if (nue && COMPTE.test(suite)) return null;
+    let breakMinutes = 0;
+    const pause = PAUSES.map((r) => r.exec(suite)).find(Boolean);
+    if (pause) {
+      const g = pause.slice(1).filter(Boolean) as string[];
+      breakMinutes = pause[1] || pause[4] ? Number(g[0]) * 60 + Number(g[1] ?? 0) : Number(g[0]);
+      suite = suite.replace(pause[0], " ");
+    }
+    // « (8h) » est le total du service, « (1h) » ou « (0h30) » sa pause.
+    const seule = ENTRE_PARENTHESES.exec(suite);
+    if (seule) {
+      const n = Number(seule[1]) * 60 + Number(seule[2] ?? 0);
+      const service = (minutesDe(end) - minutesDe(start) + 1440) % 1440;
+      if (seule[0].startsWith("(") && n < service / 2) {
+        if (breakMinutes && breakMinutes !== n) return null;
+        breakMinutes = n;
+      }
+      suite = suite.replace(seule[0], " ");
+    }
     if (breakMinutes > 240) return null;
     out.push({ start, end, breakMinutes });
-    reste = reste.replace(m[0], " ");
+    reste += ` ${suite}`;
   }
-  if (!out.length) return null;
-  // Une heure restée seule (« 10h-15h 18h ») : le service serait coupé en silence. Un total (« (8h) », « = 8h ») est normal.
-  const seul = reste
-    .replace(PAUSE, " ")
-    .replace(/\(\s*=?\s*\d{1,2}\s*h\s*\d{0,2}\s*\)|=\s*\d{1,2}\s*h\s*\d{0,2}/gi, " ");
-  return /\d{1,2}\s*[h:]/i.test(seul) ? null : out;
+  // Un nombre resté seul (« 10h-15h 18h ») : le service serait coupé en silence. « Pause » sans durée : elle serait perdue.
+  reste = reste.replace(ENDROIT, " ").replace(/\bsans pause\b/gi, " ");
+  return /\d|\bpause\b/i.test(reste) ? null : out;
 }
 
 const REPOS = /^(?:r|rh|off|repos|repos hebdo(?:madaire)?|x|0|non travaille|ferme|fermeture)$/;
@@ -211,6 +261,7 @@ function lireListe(
 }
 
 type Jours = { col: number; date: string }[];
+const TOTAL = /^(?:sous total|total|totaux|cumul|effectif|nombre|nb)\b/;
 /** Ligne d'en-tête : au moins deux jours différents, dans l'ordre (une semaine de restaurant peut n'avoir que cinq jours). */
 function joursEnTete(row: string[], monday: string): Jours | null {
   const jours = row.flatMap((v, col) => {
@@ -248,6 +299,11 @@ function lireGrille(out: Sortie, rows: string[][], monday: string, feuille: stri
       .filter((v) => /\p{L}{2,}/u.test(v))
       .join(" ");
     if (ici) nom = ici;
+    // Bas de tableau : des heures cumulées, pas des horaires. Une ligne sans nom juste dessous n'est à personne.
+    if (TOTAL.test(texteNu(ici))) {
+      nom = "";
+      continue;
+    }
     const pas = Math.min(
       ...jours
         .slice(1)
@@ -287,20 +343,34 @@ export function parsePlanningFile(fileName: string, bytes: Uint8Array, monday: s
   }
   const out: PlanningFile = { shifts: [], absences: [], illisibles: [], repos: 0 };
   let reconnu = false;
+  const sansJours: FileOther[] = [];
+  const lus = () => out.shifts.length + out.absences.length + out.illisibles.length + out.repos;
   for (const f of feuilles) {
     if (f.rows.length > MAX_PLANNING_ROWS)
       throw new PlanningFileError(`Fichier trop long : ${MAX_PLANNING_ROWS} lignes au plus.`);
     const nom = feuilles.length > 1 ? `${f.name.slice(0, 30)}, ` : "";
+    const vide = { ligne: `feuille ${f.name.slice(0, 30)}`.trim(), nom: "", date: null };
+    const avant = lus();
     const h = f.rows.slice(0, 15).findIndex((r) => colonnesDeListe(r.map((v) => String(v ?? ""))));
     if (h >= 0) {
       reconnu = true;
       lireListe(out, f.rows, h + 1, colonnesDeListe(f.rows[h]!.map((v) => String(v ?? "")))!, monday, nom);
-    } else if (lireGrille(out, f.rows, monday, nom)) reconnu = true;
+    } else if (lireGrille(out, f.rows, monday, nom)) {
+      reconnu = true;
+      if (lus() === avant) sansJours.push({ ...vide, texte: "des jours, mais aucun horaire" });
+    } else if (f.rows.some((r) => r.some((v) => horairesDe(String(v ?? "")))))
+      sansJours.push({ ...vide, texte: "aucun jour reconnu" });
   }
   if (!reconnu)
     throw new PlanningFileError(
       "ALTAIR ne trouve pas les jours dans ce fichier. Il faut une ligne avec les jours (Lundi, Mardi…) et un salarié par ligne, ou des colonnes Salarié, Date, Début et Fin.",
     );
+  if (!lus())
+    throw new PlanningFileError(
+      "ALTAIR trouve des jours dans ce fichier, mais aucun horaire. Écrivez les horaires dans les cases, par exemple « 10h-15h ».",
+    );
+  // Feuille laissée de côté parce qu'une autre se lisait : dite, jamais passée sous silence.
+  out.illisibles.push(...sansJours);
   return out;
 }
 
