@@ -16,8 +16,11 @@ const ANTIPOISON = "01 40 05 48 48";
 /** Aide aux victimes, gratuit (justice.fr/je-suis-victime/116006, vu le 29/12/2026). */
 const VICTIMES = "116 006";
 
+/** Le centre de ressources sur la soumission chimique (info.gouv.fr, vu le 30/12/2026). */
+const SOUMISSION_CHIMIQUE = "01 40 05 42 70";
+
 /** « Appelez le 15 », « au 3114 » : les numéros à proposer d'un toucher. */
 export const callNumbers = (text: string): string[] => [
   ...NUMEROS_D_APPEL.filter((n) => new RegExp(`\\b(?:le|au) ${n}\\b${PAS_UN_NUMERO}`, "i").test(text)),
-  ...[ANTIPOISON, VICTIMES].filter((n) => text.includes(n)),
+  ...[ANTIPOISON, VICTIMES, SOUMISSION_CHIMIQUE].filter((n) => text.includes(n)),
 ];

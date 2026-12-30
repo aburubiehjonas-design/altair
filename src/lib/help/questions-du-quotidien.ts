@@ -180,7 +180,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   {
     words: [],
     when: (asked) => / (?:collegue|cuisinier|serveur|serveuse|plongeur|chef) (?:sent|pue) /.test(asked),
-    unless: ["alcool", "vin", "gaz", "brûlé", "client"],
+    unless: ["alcool", "vin", "gaz", "brûlé", "client", "cannabis", "drogue", "shit", "joint"],
     text: "Dites-le-lui seul à seul, avec gentillesse, ou demandez à votre responsable de le faire. Pas devant l'équipe : il ne le sait peut-être pas, ou il est malade.",
   },
   {
