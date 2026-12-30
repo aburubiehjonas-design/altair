@@ -33,6 +33,7 @@ const THEMES: Partial<Record<Area, readonly { title: string; pages?: RegExp }[]>
     },
     { title: "Les pointages et les heures", pages: /^\/(pointeuse|rh\/(presence|bande-heures))\b/ },
     { title: "Les obligations de l'employeur", pages: /^\/(equipe\/employeur|rh\/(controle|duerp|trames))\b/ },
+    { title: "Embaucher et ajouter une personne", pages: /^\/equipe\/(nouveau|importer)\b/ },
     { title: "Les salariés et leurs documents" },
   ],
   achats: [

@@ -29,6 +29,7 @@ export function HelpSearch({
   found = null,
   label = "Que voulez-vous faire ?",
   hint = "Écrivez comme vous parlez, même avec des fautes.",
+  langues = true,
 }: {
   q: string;
   from?: string | null;
@@ -39,6 +40,8 @@ export function HelpSearch({
   label?: string;
   /** Ligne sous la case tant que rien n'est cherché. */
   hint?: string;
+  /** Noms des langues comprises, en simple texte ; Mon espace a ses propres boutons (`ChoixLangue`). */
+  langues?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -86,7 +89,7 @@ export function HelpSearch({
       <p className="mt-2 min-h-5 text-meta text-muted" role="status">
         {pending ? "Recherche…" : (found ?? hint)}
       </p>
-      {!q && action.endsWith("/aide") && (
+      {!q && langues && action.endsWith("/aide") && (
         <p className="text-meta text-muted" data-help-langues>
           {LANGUES.map(([lang, name], i) => (
             <span key={lang}>

@@ -76,13 +76,22 @@ demarrer
 attendre "mot de passe" 90 "ouverture-en-ligne"
 adb shell pidof "$PKG" >/dev/null && echo "✓ application lancée"
 # Rien de superflu en haut : ni bande beige, ni trait ou bandeau sous l'heure (demande de Jonas, 29/12/2026).
-sleep 3
-adb exec-out screencap -p > "$OUT/haut.png" || true
-DENSITE="$(adb shell wm density | grep -oE '[0-9]+' | tail -1 || true)"
-if [[ -s "$OUT/haut.png" && -n "$DENSITE" ]]; then
-  node "$(dirname "$0")/haut-ecran.mjs" "$OUT/haut.png" "$(dirname "$0")/../../mobile/build/$CODE" \
-    "Android ($CODE)" "$(node -p "$DENSITE / 160")"
-fi
+haut_ecran() { # haut_ecran <nom de la capture> <titre>
+  sleep 3
+  adb exec-out screencap -p > "$OUT/$1.png" || true
+  local densite; densite="$(adb shell wm density | grep -oE '[0-9]+' | tail -1 || true)"
+  if [[ -s "$OUT/$1.png" && -n "$densite" ]]; then
+    node "$(dirname "$0")/haut-ecran.mjs" "$OUT/$1.png" "$(dirname "$0")/../../mobile/build/$CODE" \
+      "$2" "$(node -p "$densite / 160")"
+  fi
+}
+haut_ecran haut "Android ($CODE)"
+# Téléphone en mode sombre (C11-200) : la bande de l'heure reste claire.
+adb shell cmd uimode night yes >/dev/null
+demarrer
+attendre "mot de passe" 90 "mode-sombre"
+haut_ecran haut-sombre "Android en mode sombre ($CODE)"
+adb shell cmd uimode night no >/dev/null
 
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable || true

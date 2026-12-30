@@ -311,10 +311,15 @@ export const MISSED_CLOCK_WINDOW_MINUTES = 120;
  * Vrai si un shift commencé à `start` (HH:MM) mérite un rappel à `nowHHMM` (journée de service : après minuit = +24 h).
  * `morning` : 4 h 50 est le matin même du shift (ouverture à 4 h 30), pas la nuit d'après.
  */
-export function missedClockDue(start: string, nowHHMM: string, morning = false): boolean {
+export function missedClockDue(
+  start: string,
+  nowHHMM: string,
+  morning = false,
+  window = MISSED_CLOCK_WINDOW_MINUTES,
+): boolean {
   const late =
     serviceMinutes(nowHHMM) - (morning ? 1440 : 0) - plannedRange({ startTime: start, endTime: start }).start;
-  return late >= MISSED_CLOCK_AFTER_MINUTES && late <= MISSED_CLOCK_WINDOW_MINUTES;
+  return late >= MISSED_CLOCK_AFTER_MINUTES && late <= window;
 }
 
 /**

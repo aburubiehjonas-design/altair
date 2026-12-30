@@ -56,7 +56,7 @@ const accident = new RegExp(
 );
 const fall = new RegExp(` ${FALL} `);
 /** « J'ai glissé sur le carrelage », pas « j'ai glissé une erreur dans la commande ». */
-const iFell = / j ai (?:glisse|trebuche|derape|chute)(?: et | sur | dans (?:la|le|les) | en | $)/;
+const iFell = / j ai (?:glisse|trebuche|derape|chute)(?: et | sur | dans? (?:la|le|les) | en | $)/;
 const someone = new RegExp(` ${SOMEONE} `);
 /** Un client blessé n'est pas un accident du travail, et ces mots-là parlent d'autre chose. */
 const notWork = new RegExp(
@@ -82,7 +82,7 @@ export const stolen = new RegExp(
 );
 /** « Mon chef ne me répond pas » : au téléphone ou par message. « Le chef ne répond pas », tout court, reste une urgence. */
 export const unreachable =
-  /^ (?:bonjour )?(?:mon|ma|le|la|notre) (?:chef|cheffe|responsable|patron|patronne|manager|directeur|directrice|fournisseur|livreur|comptable|reparateur|depanneur|plombier) (?:ne |n )?(?:(?:me|nou|nous|m) repond (?:pas|jamais?)(?: (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp))?|repond (?:pas|jamais?) (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp)) $/;
+  /^ (?:bonjour )?(?:mon|ma|le|la|notre) (?:chef|cheffe|responsable|patron|patronne|manager|directeur|directrice|fournisseur|livreur|comptable|reparateur|depanneur|plombier) (?:ne |n )?(?:(?:me|nous?|m) repond (?:pas|jamais?)(?: (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp))?|repond (?:pas|jamais?) (?:au telephone|a me(?:s)? (?:appel|message|mail|sms)s?|sur whatsapp)) $/;
 
 /** « Un salarié s'est brûlé », « le commis s'est ouvert la main » : quelqu'un de l'équipe s'est fait mal. */
 export function someoneHurt(asked: string): "petit" | "oui" | null {
@@ -148,8 +148,8 @@ const leftUnsaved = new RegExp(
 const forgotSave = new RegExp(` oublie (?:de|d) ${SAVE} (?:$|${LINK_WORDS}(?:${WRITTEN}|recette|fiche|commande) )`);
 /** « Tout ce que j'avais écrit a disparu ». */
 const lostWords =
-  / (?:perdu|disparu|parti|efface|envole|retrouver?|recuperer?|reprendre) (?:\w+ )*ce que j \w+ (?:\w+ ){0,3}(?:ecri\w*|tap\w*|rempli\w*|saisi\w*|commenc\w*) | ce que j \w+ (?:\w+ )?(?:ecri\w*|tap\w*|rempli\w*|saisi\w*|commenc\w*) (?:\w+ )*(?:perdu|disparu|parti|efface|envole|plus la) /;
-const textGone = / (?:texte|saisie|formulaire|brouillon) (?:\w+ ){0,4}(?:disparu|perdue?|efface|vide|envole|plus la) /;
+  / (?:perdu|disparu|parti|efface|envole|retrouver?|recuperer?|reprendre) (?:\w+ )*ce que j \w+ (?:\w+ ){0,3}(?:ecri\w*|tap\w*|rempli\w*|saisi\w*|commenc\w*) | ce que j \w+ (?:\w+ )?(?:ecri\w*|tap\w*|rempli\w*|saisi\w*|commenc\w*) (?:\w+ )*(?:perdu|disparu|parti|efface|envole|plus? la) /;
+const textGone = / (?:texte|saisie|formulaire|brouillon) (?:\w+ ){0,4}(?:disparu|perdue?|efface|vide|envole|plus? la) /;
 /** Une saisie sans réseau, un fichier ou le texte d'un PDF ont leur propre guide. */
 const otherLoss =
   / (?:reseau|internet|wifi|connexion|livraison|reception|pdf|document|contrat|salaire|donnee|compte|vente|menu|erreur) /;
@@ -182,7 +182,7 @@ export const customerHurt = (asked: string): boolean =>
 export function restOverNight(asked: string): boolean {
   if (/ (?:coupure|pause|meme jour|meme journee|midi) /.test(asked)) return false;
   const m =
-    / (?:fini|finis|finit|finissent|termine|terminent|sor|sort|ferme) (?:\w+ ){0,6}?(minuit|\d{1,2})\w* .*?(?:reprend|recommence|commence|ouvre) (?:\w+ ){0,6}?(minuit|\d{1,2})/.exec(
+    / (?:finis?|finit|finissent|termine|terminent|sor|sort|ferme) (?:\w+ ){0,6}?(minuit|\d{1,2})\w* .*?(?:reprend|recommence|commence|ouvre) (?:\w+ ){0,6}?(minuit|\d{1,2})/.exec(
       asked,
     );
   if (!m) return false;
@@ -195,7 +195,7 @@ export function restOverNight(asked: string): boolean {
 export const hoursNotApproved = (asked: string): boolean =>
   / (?:heure|pointage|semaine|badgeage) /.test(asked) &&
   !/ (?:repo|conge|demande|absence|vacance|planning|echange) /.test(asked) &&
-  / (?:pa|pas|plu|jamai|toujour|toujours) (?:\w+ )?(?:valide|validee|approuve|approuvee|accepte|acceptee) /.test(asked);
+  / (?:pa|pas|plu|jamai|toujours?) (?:\w+ )?(?:valide|validee|approuve|approuvee|accepte|acceptee) /.test(asked);
 
 /** « Je veux renvoyer mon serveur » : un licenciement. « Renvoyer chez lui » un malade, ou un contrat, non (CA17-09). */
 export const dismisses = (asked: string): boolean =>
@@ -206,13 +206,13 @@ export const dismisses = (asked: string): boolean =>
 
 /** « Bonjour », « aide moi », « je comprends rien » : la phrase entière, sans sujet. La personne ne sait pas par où commencer. */
 export const lostNewcomer = (asked: string): boolean =>
-  /^ (?:(?:bonjour|salut|bonsoir|coucou|svp|s il vous plait|s il te plait|merci) )*(?:(?:aidez?|aider) (?:moi|nous|nou)|help|j ai besoin d aide|besoin d aide|je (?:ne |n y |y )?(?:comprend|comprends|sais|sai) (?:rien|pas)(?: du tout| a altair)?|je sais pas quoi faire|je ne sais pas quoi faire|je sai pas quoi faire|je (?:suis|sui) nul(?:le)?(?: en informatique| avec (?:les ordinateurs?|l ordinateur|internet))?|c est (?:trop |tre |tres )?complique(?: pour moi)?|(?:je dois? faire|je doi faire|on fait|je fais|je fai) quoi|(?:je )?commence(?:r)? par (?:ou|quoi)|quoi faire(?: en premier)?|comment ca marche|bonjour|salut|bonsoir|coucou) $/.test(
+  /^ (?:(?:bonjour|salut|bonsoir|coucou|svp|s il vous? plait|s il te plait|merci) )*(?:(?:aidez?|aider) (?:moi|nous?)|help|j ai besoin d aide|besoin d aide|je (?:ne |n y |y )?(?:comprends?|sais?) (?:rien|pas)(?: du tout| a altair)?|je sais? pas quoi faire|je ne sais? pas quoi faire|je sai pas quoi faire|je (?:suis?) nul(?:le)?(?: en informatique| avec (?:les ordinateurs?|l ordinateur|internet))?|c est (?:trop |tre |tres? )?complique(?: pour moi)?|(?:je dois? faire|je doi faire|on fait|je fais?|je fai) quoi|(?:je )?commence(?:r)? par (?:ou|quoi)|quoi faire(?: en premier)?|comment ca marche|bonjour|salut|bonsoir|coucou) $/.test(
     asked,
   );
 
 /** Tour 190 : « mon collègue fume dans la cuisine » : une cigarette. Toute la phrase doit le dire, un mot de plus garde l'alerte. */
 export const SMOKER =
-  /^ (?:(?:il y a|y a|j ai|mon|ma|mes|un|une|des|le|la|les|l) )*(?:collegue|chef|cuisinier|cuisiniere|commis?|plongeur|serveur|serveuse|barman|patron|patronne|responsable|apprenti|salarie|client|cliente|personne|quelqu un)s? (?:qui )?(?:fume|fument)(?: (?:une|des|sa|cigarettes?|dan|dans|en|a|devant|la|le|les|l|cuisine|reserve|vestiaire|toilette|porte|salle|interieur|cour|service|pendant|souvent|toujours?))* $/;
+  /^ (?:(?:il y a|y a|j ai|mon|ma|mes|un|une|des|le|la|les|l) )*(?:collegue|chef|cuisinier|cuisiniere|commis?|plongeur|serveur|serveuse|barman|patron|patronne|responsable|apprenti|salarie|client|cliente|personne|quelqu un)s? (?:qui )?(?:fume|fument)(?: (?:une|des|sa|cigarettes?|dans?|en|a|devant|la|le|les|l|cuisine|reserve|vestiaire|toilette|porte|salle|interieur|cour|service|pendant|souvent|toujours?))* $/;
 
 /**
  * Contre-audit de la PR 2825 : « l'imprimante fume », « ma tablette fume », « le chef fume, l'huile fume ». La chose doit être
