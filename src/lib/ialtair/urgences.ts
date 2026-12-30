@@ -62,7 +62,7 @@ const LIEU_OU_L_ON_RESTE =
 /** Ce qui presse plus que la porte ou le produit : le feu, la fumée, une personne qui ne respire plus (contre-audit 3102). */
 const PLUS_DE_SOUFFLE =
   "(?:respir\\w*|reagi\\w*|repond\\w*|bouge\\w*) (?:plus|pas)|inconsciente?s?|perdu connaissance|evanoui\\w*";
-const PLUS_GRAVE = `${PLUS_DE_SOUFFLE}|feu|flammes?|fumees?|incendie|gaz|saigne\\w*|malaise`;
+const PLUS_GRAVE = `${PLUS_DE_SOUFFLE}|feu|flammes?|fumees?|incendie|(?:ca|cela|tout) (?:brule|crame|flambe|fume)|gaz|saigne\\w*|malaise`;
 const PAS_UNE_PERSONNE_AU_FROID =
   "combien|produits?|marchandises?|viande|poissons?|cartons?|bacs?|colis|livraison|palette|bouteilles?|sonde|temperature";
 /** Là où l'on ne reste jamais exprès ; une réserve ou une cave, si. */
@@ -452,7 +452,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(LIEU_OU_L_ON_RESTE),
-      mots("feu|flammes?|fumees?|incendie"),
+      mots("feu|flammes?|fumees?|incendie|(?:ca|cela|tout) (?:brule|crame|flambe|fume)"),
       mots(`${COINCE}|${NE_PEUT_SORTIR}(?:re)?sortir|porte(?= ).*(?<= )(?:re)?(?:fermee?|claquee?) sur (?:\\w+)`),
     ],
     sauf: mots(
@@ -487,7 +487,9 @@ const URGENCES: readonly RegleDite[] = [
         "(?:porte|poignee)(?= ).*(?<= )(?:cassee?|bloquee?|coincee?|s ouvre (?:plus|pas)|marche (?:plus|pas)|gelee?)(?= ).*(?<= )(?:suis|sommes|on est|il est|elle est) (?:encore |toujours )?(?:dedans|a l interieur)",
       ),
     ],
-    sauf: mots(`${PAS_UNE_PERSONNE_AU_FROID}|${PLUS_GRAVE}|voiture|camion`),
+    sauf: mots(
+      `${PAS_UNE_PERSONNE_AU_FROID}|${PLUS_GRAVE}|voiture|camion|fours?|restaurant|resto|a l interieur (?:du|de) .*`,
+    ),
     dit: ENFERMEE,
   },
   {
@@ -691,7 +693,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      `combien|prix|stocks?|commande\\w*|factures?|livr\\w*|par (?:la |le )?(?:machine|lave vaisselle)|${PLUS_DE_SOUFFLE}`,
+      `combien|prix|stocks?|commande\\w*|factures?|livr\\w*|par (?:la |le )?(?:machine|lave vaisselle)|il y a le feu|convuls\\w*|${PLUS_DE_SOUFFLE}`,
     ),
     dit: CHIMIQUE,
   },
@@ -776,7 +778,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        `(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?(?:suit|poursuit) (?:ma|notre|une|la|mon|un) (?:serveuse|salariee?|collegue|employee?|cuisiniere|barmaid|apprentie?|plongeuse|serveur|commis)(?: (?:dehors|dans la rue|a la sortie|depuis|partout|jusqu).*)?$|(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?attend (?:ma|notre|une|la|mon|un) (?:serveuse|salariee?|collegue|employee?|cuisiniere|barmaid|apprentie?|plongeuse|serveur|commis) (?:\\w+ )?(?:dehors|dans la rue|a la sortie(?! (?:du metro|de l ecole|du train))|sur le parking|pres de sa voiture|devant chez (?:elle|lui)|apres (?:le|son) service)|(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?(?:me suit|m attend) (?:dehors|dans la rue|a la sortie|jusqu|chez moi|partout$)`,
+        `(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?(?:suit|poursuit) (?:ma|notre|une|la|mon|un) (?:serveuse|salariee?|collegue|employee?|cuisiniere|barmaid|apprentie?|plongeuse|serveur|commis)(?: (?:dehors|dans la rue|a la sortie|depuis|partout|jusqu).*)?$|(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?attend (?:ma|notre|une|la|mon|un) (?:serveuse|salariee?|collegue|employee?|cuisiniere|barmaid|apprentie?|plongeuse|serveur|commis) (?:\\w+ )?(?:dehors|dans la rue|a la sortie(?! (?:du metro|de l ecole|du train))|sur le parking|pres de sa voiture|devant chez (?:elle|lui)|apres (?:le|son) service)|(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?(?:me suit|m attend) (?:dehors|dans la rue|a la sortie|jusqu|chez moi|partout$)|(?:serveuse|salariee?|collegue|employee?|cuisiniere|barmaid|apprentie?|plongeuse|serveur|commis|elle|il|j) (?:\\w+ )?(?:a|ai) (?:tres )?peur(?= ).*(?<= )(?:attend|suit|guette|rode|traine)(?: (?:\\w+ ){0,2}?(?:dehors|dans la rue|a la sortie|devant|sur le parking))`,
       ),
     ],
     sauf: mots(

@@ -405,6 +405,57 @@ export const QUOTIDIENNES: readonly Answer[] = [
     text: "Archivez-le : il quitte vos listes de commande, et ses factures et ses prix restent gardés. Regardez d'abord si un contrat ou une commande en cours vous engage encore, et réglez ce qui reste dû.",
     guide: "archiver-un-fournisseur",
   },
+  // Tour 263 : nouveautés 0.3528 à 0.3538.
+  {
+    when: (asked) =>
+      / pret(?:e|ee)? /.test(asked) &&
+      / (?:planning|tableau du moi|case|feuille du moi)s? /.test(asked) &&
+      / (?:c est quoi|veut dire|signifie|pourquoi) /.test(asked),
+    words: [],
+    gerant: true,
+    text: "« Prêt » veut dire que la personne travaille ce jour-là dans un autre de vos restaurants. Ce n'est ni un repos ni une absence. La case du planning dit lequel, et à quelles heures.",
+    guide: "preter-un-salarie",
+  },
+  {
+    when: (asked) =>
+      / photo /.test(asked) && / (?:incomplete|coupee|illisible|abimee|a moitie grise|moitie grise) /.test(asked),
+    words: [],
+    unless: ["fiche", "plat", "étiquette", "facture"],
+    gerant: true,
+    text: "La photo n'est pas arrivée en entier, souvent à cause du réseau. ALTAIR ne la publie jamais. Ajoutez-la de nouveau avec une bonne connexion, puis supprimez l'ancienne.",
+    guide: "publier-une-photo-deja-la",
+  },
+  {
+    when: (asked) => / (?:prevue|publiee) le /.test(asked) && / photo /.test(asked),
+    words: [],
+    gerant: true,
+    text: "« Prévue le » : la photo attend dans une publication programmée. « Publiée le » : elle a vraiment paru. Si l'envoi a échoué, elle redevient « jamais publiée ».",
+  },
+  {
+    when: (asked) =>
+      / (?:que|seulement|limite a|plu que) 50 (?:ligne|nettoyage|releve|refroidissement|temperature|huile|controle)s? /.test(
+        asked,
+      ),
+    words: [],
+    gerant: true,
+    text: "Rien n'est perdu : les registres s'affichent par pages de 50 lignes. Touchez « Suivant » en bas de la liste pour lire les plus anciennes.",
+    guide: "retrouver-danciens-releves",
+  },
+  {
+    words: ["part mutuelle", "part de la mutuelle", "part employeur sous la moitié", "payer de mutuelle"],
+    gerant: true,
+    text: "Le restaurant paie au moins la moitié de la cotisation. Si la part notée est plus basse, une alerte s'affiche dans la fiche du salarié : vérifiez le montant avec votre comptable.",
+    guide: "ajouter-une-mutuelle",
+  },
+  {
+    when: (asked) =>
+      / (?:deja prevu|travaille deja|deu restaurant en meme temp|chevauche)\w* /.test(asked) &&
+      / (?:autre|deu) (?:restaurant|resto|etablissement) /.test(asked),
+    words: [],
+    gerant: true,
+    text: "Le planning vous le dit : la case du jour nomme l'autre restaurant et ses heures. Un chevauchement, moins de 11 h de repos ou un trajet trop court s'affichent avant d'enregistrer.",
+    guide: "preter-un-salarie",
+  },
 ];
 
 /**
@@ -684,5 +735,14 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     words: ["froid dans la chambre froide", "froid dans la chambre négative", "froid dans le congélateur"],
     unless: ["pas assez", "plus", "produit"],
     text: "Votre employeur doit fournir gratuitement une veste chaude et des gants : demandez-les. Restez peu de temps à l'intérieur, et sortez vous réchauffer. Dites toujours à quelqu'un que vous y entrez, et vérifiez que la porte s'ouvre de l'intérieur.",
+  },
+  {
+    when: (asked) =>
+      / (?:envoye|transmi|donne)\w* /.test(asked) &&
+      / (?:comptable|cabinet) /.test(asked) &&
+      / (?:moi|me|mon|ma) /.test(asked),
+    words: [],
+    text: "Ouvrez « Mes heures » et descendez à « Ma paie » : vos heures, vos jours fériés travaillés et vos absences envoyés au cabinet y sont, avec leurs dates. Une erreur ? Dites-le à votre responsable avant la paie.",
+    guide: "voir-mes-heures",
   },
 ];
