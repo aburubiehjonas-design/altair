@@ -8,7 +8,10 @@
  *   l'équivalent 25/12 (≈ 2,08) par mois, 25 au maximum (réglage de l'établissement).
  * - Un mois est crédité quand il est terminé, au prorata des jours couverts par un contrat ouvrant droit aux CP
  *   (extras, stagiaires et dirigeants exclus : l'extra perçoit en principe une indemnité de 10 % à chaque contrat).
- * - Congé sans solde : jour non acquis. Arrêt maladie non professionnel : 2 jours ouvrables par mois au lieu de 2,5
+ * - Congé sans solde : jour non acquis, mais quatre semaines travaillées valent un mois (art. L3141-4, C02-324) : sur une
+ *   période entière, jusqu'à quatre semaines d'absence non payée ne retirent rien. Lu sur Code du travail numérique le
+ *   30/12/2026. Appliqué aux seules absences non payées : l'arrêt maladie garde ses 2 jours par mois (9 mois travaillés et
+ *   3 mois d'arrêt : 29 jours, exemple Lefebvre Dalloz), et une année incomplète ne gagne rien de plus que ses mois. Arrêt maladie non professionnel : 2 jours ouvrables par mois au lieu de 2,5
  *   (loi n° 2024-364, art. L3141-5-1). CP, repos compensateur, formation, évènement familial, férié : assimilés.
  * - Période close : total arrondi au nombre entier immédiatement supérieur (art. L3141-7).
  * - CP pris : chaque jour de CP posé au planning compte 1 (demi-journée 0,5), sauf le dimanche en jours ouvrables
@@ -198,6 +201,8 @@ export interface CpPeriod {
   availablePrev: string;
   acquired: string;
   acquiredRaw: string;
+  /** Jours gardés malgré des absences non payées : quatre semaines travaillées valent un mois (L3141-4). */
+  keptByWeeks: string;
   adjustmentsCur: string;
   rounded: boolean;
   capped: boolean;
@@ -243,21 +248,28 @@ const absencesByDay = (absences: readonly LeaveAbsence[]) => {
 const monthsWithAbsence = (byDay: ReadonlyMap<string, unknown>) =>
   new Set(Array.from(byDay.keys(), (day) => day.slice(0, 7)));
 
+/** Quatre semaines de travail valent un mois (C. trav. art. L3141-4). */
+const MONTH_IN_DAYS = 28;
+
 /** Jours du mois qui ouvrent droit aux congés payés : sous contrat, moins la part perdue pour les absences qui en retirent. */
 function accruingDays(
   contracts: readonly LeaveContract[],
   byDay: ReadonlyMap<string, readonly LeaveAbsence[]>,
   offMonths: ReadonlySet<string>,
   month: string,
-): { days: number; weight: D; reduced: D } {
+): { days: number; weight: D; reduced: D; under: D; unpaid: D; sick: D } {
   const last = monthEnd(month);
   const days = Number(last.slice(8, 10));
   // Mois ordinaire, un contrat du premier au dernier jour et aucune absence : tous les jours comptent (C10-096).
   const whole = contracts.some((c) => covers(c, `${month}-01`) && covers(c, last));
-  if (whole && !offMonths.has(month)) return { days, weight: new D(days), reduced: ZERO };
+  if (whole && !offMonths.has(month))
+    return { days, weight: new D(days), reduced: ZERO, under: new D(days), unpaid: ZERO, sick: ZERO };
   let weight = ZERO,
     reduced = ZERO,
-    full = 0;
+    unpaid = ZERO,
+    sick = ZERO,
+    full = 0,
+    partly = 0;
   for (let k = 1; k <= days; k++) {
     const day = `${month}-${String(k).padStart(2, "0")}`;
     if (!whole && !contracts.some((c) => covers(c, day))) continue;
@@ -267,16 +279,24 @@ function accruingDays(
       full++;
       continue;
     }
-    let w = new D(1);
-    for (const a of off) {
-      const part = partValue(a.part);
-      if (CP_NOT_ACCRUING.has(a.kind)) w = w.minus(part);
-      else if (a.kind === "maladie") w = w.minus(part.times(new D(1).minus(SICK_RATIO)));
-    }
-    if (w.lt(1)) reduced = reduced.plus(new D(1).minus(D.max(w, ZERO)));
-    weight = weight.plus(D.max(w, ZERO));
+    partly++;
+    const share = (is: (kind: string) => boolean) =>
+      off.filter((a) => is(a.kind)).reduce((t, a) => t.plus(partValue(a.part)), ZERO);
+    const lost = D.min(
+      share((k) => CP_NOT_ACCRUING.has(k)),
+      1,
+    );
+    const ill = D.min(
+      share((k) => k === "maladie"),
+      new D(1).minus(lost),
+    );
+    const less = lost.plus(ill.times(new D(1).minus(SICK_RATIO)));
+    unpaid = unpaid.plus(lost);
+    sick = sick.plus(ill);
+    reduced = reduced.plus(less);
+    weight = weight.plus(new D(1).minus(less));
   }
-  return { days, weight: weight.plus(full), reduced };
+  return { days, weight: weight.plus(full), reduced, under: new D(full + partly), unpaid, sick };
 }
 
 /**
@@ -339,18 +359,38 @@ export function computeCp(input: {
     const adjPrev = cpAdj.filter((a) => a.counter === "cp_n1" && inP(a.date)).reduce((t, a) => t.plus(a.amount), ZERO);
     const adjCur = cpAdj.filter((a) => a.counter === "cp_n" && inP(a.date)).reduce((t, a) => t.plus(a.amount), ZERO);
     const months: CpMonth[] = [];
-    let raw = ZERO;
+    // Cumuls depuis le début de la période : en mois, puis en jours (`under`, `away`).
+    let raw = ZERO,
+      base = ZERO,
+      sickMonths = ZERO,
+      unpaidMonths = ZERO,
+      under = ZERO,
+      away = ZERO,
+      kept = ZERO;
     for (let i = 0; i < 12; i++) {
       const y = Number(p.slice(0, 4)) + (i >= 7 ? 1 : 0),
         m = ((5 + i) % 12) + 1;
       const month = `${y}-${String(m).padStart(2, "0")}`,
         last = monthEnd(month);
       if (last >= today) break;
-      const { days, weight, reduced } = accruingDays(eligibleContracts, byDay, offMonths, month);
-      const acquired = rate.times(weight).div(days);
-      raw = raw.plus(acquired);
+      const m1 = accruingDays(eligibleContracts, byDay, offMonths, month);
+      const { days, weight, reduced } = m1;
+      base = base.plus(m1.under.div(days));
+      unpaidMonths = unpaidMonths.plus(m1.unpaid.div(days));
+      sickMonths = sickMonths.plus(m1.sick.div(days));
+      under = under.plus(m1.under);
+      away = away.plus(m1.unpaid);
+      // Absences non payées : on garde le compte le plus favorable, au prorata du mois ou par quatre semaines travaillées
+      // (L3141-4), sans dépasser les mois sous contrat. Le rattrapage se voit le mois où les semaines suffisent (C02-324).
+      const lost = D.max(ZERO, D.min(unpaidMonths, base.minus(under.minus(away).div(MONTH_IN_DAYS))));
+      kept = rate.times(unpaidMonths.minus(lost));
+      const total = rate
+        .times(base.minus(lost).minus(sickMonths.times(new D(1).minus(SICK_RATIO))))
+        .toDecimalPlaces(10);
+      const acquired = total.minus(raw);
+      raw = total;
       countedThrough = last;
-      if (weight.gt(0))
+      if (weight.gt(0) || acquired.gt(0))
         months.push({ month, acquired: fix(acquired), eligibleDays: fix(weight), days, reducedDays: fix(reduced) });
     }
     const capped = raw.gt(max);
@@ -376,6 +416,7 @@ export function computeCp(input: {
       availablePrev: fix(prev),
       acquired: fix(acquired),
       acquiredRaw: fix(raw),
+      keptByWeeks: fix(kept),
       adjustmentsCur: fix(adjCur),
       rounded,
       capped,

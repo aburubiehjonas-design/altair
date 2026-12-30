@@ -396,6 +396,7 @@ const hideSick = (ctx: AccessContext, row: LeaveRow): LeaveRow => {
   if (seesAbsenceReason(ctx)) return row;
   const periods = row.cp.periods.map((p) => ({
     ...p,
+    keptByWeeks: "0.00",
     months: p.months.map((m) => ({ ...m, eligibleDays: null, reducedDays: null })),
   }));
   return { ...row, sickReturn: null, cp: { ...row.cp, periods } };
