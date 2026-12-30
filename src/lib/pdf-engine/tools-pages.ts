@@ -3,12 +3,15 @@ import { isInvoice, lostArchive } from "./archive";
 import { type Guide, carryGuide, emptyGuide, tagLayers, type Part, guideOf } from "./bookmarks";
 import { pluriel } from "@/lib/format/pluriel";
 import { join } from "node:path";
-import { degrees } from "pdf-lib";
+import { setImmediate } from "node:timers/promises";
+import { degrees, PDFArray, PDFDict, PDFName, type PDFPage } from "pdf-lib";
+import { logged } from "@/lib/fallback";
 import { PdfEngineError, reportStep } from "./exec";
 import { pageView } from "./geometry";
 import { qpdfOk, type ToolRun, stem, pdfOut, type Opts, mapLanes, withPdfLib } from "./helpers";
+import { openFile } from "./open-pdf";
 import { renderPages, isBlankScan } from "./page-raster";
-import { plainDashes, pageList } from "./parse";
+import { plainDashes, pageRanges } from "./parse";
 import { type PreparedPdf, type InputFile, preparePdf, requirePdfPermission } from "./prepare";
 import { listFiles } from "./qc";
 import {
@@ -186,9 +189,27 @@ async function blankPages(dir: string, p: PreparedPdf): Promise<number[]> {
     const to = Math.min(p.info.pages, from + 19);
     reportStep(`Recherche des pages blanches, page ${from} sur ${p.info.pages}`);
     const seen = await renderPages(dir, p.viewPath, [[from, to]], BLANK_DPI, true);
-    for (const [n, page] of seen) if (!p.seenText[n - 1]?.trim() && isBlankScan(page)) found.push(n);
+    for (const [n, page] of seen) {
+      await setImmediate();
+      if (!p.seenText[n - 1]?.trim() && isBlankScan(page)) found.push(n);
+    }
   }
-  return found.sort((a, b) => a - b);
+  if (!found.length) return found;
+  // Un champ à remplir ou une signature attendue ne se voit pas toujours : la page n'est pas vierge pour autant.
+  const doc = await openFile(dir, p.path).catch(logged("altair-pdf-pages-blanches", null));
+  const pages = doc?.getPages();
+  return found.filter((n) => !pages?.[n - 1] || !hasField(pages[n - 1]!)).sort((a, b) => a - b);
+}
+
+/** La page porte-t-elle un champ de formulaire ? */
+function hasField(page: PDFPage): boolean {
+  const annots = page.node.lookup(PDFName.of("Annots"));
+  if (!(annots instanceof PDFArray)) return false;
+  for (let i = 0; i < Math.min(annots.size(), 2_000); i++) {
+    const a = annots.lookup(i);
+    if (a instanceof PDFDict && a.lookup(PDFName.of("Subtype")) === PDFName.of("Widget")) return true;
+  }
+  return false;
 }
 
 export async function supprimer(dir: string, inputs: InputFile[], o: Opts) {
@@ -210,7 +231,7 @@ export async function supprimer(dir: string, inputs: InputFile[], o: Opts) {
   if (search)
     r.notes.push(
       blank.length
-        ? `Pages blanches retirées : ${pageList(blank)} du document d'origine.`
+        ? `Pages blanches retirées : ${pageRanges(blank)} du document d'origine.`
         : "Aucune page blanche trouvée.",
     );
   return r;

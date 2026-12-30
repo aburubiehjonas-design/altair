@@ -161,6 +161,22 @@ function fixedSpaces(words: PlacedWord[], lines: PlacedWord[][]): (a: PlacedWord
       (thousands(a.text, b.text) && !alone.has(Math.round(a.x1))));
 }
 
+/** « RetenueTaux », « patr.Part » : deux titres qui se touchent, lus comme un seul mot. Leur place vient du nombre de signes. */
+export function unglued(w: PlacedWord): PlacedWord[] {
+  if (w.text.length > 60) return [w];
+  const parts = w.text.replace(/(\p{Ll}\.?)(\p{Lu})(?=\p{Ll})/gu, "$1\n$2").split("\n");
+  const pitch = (w.x1 - w.x0) / w.text.length;
+  let x = w.x0;
+  return parts.map((text) => ({ ...w, text, x0: x, x1: (x += pitch * text.length) }));
+}
+
+/** Suite de `under`, à une espace de son dernier mot, alors que `over` est écrit au même endroit. */
+function follows(w: PlacedWord, under: Cell, over: Cell): boolean {
+  const before = under.words.at(-1)!;
+  const gap = w.x0 - before.x1;
+  return over.x1 > w.x0 && gap > 0 && gap < APART * height(w);
+}
+
 /** Mots regroupés en lignes (même hauteur sur la page), puis en cases (mots séparés par une simple espace). */
 export function toRows(words: PlacedWord[]): Row[] {
   const lines: PlacedWord[][] = [];
@@ -178,8 +194,16 @@ export function toRows(words: PlacedWord[]): Row[] {
     const cells: Cell[] = [];
     let last = "";
     let ink = 0;
+    let over = false;
     for (const w of line) {
       const cell = cells.at(-1);
+      const under = cells.at(-2);
+      // Fin d'un libellé qui passe sous la date écrite par-dessus lui : elle reste au libellé.
+      if (over && cell && under && follows(w, under, cell)) {
+        under.text += ` ${w.text}`;
+        under.words.push(w);
+        continue;
+      }
       // Deux nombres voisins (« 3 » et « 150,00 ») ne se rejoignent que s'ils se touchent presque : jamais « 3 150,00 »
       // fabriqué à partir de deux colonnes.
       const max = height(w) * (numeric(last) && numeric(w.text) ? 0.4 : APART);
@@ -189,7 +213,12 @@ export function toRows(words: PlacedWord[]): Row[] {
         cell.text += ` ${w.text}`;
         cell.x1 = Math.max(cell.x1, w.x1);
         cell.words.push(w);
-      } else cells.push({ x0: w.x0, x1: w.x1, text: w.text, words: [w] });
+      } else {
+        // Une colonne écrite par-dessus la fin d'un libellé trop long : le libellé s'arrête où elle commence.
+        over = !!cell && opens(w, last);
+        if (cell && over && cell.x1 > w.x0) cell.x1 = Math.max(cell.x0, w.x0 - 0.1 * height(w));
+        cells.push({ x0: w.x0, x1: w.x1, text: w.text, words: [w] });
+      }
       ink = Math.max(ink, inkEnd(w));
       last = w.text;
     }
