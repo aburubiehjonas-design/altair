@@ -9,6 +9,8 @@ import {
   deleteShiftAction,
   deleteTemplateAction,
   duplicateWeekAction,
+  undoDuplicateAction,
+  type CopieState,
   saveTemplateAction,
   toggleFavoriteAbsenceAction,
   publishWeekAction,
@@ -29,6 +31,7 @@ import { cn } from "@/components/ui/cn";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 import { HolidayHint, type LeaveRule } from "./holiday-hint";
+import { semainesACopier } from "@/lib/team/copie-semaine";
 import { ControleSaisie } from "./controle-saisie";
 import { useAnnulable } from "./grille/gestes";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -416,30 +419,86 @@ const depublier = (quoi: string) => ({
   danger: true,
 });
 
-/** « Dupliquer la semaine précédente » (menu ⋯ du planning). */
+/** « Dupliquer la semaine précédente », ou une autre : après une fermeture, la précédente est vide (menu ⋯ du planning). */
 export function DuplicateWeekButton({ c, week }: { c: Ctx; week: string }) {
-  const [ds, da, dp] = useActionState(sansCoupure(duplicateWeekAction), init);
+  const [ds, da, dp] = useActionState(sansCoupure(duplicateWeekAction), init as CopieState);
   const daSubmit = useKeptSubmit(ds, da);
+  const [us, ua, up] = useActionState(sansCoupure(undoDuplicateAction), init);
+  const uaSubmit = useKeptSubmit(us, ua);
+  // Une nouvelle copie a ses propres shifts : le message de l'annulation d'avant ne la cache pas.
+  const annulee = us.status === "success" && us.vu === ds.ids?.[0];
   return (
-    <form action={da} onSubmit={daSubmit}>
-      <Hidden c={c} />
-      <input type="hidden" name="week" value={week} />
-      <button
-        type="submit"
-        disabled={dp}
-        className="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 disabled:opacity-50"
-      >
-        {dp ? "Copie…" : "Dupliquer la semaine précédente"}
-      </button>
-      {ds.message && (
-        <p
-          role={ds.status === "error" ? "alert" : "status"}
-          className={cn("px-2.5 pb-1 text-xs", ds.status === "success" ? "text-success" : "text-danger")}
+    <div data-copie-semaine>
+      <form action={da} onSubmit={daSubmit}>
+        <Hidden c={c} />
+        <input type="hidden" name="week" value={week} />
+        <button
+          type="submit"
+          name="precedente"
+          value="1"
+          disabled={dp || up}
+          className="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 disabled:opacity-50"
         >
-          {ds.message}
-        </p>
+          {dp ? "Copie…" : "Dupliquer la semaine précédente"}
+        </button>
+        <details className="px-2.5 pb-1">
+          <summary className="cursor-pointer py-1.5 text-xs text-muted hover:text-fg">
+            Dupliquer une autre semaine
+          </summary>
+          <div className="flex flex-col gap-1.5 pb-1">
+            <Select name="depuis" aria-label="Semaine à dupliquer" className="text-meta">
+              {semainesACopier(week)
+                .slice(1)
+                .map((x) => (
+                  <option key={x.value} value={x.value}>
+                    {x.label}
+                  </option>
+                ))}
+            </Select>
+            <Button type="submit" size="sm" variant="secondary" disabled={dp || up}>
+              Dupliquer cette semaine
+            </Button>
+          </div>
+        </details>
+        {ds.message && !annulee && (
+          <div
+            role={ds.status === "error" ? "alert" : "status"}
+            className={cn("max-w-72 px-2.5 pb-1 text-xs", ds.status === "success" ? "text-success" : "text-danger")}
+          >
+            {ds.message}
+            {!!ds.lignes?.length && (
+              <ul className="mt-1 space-y-0.5 text-muted">
+                {ds.lignes.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </form>
+      {(!!ds.ids?.length || us.message) && (
+        <form action={ua} onSubmit={uaSubmit} className="px-2.5 pb-1">
+          <input type="hidden" name="ids" value={ds.ids?.join(",") ?? ""} />
+          {!annulee && (
+            <button
+              type="submit"
+              disabled={dp || up}
+              className="min-h-11 text-xs font-semibold text-accent hover:underline disabled:opacity-50 lg:min-h-0"
+            >
+              {up ? "Annulation…" : "Annuler la copie"}
+            </button>
+          )}
+          {us.message && (annulee || us.status === "error") && (
+            <p
+              role={us.status === "error" ? "alert" : "status"}
+              className={cn("max-w-72 text-xs", us.status === "success" ? "text-success" : "text-danger")}
+            >
+              {us.message}
+            </p>
+          )}
+        </form>
       )}
-    </form>
+    </div>
   );
 }
 

@@ -30,7 +30,9 @@ import { setWeekBudget, unvalidateShift, validateDay, validateShift } from "@/li
 import { removeAbsenceUntil } from "@/lib/services/team/planning-absence-suite";
 import { suggestReplacements } from "@/lib/services/team/planning-remplacant";
 import { restoreShifts } from "@/lib/services/team/planning-retablir";
-import { addDays, mondayOf } from "@/lib/team/planning";
+import { mondayOf, shortDate } from "@/lib/team/planning";
+import { lignesIgnorees, semaineSource } from "@/lib/team/copie-semaine";
+import { isoDate } from "@/lib/services/team/planning-commun";
 import { pluriel } from "@/lib/format/pluriel";
 import { missedNames } from "@/lib/services/team/planning-notices";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";
@@ -145,21 +147,53 @@ export async function removeAbsenceAction(_p: ActionState, f: FormData): Promise
   redirect(back(f, str(f, "date")));
 }
 
-export async function duplicateWeekAction(_p: ActionState, f: FormData): Promise<ActionState> {
+/** `ids` : shifts créés, repris par « Annuler la copie ». `lignes` : ce qui n'a pas été recopié, et pourquoi. */
+export type CopieState = ActionState & { ids?: string[]; lignes?: string[] };
+
+export async function duplicateWeekAction(_p: CopieState, f: FormData): Promise<CopieState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
   const to = str(f, "week");
   try {
-    const r = await duplicateWeek(s.ctx, str(f, "establishmentId"), addDays(to, -7), to);
+    const from = semaineSource(str(f, "precedente") ? "" : str(f, "depuis"), isoDate.parse(to));
+    const r = await duplicateWeek(s.ctx, str(f, "establishmentId"), from, to);
     revalidatePath("/planning");
     return {
       status: "success",
-      message: `${pluriel(r.copied, "shift copié")} depuis la semaine précédente${r.skipped ? `, ${pluriel(r.skipped, "ignoré")} (déjà là, absence, conflit, salarié prêté ou sans contrat)` : ""}.`,
+      message: `${r.copied ? pluriel(r.copied, "shift copié") : "Aucun shift copié"} depuis la semaine du ${shortDate(from)}.${r.skipped ? ` ${pluriel(r.skipped, "laissé")} de côté :` : ""}`,
       fieldErrors: {},
+      ids: r.ids,
+      lignes: lignesIgnorees(r.ignores),
     };
   } catch (e) {
     return toError(e);
   }
+}
+
+/** « Annuler la copie » : retire les seuls shifts que la copie vient de créer. */
+export async function undoDuplicateAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  const ids = str(f, "ids").split(",").filter(Boolean).slice(0, 2000);
+  let retires = 0;
+  try {
+    for (let i = 0; i < ids.length; i += 200)
+      retires += (
+        await deleteShiftsById(s.ctx, ids.slice(i, i + 200)).catch((e) => {
+          if (alreadyGone(e)) return { ids: [] as string[] };
+          throw e;
+        })
+      ).ids.length;
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/planning");
+  return {
+    status: "success",
+    message: `Copie annulée : ${pluriel(retires, "shift retiré")}.`,
+    fieldErrors: {},
+    vu: ids[0],
+  };
 }
 
 export async function publishWeekAction(_p: ActionState, f: FormData): Promise<ActionState> {

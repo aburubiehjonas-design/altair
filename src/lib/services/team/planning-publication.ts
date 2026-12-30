@@ -20,6 +20,7 @@ import {
   sendWeekNotice,
   stillToTell,
 } from "@/lib/services/team/planning-notices";
+import type { Ignore } from "@/lib/team/copie-semaine";
 import { changedDays } from "@/lib/team/planning-notices";
 import { mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -29,7 +30,10 @@ import { getWeek } from "@/lib/services/team/planning-semaine";
 import { weekPlanningPdf } from "@/lib/services/team/planning-impression";
 import { openPeriod, markChanged } from "@/lib/services/team/planning-shifts-commun";
 
-/** Copie les shifts de la semaine de `fromDate` vers celle de `toDate`, sauf conflits (chevauchement, absence, salarié sorti). */
+/**
+ * Copie les shifts de la semaine de `fromDate` vers celle de `toDate`, sauf conflits (chevauchement, absence, salarié sorti).
+ * Rend les shifts créés (« Annuler la copie ») et, pour chaque shift laissé, de qui et pourquoi (tour 237).
+ */
 export async function duplicateWeek(
   ctx: AccessContext,
   establishmentId: string,
@@ -55,7 +59,7 @@ export async function duplicateWeek(
         lte(schema.shifts.date, addDays(from, 6)),
       ),
     );
-  if (!src.length) throw new PlanningError("La semaine source ne contient aucun shift.");
+  if (!src.length) throw new PlanningError("La semaine choisie ne contient aucun shift. Choisissez-en une autre.");
   return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `copie_semaine:${establishmentId}:${to}`);
     const target = await getWeek(ctx, establishmentId, to, tx as unknown as DB);
@@ -83,28 +87,65 @@ export async function duplicateWeek(
     );
     const existing = [...target.rows.flatMap((r) => r.shifts)];
     const toInsert: (typeof schema.shifts.$inferInsert)[] = [];
-    let skipped = 0;
+    const ignores: Ignore[] = [];
+    const absents = [...new Set(src.flatMap((s) => (s.employeeId && !active.has(s.employeeId) ? [s.employeeId] : [])))];
+    const E = schema.employees;
+    const autres = new Map(
+      absents.length
+        ? (
+            await tx
+              .select({
+                id: E.id,
+                firstName: E.firstName,
+                lastName: E.lastName,
+                archivedAt: E.archivedAt,
+                planningHidden: E.planningHidden,
+                establishmentId: E.establishmentId,
+              })
+              .from(E)
+              .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, absents)))
+          ).map((e) => [e.id, e])
+        : [],
+    );
+    /** Minutes depuis le lundi : un service de nuit chevauche celui du lendemain matin. */
+    const plage = (x: { date: string; startTime: string; endTime: string }) => {
+      const jour = Date.parse(`${x.date}T00:00:00Z`) / 60_000,
+        { start, end } = span(x);
+      return { start: jour + start, end: jour + end };
+    };
+    const refus = (s: (typeof src)[number], date: string): Ignore["raison"] | null => {
+      const r = active.get(s.employeeId!);
+      if (!r) {
+        const e = autres.get(s.employeeId!);
+        if (e?.archivedAt) return "parti";
+        if (e && e.establishmentId !== establishmentId) return "prete";
+        return e?.planningHidden ? "masque" : "contrat";
+      }
+      if (!r.contractByDay[date]) return "contrat";
+      if (r.absences.some((a) => a.date === date && absenceCoversShift(a.part, s))) return "absence";
+      const sp = plage({ ...s, date });
+      const gene = [...existing, ...toInsert.map((x) => x as typeof s)].filter((x) => {
+        if (x.employeeId !== s.employeeId) return false;
+        const p = plage(x);
+        return p.start < sp.end && sp.start < p.end;
+      });
+      if (!gene.length) return null;
+      return gene.some((x) => poste(x) === poste({ ...s, date })) ? "deja" : "occupe";
+    };
     for (const s of src) {
       const date = addDays(s.date, offset);
       if (s.employeeId) {
-        const r = active.get(s.employeeId);
-        const sp = span(s);
-        const clash =
-          !r ||
-          !r.contractByDay[date] ||
-          r.absences.some((a) => a.date === date && absenceCoversShift(a.part, s)) ||
-          [...existing, ...toInsert.map((x) => x as typeof s)].some(
-            (x) => x.employeeId === s.employeeId && x.date === date && span(x).start < sp.end && sp.start < span(x).end,
-          );
-        if (clash) {
-          skipped++;
+        const raison = refus(s, date);
+        if (raison) {
+          const e = active.get(s.employeeId)?.employee ?? autres.get(s.employeeId);
+          ignores.push({ nom: e ? `${e.firstName} ${e.lastName}` : "Salarié supprimé", date, raison });
           continue;
         }
       } else {
         const reste = dejaLa.get(poste({ ...s, date })) ?? 0;
         if (reste > 0) {
           dejaLa.set(poste({ ...s, date }), reste - 1);
-          skipped++;
+          ignores.push({ nom: "Shift à pourvoir", date, raison: "deja" });
           continue;
         }
       }
@@ -125,8 +166,12 @@ export async function duplicateWeek(
         createdBy: ctx.userId,
       });
     }
-    if (toInsert.length) await tx.insert(schema.shifts).values(toInsert);
-    await markChanged(tx, ctx, establishmentId, to);
+    const skipped = ignores.length;
+    const ids = toInsert.length
+      ? (await tx.insert(schema.shifts).values(toInsert).returning({ id: schema.shifts.id })).map((x) => x.id)
+      : [];
+    // Rien de copié : une semaine déjà publiée n'a pas changé, elle ne demande pas à être republiée.
+    if (ids.length) await markChanged(tx, ctx, establishmentId, to);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -135,7 +180,7 @@ export async function duplicateWeek(
       entityId: establishmentId,
       after: { from, to, copied: toInsert.length, skipped },
     });
-    return { copied: toInsert.length, skipped };
+    return { copied: ids.length, skipped, ids, ignores };
   });
 }
 

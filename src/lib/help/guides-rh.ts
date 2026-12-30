@@ -1140,6 +1140,22 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     words: ["modèle de contrat", "trame", "trame de contrat", "contrat Word", "mon propre contrat", "contrat type"],
   },
   {
+    slug: "copier-une-semaine-du-planning",
+    area: "rh",
+    title: "Copier une autre semaine du planning",
+    steps: [
+      "Ouvrez la semaine à remplir, puis le menu « ⋯ ».",
+      "Touchez « Dupliquer une autre semaine » : la précédente est vide après une fermeture, choisissez celle d'avant.",
+      "Touchez « Dupliquer cette semaine ». Les personnes laissées de côté sont nommées, avec la raison.",
+      "Mauvaise semaine ? Touchez « Annuler la copie » avant de quitter la page.",
+    ],
+    tip: "Les jours de congé, les personnes parties et les shifts déjà posés ne sont jamais recouverts.",
+    href: "/planning",
+    open: "Planning",
+    needs: ["team.view", "team.manage"],
+    words: ["reprendre une ancienne semaine", "planning de l'an dernier", "annuler la copie"],
+  },
+  {
     slug: "envoyer-ses-horaires-a-un-extra",
     area: "rh",
     title: "Envoyer ses horaires à un extra",
