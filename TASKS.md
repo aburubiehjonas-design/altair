@@ -41,7 +41,7 @@
 - [x] v0.3440.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
 - [x] v0.3382.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
 - [x] v0.3387.0 : aide, tour 225 (audit 360°, chantier 17) : fumée, chute, produit avalé et personne qui ne bouge plus reconnus en sept autres langues, centre antipoison à toucher.
-- [x] v0.25000.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
+- [x] v0.3493.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
 - [x] v0.24700.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
 - [x] v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.
 - [x] v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.

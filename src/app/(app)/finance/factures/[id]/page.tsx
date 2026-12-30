@@ -74,7 +74,7 @@ export default async function InvoicePage({
   const write = canWrite && !d.cancelled;
   const plKey = ownKey(PL, sp.pl);
   const pl = plKey ? PL[plKey]! : null;
-  const cats = write ? await pennylaneCategories(s.ctx, r.establishmentId).catch(logged("factures/[id]", null)) : null;
+  const cats = write ? pennylaneCategories(s.ctx, r.establishmentId).catch(logged("factures/[id]", null)) : null;
 
   return (
     <>
