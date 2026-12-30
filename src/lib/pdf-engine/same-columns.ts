@@ -3,7 +3,7 @@
  * Une page de relevé sans aucun crédit perdait cette colonne : le solde se lisait alors sous « Crédit ». Règles pures.
  */
 import { compteur, type Morceaux } from "@/lib/files/par-morceaux";
-import { clashes, inColumns, type Block } from "./tables";
+import { clashes, inColumns, joinHeads, type Block } from "./tables";
 
 type Band = [number, number];
 type Free = NonNullable<Block["free"]>;
@@ -54,6 +54,14 @@ function follows(free: Free, open: Chain[]): { chain: Chain; cols: Band[] } | nu
   return best;
 }
 
+/** Colonne vide de la première page : son titre, à gauche des montants d'une autre page, est le leur. */
+function titled(cols: Band[], parts: Block[]): Band[] {
+  const rows = parts.flatMap((b) => b.free!.rows);
+  const text = (r: (typeof rows)[number]) => r.cells.map((c) => c.text).join(" ");
+  const head = rows[0]!;
+  return joinHeads([head, ...rows.filter((r) => r.cells.length === 1 || text(r) !== text(head))], cols);
+}
+
 /** Range dans les mêmes colonnes les parties d'un tableau étalé sur plusieurs pages ; une colonne vide y garde sa place. */
 export function* alignPages(pages: Block[][]): Morceaux<void> {
   const tired = compteur();
@@ -78,11 +86,13 @@ export function* alignPages(pages: Block[][]): Morceaux<void> {
     }
     open = next;
   }
-  for (const { cols, parts } of chains)
+  for (const { cols: all, parts } of chains) {
+    const cols = parts.length > 1 ? titled(all, parts) : all;
     for (const b of parts) {
       const { rows, cols: own } = b.free!;
       if (cols.length <= own.length) continue;
       if (tired(rows.length * 200)) yield;
       if (clashes(rows, cols) <= clashes(rows, own)) b.grid = inColumns(rows, cols);
     }
+  }
 }

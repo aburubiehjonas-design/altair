@@ -314,6 +314,16 @@ describe("congés mois par mois", () => {
       total: "6.50",
     });
   });
+  it("après le 31 mai, les droits continuent : solde de l'année finie en N-1 et nouveaux droits en N (C02-321)", () => {
+    // 30 acquis au 31 mai, 3 déjà pris, 3 posés, puis 2,5 par mois dès juin. Avant : 24 jusqu'à la fin de l'année.
+    expect(row("2027-08", { absences })).toMatchObject({ balancePrev: "27.00", acquired: "7.50", upcoming: "3.00" });
+    expect(row("2027-08", { absences }).total).toBe("31.50");
+  });
+  it("mai déjà fini : ses droits restent dans « Acquis N », le mois suivant les reporte (C02-322)", () => {
+    const vu = { today: "2027-07-10", absences: [off("2027-04-05")] };
+    expect(row("2027-05", vu)).toMatchObject({ when: "past", balancePrev: "0.00", acquired: "30.00", total: "29.00" });
+    expect(row("2027-06", vu)).toMatchObject({ when: "past", balancePrev: "29.00", acquired: "2.50", total: "31.50" });
+  });
   it("reprise du dernier jour du mois passé comptée, celle du lendemain non", () => {
     const adjustments = [
       { date: "2026-08-31", counter: "cp_n", amount: "1" },
@@ -323,10 +333,10 @@ describe("congés mois par mois", () => {
   });
   it("droits plafonnés à 30 jours ; une reprise au-delà du plafond est gardée", () => {
     const adjustments = [{ date: "2026-09-01", counter: "cp_n", amount: "10" }];
-    // 7,5 + 10 = 17,5 aujourd'hui, puis 9 mois à 2,5 : 40, ramenés à 30.
-    expect(row("2027-05", { adjustments })).toMatchObject({ acquired: "30.00", projectedPeriodEnd: "30.00" });
+    // Les 30 jours de l'année et les 10 repris : ce que le compteur du salarié affichera le 1er juin (C02-321).
+    expect(row("2027-05", { adjustments })).toMatchObject({ acquired: "40.00", projectedPeriodEnd: "40.00" });
     const big = [{ date: "2026-09-01", counter: "cp_n", amount: "25" }];
-    expect(row("2027-05", { adjustments: big })).toMatchObject({ acquired: "32.50", projectedPeriodEnd: "32.50" });
+    expect(row("2027-05", { adjustments: big })).toMatchObject({ acquired: "55.00", projectedPeriodEnd: "55.00" });
   });
 });
 

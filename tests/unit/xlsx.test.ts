@@ -3,6 +3,23 @@ import { strFromU8, unzipSync } from "fflate";
 import { dateSerial, numericCell, xlsxDoc } from "@/lib/reports/xlsx";
 
 describe("export Excel natif", () => {
+  it("imprimé : tient en largeur, titres répétés, paysage quand il y a beaucoup de colonnes (C02-320)", async () => {
+    const lit = async (nom: string, n: number) => {
+      const titres = Array.from({ length: n }, (_, i) => `Colonne ${i}`);
+      const z = unzipSync(await xlsxDoc(nom, titres, [titres.map(() => "1,00")]));
+      return [strFromU8(z["xl/worksheets/sheet1.xml"]!), strFromU8(z["xl/workbook.xml"]!)] as const;
+    };
+    const [large, livre] = await lit("Variables d'été", 12);
+    expect(large).toContain('<pageSetUpPr fitToPage="1"/>');
+    expect(large).toContain('orientation="landscape" fitToWidth="1" fitToHeight="0"');
+    expect(livre).toContain("'Variables d''été'!$1:$1");
+    // Très large : partagé sur deux pages, la première colonne rappelée sur la seconde.
+    const [tresLarge, livre2] = await lit("Paie", 24);
+    expect(tresLarge).toContain('fitToWidth="2"');
+    expect(livre2).toContain("'Paie'!$A:$A,'Paie'!$1:$1");
+    expect((await lit("Petit", 3))[0]).toContain('orientation="portrait"');
+  });
+
   it("numericCell : montants français en nombres, le reste en texte", () => {
     expect(numericCell("1234,56")).toBe("1234.56");
     expect(numericCell("-12")).toBe("-12");

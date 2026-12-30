@@ -21,7 +21,7 @@ describe("tour 245 : aucune règle n'attend un mot que la recherche ne produit j
       source.split("\n").forEach((line, i) => {
         if (/^\s*(?:\/\/|\*|\/\*|text:|title|from:|"|import|si:)/.test(line)) return;
         for (const [, rule = ""] of line.matchAll(/\/((?:\\.|\[[^\]]*\]|[^/\n\\])+)\//g))
-          for (const [, word = ""] of rule.matchAll(/(?:^|[ (|])([a-z]{4,})(?=[ |)])/g))
+          for (const [, word = ""] of rule.matchAll(/(?:^|[ (|:])([a-z]{4,})(?=[ |)])/g))
             if (searchKey(word) !== word) wrong.push(`${file}:${i + 1} « ${word} » se lit « ${searchKey(word)} »`);
       });
     }

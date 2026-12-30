@@ -8,9 +8,9 @@ import {
   matchInvoiceToTransaction,
   unmatchInvoiceFromTransaction,
 } from "@/lib/services/finance/pennylane-write-banque";
-import { listOperations, operationDetail } from "@/lib/services/finance/bank-operations";
+import { listOperations, operationDetail, operationRecord } from "@/lib/services/finance/bank-operations";
 import { invoiceDetail } from "@/lib/services/finance/invoice-detail";
-import { clearPennylaneLists, pennylaneAllCategories } from "@/lib/services/finance/pennylane-lists";
+import { clearPennylaneLists, pennylaneAllCategories, pennylaneRelie } from "@/lib/services/finance/pennylane-lists";
 import { type Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -139,6 +139,15 @@ describe("Pennylane dans ALTAIR, lot 3 : la banque", () => {
     const i = await operationDetail(A.ctx, txIn, db, fake);
     expect(i!.candidates.map((c) => c.id)).toEqual([cus]);
     expect(await operationDetail(B.ctx, txOut, db, fake)).toBeNull();
+  });
+
+  it("la fiche seule et « relié ou non » n'interrogent jamais Pennylane, et restent dans la société (C10-186)", async () => {
+    // Sans `fake`, tout appel à Pennylane échouerait ici.
+    expect((await operationRecord(A.ctx, txOut, db))?.id).toBe(txOut);
+    expect(await operationRecord(B.ctx, txOut, db)).toBeNull();
+    expect(await operationRecord(A.ctx, "pas-un-numero", db)).toBeNull();
+    expect(await pennylaneRelie(A.ctx, est, db)).toBe(true);
+    await expect(pennylaneRelie(B.ctx, est, db)).rejects.toThrow();
   });
 
   it("ni avoir ni facture annulée ou en brouillon pour un achat ; l'avoir fournisseur justifie son remboursement (C19-187)", async () => {

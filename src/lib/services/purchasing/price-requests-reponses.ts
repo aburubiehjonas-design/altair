@@ -194,6 +194,10 @@ export async function recordPriceAnswer(
   if (r.status !== "envoyee" && r.status !== "brouillon") throw new PriceRequestError("Cette demande est close.");
   const parsed = z.record(z.string(), price).parse(prices);
   await dbx.transaction(async (tx) => {
+    // Attribuée ou annulée entre-temps : aucun prix n'y entre plus (C12-381).
+    const [locked] = await tx.select({ status: R.status }).from(R).where(eq(R.id, r.id)).for("update");
+    if (locked?.status !== "envoyee" && locked?.status !== "brouillon")
+      throw new PriceRequestError("Cette demande est close.");
     const [rs] = await tx
       .select()
       .from(RS)

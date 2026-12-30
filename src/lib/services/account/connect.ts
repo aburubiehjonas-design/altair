@@ -529,7 +529,8 @@ export async function setAutoSync(
     ? new Date(Math.max(now.getTime(), c.lastSyncAt.getTime() + input.intervalHours * 3_600_000))
     : now;
   await dbx.transaction(async (tx) => {
-    await tx
+    // Déconnecté entre-temps : pas de lecture automatique d'un service sans clé (C12-385).
+    const [row] = await tx
       .update(IC)
       .set({
         autoSync: input.enabled,
@@ -537,7 +538,16 @@ export async function setAutoSync(
         nextSyncAt: input.enabled ? due : null,
         ...(input.enabled ? { consecutiveFailures: 0 } : {}),
       })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
+      .where(
+        and(
+          eq(IC.id, c.id),
+          eq(IC.organizationId, ctx.organizationId),
+          isNotNull(IC.secretEnc),
+          ne(IC.status, "disabled"),
+        ),
+      )
+      .returning({ id: IC.id });
+    if (!row) throw new ConnectError("Connectez d'abord ce service pour cet établissement.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

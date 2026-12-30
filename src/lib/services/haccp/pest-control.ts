@@ -147,9 +147,9 @@ export async function saveContract(
       const [before] = await tx
         .select(sansFichiers(C))
         .from(C)
-        .where(
-          and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId)),
-        );
+        .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId)))
+        // Tenu : remplacé par un collègue au même instant, il est lu archivé (C12-386).
+        .for("update");
       if (!before) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
       // Écran resté ouvert pendant un changement de prestataire : la modification partait dans l'ancien contrat, sans le dire.
       if (before.archivedAt) throw new HaccpError(CONTRAT_REMPLACE);
@@ -220,7 +220,7 @@ export async function setTrapPlan(
       throw new HaccpError("Plan des pièges : 5 Mo au plus.");
   }
   await dbx.transaction(async (tx) => {
-    await tx
+    const [row] = await tx
       .update(C)
       .set({
         trapPlan: file ? Buffer.from(file.bytes) : null,
@@ -228,7 +228,9 @@ export async function setTrapPlan(
         trapPlanSize: file?.bytes.length ?? null,
         updatedAt: new Date(),
       })
-      .where(eq(C.id, contractId));
+      .where(and(eq(C.id, contractId), isNull(C.archivedAt)))
+      .returning({ id: C.id });
+    if (!row) throw new HaccpError(CONTRAT_REMPLACE);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

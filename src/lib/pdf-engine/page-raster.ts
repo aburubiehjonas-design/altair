@@ -239,11 +239,60 @@ export function hasInk(page: Raster, scale: number, b: { x0: number; y0: number;
   return high - low > 60;
 }
 
+/** Points d'une même tache du bord, au moins : un mot écrit dans la marge en compte bien davantage qu'un grain. */
+const MARGIN_INK = 12;
+
 /**
- * Page scannée sans rien d'écrit ? Le bord noir du scanner et les trous de classeur sont hors du cadre regardé ; le verso
- * qui transparaît reste trop pâle pour compter. Au moindre doute, la page est dite écrite. Règle pure.
+ * Quelque chose est-il écrit dans la marge, hors du cadre `[side, edge]` ? Une tache qui touche le bord de la page vient du
+ * scanner, une tache ronde et pleine est un trou de classeur, une longue ligne est le bord de la feuille : aucune ne compte.
  */
-export function isBlankScan({ width, height, per, data }: Raster): boolean {
+function writtenMargin({ width, height, per, data }: Raster, side: number, edge: number, ink: number): boolean {
+  const seen = new Uint8Array(width * height);
+  const level = (i: number) =>
+    per === 3 ? Math.min(data[i * 3]!, data[i * 3 + 1]!, data[i * 3 + 2]!) : data[i * per]!;
+  const within = (x: number, y: number) => x >= side && x < width - side && y >= edge && y < height - edge;
+  const stack: number[] = [];
+  let written = 0;
+  const reach = (x: number, y: number) => {
+    const i = y * width + x;
+    if (seen[i] || level(i) >= ink) return;
+    seen[i] = 1;
+    stack.push(i);
+  };
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      if (within(x, y)) {
+        x = width - side - 1;
+        continue;
+      }
+      reach(x, y);
+      if (!stack.length) continue;
+      let [x0, x1, y0, y1, n] = [x, x, y, y, 0];
+      while (stack.length) {
+        const i = stack.pop()!;
+        const [px, py] = [i % width, Math.floor(i / width)];
+        n++;
+        [x0, x1, y0, y1] = [Math.min(x0, px), Math.max(x1, px), Math.min(y0, py), Math.max(y1, py)];
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            if (px + dx >= 0 && px + dx < width && py + dy >= 0 && py + dy < height) reach(px + dx, py + dy);
+      }
+      const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
+      const scanner = !x0 || !y0 || x1 === width - 1 || y1 === height - 1;
+      const hole = Math.min(w, h) > 8 && Math.max(w, h) < 1.4 * Math.min(w, h) && n > 0.6 * w * h;
+      if (n < 3 || scanner || hole || Math.max(w, h) > 0.15 * height) continue;
+      written += n;
+      if (written >= MARGIN_INK) return true;
+    }
+  return false;
+}
+
+/**
+ * Page scannée sans rien d'écrit ? Le bord noir du scanner et les trous de classeur sont hors du cadre regardé, et reconnus dans
+ * la marge ; le verso qui transparaît reste trop pâle pour compter. Au moindre doute, la page est dite écrite. Règle pure.
+ */
+export function isBlankScan(page: Raster): boolean {
+  const { width, height, per, data } = page;
   const [side, edge] = [Math.ceil(width * 0.06), Math.ceil(height * 0.025)];
   const [w, h] = [width - 2 * side, height - 2 * edge];
   if (w < 1 || h < 1) return false;
@@ -256,7 +305,7 @@ export function isBlankScan({ width, height, per, data }: Raster): boolean {
   const { paper, ink } = paperLevel(inside, w);
   let dark = 0;
   for (const v of inside) if (v < ink) dark++;
-  return paper > 150 && dark <= SPECKS;
+  return paper > 150 && dark <= SPECKS && !writtenMargin(page, side, edge, ink);
 }
 
 /** Points d'une image décodée (quatre octets chacun). */
