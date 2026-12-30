@@ -22,7 +22,7 @@ export type CheckInput = {
   pendingClock: number;
   /** Premier jour qui a un pointage à valider. */
   firstPending?: string;
-  /** Arrivée pointée sans départ, journée non validée (RH-16) : ces heures ne comptent pas. */
+  /** Arrivée ou départ qui manque, journée non validée (RH-16) : ces heures ne comptent pas. */
   incompleteClock?: { name: string; days: string[] }[];
   /** Validé « non venu » alors que l'arrivée est pointée : 0 heure comptée (C02-152). */
   absentClocked?: { name: string; days: string[] }[];
@@ -115,7 +115,7 @@ function clockChecks(i: CheckInput): MonthCheck[] {
       title: "Pointage incomplet",
       detail: `${six(incomplete)
         .map((x) => `${x.name} (${x.days.map(fr).join(", ")})`)
-        .join(", ")}${andMore(incomplete)} : départ non pointé, heures non comptées`,
+        .join(", ")}${andMore(incomplete)} : arrivée ou départ non pointé, heures pointées non comptées`,
       href: `/pointeuse/emargement${e}&d=${incomplete.flatMap((x) => x.days).sort()[0]}`,
       action: "Émargement",
     });

@@ -80,6 +80,18 @@ export function chooseDayMinutes(
 }
 
 /**
+ * Journée pointée dont les heures ne se comptent pas (Pointeuse, tour 33) : une période sans départ, même suivie d'un service
+ * complet, ou un départ sans arrivée. Seul le dernier pointage était regardé : le départ du midi oublié, puis un soir pointé en
+ * entier, ne comptait aucune heure sans que la paie le dise.
+ */
+export function clockUnfinished(events: readonly DayClockEvent[]): boolean {
+  const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
+  if (!ok.length) return false;
+  const { sessions } = buildSessions(ok);
+  return !sessions.length || workedMinutes(sessions) === null;
+}
+
+/**
  * Journée validée « non venu » alors que le salarié a pointé son arrivée (C02-152) : marqué absent à 10 h 15, arrivé à 10 h 40.
  * La validation passe avant le pointage, donc la paie compte 0 heure : le responsable doit trancher.
  */
