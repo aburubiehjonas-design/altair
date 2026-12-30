@@ -36,6 +36,13 @@ const ENFERMEE: Definition = {
     "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Si c'est vous qui êtes dedans, poussez le bouton ou la barre d'ouverture à l'intérieur, tapez sur la porte et appelez le 112. Dans des toilettes ou une réserve : cherchez la clé ou le passe, tournez le verrou de l'extérieur avec une pièce, ou démontez la poignée. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
 };
 
+/** Un lieu fermé d'où l'on ne sort plus (tour 260) : « la porte de la chambre froide est fermée sur moi ». */
+const LIEU_OU_L_ON_RESTE =
+  "(?:chambres? (?:froides?|negatives?|positives?)|congelateur|congel|frigos?|cave|reserve|toilettes|wc|vestiaires?|monte charge|ascenseur)";
+const COINCE = "(?:coincee?s?|bloquee?s?|enfermee?s?|prisonniere?s?)";
+const NE_PEUT_SORTIR =
+  "(?:(?:arrive\\w*|peux|peut|peuvent|pouvons|reussi\\w*|sais|sait) (?:pas|plus) (?:a )?|impossible (?:de )?)";
+
 const LIEUX =
   "restos?|restaurants?|etablissement|cuisines?|salle|reserve|cave|bar|comptoir|terrasse|toit|toiture|hotte|local|vestiaires?|bureau|immeuble|batiment|appartement|cage d escalier|escaliers?";
 
@@ -409,11 +416,26 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [
+      mots(LIEU_OU_L_ON_RESTE),
+      mots(
+        `porte(?= ).*(?<= )(?:re)?(?:fermee?|claquee?|bloquee?|verrouillee?) (?:sur|derriere) (?:moi|lui|elle|nous|eux|elles)|(?:suis|sommes|on est|(?:${PERSONNES}|livreur|chef|apprentie?|stagiaire) (?:est|sont)) (?:\\w+ )?${COINCE} (?:dans|au|aux|a l interieur) (?:\\w+ ){0,3}?${LIEU_OU_L_ON_RESTE}|^${COINCE} (?:dans|au|aux) (?:\\w+ )?${LIEU_OU_L_ON_RESTE}|${NE_PEUT_SORTIR}(?:re)?sortir (?:du|de|des) (?:la |l )?${LIEU_OU_L_ON_RESTE}|(?:${UNE_PERSONNE}|livreur|chef|apprentie?|stagiaire) (?:est|sont) (?:encore |toujours )?restee?s? (?:dans|au|aux) (?:\\w+ )?${LIEU_OU_L_ON_RESTE}|(?:porte|poignee)(?= ).*(?<= )(?:suis|sommes|on est|il est|elle est) (?:encore |toujours )?(?:dedans|a l interieur)|(?:entend\\w*|quelqu un|ca) (?:\\w+ ){0,2}?(?:tape\\w*|crie\\w*|frappe\\w*|cogne\\w*|appelle\\w*) (?:dans|derriere|depuis) (?:\\w+ ){0,4}?${LIEU_OU_L_ON_RESTE}|(?:tape\\w*|crie\\w*|frappe\\w*|cogne\\w*) a la porte (?:de la |du )(?:chambre|congel)`,
+      ),
+    ],
+    sauf: mots(
+      "combien|produits?|marchandises?|viande|poissons?|cartons?|bacs?|colis|livraison|palette|bouteilles?|sonde|temperature",
+    ),
+    dit: ENFERMEE,
+  },
+  {
+    si: [
       mots(
         "(?:coincee?s?|bloquee?s?|enfermee?s?)(?= ).*(?<= )(?:ascenseur|monte charge|chambre froide|congelateur|chambre negative)|(?:ascenseur|chambre froide)(?= ).*(?<= )(?:coincee?s?|enfermee?s?)|(?:ascenseur|monte charge|monte plats?|chambre (?:froide|negative)|congelateur|reserve|cave|toilettes)(?= ).*(?<= )(?:bloquee?|coincee?|en panne|ferme(?:e|r)?|s ouvre (?:plus|pas))(?= ).*(?<= )(?:quelqu un|personne|salariee?|serveu\\w+|cuisini\\w+|commis|client|cliente|enfant|collegue|livreur)|(?:quelqu un|salariee?|serveu\\w+|cuisini\\w+|commis|client|cliente|enfant|collegue|livreur) (?:est |a l interieur |reste )?dans (?:l |le |la )(?:ascenseur|monte charge|chambre (?:froide|negative)|congelateur|cave|reserve)(?= ).*(?<= )(?:s ouvre (?:plus|pas)|bloquee?|en panne)",
       ),
     ],
-    sauf: mots("combien|produits?|marchandises?"),
+    // « Une bouteille est coincée dans le congélateur » : une chose, personne à secourir (tour 260).
+    sauf: mots(
+      "combien|produits?|marchandises?|^(?:une?|la|le|l|les|des|mon|ma) (?:bouteilles?|tiroirs?|bacs?|cartons?|caisses?|cles?|clayettes?|plateaux?|plaques?|telephone|bouchon|stock|viande|poissons?|glace|sac)(?= ).*",
+    ),
     dit: ENFERMEE,
   },
   {
