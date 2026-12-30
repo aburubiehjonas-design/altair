@@ -43,6 +43,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
             `${done} publication${done > 1 ? "s" : ""} renseignée${done > 1 ? "s" : ""} sur ${published.length}. `}
           Xiaohongshu n&apos;ouvre pas ces chiffres aux logiciels : recopiez-les depuis l&apos;application, une fois par
           semaine.
+          {manage && published.length > 0 && (
+            <>
+              {" "}
+              Au-delà de 10 000, Xiaohongshu écrit <span lang="zh">1.2万</span>&nbsp;: cela veut dire 12 000.
+            </>
+          )}
         </p>
         {published.length ? (
           <ul className="mt-2 divide-y divide-border">
@@ -81,9 +87,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                         </div>
                       ))}
                     </div>
-                    <p className="text-xs text-muted">
-                      Au-delà de 10 000, Xiaohongshu écrit <span lang="zh">1.2万</span>&nbsp;: cela veut dire 12 000.
-                    </p>
                   </ActionForm>
                 ) : (
                   <p className="text-sm">
