@@ -267,6 +267,8 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
       ...contractValues(f),
       amendsId: str(f, "amendsId") || null,
       retroReason: str(f, "retroReason") || null,
+      temporaryUntil: str(f, "temporaryUntil") || null,
+      cancelExit: f.get("cancelExit") === "on",
     } as never);
     // Avenant rétroactif (FIN-013) : l'effet chiffré est affiché sur la fiche après redirection.
     if (row.retroImpact)

@@ -19,6 +19,10 @@ export function proofPhoto(
   return { data: Buffer.from(bytes), mime };
 }
 
+/** Même règle, sans refus : la photo pourrait-elle être enregistrée ? */
+export const photoLisible = (bytes: Uint8Array): boolean =>
+  bytes.length > 0 && bytes.length <= MAX_PROOF_PHOTO && !!sniffMime(bytes)?.startsWith("image/");
+
 /** En-têtes communs pour servir une photo privée. */
 export const photoHeaders = (mime: string) => ({
   "Content-Type": mime,

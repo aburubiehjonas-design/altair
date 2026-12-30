@@ -4,6 +4,17 @@
  */
 import type { Answer } from "./index";
 
+const cookedYesterday = (asked: string): boolean =>
+  / (?:servir|resservir|utiliser|rechauffer|manger) /.test(asked) &&
+  (/ (?:cuit|cuite|cuisine|cuisinee) (?:\w+ )?(?:la veille|hier) /.test(asked) ||
+    (/ (?:plat|riz|poulet|viande|poisson|sauce|soupe|pate|legume|gratin|puree|dessert|gateau|creme|repa|bouillon|quiche|tarte) /.test(
+      asked,
+    ) &&
+      / (?:prepare|preparee|fait|faite) (?:la veille|hier) /.test(asked)));
+/** Resté dehors, odeur, aspect, panne de froid, déjà servi : on ne sert pas. */
+const DOUBTFUL =
+  / (?:dehor|oublie\w*|laisse\w*|hor|sorti\w*|sent|sen|odeur|pue|bizarre|louche|nuit|journee|tourne\w*|moisi\w*|gonfle\w*|colle\w*|gluant\w*|visqueu|couleur|gout|acide|mousse|mouche|tombe\w*|tiede|ambiante|panne|coupure|arrete|deja servi\w*|revenu\w*|assiette|reste\w* (?:dehor|sorti\w*|sur|dan|au|a|en|toute|hor|\d+)|sur (?:le|la) (?:feu|table|plan|plaque|comptoir)) /;
+
 /** Du côté du responsable. */
 export const QUOTIDIENNES: readonly Answer[] = [
   {
@@ -164,7 +175,7 @@ export const QUOTIDIENNES: readonly Answer[] = [
   {
     // service-public.fr A15510.
     words: ["service compris", "carafe d'eau", "faire payer l'eau", "eau gratuite", "eau du robinet"],
-    unless: ["facture", "fuite", "coupée", "coupure", "machine"],
+    unless: ["marron", "trouble", "couleur", "goût", "coupée", "facture", "fuite", "coupée", "coupure", "machine"],
     gerant: true,
     text: "Le service est compris dans les prix, et la carte doit l'écrire : « prix service compris ». L'eau du robinet est gratuite pour un client qui la demande, et vous devez l'afficher. L'eau en bouteille se paie au prix de la carte.",
   },
@@ -308,6 +319,52 @@ export const QUOTIDIENNES: readonly Answer[] = [
     guide: "prevoir-la-tva",
   },
   {
+    when: (asked) =>
+      / (?:e mail|mail|email|sm|message|appel|telephone|whatsapp) /.test(asked) &&
+      / (?:demande|donner|envoyer) (?:\w+ ){0,4}?mot de passe /.test(asked),
+    words: [],
+    unless: ["oublié", "changer", "wifi", "nouveau"],
+    text: "C'est sûrement une arnaque : ALTAIR ne demande jamais votre mot de passe par e-mail, message ou téléphone. Ne répondez pas et ne touchez aucun lien. Déjà donné ? Changez-le tout de suite et prévenez votre responsable.",
+    guide: "changer-mon-mot-de-passe",
+  },
+  {
+    when: (asked) => / tablette (?:\w+ ){0,3}?demande (?:\w+ ){0,3}?(?:mot de passe|code) /.test(asked),
+    words: [],
+    text: "La tablette de cuisine ne demande jamais votre mot de passe à vous. Elle se relie avec un code créé dans ALTAIR par un responsable. Un code à l'allumage ? C'est celui de l'appareil lui-même.",
+    guide: "relier-une-tablette",
+  },
+  {
+    // « Le wifi demande… » a sa réponse ; ici, c'est ALTAIR qui le demande, ou quelqu'un qui se fait passer pour lui (tour 260).
+    when: (asked) =>
+      / (?:altair|appli|application|site) (?:\w+ ){0,3}?(?:re)?demande (?:\w+ ){0,3}?mot de passe /.test(asked),
+    words: [],
+    text: "Sur la page de connexion d'ALTAIR, c'est normal : tapez-le là, et nulle part ailleurs. Oublié ? Touchez « Mot de passe oublié ». Par e-mail, message ou téléphone, ALTAIR ne le demande jamais : ce serait une arnaque.",
+    guide: "changer-mon-mot-de-passe",
+  },
+  {
+    words: [
+      "enfermé dans le restaurant",
+      "enfermé dans le resto",
+      "enfermée dans le restaurant",
+      "enfermée dans le resto",
+      "enfermé au restaurant",
+      "enfermé au resto",
+      "enfermée au restaurant",
+      "enfermée au resto",
+    ],
+    text: "Allez à l'issue de secours : elle doit s'ouvrir de l'intérieur, sans clé. Elle résiste ? Appelez votre responsable, puis un collègue qui a les clés. De la fumée, un malaise, personne ne répond : appelez le 18 ou le 112.",
+  },
+  {
+    // Arrêté du 28/12/2025 (aida.ineris.fr, Localtis) : l'échéance de 2026 passe à 2030, 8 % au plus depuis 2024. Relu le 30/12/2026.
+    when: (asked) =>
+      / gobelet /.test(asked) &&
+      / (?:plastique|interdit|interdite|autorise|autorisee|droit|legal|loi|permi|encore|jetable) /.test(asked),
+    words: [],
+    unless: ["commander", "stock", "commande", "fournisseur", "prix"],
+    gerant: true,
+    text: "Un gobelet jetable tout en plastique est interdit. En carton avec un peu de plastique, 8 % au plus, il reste permis jusqu'au 1er janvier 2030. Demandez à votre fournisseur ce pourcentage par écrit, ou prenez du réutilisable.",
+  },
+  {
     // economie.gouv.fr, plastique à usage unique, relu le 30/12/2026.
     words: ["paille", "pailles", "couverts en plastique", "touillette", "touillettes"],
     unless: ["avalé", "avalée", "avaler", "étouffe", "commander", "stock", "allergène", "commande"],
@@ -359,6 +416,133 @@ export const QUOTIDIENNES: readonly Answer[] = [
     text: "Archivez-le : il quitte vos listes de commande, et ses factures et ses prix restent gardés. Regardez d'abord si un contrat ou une commande en cours vous engage encore, et réglez ce qui reste dû.",
     guide: "archiver-un-fournisseur",
   },
+  // Tour 263 : nouveautés 0.3528 à 0.3538.
+  {
+    when: (asked) =>
+      / pret(?:e|ee)? /.test(asked) &&
+      / (?:planning|tableau du moi|case|feuille du moi) /.test(asked) &&
+      / (?:c est quoi|veut dire|signifie|(?:ecrit|marque|affiche) pret) /.test(asked),
+    words: [],
+    gerant: true,
+    text: "« Prêt » veut dire que la personne travaille ce jour-là dans un autre de vos restaurants. Ce n'est ni un repos ni une absence. La case du planning dit lequel, et à quelles heures.",
+    guide: "preter-un-salarie",
+  },
+  {
+    // Une photo à publier, jamais celle d'un papier, d'un relevé ou d'une personne (contre-audit de la 3108).
+    when: (asked) =>
+      / photo (?:\w+ ){0,3}?(?:incomplete|coupee|illisible|abimee|moitie grise) /.test(asked) &&
+      !/ photo (?:de|du|d|des) /.test(asked) &&
+      (/^ (?:pourquoi )?(?:ma |me |mes |la |une |cette )?photo (?:est |sont )?(?:incomplete|coupee|illisible|abimee|a moitie grise) (?:pendant l envoi )?$/.test(
+        asked,
+      ) ||
+        / (?:instagram|facebook|google|publier|publication|reseau|marketing) /.test(asked)),
+    words: [],
+    unless: ["fiche", "plat", "étiquette", "facture"],
+    gerant: true,
+    text: "La photo n'est pas arrivée en entier, souvent à cause du réseau. ALTAIR ne la publie jamais. Ajoutez-la de nouveau avec une bonne connexion, puis supprimez l'ancienne.",
+    guide: "publier-une-photo-deja-la",
+  },
+  {
+    when: (asked) =>
+      / (?:c est quoi|veut dire|signifie|(?:ecrit|marque|affiche)) (?:\w+ ){0,2}?(?:prevue|publiee) le /.test(asked) &&
+      / photo /.test(asked),
+    words: [],
+    gerant: true,
+    text: "« Prévue le » : la photo attend dans une publication programmée. « Publiée le » : elle a vraiment paru. Si l'envoi a échoué, elle redevient « jamais publiée ».",
+  },
+  {
+    when: (asked) =>
+      / (?:que|seulement|limite a) 50 (?:nettoyage|releve|refroidissement|temperature|huile|controle) /.test(asked) ||
+      (/ (?:que|seulement|limite a) 50 ligne /.test(asked) &&
+        / (?:registre|haccp|nettoyage|releve|temperature) /.test(asked)),
+    words: [],
+    gerant: true,
+    text: "Rien n'est perdu : les registres s'affichent par pages de 50 lignes. Touchez « Suivant » en bas de la liste pour lire les plus anciennes.",
+    guide: "retrouver-danciens-releves",
+  },
+  {
+    words: ["part mutuelle", "part de la mutuelle", "part employeur sous la moitié", "payer de mutuelle"],
+    gerant: true,
+    text: "Le restaurant paie au moins la moitié de la cotisation. Si la part notée est plus basse, une alerte s'affiche dans la fiche du salarié : vérifiez le montant avec votre comptable.",
+    guide: "ajouter-une-mutuelle",
+  },
+  {
+    when: (asked) =>
+      / (?:deja prevu|travaille deja|deu restaurant en meme temp|chevauche)\w* /.test(asked) &&
+      / (?:autre|deu) (?:restaurant|resto|etablissement) /.test(asked),
+    words: [],
+    unless: ["légal", "droit", "autorisé", "interdit"],
+    gerant: true,
+    text: "Le planning vous le dit : la case du jour nomme l'autre restaurant et ses heures. Un chevauchement, moins de 11 h de repos ou un trajet trop court s'affichent avant d'enregistrer.",
+    guide: "preter-un-salarie",
+  },
+  // Tour 264 : questions qui recevaient une réponse voisine. Chiffres relus le 30/12/2026 sur justice.fr et code.travail.gouv.fr.
+  {
+    when: (asked) => / garder (?:\w+ ){0,2}?pourboire /.test(asked),
+    words: [],
+    unless: ["caisse", "ses pourboires", "mes pourboires", "jusqu'à"],
+    gerant: true,
+    text: "Non : les pourboires laissés pour le service vont en entier à l'équipe en contact avec les clients, ceux payés par carte aussi. L'employeur n'en garde rien. Écrivez avec l'équipe comment ils se partagent.",
+  },
+  {
+    when: (asked) =>
+      / (?:licencier|virer|renvoyer) /.test(asked) && / (?:periode d essai|pendant l essai|a l essai) /.test(asked),
+    words: [],
+    unless: ["me virer", "me licencier", "me renvoyer", "apprenti", "apprentie", "apprentissage"],
+    gerant: true,
+    text: "Pendant l'essai, on met fin à l'essai : ce n'est pas un licenciement. La raison doit tenir au travail, jamais à la santé ou à une grossesse. Prévenez par écrit : 24 h avant, 48 h après 8 jours, 2 semaines après 1 mois, 1 mois après 3 mois.",
+    guide: "enregistrer-un-depart",
+  },
+  {
+    when: (asked) =>
+      / (?:payer|paie|verser) (?:\w+ ){0,2}?salaire /.test(asked) && / (?:en retard|plu tard) /.test(asked),
+    words: [],
+    gerant: true,
+    text: "Le salaire se verse une fois par mois, à date fixe : un retard peut coûter une amende et des dommages au salarié. Trésorerie trop juste ? Prévenez l'équipe, versez un acompte et appelez vite votre comptable.",
+    guide: "suivre-la-tresorerie",
+  },
+  {
+    // Code du travail, articles D3141-1 et D3141-2.
+    when: (asked) =>
+      / (?:travaille|travailler|bosse|bosser|job|boulot|extra) /.test(asked) &&
+      / (?:autre|ailleur|deuxieme|second|extra) /.test(asked) &&
+      / (?:pendant|durant) (?:\w+ ){0,2}?(?:conge|vacance) /.test(asked),
+    words: [],
+    text: "Non : pendant les congés payés, on ne travaille pas pour un autre employeur, même quelques heures. Le salarié et celui qui l'embauche risquent des dommages et intérêts. Un congé sans solde suit d'autres règles : demandez avant.",
+  },
+  {
+    // Code du travail, article L6222-18.
+    when: (asked) =>
+      / (?:apprenti|apprentie|apprentissage) /.test(asked) &&
+      (/ (?:licencier|virer|renvoyer|rompre|arreter|rupture) /.test(asked) ||
+        / (?:periode d essai|45 jour) /.test(asked)),
+    words: [],
+    unless: ["me virer", "arrêt maladie", "machine"],
+    gerant: true,
+    text: "Pendant ses 45 premiers jours de travail au restaurant, hors école, vous pouvez arrêter le contrat par écrit, sans donner de raison. Après, il faut son accord ou un cas prévu par la loi. Prévenez aussi l'école et l'organisme qui finance.",
+  },
+  {
+    // code.travail.gouv.fr, cumul d'emplois.
+    when: (asked) =>
+      / (?:travaille|travailler|bosse|job|boulot|emploi) /.test(asked) &&
+      / (?:autre|deu|deuxieme|second) (?:restaurant|resto|job|boulot|emploi|patron) /.test(asked) &&
+      / (?:legal|droit|autorise|interdit|permi) /.test(asked),
+    words: [],
+    unless: ["congé", "congés", "vacances"],
+    gerant: true,
+    text: "Oui, il en a le droit, sauf clause d'exclusivité valable ou travail chez un concurrent. Au total, pas plus de 10 heures par jour et 48 heures par semaine en général. Demandez-lui une attestation écrite.",
+  },
+  {
+    when: (asked) =>
+      / (?:combien|quel chiffre) /.test(asked) &&
+      / vendre /.test(asked) &&
+      / (?:payer|couvrir|rembourser) /.test(asked) &&
+      / (?:loyer|charge|salaire|credit) /.test(asked),
+    words: [],
+    unless: ["moins de", "le menu", "le plat"],
+    gerant: true,
+    text: "Divisez le montant à payer par la part qui vous reste après les marchandises. Exemple : 3 000 € de loyer, 70 € gardés sur 100 € vendus, soit environ 4 300 € de ventes hors taxes. Ajoutez vos autres charges au calcul.",
+  },
 ];
 
 /**
@@ -378,6 +562,80 @@ function longueJournee(asked: string): boolean {
 
 /** Du côté du salarié. */
 export const MES_QUOTIDIENNES: readonly Answer[] = [
+  // Tour 264 : questions qui recevaient une réponse voisine. Chiffres relus le 30/12/2026 sur justice.fr et code.travail.gouv.fr.
+  {
+    when: (asked) => / enceinte /.test(asked) && / (?:ai|a) (?:\w+ ){0,1}?(?:mange|bu|goute|avale) /.test(asked),
+    words: [],
+    text: "Pas de fièvre et tout va bien ? Parlez-en quand même à votre médecin ou à votre sage-femme, en disant quoi et quand. De la fièvre, des frissons ou mal au ventre ? Appelez un médecin aujourd'hui, ou le 15.",
+  },
+  {
+    when: (asked) =>
+      / enceinte /.test(asked) &&
+      / (?:manger|mange|boire|tartare|fromage|saumon|lait cru|cru|crue|sushi|charcuterie) /.test(asked),
+    words: [],
+    unless: ["café", "où", "pause"],
+    text: "Enceinte, on évite l'alcool, la viande et le poisson crus ou fumés, la charcuterie, les œufs crus et le fromage au lait cru. Une cliente le demande ? Proposez un plat bien cuit et vérifiez en cuisine.",
+  },
+  {
+    when: (asked) =>
+      / (?:client|cliente|parent|famille|couple|quelqu un|gen|il|elle) (?:a|ont) oublie (?:un|une|son|sa|leur) (?:petit |petite )?(?:enfant|bebe|fille|gamin|fil(?! (?:de|du|d|electrique|chargeur|telephone|usb))) /.test(
+        asked,
+      ),
+    words: [],
+    unless: ["voiture"],
+    text: "Gardez l'enfant à l'intérieur, au calme, avec deux adultes de l'équipe, et prévenez votre responsable. Appelez les parents si vous avez leur numéro. Personne ne revient vite ? Appelez le 17.",
+  },
+  {
+    when: (asked) =>
+      / temperature /.test(asked) &&
+      / (?:garder|garde|tenir|maintenir) (?:\w+ ){0,2}?(?:plat|sauce|soupe|repa) (?:au )?chaud /.test(asked),
+    words: [],
+    text: "63 °C au moins, jusqu'au service. Mesurez au cœur du plat, pas l'air du bain-marie. En dessous ? Réchauffez vite et prévenez votre responsable.",
+  },
+  {
+    when: (asked) =>
+      / plat temoin /.test(asked) && / (?:combien de (?:temp|jour)|jeter|jusqu a quand|conserver) /.test(asked),
+    words: [],
+    text: "Au moins 5 jours après le dernier service, au froid entre 0 et 3 °C, avec le nom du plat et la date. C'est obligatoire en restauration collective : cantine, crèche, hôpital. Demandez la règle de la maison.",
+  },
+  {
+    when: (asked) =>
+      / (?:viande hachee|steak hache) /.test(asked) &&
+      / (?:garder|garde|conserver|stocker|ranger) /.test(asked) &&
+      / (?:temperature|combien de (?:temp|jour)|ou|comment) /.test(asked),
+    words: [],
+    text: "Au plus froid du frigo : entre 0 et 2 °C. Hachée sur place, elle se cuit ou se sert le jour même. En barquette, regardez la date limite. Jamais laissée sur le plan de travail.",
+  },
+  {
+    when: (asked) =>
+      / (?:trancheuse|trancheur|hachoir) /.test(asked) &&
+      / (?:utiliser|utilise|se servir|sert|droit|couper|toucher|peut|peu) /.test(asked) &&
+      (/ (?:stagiaire|apprenti|apprentie|mineur) /.test(asked) ||
+        / (?:j ai|(?:il|elle|serveur|serveuse|commi|apprenti|apprentie|stagiaire|collegue|salarie|salariee|jeune) (?:a|de)) 1[4567] ans? /.test(
+          asked,
+        )),
+    words: [],
+    text: "Avant 18 ans, la trancheuse et le hachoir sont interdits, sauf en formation, avec une autorisation déclarée et un adulte à côté. Pas sûr ? Ne touchez pas la machine et demandez à votre responsable.",
+  },
+  {
+    when: (asked) =>
+      / (?:j ai|(?:il|elle|serveur|serveuse|commi|apprenti|apprentie|stagiaire|collegue|salarie|salariee|jeune) (?:a|de)) 1[45] ans? /.test(
+        asked,
+      ) &&
+      / (?:finir|fini|travailler|travaille|rester|service|fermeture) /.test(asked) &&
+      / (?:soir|nuit|\d+ ?h|heure|minuit|tard|fermeture) /.test(asked),
+    unless: ["par semaine", "par jour"],
+    words: [],
+    text: "Avant 16 ans, pas de travail entre 20 h et 6 h, et 14 heures de repos entre deux journées. On vous demande de rester plus tard ? Dites-le à votre responsable ou à vos parents.",
+  },
+  {
+    when: (asked) =>
+      / (?:j ai|(?:il|elle|serveur|serveuse|commi|apprenti|apprentie|stagiaire|collegue|salarie|salariee|jeune) (?:a|de)) 1[4567] ans? /.test(
+        asked,
+      ) && / (?:porter|soulever) /.test(asked),
+    words: [],
+    text: "Avant 18 ans, pas plus de 20 % de votre poids sans l'avis du médecin du travail : 12 kg si vous pesez 60 kg. Prenez un chariot ou demandez à un collègue.",
+  },
   {
     // service-public.fr F20740.
     words: [],
@@ -600,6 +858,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   },
   {
     words: ["veut mon mot de passe", "demande mon mot de passe", "donner mon mot de passe", "donné mon mot de passe"],
+    unless: ["wifi", "tablette", "application", "appli", "altair", "site", "ordinateur"],
     text: "Ne le donnez à personne, même à votre responsable : il n'en a pas besoin, il a son propre accès. Votre mot de passe ouvre vos papiers et signe vos heures. Déjà donné ? Changez-le tout de suite.",
     guide: "changer-mon-mot-de-passe",
   },
@@ -637,5 +896,36 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     words: ["froid dans la chambre froide", "froid dans la chambre négative", "froid dans le congélateur"],
     unless: ["pas assez", "plus", "produit"],
     text: "Votre employeur doit fournir gratuitement une veste chaude et des gants : demandez-les. Restez peu de temps à l'intérieur, et sortez vous réchauffer. Dites toujours à quelqu'un que vous y entrez, et vérifiez que la porte s'ouvre de l'intérieur.",
+  },
+  {
+    when: (asked) =>
+      / (?:comptable|cabinet) /.test(asked) &&
+      (/ (?:heure|absence|ferie|paie|paye) (?:\w+ ){0,3}?(?:envoye|transmi|partie|parti)\w* /.test(asked) ||
+        / (?:envoye|transmi)\w* (?:\w+ ){0,2}?(?:heure|absence|ferie|paie|paye|quoi) /.test(asked)),
+    words: [],
+    text: "Ouvrez « Mes heures » et descendez à « Ma paie » : vos heures, vos jours fériés travaillés et vos absences envoyés au cabinet y sont, avec leurs dates. Une erreur ? Dites-le à votre responsable avant la paie.",
+    guide: "voir-mes-heures",
+  },
+  {
+    when: (asked) => / vinaigre /.test(asked) && / (?:desinfectant|desinfecter|desinfecte|desinfection) /.test(asked),
+    words: [],
+    text: "Non : le vinaigre nettoie et enlève le calcaire, il ne remplace pas un désinfectant. Prenez le produit du plan de nettoyage. Jamais de vinaigre avec de la javel : le gaz est dangereux.",
+  },
+  {
+    // Un signe douteux l'emporte toujours sur « oui, s'il a été gardé au froid ».
+    when: (asked) => cookedYesterday(asked) && DOUBTFUL.test(asked),
+    words: [],
+    text: "Ne le goûtez pas et ne le servez pas. Un plat resté hors du froid, qui sent ou qui a changé d'aspect se jette, même bien réchauffé. Mettez-le à part et prévenez tout de suite votre responsable.",
+  },
+  {
+    when: (asked) => cookedYesterday(asked) && !DOUBTFUL.test(asked),
+    words: [],
+    text: "Oui, s'il a été refroidi vite, de 63 à 10 °C en moins de 2 heures, gardé au froid avec une étiquette, et jamais servi. Réchauffez-le vite, à 63 °C au moins. Un doute ? Jetez et prévenez votre responsable.",
+  },
+  {
+    when: (asked) =>
+      / (?:payer|regler|paie) /.test(asked) && / espece /.test(asked) && / (?:fournisseur|livreur) /.test(asked),
+    words: [],
+    text: "Demandez d'abord à votre responsable : ne sortez rien de la caisse sans son accord. Il est d'accord ? Gardez la facture ou un reçu signé avec le montant et la date, et donnez-le-lui.",
   },
 ];

@@ -14,7 +14,14 @@ import {
 import { usePret } from "@/lib/react/use-pret";
 import { readStored, writeStored } from "@/lib/react/use-stored";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
-import { TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
+import {
+  TECHNICAL_FAILURE,
+  haccpWait,
+  garderAvecPhotos,
+  isOffline,
+  useEnvoiGarde,
+  useOfflineSent,
+} from "../offline-sync";
 import {
   MESSAGE_COUPURE,
   avecDelai,
@@ -24,6 +31,7 @@ import {
   selonPanne,
   MESSAGE_MUET,
 } from "@/lib/web/coupure-reseau";
+import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { isRedirect } from "@/lib/web/envoi-reussi";
 import { type A, ChecklistPoint, Reprise } from "./fill-form-parts";
 
@@ -100,12 +108,10 @@ function FillForm({
   const [s, action, pending] = useEnvoiGarde(
     // eslint-disable-next-line react-hooks/refs -- fonction exécutée à l'envoi, jamais pendant l'affichage
     sansCoupure(async (prev: FormState, fd: FormData): Promise<FormState> => {
-      const hasPhoto = [...fd.values()].some((v) => typeof v !== "string" && v.size > 0);
-      const keep = (message: string): FormState => {
-        // Une photo n'est pas gardée sur l'appareil : la liste reste à l'écran avec ses photos, à renvoyer.
-        if (hasPhoto || photoItems.length) return { status: "error", message };
+      const keep = async (message: string): Promise<FormState> => {
         const a = checklistFromForm(fd, establishmentId, name, () => ref, new Date());
-        if (!a || !keepOffline(a)) return { status: "error", message };
+        // Photos impossibles à garder : la liste reste à l'écran avec elles, à renvoyer.
+        if (!a || (await garderAvecPhotos(a, fd, true)) === "rien") return { status: "error", message };
         setOfflineMsg("Envoi impossible : liste gardée sur l'appareil, envoi au retour du réseau.");
         clear();
         return { status: "idle", message: null };
@@ -126,8 +132,10 @@ function FillForm({
   const [problem, setProblem] = useState<{ index: number; text: string } | null>(null);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   useOfflineSent(() => setOfflineMsg(null));
-  // H-12 : sans réseau, la liste est gardée sur l'appareil avec l'heure réelle (sans les photos), envoyée au retour du réseau.
-  const actionSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  // H-12 : sans réseau, la liste est gardée sur l'appareil avec l'heure réelle et ses photos (tour 251), envoyée au retour
+  // du réseau.
+  const enGarde = useRef(false);
+  const actionSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     // C01-013 : « ok » ne dit pas ce qui a été fait. Vérifié ici aussi pour une liste gardée sans réseau.
     const form = new FormData(e.currentTarget);
     const vague = answers.findIndex((a, i) => a === "non" && correctiveTextProblem(String(form.get(`c:${i}`) ?? "")));
@@ -142,24 +150,26 @@ function FillForm({
     setOfflineMsg(null);
     if (!isOffline()) return keptSubmit(e);
     e.preventDefault();
-    // Audit ChatGPT OPS-04 (v0.563) : une photo de preuve obligatoire ne peut pas attendre le réseau (les photos ne sont
-    // pas gardées sur l'appareil) ; la liste n'est pas mise en file, pour ne pas être refusée plus tard.
-    if (photoItems.length) {
-      setOfflineMsg(
-        "Pas de réseau : cette liste demande une photo de preuve, elle ne peut pas être gardée. Remplissez-la au retour du réseau.",
-      );
-      return;
-    }
-    const a = checklistFromForm(new FormData(e.currentTarget), establishmentId, name, () => ref, new Date());
+    if (enGarde.current) return;
+    const refus = formulaireRefuse(form);
+    if (refus) return setOfflineMsg(refus);
+    // Audit ChatGPT OPS-04 (v0.563) : la photo de preuve oubliée se dit maintenant, pas au retour du réseau.
+    const sansPreuve = photoItems.find((i) => i < items.length && answers[i] !== "na" && !photos[i]);
+    if (sansPreuve !== undefined)
+      return setOfflineMsg(`« ${items[sansPreuve]} » : photo de preuve obligatoire. Prenez-la, puis validez.`);
+    const a = checklistFromForm(form, establishmentId, name, () => ref, new Date());
     if (!a) return;
-    if (!keepOffline(a)) {
+    enGarde.current = true;
+    const garde = await garderAvecPhotos(a, form, photoItems.length > 0);
+    enGarde.current = false;
+    if (garde === "rien") {
       setOfflineMsg("Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
       return;
     }
-    // Tour 3 : une photo facultative choisie n'est pas gardée ; on le dit, et le formulaire repart à vide (sinon l'ancienne
+    // Tour 3 : une photo facultative que l'appareil n'a pas pu garder se dit, et le formulaire repart à vide (sinon l'ancienne
     // photo partait avec la liste suivante).
     setOfflineMsg(
-      photos.some(Boolean)
+      garde === "sans-photos"
         ? "Pas de réseau : liste gardée sur l'appareil sans les photos, envoi au retour du réseau."
         : "Pas de réseau : liste gardée sur l'appareil, envoi au retour du réseau.",
     );
@@ -175,7 +185,7 @@ function FillForm({
       data-brouillon
       ref={form}
       action={action}
-      onSubmit={actionSubmit}
+      onSubmit={(e) => void actionSubmit(e)}
       onInput={remember}
       onClick={remember}
       className="space-y-3"

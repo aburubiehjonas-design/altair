@@ -16,6 +16,8 @@ import {
   isPartTime,
   partTimeChanges,
   partTimeClause,
+  temporaryClause,
+  type Temporary,
   trialRenewalBlocked,
   type ContractData,
   type Employer,
@@ -883,6 +885,7 @@ export function hoursAmendmentDoc(
   prev: ContractData,
   next: ContractData,
   now: Date,
+  until: Temporary | null = null,
 ): Block[] {
   const pp = monthlyPay(prev),
     np = monthlyPay(next);
@@ -950,6 +953,7 @@ export function hoursAmendmentDoc(
       kind: "para",
       text: `${N} accepte expressément les modifications portant sur sa durée du travail et sa rémunération. Le présent avenant est conclu d'un commun accord entre les Parties et entre en vigueur à la date mentionnée ci-dessus.`,
     },
+    ...(until ? [{ kind: "para" as const, text: temporaryClause(next.startDate, until) }] : []),
     ...signatures(em, p, { esign: esignNote(p, "avenant") }),
   ];
 }

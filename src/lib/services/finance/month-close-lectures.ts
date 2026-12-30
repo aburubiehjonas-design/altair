@@ -92,7 +92,7 @@ export async function readMonth(
                 or(isNull(H.endDate), gte(H.endDate, first)),
               ),
             )
-            .orderBy(asc(H.startDate)),
+            .orderBy(asc(H.startDate), asc(H.createdAt), asc(H.id)),
         ])
       : [[], []];
 

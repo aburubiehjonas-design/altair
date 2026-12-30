@@ -4,7 +4,7 @@
  * recherche et qui ne forment pas une phrase. Règles pures.
  */
 import { normaliser } from "@/lib/ialtair/texte";
-import { dangerDit } from "@/lib/ialtair/urgences";
+import { dangerDit, petitAccident } from "@/lib/ialtair/urgences";
 import { autreLangue } from "@/lib/search/autre-langue";
 import { callNumbers } from "@/lib/search/numeros";
 import { nearWord } from "@/lib/search/pages";
@@ -70,7 +70,7 @@ function consigneFrancaise(q: string): Emergency | null {
   if (!typed) return null;
   const text = A_UNE_LETTRE.find((w) => nearWord(typed, w)) ?? typed;
   const alone = MOTS_SEULS.find(([re]) => re.test(text));
-  const found = alone ? (alone[1] ? dangerDit(alone[1]) : NUMEROS) : dangerDit(text);
+  const found = alone ? (alone[1] ? dangerDit(alone[1]) : NUMEROS) : (dangerDit(text) ?? petitAccident(text));
   if (!found) return null;
   return {
     title: found.titre,

@@ -154,11 +154,14 @@ export function validDate(d: number, m: number, y: number): boolean {
   return dt.getUTCFullYear() === yy && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
-export type Matched = { q: D; pu: D; discount: D | null; amount: D };
+/** Un nombre lu sur une ligne, à sa place. */
+export type Num = { raw: string; value: D; index: number };
+/** `from` et `to` : place du second facteur et du montant sur la ligne ; la remise s'écrit entre les deux. */
+export type Matched = { q: D; pu: D; discount: D | null; amount: D; from: number; to: number };
 export const VAT_RATES = ["20", "10", "5.5", "2.1", "0"].map((x) => toDecimal(x));
 
 /** Même recherche quand la dernière colonne porte le taux ou le code de TVA, après le montant. */
-export function matchBeforeVat(line: string, nums: { raw: string; value: D }[], left: TriesLeft): Matched | null {
+export function matchBeforeVat(line: string, nums: Num[], left: TriesLeft): Matched | null {
   const last = nums.at(-1);
   const isCode = last && (VAT_RATES.some((v) => v.eq(last.value)) || /^\d$/.test(last.raw));
   return isCode ? matchLine(line, nums.slice(0, -1), left) : null;
@@ -200,14 +203,106 @@ export type TriesLeft = { tries: number };
 /** De quoi relire plus de cinq mille lignes toutes fausses à six nombres ; au-delà, le serveur se figerait des minutes. */
 export const financeTries = (): TriesLeft => ({ tries: 500_000 });
 
-/** Cherche quantité × prix unitaire (avec ou sans la remise en % lue sur la ligne) = dernier nombre de la ligne. */
-export function matchLine(line: string, nums: { raw: string; value: D }[], left: TriesLeft): Matched | null {
+const PERCENTS = /(\d{1,2}(?:[.,]\d{1,2})?)\s*%/g;
+
+/** Unités écrites contre la quantité : « 12kg », « 9u ». */
+const GLUED =
+  /(\s)(\d{1,6}(?:[.,]\d{1,3})?)(kg|gr?|mg|t|[cdhm]?l|u|un|unités?|pi?|pces?|pcs?|pièces?|btl?|bte|cs|ct|crt|sacs?|pqt|lots?|m|m[²³23]|cm|h|j|x)(?=\s+\d+(?:[ .]\d{3})*[.,]\d{2,4}(?:\s|€|$))/giu;
+/** Même ligne, la quantité détachée de son unité. Seul compte le nombre écrit juste avant un prix, pas « 25kg » d'un nom. Règle pure. */
+export const unglued = (line: string) => line.replace(GLUED, "$1$2 ");
+
+/** Remise d'une colonne « Rem. % » dont le signe n'est pas écrit, ou pas lu : « 14  30,70  10  386,82 ». */
+export function matchPlainDiscount(line: string, nums: Num[], left: TriesLeft): Matched | null {
+  if (nums.length > 12) return null;
+  for (let i = nums.length - 2; i > 0; i--) {
+    const { raw, value } = nums[i]!;
+    if (!/^\d{1,2}(?:[.,]\d)?$/.test(raw) || value.isZero()) continue;
+    const others = nums.filter((_, k) => k !== i);
+    const found = matchLine(line, others, left, [value]);
+    if (found?.discount) return found;
+  }
+  return null;
+}
+
+/** Colonnes d'un tableau d'articles qui a une colonne de remises. */
+export interface RateColumns {
+  /** La colonne de TVA est entre le prix et le montant, avant ou après celle des remises ; null : elle n'y est pas. */
+  vat: "avant" | "apres" | null;
+  /** Rien d'autre entre le prix et le montant : un nombre écrit sans « % » y est une remise ou un taux de TVA. */
+  only: boolean;
+  /** La quantité est écrite avant le prix. */
+  quantityFirst: boolean;
+}
+
+/** Colonnes d'une ligne de titres ; null si elle n'annonce pas de remises. Règle pure. */
+export function rateColumns(row: string): RateColumns | null {
+  const rebate = /(?:^|\s)(?:rem(?:ises?|\.)?|r[ée]duc\S{0,5})(?:\s|%|$)/i.exec(row);
+  if (!rebate || !/qt[ée]|quantit|prix|p\.?u/i.test(row)) return null;
+  const price = row.search(/prix|\bp\.?\s?u\b/i);
+  const amount = Math.max(...[...row.matchAll(/montant|total/gi)].map((m) => m.index), -1);
+  const vat = row.search(/\bt\.?v\.?a\b/i);
+  const between = row.slice(Math.max(price, 0), amount > price ? amount : undefined);
+  const others = between.replace(
+    /prix|unit\S*|p\.?\s?u\b|h\.?t\b|rem(?:ises?)?\b|r[ée]duc\S*|t\.?v\.?a\b|taux|net|brut|eur/gi,
+    " ",
+  );
+  const inside = vat > price && (amount < price || vat < amount);
+  return {
+    vat: inside ? (vat < rebate.index ? "avant" : "apres") : null,
+    quantityFirst: price > row.search(/qt[ée]|quantit/i) && /qt[ée]|quantit/i.test(row),
+    only: price >= 0 && !/\p{L}{2,}/u.test(others),
+  };
+}
+
+const isPercent = (line: string, n: Num) => /^\s*%/.test(line.slice(n.index + n.raw.length));
+
+/**
+ * Remise écrite entre le prix et le montant d'une ligne comprise ; null s'il n'y en a pas, ou si rien ne la distingue
+ * d'un taux de TVA. Règle pure.
+ */
+export function writtenDiscount(line: string, nums: Num[], found: Matched, columns: RateColumns | null): Num | null {
+  const inside = nums.filter((x) => x.index > found.from && x.index < found.to);
+  const signed = inside.filter((x) => isPercent(line, x));
+  const real = (x: Num | undefined) => (x && !x.value.isZero() && x.value.abs().lt(100) ? x : null);
+  // « remise 10 % », « -10 % » : la ligne le dit elle-même.
+  const said = signed.find((x) =>
+    /(?:rem(?:ise)?\.?\s*:?\s*|\s)[-−]\s?$|rem(?:ise)?\.?\s*:?\s*$/i.test(line.slice(0, x.index)),
+  );
+  if (said || !columns) return real(said);
+  const plain = inside.filter((x) => /^\d{1,2}(?:[.,]\d{1,2})?$/.test(x.raw) && !x.value.eq(found.pu));
+  const rates = columns.only ? plain : signed;
+  if (!columns.vat) return rates.length === 1 ? real(rates[0]) : null;
+  // Un seul taux : celui de la TVA, toujours remplie, même mal lu (« 5,9 » pour « 5,5 % »).
+  return rates.length === 2 ? real(rates[columns.vat === "avant" ? 1 : 0]) : null;
+}
+
+/**
+ * « Chocolat 24 21,67 20 433,40 » : 433,40 vaut 21,67 × 20, mais 20 est écrit après le prix, dans la colonne des
+ * remises. Rend ce nombre, null si le calcul est le bon. Règle pure.
+ */
+export function rateAsQuantity(line: string, nums: Num[], found: Matched, columns: RateColumns | null): Num | null {
+  const at = nums.findIndex((x) => x.index === found.from);
+  if (!columns?.quantityFirst || at < 2 || !/^\d{1,2}$/.test(nums[at]!.raw)) return null;
+  const [quantity, price] = [nums[at - 2]!, nums[at - 1]!];
+  if (!/[.,]\d{2}$/.test(price.raw) || !price.value.eq(found.q)) return null;
+  const own = /\p{L}{2,}/u.test(line.slice(0, quantity.index)) && !isPercent(line, quantity) && !inName(line, quantity);
+  return own ? nums[at]! : null;
+}
+
+/** « Oeufs 30  29u  52,16 » : le nombre du nom n'est pas la quantité quand une autre colonne en porte une avant le prix. */
+const inName = (line: string, n: Num) =>
+  /\p{L}{2,}\.? $/u.test(line.slice(0, n.index)) && /^ {2,}\d/.test(line.slice(n.index + n.raw.length));
+
+/** Cherche quantité × prix unitaire (avec ou sans la remise en % lue sur la ligne) = dernier nombre de la ligne. `rates` impose la remise. */
+export function matchLine(line: string, nums: Num[], left: TriesLeft, rates?: D[]): Matched | null {
   if (nums.length < 3 || nums.length > MAX_LINE_NUMBERS) return null;
-  const amount = nums[nums.length - 1]!.value;
-  const before = nums.slice(0, -1);
-  const pct = line.match(/(\d{1,2}(?:[.,]\d{1,2})?)\s*%/);
-  const pctValue = pct ? parseFrenchAmount(pct[1]!) : null;
-  const discounts: (D | null)[] = [null, ...(pctValue ? [toDecimal(pctValue)] : [])];
+  const { value: amount, index: to } = nums[nums.length - 1]!;
+  // Un taux n'est ni une quantité ni un prix : « Beurre 82 % 24kg 16,90 20 % 338,00 » ne vaut pas 20 × 16,90.
+  const before = nums.slice(0, -1).filter((x) => !isPercent(line, x));
+  // « Crème 30 % » porte un taux dans son nom, et la TVA suit souvent la remise : chacun est essayé, les derniers d'abord.
+  const read = [...line.matchAll(PERCENTS)].slice(-4).reverse();
+  const written = read.flatMap((m) => parseFrenchAmount(m[1]!) ?? []).map((v) => toDecimal(v));
+  const discounts: (D | null)[] = rates ?? [null, ...written];
   for (const discount of discounts)
     for (let a = 0; a < before.length; a++)
       for (let b = a + 1; b < before.length; b++) {
@@ -218,11 +313,12 @@ export function matchLine(line: string, nums: { raw: string; value: D }[], left:
           );
         const q = before[a]!.value,
           pu = before[b]!.value;
-        if (q.isZero() || pu.isZero()) continue;
+        if (q.isZero() || pu.isZero() || (b > a + 1 && inName(line, before[a]!))) continue;
         let total = q.times(pu);
         if (discount) total = total.times(toDecimal(100).minus(discount)).dividedBy(100);
         // Avoir : le signe est tantôt sur la quantité, tantôt sur le montant seul.
-        if (close(total.abs().toDecimalPlaces(2), amount.abs())) return { q, pu, discount, amount };
+        if (close(total.abs().toDecimalPlaces(2), amount.abs()))
+          return { q, pu, discount, amount, from: before[b]!.index, to };
       }
   return null;
 }
@@ -253,4 +349,6 @@ export interface Lu {
   vatTable: boolean;
   /** Le document parle de remises, ou n'a pas de TVA : un « 10 % » d'article peut en être une. */
   discounts: boolean;
+  /** Colonnes du tableau s'il en a une de remises. */
+  rateColumns: RateColumns | null;
 }

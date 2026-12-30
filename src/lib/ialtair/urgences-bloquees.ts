@@ -180,7 +180,9 @@ export const urgencesBloquees = (d: Connues): readonly RegleDite[] => [
   },
   {
     si: [
-      mots("massage cardiaque|masser (?:son |le )?(?:coeur|thorax)|(?:comment|faire|fais|fait)(?= ).*(?<= )massage"),
+      mots(
+        "massages? cardiaques?|masser (?:son |le )?(?:coeur|thorax)|(?:comment|faire|fais|fait)(?= ).*(?<= )massage",
+      ),
     ],
     sauf: mots("combien coute|prix|formations?|former|visage|dos|pieds?|institut|spa|client (?:veut|demande)|assise?"),
     dit: MASSAGE,
@@ -231,10 +233,12 @@ export const urgencesBloquees = (d: Connues): readonly RegleDite[] => [
     si: [
       mots("chambres? (?:froides?|negatives?|positives?)|congelateur"),
       mots(
-        `(?:${ECHEC}) (?:\\w+ )?(?:ouvrir|sortir)|porte(?= ).*(?<= )(?:bloquee?|coincee?|s ouvre (?:plus|pas)|gelee?)|(?:s ouvre|ouvre) (?:plus|pas)|(?:suis|est|sommes) (?:coincee?s?|bloquee?s?|enfermee?s?)`,
+        `(?:${ECHEC}) (?:\\w+ )?(?:ouvrir|sortir(?! (?:le|la|les|l|une?|des) ))|porte(?= ).*(?<= )(?:bloquee?|coincee?|s ouvre (?:plus|pas)|gelee?)|(?:s ouvre|ouvre) (?:plus|pas)|(?:suis|est|sommes) (?:coincee?s?|bloquee?s?|enfermee?s?)`,
       ),
     ],
-    sauf: mots(`${PAS_UNE_PERSONNE}|temperature|sonde|releves?|altair|tablette`),
+    sauf: mots(
+      `${PAS_UNE_PERSONNE}|temperature|sonde|releves?|altair|tablette|^une? (?:bouteille|tiroir|bac|carton|caisse|plateau|sac)(?= ).*`,
+    ),
     dit: PORTE_FROIDE,
   },
   // « Je n'arrive pas à couper le gaz » : le geste, et non la note d'énergie.

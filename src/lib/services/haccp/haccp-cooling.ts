@@ -675,7 +675,7 @@ export async function listCoolings(
             : serviceDayBetween(P.startAt, period.from, period.to),
       ),
     )
-    .orderBy(desc(P.startAt))
+    .orderBy(desc(P.startAt), desc(P.id))
     .limit(opts.limit ?? 2000);
   const pts = await pointsOf(
     ctx.organizationId,
