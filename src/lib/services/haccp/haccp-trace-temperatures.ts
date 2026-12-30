@@ -220,7 +220,7 @@ export async function listProductTemperatures(
           : serviceDayBetween(p.startAt, period.from, period.to),
       ),
     )
-    .orderBy(desc(p.startAt))
+    .orderBy(desc(p.startAt), desc(p.id))
     .limit(opts.limit ?? 2000);
 }
 

@@ -409,7 +409,7 @@ export async function listChecklistRuns(
         serviceDayBetween(r.doneAt, period.from, period.to),
       ),
     )
-    .orderBy(desc(r.doneAt))
+    .orderBy(desc(r.doneAt), desc(r.id))
     .limit(limit);
 }
 
