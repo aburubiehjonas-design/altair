@@ -199,8 +199,9 @@ export async function haccpBilan(d: Demande, lue: PeriodeLue): Promise<Bloc> {
   const tauxDemande = part && /(?<= |^)taux(?= |$)/.test(d.texte);
   return blocChiffres("haccp", d, p, {
     titre: "Bilan HACCP",
+    // « Écarts » désigne la liste des actions correctives, plus longue : deux nombres sous un même mot (C01-598).
     texte: total
-      ? `${tauxDemande ? `${part} : ` : ""}${pluriel(total, "contrôle enregistré", "contrôles enregistrés")}, ${ecarts ? pluriel(ecarts, "écart") : "aucun écart"}.`
+      ? `${tauxDemande ? `${part} : ` : ""}${pluriel(total, "contrôle enregistré", "contrôles enregistrés")}, ${ecarts ? `dont ${pluriel(ecarts, "non conforme", "non conformes")}` : "aucun non conforme"}.`
       : "Aucun contrôle enregistré sur cette période.",
     points: [
       ...(part && !tauxDemande ? [`${part}.`] : []),
@@ -214,7 +215,7 @@ export async function haccpBilan(d: Demande, lue: PeriodeLue): Promise<Bloc> {
     ...(total
       ? {
           tableau: {
-            colonnes: ["Registre", "Contrôles", "Écarts"],
+            colonnes: ["Registre", "Contrôles", "Non conformes"],
             nombres: [1, 2],
             lignes: [...par]
               .filter(([, x]) => x.total)

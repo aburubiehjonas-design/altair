@@ -215,6 +215,82 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^(?:combien de |les )?(?:temperatures?|cuissons?|mesures?) a coeur (hier|aujourd hui|cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier|cette annee|l annee derniere)$/,
     (m) => `les controles de plats ${m[1]}`,
   ],
+  // Tour 161 (C01-592 à C01-596)
+  [
+    /^(refroidissements?|nettoyages?|ecarts?|etiquettes?|receptions?)(?: (?:du jour|de la journee|faits? aujourd hui))$|^(?:le |les )(refroidissements?|nettoyages?|ecarts?|etiquettes?|receptions?) (?:du jour|de la journee|faits? aujourd hui)$|^quels? (refroidissements?|nettoyages?) (?:aujourd hui|(?:sont )?(?:prevus?|a faire) aujourd hui)$/,
+    (m) => `les ${(m[1] ?? m[2] ?? m[3])!.replace(/s$/, "")}s d aujourd hui`,
+  ],
+  [
+    /^(?:le |un |ce )?refroidissement (?:a dure|a pris|dure) combien(?: de temps)? (hier(?: soir| matin| midi)?|aujourd hui|ce (?:matin|midi|soir))$/,
+    (m) => `les refroidissements ${m[1] === "aujourd hui" ? "d " : m[1]!.startsWith("hier") ? "d " : "de "}${m[1]}`,
+  ],
+  [
+    /^(?:tous )?(?:les |mes |nos |des )?(?:ecarts?|non conformites?) (?:a (?:traiter|regler|fermer|corriger|cloturer)|en attente|en cours|non (?:traitee?s?|reglee?s?))$/,
+    () => "quels ecarts sont ouverts",
+  ],
+  [
+    /^(?:les |mes |nos |combien d |quels? )?ecarts? (?:hygiene |haccp )?(?:ont ete |a ete |on a )?traites? (.+)$/,
+    (m) => `les ecarts clos ${m[1]}`,
+  ],
+  [
+    /^(?:quels? (?:est |sont )?)?(?:le |les )?resultats? (?:de |des |d |du )?(?:l |la )?(?:analyses?(?: de)?|prelevements?) (?:de )?(?:labo(?:ratoire)?|surfaces?|microbio\w*)$|^resultats des (?:analyses|prelevements)$|^(?:est ce que )?(?:les|mes|nos) (?:prelevements|analyses)(?: de surface| du labo(?:ratoire)?)? (?:sont|etaient) (?:ils |elles )?(?:bonnes?|bons?|ok|conformes?)$/,
+    () => "derniere analyse de labo",
+  ],
+  [
+    /^(?:quelle |a quelle )?temperature (?:pour|de|du) (?:rincer|laver|lavage|rincage)(?: de)?(?: la)? vaisselle$/,
+    () => "la temperature du lave vaisselle",
+  ],
+  [/^(?:la |une |ma )(hotte|friteuse) (?:coule|goutte|fuit|perd de l huile)$/, (m) => `la ${m[1]} est en panne`],
+  [
+    /^(?:est ce que )?(?:je peux|on peut|peut on) (?:encore )?(?:faire|noter|rattraper) (?:le |un )(?:releve|controle) (?:de ce matin|du matin|d hier|de ce midi|oublie) ?(?:maintenant|apres coup|ce soir|en retard)?$/,
+    () => "un releve oublie",
+  ],
+  [
+    /^(?:les |la |le )?(huitres?|moules?|coquillages?|crustaces?|poissons?|viandes?|volailles?) (?:doi(?:t|vent) (?:arriver|etre livree?s?)|arrivent?) a combien$/,
+    (m) => `temperature maximum du ${m[1]} a la livraison`,
+  ],
+  [
+    /^dans (?:quels?|quelle) (?:plats?|recettes?|preparations?) (?:est (?:passe|parti|alle)|a ete (?:utilise|mis)|on a mis|j ai mis) (?:le |ce |mon )lot$/,
+    () => "comment retrouver les plats faits avec un lot",
+  ],
+  [
+    /^(?:les |quelles )?etiquettes? (?:a jeter|perimees?|depassees?)(?: aujourd hui| ce soir)?$/,
+    () => "quels produits je dois jeter",
+  ],
+  [/^(?:l )?huile (?:a ete )?changee? combien de fois (.+)$/, (m) => `combien de changements d huile ${m[1]}`],
+  [
+    /^(?:quelle )?temperature (?:du |d un |au )bain marie(?: (?:doit|a respecter).*)?$/,
+    () => "temperature de maintien au chaud",
+  ],
+  [
+    /^combien de temps (?:on |je |il faut |peut on |on peut )?(?:garder?|conserver?) (?:les |des |mes |nos )?(?:videos?|enregistrements?)(?: (?:de |des |du ).+)?$/,
+    () => "combien de temps on garde les images de la camera",
+  ],
+  // Tour 162 (C01-597 à C01-600)
+  [
+    /^(?:combien de |les |mes |nos )?(?:thermometres?|sondes?) (?:ont ete |a ete )?(?:verifiee?s?|controlee?s?|testee?s?) ((?:en|de|d) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?|(?:ce|cette|le|la|l) ?(?:mois|semaine|an|annee)(?: derniere?)?|hier|aujourd hui)$|^(?:combien de |les |mes |nos |la )?(?:verifications?|controles?) (?:de|des|du|de la) (?:thermometres?|sondes?) ((?:en|de|d) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?|(?:ce|cette|le|la|l) ?(?:mois|semaine|an|annee)(?: derniere?)?|hier|aujourd hui)$/,
+    (m) => `les verifications de thermometres ${(m[1] ?? m[2])!.replace(/^(?:en|d) /, "de ")}`,
+  ],
+  [
+    /^(?:combien de |les |mes |nos |quels )?(?:lots?|photos? de tracabilite)(?: (?:traces?|enregistres?|notes?|saisis?))? (?:de )?((?:en|de|d) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d)?|(?:ce|cette|le|la|l) ?(?:mois|semaine|an|annee)(?: derniere?)?|hier|aujourd hui)$/,
+    (m) =>
+      `la tracabilite ${m[1]!
+        .replace(/^(?:en|d) /, "de ")
+        .replace(/^hier/, "d hier")
+        .replace(/^aujourd/, "d aujourd")}`,
+  ],
+  [
+    /^(?:nos |les |mes |combien de |quels sont nos )(?:derniers )?controles (?:officiels|sanitaires|de la ddpp)(?: .*)?$/,
+    () => "quel est notre niveau alim confiance",
+  ],
+  [
+    /^(?:combien de personnes|combien de salaries|qui) (?:ont|a) signe (?:les|le) (?:regles?|reglement)$/,
+    () => "qui n a pas signe les regles d hygiene",
+  ],
+  [
+    /^(?:les |combien de |combien d )(?:rappels|alertes sanitaires) (?:(?:de |d |en )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|cette annee)$/,
+    () => "les produits rappeles",
+  ],
   // Tour 160 (C01-586 à C01-591)
   [/^(?:un |le |des )?nettoyages? en retard$/, () => "quels nettoyages sont en retard"],
   [
