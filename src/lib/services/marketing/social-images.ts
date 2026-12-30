@@ -43,10 +43,15 @@ export async function attachPostImage(ctx: AccessContext, id: string, bytes: Uin
   if (size.w !== f.w || size.h !== f.h)
     throw new SocialError(`Image de ${size.w}×${size.h} : ${f.w}×${f.h} attendu pour ce format.`);
   await dbx.transaction(async (tx) => {
-    await tx
+    // Parue ou annulée pendant l'envoi du fichier : l'image parue reste celle que l'on a vue (C12-383).
+    const [row] = await tx
       .update(P)
       .set({ image: Buffer.from(bytes), imageMime: "image/png", updatedAt: new Date() })
-      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
+      .where(
+        and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId), inArray(P.status, [...EDITABLE_STATUSES])),
+      )
+      .returning({ id: P.id });
+    if (!row) throw new SocialError("Cette publication n'est plus modifiable.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
