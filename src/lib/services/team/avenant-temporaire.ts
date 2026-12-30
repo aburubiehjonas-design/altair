@@ -63,9 +63,13 @@ export function returnKept(
   return t.back;
 }
 
-/** Conditions corrigées sur le contrat d'origine : le retour, qui les reprend, les suit. Rien si le retour a été changé à part. */
-export function returnToFollow(c: Row, contracts: readonly Row[]): Row | null {
-  return contracts.find((r) => isReturn(r, contracts, c.id)) ?? null;
+/**
+ * Conditions corrigées sur le contrat d'origine : les retours qui les reprennent les suivent, y compris celui d'un second avenant
+ * temporaire fait après le premier (C02-348). Rien si un retour a été changé à part.
+ */
+export function returnsToFollow(c: Row, contracts: readonly Row[]): Row[] {
+  const next = contracts.find((r) => isReturn(r, contracts, c.id));
+  return next ? [next, ...returnsToFollow(next, contracts)] : [];
 }
 
 /**
@@ -111,8 +115,25 @@ export async function assertSameVersions(
     throw new TeamError("Ce contrat vient de changer : rien n'est enregistré. Rechargez la page pour le voir.");
 }
 
+/**
+ * Départ avant ces versions : l'avenant à supprimer d'abord, à la main. Null si rien ne peut l'être : un retour d'avenant
+ * temporaire se retire seul, et un avenant signé (ou suivi d'un signé) ne se supprime pas à la main, le départ le retire donc
+ * aussi, sinon il ne pouvait pas être enregistré. Le document signé et la trace au journal restent (C02-345).
+ */
+export async function amendmentToDelete(
+  later: readonly Row[],
+  contracts: readonly Row[],
+  organizationId: string,
+  dbx: Pick<DB, "select">,
+): Promise<Row | null> {
+  const last = later.filter((x) => !isReturn(x, contracts)).at(-1);
+  if (!last) return null;
+  const tied = contracts.filter((v) => temporary(v, contracts)?.back.id === last.id).map((v) => v.id);
+  return (await signedAmong([last.id, ...tied], organizationId, dbx)).size ? null : last;
+}
+
 /** Avenants signés par le salarié dans ALTAIR, parmi ces versions. */
-export async function signedAmong(ids: string[], organizationId: string, dbx: Pick<DB, "select">) {
+async function signedAmong(ids: string[], organizationId: string, dbx: Pick<DB, "select">) {
   if (!ids.length) return new Set<string>();
   const SR = schema.signatureRequests;
   const rows = await dbx

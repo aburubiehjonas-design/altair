@@ -4,15 +4,7 @@ import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import {
-  contractKindLabel,
-  HCR_POSITIONS,
-  hcrPosition,
-  HCR_POLES,
-  isReturn,
-  returnedTerms,
-  temporary,
-} from "@/lib/team/hr";
+import { contractKindLabel, HCR_POSITIONS, hcrPosition, HCR_POLES, returnedTerms, temporary } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dpaeVue } from "@/lib/team/dpae";
@@ -26,8 +18,8 @@ import {
   amendmentsTiedTo,
   returnKept,
   returnRow,
-  returnToFollow,
-  signedAmong,
+  returnsToFollow,
+  amendmentToDelete,
   versionEndedOn,
 } from "@/lib/services/team/avenant-temporaire";
 import {
@@ -377,7 +369,7 @@ export async function correctContract(
     throw new TeamError("La fin du contrat se change par un avenant sur cette version, pas en corrigeant le retour.");
   const tied =
     closes && data.startDate !== c.startDate ? await amendmentsTiedTo(c, contracts, ctx.organizationId, dbx) : [];
-  const follows = returnToFollow(c, contracts);
+  const follows = returnsToFollow(c, contracts);
   const chainIds = new Set([c.id, prev?.id, next?.id].filter(Boolean) as string[]);
   const overlap = contracts
     .filter((x) => !chainIds.has(x.id))
@@ -387,7 +379,7 @@ export async function correctContract(
       `Un autre contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`,
     );
   const from = [c.startDate, data.startDate].sort()[0]!;
-  const to = [c.endDate, endDate, ...(follows ? [follows.endDate] : [])]
+  const to = [c.endDate, endDate, ...follows.map((x) => x.endDate)]
     .map((d) => d ?? "9999-12-31")
     .sort()
     .at(-1)!;
@@ -435,11 +427,16 @@ export async function correctContract(
         .returning();
       for (const id of tied) await cancelPendingSignatures(tx, ctx.organizationId, id);
       if (tied.length) await amendmentsTiedTo(c, contracts, ctx.organizationId, tx);
-      if (follows)
+      if (follows.length)
         await tx
           .update(C)
           .set({ ...returnedTerms(row!), updatedAt: new Date() })
-          .where(eq(C.id, follows.id));
+          .where(
+            inArray(
+              C.id,
+              follows.map((x) => x.id),
+            ),
+          );
       if (prev && data.startDate !== c.startDate)
         await tx
           .update(C)
@@ -851,20 +848,11 @@ export async function endContract(
   // Un avenant à venir continuait seul après la fin de son contrat, ou se superposait à lui : salarié jamais sorti des
   // effectifs, ou deux contrats le même jour (C02-037).
   const others = all.filter((x) => x.id !== c.id);
-  // Un retour d'avenant temporaire se retire seul. Un avenant signé ne se supprime pas à la main : le départ le retire aussi,
-  // sinon il ne pouvait pas être enregistré. Le document signé et la trace au journal restent.
-  if (!input.moved) {
-    const signed = await signedAmong(
-      later.map((x) => x.id),
-      ctx.organizationId,
-      dbx,
+  const amendment = input.moved ? null : await amendmentToDelete(later, all, ctx.organizationId, dbx);
+  if (amendment)
+    throw new TeamError(
+      `Un avenant prend effet le ${amendment.startDate.split("-").reverse().join("/")}, après ce dernier jour : supprimez d'abord cet avenant, puis terminez le contrat.`,
     );
-    const amendment = later.find((x) => !isReturn(x, all) && !signed.has(x.id));
-    if (amendment)
-      throw new TeamError(
-        `Un avenant prend effet le ${amendment.startDate.split("-").reverse().join("/")}, après ce dernier jour : supprimez d'abord cet avenant, puis terminez le contrat.`,
-      );
-  }
   const clash = others.find((x) => x.startDate > c.startDate && x.startDate <= endDate && !later.includes(x));
   if (clash)
     throw new TeamError(
