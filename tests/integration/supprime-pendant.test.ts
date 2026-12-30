@@ -7,6 +7,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveAccount } from "@/lib/services/finance/bank";
+import { createCreditRequest } from "@/lib/services/finance/credit-requests";
+import { createAsset } from "@/lib/services/finance/fixed-assets";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
+import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { deleteAccount, importStatement } from "@/lib/services/finance/bank-releves";
 import { saveProgram } from "@/lib/services/marketing/loyalty";
 import { createCardForCustomer, ensureSignupCode, publicSignup } from "@/lib/services/marketing/loyalty-cards";
@@ -129,6 +133,58 @@ describe("fournisseur supprimé pendant un enregistrement (C12-371)", () => {
         expect(await db.$count(schema.orderTemplates, eq(schema.orderTemplates.supplierId, id))).toBe(0);
         expect(await db.$count(schema.purchaseItems, eq(schema.purchaseItems.name, `Nouveau ${n}`))).toBe(0);
       });
+
+  it("avoir, registre, immobilisation : « Fournisseur introuvable », rien d'écrit", async () => {
+    const communs = (id: string) => ({ establishmentId: est, supplierId: id });
+    const gestes: ((id: string) => Promise<unknown>)[] = [
+      (id) =>
+        createCreditRequest(A.ctx, {
+          ...communs(id),
+          requestDate: jour,
+          lines: [{ label: "Farine", reason: "manquant", quantity: "1", unit: "kg", unitPriceHt: "2" }],
+        } as never),
+      (id) => addRegisterEntry(A.ctx, { ...communs(id), kind: "vigilance", topic: "urssaf", performedOn: jour }, jour),
+      (id) =>
+        createAsset(A.ctx, {
+          ...communs(id),
+          label: "Four fictif",
+          category: "materiel_cuisine",
+          financing: "achat",
+          acquiredOn: jour,
+          amountHt: "1000",
+        } as never),
+    ];
+    const reponses: string[] = [];
+    for (const geste of gestes) {
+      const id = await fournisseur();
+      const r = await pendant(
+        (tx) => deleteSuppliers(A.ctx, [id], { confirm: true }, tx),
+        () => geste(id),
+      );
+      reponses.push(refus(r).slice(0, 23));
+    }
+    expect(reponses).toEqual(gestes.map(() => "Fournisseur introuvable"));
+  });
+  it("contrôle de réception HACCP : gardé avec le nom du fournisseur, sans la fiche supprimée", async () => {
+    const id = await fournisseur();
+    const r = await pendant(
+      (tx) => deleteSuppliers(A.ctx, [id], { confirm: true }, tx),
+      () =>
+        createReceptionControl(A.ctx, {
+          establishmentId: est,
+          supplierId: id,
+          decision: "accepte",
+          lines: [{ label: "Beurre fictif", category: "laitier", temperature: "3" }],
+        } as never),
+    );
+    expect(refus(r)).toBe("accepté");
+    const C = schema.receptionControls;
+    const [c] = await db
+      .select()
+      .from(C)
+      .where(eq(C.supplierName, `Fournisseur fictif ${n}`));
+    expect(c).toMatchObject({ supplierId: null, decision: "accepte" });
+  });
 
   it("facture : refusée si la fiche a disparu, gardée si le fournisseur reste sur ses pièces passées", async () => {
     const facture = (id: string) =>

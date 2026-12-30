@@ -919,6 +919,14 @@ export const LIMITES: readonly {
     lien: { href: "/stocks", label: "Voir les stocks" },
   },
   {
+    // Les registres HACCP se téléchargent : la réponse envoyait à la comptabilité (C01-547).
+    mots: /(?<= |^)(?:exports?|exporte\w*|telecharge\w*|en (?:pdf|excel))(?= |$)(?=.*(?<= |^)(?:temperatures?|releves?|nettoyages?|haccp|hygiene)(?= |$))|(?<= |^)(?:temperatures?|releves?|nettoyages?|haccp|hygiene)(?= |$).*(?<= )(?:exports?|exporte\w*|telecharge\w*|(?:en|sur) (?:pdf|excel))(?= |$)/,
+    titre: "Télécharger un registre HACCP",
+    texte:
+      "Je ne crée pas de fichier ici. Dans l'historique HACCP, choisissez les dates et le registre, puis « Export Excel ». Pour un PDF à remettre à un contrôleur, ouvrez le dossier HACCP et choisissez la période.",
+    lien: { href: "/haccp/historique", label: "Ouvrir l'historique" },
+  },
+  {
     mots: /(?<= |^)(?:exports?|exporte\w*|telecharge\w*|extraire|extraction)(?= |$)/,
     titre: "Exporter des données",
     texte:

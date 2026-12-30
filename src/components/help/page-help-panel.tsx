@@ -106,7 +106,7 @@ function AideDeLaPage({
       {content.more.length > 0 && (
         <details className="group" data-page-more>
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden">
-            {pluriel(content.more.length, "autre geste", "autres gestes")} sur cette page
+            <span>{pluriel(content.more.length, "autre geste", "autres gestes")} sur cette page</span>
             <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
           </summary>
           <GestureList guides={content.more} onPick={show} />
@@ -272,7 +272,7 @@ export function PageHelpPanel({ tablet = false, all }: { tablet?: boolean; all?:
                 onClick={() => dialog.current?.matches(":modal") && close()}
                 className={`${buttonClass("primary")} mt-5 w-full`}
               >
-                Ouvrir « {guide.open} »
+                <span>Ouvrir « {guide.open} »</span>
               </Link>
             )}
           </>

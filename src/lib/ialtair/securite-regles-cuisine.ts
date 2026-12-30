@@ -125,7 +125,7 @@ export const REGLES_CUISINE: readonly RegleDite[] = [
       /^(?:imprime\w*|telecharge\w*|exporte\w*|comment (?:imprimer|telecharger|exporter)|(?:je veux|je peux|on peut|peux tu) (?:imprimer|telecharger|exporter)) /,
       mots(LE_REGISTRE),
     ],
-    sauf: mots("personnel|caisse|accidents?"),
+    sauf: mots("personnel|caisse|accidents?|haccp|hygiene|temperatures?|releves?|nettoyages?"),
     dit: {
       titre: "Le registre de sécurité en PDF",
       texte:

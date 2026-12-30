@@ -12,10 +12,12 @@ import {
   cancelPostAction,
   correctFacebookAction,
   removeFacebookAction,
+  restorePostAction,
   retryPostAction,
   updatePostAction,
 } from "../actions";
 import { copyPostAction } from "../engagement-actions";
+import { remettable } from "@/lib/services/marketing/social-remettre";
 import { copyTargets } from "@/lib/services/marketing/social-engagement";
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
 import { CaptionField } from "@/components/social/caption-field";
@@ -73,6 +75,16 @@ export function Gestes({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
+      {remettable(p) && (
+        <ActionForm
+          action={restorePostAction}
+          hidden={{ id: p.id }}
+          submit="Remettre"
+          pending="…"
+          buttonClass={small}
+          className="space-y-0"
+        />
+      )}
       {p.status === "a_valider" && (
         <ActionForm
           action={approvePostAction}

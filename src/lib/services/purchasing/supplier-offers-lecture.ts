@@ -1,5 +1,4 @@
 /** Lecture des offres et du prix en vigueur chez chaque fournisseur. */
-import { ordreNom } from "@/lib/db/contient";
 import { rangerParNom } from "@/lib/format/ordre";
 import { eq, and, isNull, asc, inArray, lte } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -75,7 +74,14 @@ export async function listAllOffers(ctx: AccessContext, dbx: DB = defaultDb, sup
         isNull(schema.purchaseItems.archivedAt),
       ),
     )
-    .orderBy(asc(ordreNom(schema.purchaseItems.name)), asc(schema.suppliers.name));
+    .orderBy(asc(schema.purchaseItems.name), asc(schema.suppliers.name))
+    .then((l) =>
+      rangerParNom(
+        l,
+        (x) => x.itemName,
+        (x) => x.supplierName,
+      ),
+    );
   return rows.map((r) => {
     const base = comparisonBase(r.itemUnit);
     const n = normalizedOfferPrice(

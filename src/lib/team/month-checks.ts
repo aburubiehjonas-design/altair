@@ -363,7 +363,11 @@ function moveChecks(i: CheckInput): MonthCheck[] {
       key: "sorties",
       severity: "bleu",
       title: "Sorties du mois",
-      detail: `${i.exits.map((x) => `${x.name} ${lesJours([...(x.earlier ?? []), x.date].map(fr))}${x.left ? ` (${x.left})` : ""}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
+      detail: `${six(i.exits)
+        .map((x) => `${x.name} ${lesJours([...(x.earlier ?? []), x.date].map(fr))}${x.left ? ` (${x.left})` : ""}`)
+        .join(
+          ", ",
+        )}${andMore(i.exits)} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
       href: i.exits.length === 1 ? `/equipe/${i.exits[0]!.id}?onglet=contrats` : "/equipe",
       action: "Fiche",
     });

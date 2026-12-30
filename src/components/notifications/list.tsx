@@ -217,7 +217,7 @@ export async function NotificationList({
                 href={`${base}?filtre=non-lues&reste=${left}`}
                 className="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-accent hover:border-accent"
               >
-                Voir la suite ({pluriel(left, "non lue", "non lues")})
+                <span>Voir la suite ({pluriel(left, "non lue", "non lues")})</span>
               </Link>
             )
           ) : (

@@ -4,6 +4,7 @@
  */
 import { produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
 import { nommeDansRegistre } from "@/lib/ialtair/registres-nommes";
+import { suiteDuPasse } from "@/lib/ialtair/registres-passes";
 
 const ET = "(?:et |puis |ok |alors |pour |celles? |ceux |c est |c etait )*";
 /** Une date seule, sans autre mot : elle est lue ensuite comme dans une question entière. */
@@ -298,6 +299,8 @@ function autrePoint(texte: string, registre: NonNullable<ReturnType<typeof regis
  */
 export function suiteDuRegistre(texte: string, avant: string | null | undefined, registreLu = true): string | null {
   if (!avant) return null;
+  const passe = registreLu ? suiteDuPasse(texte, avant) : null;
+  if (passe) return passe;
   const nom = registreLu ? suiteDuNom(texte, avant) : null;
   if (nom) return nom;
   const registre = registreDemande(avant);

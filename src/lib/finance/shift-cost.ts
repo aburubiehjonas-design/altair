@@ -15,6 +15,7 @@ import { pushTo } from "@/lib/cache/memo";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import { chargeRateAt, type ChargeRateVersion } from "./payroll-cost";
+import { internLoaded } from "./payroll-cost-commun";
 
 export interface CostShift {
   id: string;
@@ -33,6 +34,8 @@ export interface CostEmployee {
   weeklyMinutes: number | null;
   /** Forfait en jours ou dirigeant : heures au taux normal, jamais majorées (C02-215). */
   flatRate?: boolean;
+  /** Stagiaire : part du taux soumise aux cotisations ; sa présence dit aussi « pas de congés payés » (C02-311). */
+  internCharged?: string;
 }
 /** « reel » : ventes réelles importées de la caisse (vue Réel du planning, v0.361). « ferme » : jour de fermeture, 0 € (C19-198). */
 export type BudgetSource = "jour" | "semaine" | "prevision" | "mois" | "n-1" | "reel" | "ferme";
@@ -180,7 +183,9 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
           .times(new D(1).plus(new D(seg.pct).div(100)));
         const v = chargeRateAt(input.versions, input.establishmentId, s.date);
         const l = v?.employerChargePct
-          ? g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient").div(100)))
+          ? e.internCharged !== undefined
+            ? internLoaded(rate, e.internCharged, seg.minutes, v.employerChargePct)
+            : g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient").div(100)))
           : null;
         if (!l) missingCoef = true;
         for (const a of [day, week]) {

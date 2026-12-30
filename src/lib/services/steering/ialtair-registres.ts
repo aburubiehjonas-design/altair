@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR sur un registre HACCP précis (tour 132) : les mêmes lectures que les pages de l'appli. */
+import type { ImportKind } from "@/lib/imports/haccp-history";
 import { correspond } from "@/lib/ialtair/precision";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -11,6 +12,7 @@ import { sansSite } from "@/lib/ialtair/registres-suite";
 import type { IntentionId } from "@/lib/ialtair/intentions";
 import { DUREE_FROID, lotCherche, produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
 import { nommeDansRegistre } from "@/lib/ialtair/registres-nommes";
+import { registrePasse } from "@/lib/ialtair/registres-passes";
 import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { listCorrectiveActions, openGaps } from "@/lib/services/haccp/haccp-corrective";
@@ -23,7 +25,8 @@ import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { datesLimites, pertes } from "@/lib/services/steering/ialtair-achats";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
-import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
+import { LUES_MAX, lignesDe, lus, nonLus, importees } from "@/lib/services/steering/ialtair-registres-commun";
+import { relire } from "@/lib/services/steering/ialtair-registres-passes";
 import * as controle from "@/lib/services/steering/ialtair-registres-controle";
 import * as equipe from "@/lib/services/steering/ialtair-registres-equipe";
 import * as nommes from "@/lib/services/steering/ialtair-registres-nommes";
@@ -37,7 +40,7 @@ import { livraisons } from "@/lib/services/steering/ialtair-terrain-achats";
 const jour = (iso: string) => iso.split("-").reverse().join("/");
 const quand = (at: Date) => `${frDate(at)} ${fmtTime(at)}`;
 /** Lignes d'écarts lues au plus sur une période. */
-const ECARTS_LUS = 500;
+const ECARTS_LUS = 5000;
 /** Pour compter par mois ou par origine : au-delà, la réponse dit « au moins ». */
 const ECARTS_COMPTES = 5000;
 const nomDuMois = (mois: string) =>
@@ -399,7 +402,7 @@ async function refroidissements(d: Demande): Promise<Bloc> {
       d.ctx,
       lus(d).map((s) => s.id),
       p ? { from: p.entiere.from, to: rates && !d.periode ? d.today : p.entiere.to } : { from: d.today, to: d.today },
-      p ? {} : { inProgressOnly: true },
+      p ? { limit: LUES_MAX } : { inProgressOnly: true },
     )
   ).filter((x) => !x.row.cancelledAt && (!rates || x.row.conform === false));
   const enCours = xs.filter((x) => x.row.status === "en_cours").length;
@@ -443,6 +446,8 @@ async function refusees(d: Demande): Promise<Bloc> {
       d.ctx,
       lus(d).map((s) => s.id),
       p,
+      undefined,
+      LUES_MAX,
     )
   ).filter((x) => !x.control.cancelledAt);
   // « Les livraisons refusées de Marée » donnait celles de tous les fournisseurs, sans le dire (C01-467).
@@ -571,6 +576,32 @@ const ALERTES =
 
 const QUI = "Le nom de la personne est dans l'historique, pas ici.";
 
+/** Un registre relu sur des dates ou pour un nom ; un lot, une personne ou un contrat ont leur propre lecture. */
+function passeDit(dit: string, numero: string | null, nom: ReturnType<typeof nommeDansRegistre>) {
+  const ailleurs = numero || nom?.quoi === "formation" || nom?.quoi === "signature" || nom?.quoi === "contrat";
+  return ailleurs ? null : registrePasse(dit);
+}
+
+/** Le registre de l'historique importé qui répond à la même question ; les relevés le disent déjà eux-mêmes. */
+const IMPORTE: Partial<Record<Registre | "nettoyages", ImportKind>> = {
+  receptions: "receptions",
+  refusees: "receptions",
+  nettoyes: "nettoyage",
+  nettoyages: "nettoyage",
+  listes: "checklists",
+  huiles: "huiles",
+  plats: "produit",
+  traces: "tracabilite",
+};
+
+async function avecImport(d: Demande, registre: Registre | null, passe: string | undefined, blocs: Bloc[]) {
+  const kind = IMPORTE[(passe ?? registre) as keyof typeof IMPORTE];
+  if (!kind || !d.periode) return blocs;
+  const [premier, ...suite] = blocs;
+  const dits = await importees(d, kind, d.periode.entiere);
+  return [{ ...premier!, aSavoir: [...dits, ...(premier!.aSavoir ?? [])] }, ...suite];
+}
+
 /** Une question sur un registre HACCP, ou `null` : elle suit alors son chemin habituel. */
 export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, today, now } = e;
@@ -593,7 +624,8 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
   if (e.personnes?.cites.length && !personne) return null;
   const registre = registreDemande(dit) ?? (ALERTES.test(dit) && ferme("anomalies") ? ("ecarts" as const) : null);
   const article = registre || numero ? null : produitEtiquete(dit);
-  if (!registre && !article && !numero && !nom) return null;
+  const passe = passeDit(dit, numero, nom);
+  if (!registre && !article && !numero && !nom && !passe) return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!sites.length) return null;
   // Fermeture à 1 h du matin : « aujourd'hui » reste la journée HACCP commencée la veille, comme sur les pages (C01-393).
@@ -680,10 +712,13 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     personnel: async () => [await equipe.personnel(d)],
     sondes: async () => [await equipe.sondes(d)],
     thermometres: async () => [await suivis.thermometres(d)],
+    heures: async () => [await suivis.heures(d)],
+    a_nettoyer: async () => [await suivis.aNettoyer(d)],
     listes: async () => [await suivis.listes(d)],
     decongelations: async () => [await suivis.decongelations(d)],
     plats: async () => [await suivis.plats(d)],
     etiquettes: async () => [await suivis.etiquettes(d)],
+    traces: async () => [await suivis.traces(d)],
     releves: async () => [
       await temperatures(
         /(?<= |^)le plus(?= |$)/.test(d.texte) ? d : { ...d, texte: "temperatures", ecrit: "temperatures" },
@@ -695,18 +730,24 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     /^qui a (?!pas )/.test(e.ditBrut) && !personne && registre !== "personnel" && nom?.quoi !== "origine"
       ? { ...b, aSavoir: [...new Set([...(b.aSavoir ?? []), QUI])] }
       : b;
-  const fiche = numero
-    ? await controle.lot(d, numero)
-    : ((nom ? await nommes.nomme(d, nom) : null) ??
-      (article ? await suivis.produit(d, article.nom, article.quoi) : null));
+  const fiche = passe
+    ? await relire(d, passe)
+    : numero
+      ? await controle.lot(d, numero)
+      : ((nom ? await nommes.nomme(d, nom) : null) ??
+        (article ? await suivis.produit(d, article.nom, article.quoi) : null));
   if (!fiche && (!registre || e.personnes?.cites.length)) return null;
   const blocs = fiche || !registre ? [fiche!] : await REPONSES[registre]();
   if (!blocs.length) return null;
-  return c.fin(blocs.map(signe), ["Que reste-t-il à faire en HACCP aujourd'hui ?"], {
-    sujets: ["haccp"],
-    periode: null,
-    precision: null,
-    question: e.ditBrut,
-    etablissement: site.id,
-  });
+  return c.fin(
+    (await avecImport(d, registre, passe?.quoi, blocs)).map(signe),
+    ["Que reste-t-il à faire en HACCP aujourd'hui ?"],
+    {
+      sujets: ["haccp"],
+      periode: null,
+      precision: null,
+      question: e.ditBrut,
+      etablissement: site.id,
+    },
+  );
 }
