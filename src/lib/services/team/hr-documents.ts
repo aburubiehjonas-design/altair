@@ -64,7 +64,7 @@ export async function generateOwnDocument(
 ) {
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
-  if (!me) throw new HrDocumentError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!me) throw new HrDocumentError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   let contractId: string | null = null;
   if (kind === "certificat") {
     const { chains } = await load(ctx, me.id, dbx);
@@ -83,7 +83,7 @@ export async function generateOwnDocument(
 export async function ownAttestationBlocker(ctx: AccessContext, dbx: DB = defaultDb): Promise<string | null> {
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
-  if (!me) return "Votre compte n'est relié à aucune fiche salarié.";
+  if (!me) return "ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.";
   const { employer, person, chains } = await load(ctx, me.id, dbx);
   const missing = missingFor("attestation", employer, person, null);
   if (missing.length)

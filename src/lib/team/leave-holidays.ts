@@ -94,7 +94,7 @@ export function leaveRequestAdvice(
 ): string | null {
   const solde = left?.quand ? `solde prévu ${left.quand}` : "solde d'aujourd'hui";
   const days = Math.round((Date.parse(r.endDate) - Date.parse(r.startDate)) / 86_400_000) + 1;
-  if (days > MAX_REQUEST_DAYS) return `${MAX_REQUEST_DAYS} jours au maximum par demande : raccourcissez les dates.`;
+  if (days > MAX_REQUEST_DAYS) return `C'est trop long : demandez ${MAX_REQUEST_DAYS} jours au maximum.`;
   const half = leaveHalfDays(r, unit);
   if (!half)
     return "Ces dates ne prennent aucun jour de congé. Pour ne pas travailler ce jour-là, choisissez « Repos hebdomadaire » ou « Indisponibilité ».";

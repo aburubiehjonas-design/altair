@@ -23,7 +23,7 @@ import { badProductsRefused } from "@/lib/services/haccp/reception-haccp";
 import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { openedProductsLater, openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
-import { datesLimites, pertes } from "@/lib/services/steering/ialtair-achats";
+import { datesLimites, joursDeDlc, pertes } from "@/lib/services/steering/ialtair-achats";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
 import { LUES_MAX, lignesDe, lus, nonLus, importees } from "@/lib/services/steering/ialtair-registres-commun";
 import { relire } from "@/lib/services/steering/ialtair-registres-passes";
@@ -344,7 +344,8 @@ async function entames(d: Demande): Promise<Bloc> {
   ).flat();
   const n = (etat: string) => xs.filter(({ x }) => x.status === etat).length;
   // « Cette semaine » : la surveillance s'arrête à demain, les jours suivants sont lus à part (C01-430).
-  const fin = d.periode?.entiere.to;
+  // « Avant le 5 janvier », « en janvier » : une date à venir, et non celle de l'an dernier (C01-618).
+  const fin = (joursDeDlc(d.texte, d.today) ?? d.periode?.entiere)?.to;
   const ensuite =
     fin && fin > addDaysIso(d.today, 1)
       ? (

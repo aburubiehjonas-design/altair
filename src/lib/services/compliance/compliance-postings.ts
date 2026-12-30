@@ -20,7 +20,7 @@ import { alcoholLicenceLabel } from "@/lib/compliance/rules";
 import {
   OFFICIAL_MODEL_NOTE,
   POSTINGS,
-  TO_COMPLETE,
+  filledLines,
   collectiveHoursText,
   menuAllergensText,
   menuPricesText,
@@ -629,7 +629,8 @@ export async function myEstablishmentPostings(ctx: AccessContext, dbx: DB = defa
       {
         code: m.code,
         title: m.title,
-        lines: renderPostingBody(m, v).filter((l) => !l.endsWith(TO_COMPLETE)),
+        // « À compléter (IDCC À compléter) » s'adressait au responsable : le salarié ne lit que ce qui est rempli (tour 251).
+        lines: filledLines(renderPostingBody(m, v)),
         updatedAt: r?.updatedAt ?? null,
         links: m.qr ?? [],
       },

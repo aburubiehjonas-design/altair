@@ -330,6 +330,23 @@ export async function myEmployeeFor(ctx: AccessContext, establishmentId: string,
   return null;
 }
 
+/** Refus de pointer ici : un compte relié à aucune fiche n'accuse pas le planning, qui n'y est pour rien. */
+export async function refusPasIci(ctx: AccessContext, refus: ClockError, dbx: DB) {
+  const [fiche] = await dbx
+    .select({ id: schema.employees.id })
+    .from(schema.employees)
+    .where(
+      and(
+        eq(schema.employees.organizationId, ctx.organizationId),
+        eq(schema.employees.userId, ctx.userId),
+        isNull(schema.employees.archivedAt),
+      ),
+    )
+    .limit(1);
+  if (fiche) return refus;
+  return new ClockError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable de vous inviter.");
+}
+
 export const MAX_PUNCH_SIGNATURE = 60 * 1024;
 
 export async function qrSettings(organizationId: string, establishmentId: string, dbx: DB) {

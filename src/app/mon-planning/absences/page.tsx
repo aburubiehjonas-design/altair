@@ -91,7 +91,7 @@ export default async function MyAbsences() {
                   <dl className="mt-3 divide-y divide-border text-sm">
                     <div className="flex justify-between py-1.5">
                       <dt>
-                        Solde N-1
+                        Reste de l&apos;an dernier (N-1)
                         <span className="block text-xs text-muted">
                           acquis avant le {day(leave.cp.periodStart)}, à prendre en premier
                         </span>
@@ -100,7 +100,7 @@ export default async function MyAbsences() {
                     </div>
                     <div className="flex justify-between py-1.5">
                       <dt>
-                        Solde N (en cours)
+                        Reste de cette année (N)
                         <span className="block text-xs text-muted">acquis depuis le {day(leave.cp.periodStart)}</span>
                       </dt>
                       <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balanceCur)}</dd>
@@ -137,15 +137,17 @@ export default async function MyAbsences() {
               )}
               {leave.sickReturn && leave.cp.eligible && (
                 <p className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-sm text-fg" data-sick-return>
-                  Après votre arrêt du {day(leave.sickReturn.from)} au {day(leave.sickReturn.to)}, vous disposez de{" "}
+                  Après votre arrêt du {day(leave.sickReturn.from)}
+                  {leave.sickReturn.to !== leave.sickReturn.from && ` au ${day(leave.sickReturn.to)}`}, il vous reste{" "}
                   <strong>{fmtDays(leave.cp.total)}</strong> de congés. Ceux que l&apos;arrêt vous a empêché de prendre
                   restent à prendre pendant {SICK_CARRY_MONTHS} mois, au moins jusqu&apos;au{" "}
                   {day(leave.sickReturn.carryAtLeastUntil)}.
                 </p>
               )}
               <p className="mt-2 text-xs text-muted">
-                En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}, à titre indicatif :
-                votre bulletin de paie fait foi.
+                Comptés en {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()} (
+                {leave.settings.cpUnit === "ouvrables" ? "du lundi au samedi" : "du lundi au vendredi"}). C&apos;est une
+                estimation : le vrai chiffre est sur votre bulletin de paie.
               </p>
             </section>
           )}
