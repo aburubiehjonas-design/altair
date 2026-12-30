@@ -37,12 +37,20 @@ describe("IA.LTAIR, blessures dites avec un geste ou un liquide", () => {
     "Kevin s'est coupé en nettoyant la trancheuse",
     "un serveur a glissé en portant un plateau",
     "il est tombé en descendant à la cave",
+    "il est tombé sur la tête en lavant le sol",
+    "elle a glissé sur le carrelage en portant un plat",
+    "le commis a glissé dans l'escalier en courant",
     "ma collègue s'est coincée en fermant la porte de la réserve",
   ])("une personne blessée : %s", (question) => {
     expect(dangerDit(normaliser(question))?.texte).toMatch(/le 15|le 18|le 112/);
   });
 
   it.each([
+    "on est tombé à court de pain pendant le service",
+    "je suis tombé sur une erreur en ouvrant la caisse",
+    "j'ai glissé une remise en encaissant",
+    "on est tombés d'accord pendant la réunion",
+    "le serveur est tombé amoureux pendant la saison",
     "la sauce s'est renversée sur la nappe",
     "la machine s'est cassée en nettoyant",
     "le four est tombé en panne pendant le service",
