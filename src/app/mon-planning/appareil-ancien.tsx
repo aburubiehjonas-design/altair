@@ -23,7 +23,8 @@ export function AppareilAncien({ ua }: { ua: string | null }) {
         font: "15px/1.45 system-ui, sans-serif",
       }}
     >
-      <strong>Cette page s&apos;affiche mal : il manque une mise à jour.</strong> {WHAT[old]}
+      <strong>Cette page s&apos;affiche mal : il manque une mise à jour.</strong> {WHAT[old]} Aucune mise à jour
+      proposée ? Cet appareil est trop ancien : utilisez un autre téléphone ou un ordinateur.
     </div>
   );
 }

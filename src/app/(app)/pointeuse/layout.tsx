@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
+import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { ManifestSync } from "@/components/shell/manifest-sync";
 import { SubNav } from "@/components/shell/sub-nav";
@@ -12,6 +14,7 @@ export const metadata = moduleAppMetadata("pointeuse");
 export default async function ClockLayout({ children }: { children: ReactNode }) {
   const s = await requirePage();
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(s.ctx, p);
+  const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   const items = [
     ...(can("clock.view")
       ? [
@@ -29,7 +32,7 @@ export default async function ClockLayout({ children }: { children: ReactNode })
           { href: "/pointeuse/appareils", label: "Tablettes et téléphones" },
         ]
       : []),
-  ].filter((i) => !pathHidden(i.href, viewOf(s.org))); // « Téléphone et report » masqué (05/12/2026)
+  ].filter((i) => !pathHidden(i.href, viewOf(s.org)) && (!app || storeAppAllows(app, i.href))); // « Téléphone et report » masqué (05/12/2026)
   return (
     <>
       {items.length > 1 && <SubNav label="Sections pointeuse" items={items} />}

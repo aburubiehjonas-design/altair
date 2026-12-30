@@ -215,6 +215,9 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   // « Du premier au quinze novembre » : les nombres écrits en lettres.
   const chiffres = enChiffres(texte);
   if (chiffres !== texte) return lirePeriode(chiffres, today, futur);
+  // « Entre le 5 et le 12 » se lisait « le 5 » : comme « du 5 au 12 » (C01-562).
+  const entre = texte.replace(/(?<= |^)entre le (1er|\d{1,2}) et (?:le )?(1er|\d{1,2})$/, "du $1 au $2");
+  if (entre !== texte) return lirePeriode(entre, today, futur);
   // « Le prochain trimestre », « le trimestre à venir » : le trimestre prochain, et non celui en cours (CA15-148).
   const apres = texte
     .replace(PROCHAIN_AVANT, prochain)

@@ -4,6 +4,7 @@
  */
 import { produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
 import { nommeDansRegistre } from "@/lib/ialtair/registres-nommes";
+import { DATE_FINALE } from "@/lib/ialtair/registres-dates";
 import { suiteDuPasse } from "@/lib/ialtair/registres-passes";
 
 const ET = "(?:et |puis |ok |alors |pour |celles? |ceux |c est |c etait )*";
@@ -33,6 +34,10 @@ const A_LA_DATE: Partial<Record<Registre, string>> = {
   bilan: "le bilan haccp de",
   temoins: "les plats temoins de",
   sortis: "qu est ce qu on a jete",
+  traces: "la tracabilite",
+  thermometres: "les verifications de thermometres",
+  huiles: "les controles d huile",
+  decongelations: "les decongelations",
 };
 const GESTE: Partial<Record<Registre, string>> = {
   ecarts: "comment traiter un ecart",
@@ -155,6 +160,64 @@ function suiteDeLaRegle(texte: string, avant: string): string | null {
   return null;
 }
 
+/** « Et le frigo ? », « il vient de qui ? », « c'était quand ? », « je jette lesquels ? » : l'objet de la question d'avant (C01-566). */
+function suiteDuProduitNomme(texte: string, avant: string): string | null {
+  const nomme = nommeDansRegistre(avant)?.quoi;
+  // Après « quel produit pour désinfecter le plan de travail ? » : la méthode du frigo, pas sa température.
+  if (nomme === "methode" && /^(?:avec )?(?:quels? produits?|quoi) /.test(avant) && !DATE.test(texte)) {
+    const autre = /^et (?:pour )?(?:le |la |les |l )([a-z]{3,}(?: [a-z]+){0,2})$/.exec(texte)?.[1];
+    if (autre) return `quel produit pour nettoyer la ${autre}`;
+  }
+  if (nomme === "origine" && /^(?:et )?(?:c est |c etait )?(?:quand|quel jour)(?: ca)?$/.test(texte)) return avant;
+  const lot = produitEtiquete(avant);
+  if (lot && /^(?:et )?(?:(?:il |elle |ca )?vient (?:de qui|d ou)|(?:c est )?(?:de )?quel fournisseur)$/.test(texte))
+    return `quel fournisseur a livre la ${lot.nom}`;
+  const registre = registreDemande(avant);
+  if (registre === "heures" && /^et (?:le |les |pour le )nettoyages?$/.test(texte))
+    return "quels nettoyages restent a faire";
+  return registre === "entames" &&
+    /^(?:et )?(?:(?:ouverts )?depuis quand|(?:lesquels|quoi) (?:je |on )?(?:jette|a jeter|jeter))$/.test(texte)
+    ? avant
+    : null;
+}
+
+/** Le même geste pour autre chose, après un guide de l'aide. */
+function memeGeste(texte: string, avant: string): string | null {
+  // « Et une sonde ? » après « comment ajouter un frigo ? » (C01-568).
+  const geste = /^(comment (?:ajouter|supprimer|creer|modifier|brancher|relier)) (?:une?|le|la) [a-z]+$/.exec(
+    avant,
+  )?.[1];
+  const objet =
+    geste &&
+    /^et (?:pour )?((?:une?|le|la) (?:frigo|congelateur|sonde|poste|thermometre|friteuse|nettoyage|checklist))$/.exec(
+      texte,
+    )?.[1];
+  return objet ? `${geste} ${objet}` : null;
+}
+
+/** « Et le four ? », « et hier ? », « il manque quoi ? » : la question d'avant, pour un autre poste ou un autre jour (C01-565). */
+function memeQuestion(texte: string, avant: string, registreLu: boolean): string | null {
+  if (!registreLu) return memeGeste(texte, avant);
+  // « Et hier ? » après « quand on a nettoyé le four ? » : les nettoyages de ce jour, pas la même réponse.
+  const nettoye =
+    /^quand (?:a t on|on a|avons nous) (?:nettoye|lave) (?:la |le |les |l )(.+?)(?: pour la derniere fois)?$/.exec(
+      avant,
+    )?.[1];
+  const jourDit = nettoye && dateSeule(texte);
+  if (jourDit) return `les nettoyages de la ${nettoye} ${jourDit}`;
+  const poste = nettoye ? /^et (?:le |la |les |l )([a-z]{3,}(?: [a-z]+){0,2})$/.exec(texte)?.[1] : null;
+  if (poste && !DATE.test(texte)) return `quand a t on nettoye la ${poste} pour la derniere fois`;
+  const suite = suiteDuProduitNomme(texte, avant);
+  if (suite) return suite;
+  const manque =
+    /^(?:quels? |les |des )?(releves?|controles?|nettoyages?) (?:manques?|manquants?|oublies?|rates?|manque)(?= |$)/.exec(
+      avant,
+    )?.[1];
+  const date = manque && dateSeule(texte);
+  if (date) return `quels jours on a oublie les ${manque.replace(/s?$/, "s")} ${date}`;
+  return null;
+}
+
 /** Les questions d'huile, de températures ou de nuisibles qui n'ont pas de registre à elles. */
 function suiteSansRegistre(texte: string, avant: string): string | null {
   if (avant === "comment traiter un ecart") return CELUI_D_AVANT.test(texte) ? "les ecarts ce mois ci" : null;
@@ -191,6 +254,49 @@ function suiteSansRegistre(texte: string, avant: string): string | null {
   return null;
 }
 
+const MOIS = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split(" ");
+/** « Et le mois d'avant ? » après « les écarts de novembre » : octobre, pas le mois dernier d'aujourd'hui (C01-561). */
+function moisDAvant(texte: string, avant: string): string | null {
+  if (!/^(?:et |puis |alors )*(?:pour )?(?:le |celui du )?mois (?:d avant|precedent)$/.test(texte)) return null;
+  const [nom, an] = (/(?<= )([a-z]+)(?: (20\d\d))?$/.exec(avant) ?? []).slice(1);
+  const rang = MOIS.indexOf(nom ?? "");
+  if (rang > 0 || (rang === 0 && an))
+    return `de ${MOIS[(rang + 11) % 12]}${an ? ` ${Number(an) - (rang ? 0 : 1)}` : ""}`;
+  return /(?<= )(?:du|ce) mois(?: ci)?$/.test(avant) ? "du mois dernier" : null;
+}
+
+/** Une date seule, courte ou longue : « et le 23/12 ? », « et du 1er au 10 novembre ? » (C01-561). */
+function dateSeule(texte: string): string | null {
+  if (/^(?:et |puis |alors )+(?:pour )?apres demain$/.test(texte)) return "apres demain";
+  const courte = DATE.exec(texte)?.[1];
+  if (courte) return courte;
+  const mots = ` ${texte.replace(/^(?:et |puis |alors |ok )+/, "")}`;
+  // « Et le 23 ? » : le jour du mois, sans son nom.
+  if (/^ (?:le|du) (?:1er|[12]?\d|3[01])$/.test(mots)) return mots.trim().replace("du", "le");
+  return DATE_FINALE.exec(mots)?.[0] === mots ? mots.trim() : null;
+}
+
+const NOMMABLE: Partial<Record<Registre, string>> = {
+  etiquettes: "les etiquettes de",
+  receptions: "les receptions de",
+  refusees: "les receptions de",
+  nettoyes: "les nettoyages de la",
+};
+/** « Et de saumon ? », « du frigo cuisine ? » après un registre : le même, pour ce nom, à la même date (C01-561). */
+function nomDansLeRegistre(texte: string, registre: Registre, avant: string): string | null {
+  const date = DATE_FINALE.exec(avant)?.[0] ?? "";
+  if (registre === "releves" && date) {
+    const froid =
+      /^(?:et )?(?:(?:pour|celles?|ceux) )?(?:du |de la |de l |le |la |des )((?:frigo|congelateur|chambre|vitrine|armoire|cave)(?: [a-z0-9]+){0,3})$/.exec(
+        texte,
+      )?.[1];
+    return froid ? `les temperatures du ${froid}${date}` : null;
+  }
+  const debut = NOMMABLE[registre];
+  const nom = debut && /^et (?:de |du |de la |des |d )([a-z]{3,}(?: [a-z]+){0,2})$/.exec(texte)?.[1];
+  return nom && !dateSeule(texte) ? `${debut} ${nom}${date}` : null;
+}
+
 /** Le même registre à une autre date. */
 function registreALaDate(
   registre: NonNullable<ReturnType<typeof registreDemande>>,
@@ -206,15 +312,47 @@ function registreALaDate(
     const quoi = /oublie (?:les |des )?([a-z]+)/.exec(avant)?.[1];
     return `quels jours on a oublie les ${quoi ?? "releves"} ${date}`;
   }
+  if (registre === "a_nettoyer")
+    return date === "apres demain"
+      ? "les nettoyages d apres demain"
+      : /^(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/.test(date)
+        ? `les nettoyages prevus ${date}`
+        : null;
   if (registre === "refroidissements")
-    return `${/ratee?s?|conformes?/.test(avant) ? "quels refroidissements ont ete rates" : "les refroidissements de"} ${date}`;
+    return `${/ratee?s?|conformes?/.test(avant) ? "quels refroidissements ont ete rates" : "les refroidissements de"} ${date}`.replace(
+      / de le /,
+      " du ",
+    );
   if (registre === "sortis" && /(?<= )finie?s?(?= |$)/.test(avant)) return `les produits finis ${date}`;
   const moment = registre === "listes" ? /(?<= |^)(ouverture|fermeture)(?= |$)/.exec(avant)?.[1] : null;
   if (moment) return `les checklists ${moment} de ${date}`;
   // « Quels écarts restent à traiter ? » n'a pas de date ; « les écarts du mois » en a une.
-  if (registre === "ecarts" && /(?<= |^)(?:ouverts?|reste\w*|traiter|valid\w*|plus)(?= |$)/.test(avant)) return null;
+  if (registre === "ecarts" && /(?<= |^)(?:ouverts?|reste\w*|traiter|valid\w*|plus)(?= |$)/.test(avant))
+    return DATE_FINALE.test(avant) ? `les ecarts ouverts ${date}` : null;
+  // « Les écarts de réception en novembre » puis « et en octobre ? » : l'origine reste (C01-564).
+  if (
+    registre === "ecarts" &&
+    /^(?:les |combien d |quels )?ecarts? (?:de|du|d|des|sur) /.test(avant.replace(DATE_FINALE, ""))
+  )
+    return `${avant.replace(DATE_FINALE, "")} ${date}`;
   const debut = A_LA_DATE[registre];
-  return debut ? `${debut} ${date}` : null;
+  // « De le 12 » ne se lit pas : « du 12 ».
+  return debut ? `${debut} ${date}`.replace(/ de le /, " du ") : null;
+}
+
+/** « Lesquelles étaient non conformes ? », « combien sont encore ouverts ? » : les mêmes, à la même date (C01-561). */
+function lesquelsDuRegistre(texte: string, registre: Registre, avant: string): string | null {
+  const etat =
+    /^(?:et )?(?:(?:lesquel(?:le)?s|combien|ceux|celles)(?: (?:sont|etaient|restent|ont ete))?|il en reste combien)(?: (?:encore|toujours))? (clos|fermee?s?|traitee?s?|ouverts?|non conformes?|conformes?|a identifier)$/.exec(
+      texte,
+    )?.[1];
+  if (!etat) return null;
+  if (registre === "traces") return etat === "a identifier" ? "combien d etiquettes a identifier" : null;
+  const date = DATE_FINALE.exec(avant)?.[0];
+  if (date && registre === "listes" && etat.startsWith("non")) return `les checklists non conformes${date}`;
+  if (date && registre === "ecarts")
+    return etat.startsWith("ouvert") ? `les ecarts ouverts${date}` : `les ecarts notes${date}`;
+  return /^(?:ecarts|listes|plats|analyses)$/.test(registre) ? avant : null;
 }
 
 /** « Par quel fournisseur ? », « et la hotte ? », « depuis quand ? » : le détail de la même réponse (C01-521). */
@@ -239,6 +377,13 @@ function detailDuRegistre(
     /^(?:et )?(?:lesquels?|quoi|qu est ce que?) (?:je|on|il faut) (?:dois |doit )?(?:jet\w+|utilis\w+)$/.test(texte)
   )
     return avant;
+  if (
+    (registre === "pret" || registre === "pms") &&
+    /^(?:et )?(?:alors )?(?:il|qu est ce qu il|qu est ce qui) (?:me |nous )?manque(?: quoi)?$/.test(texte)
+  )
+    return avant;
+  if (registre === "thermometres" && /^(?:et )?(?:(?:c est )?quand )?la (?:prochaine|suivante)$/.test(texte))
+    return avant;
   if (registre === "ecarts" && /^(?:et )?(?:ca date de|c est|ils sont ouverts )?(?:depuis )?quand$/.test(texte))
     return avant;
   if (
@@ -256,6 +401,8 @@ function detailDuRegistre(
     /^(?:et )?qui (?:les |l )?a (?:fermee?s?|clos|cloturee?s?|traitee?s?|corrigee?s?)$/.test(texte)
   )
     return "les ecarts clos";
+  const lesquels = lesquelsDuRegistre(texte, registre, avant);
+  if (lesquels) return lesquels;
   if (registre === "nettoyage" && /^(?:et )?(?:pour )?(?:demain|apres demain)$/.test(texte)) return avant;
   if (registre === "entames" && /^(?:et )?(?:pour )?apres demain$/.test(texte))
     return "quels produits periment cette semaine";
@@ -297,8 +444,12 @@ function autrePoint(texte: string, registre: NonNullable<ReturnType<typeof regis
  * d'avant venait bien d'un registre. « Mon food cost est bon ? » a la forme de « la crème est bonne ? », mais « et les
  * boissons ? » y parle du coût, pas d'une étiquette.
  */
-export function suiteDuRegistre(texte: string, avant: string | null | undefined, registreLu = true): string | null {
+export function suiteDuRegistre(dit: string, avant: string | null | undefined, registreLu = true): string | null {
   if (!avant) return null;
+  const mois = registreLu ? moisDAvant(dit, avant) : null;
+  const texte = mois ? `et ${mois}` : dit;
+  const meme = memeQuestion(texte, avant, registreLu);
+  if (meme) return meme;
   const passe = registreLu ? suiteDuPasse(texte, avant) : null;
   if (passe) return passe;
   const nom = registreLu ? suiteDuNom(texte, avant) : null;
@@ -308,12 +459,16 @@ export function suiteDuRegistre(texte: string, avant: string | null | undefined,
   const autre = AUTRE_CONTROLE.exec(texte)?.[1];
   if (autre && registre === "ecarts") return `quels ecarts sur les ${autre}`;
   if (autre && registre === "oublis") return `quels jours on a oublie les ${autre}`;
-  const date = DATE.exec(texte)?.[1];
+  const nomme = nomDansLeRegistre(texte, registre, avant);
+  if (nomme) return nomme;
+  const date = dateSeule(texte);
   if (date) return registreALaDate(registre, date, avant);
   if (registre === "entames" && /^(?:et )?(?:pour )?(?:aujourd hui|demain|ce soir)$/.test(texte))
     return "quels produits periment demain";
   if (MAUVAIS.test(texte)) {
-    if (registre === "receptions" || registre === "refusees") return "quelles livraisons ont ete refusees";
+    // À la date de la question d'avant : « lesquelles ont été refusées ? » revenait aux 30 derniers jours (C01-561).
+    if (registre === "receptions" || registre === "refusees")
+      return `quelles livraisons ont ete refusees${DATE_FINALE.exec(avant)?.[0] ?? ""}`;
     if (registre === "refroidissements") return "quels refroidissements ont ete rates";
   }
   const detail = detailDuRegistre(texte, registre, avant);
@@ -394,7 +549,7 @@ function suiteDuProduit(texte: string, avant: string): string | null {
     ? null
     : /^et (?:(?:pour|de) )?(?:le |la |l |les |du |des )([a-z]+(?: [a-z]+){0,2})$/.exec(texte)?.[1];
   const bon =
-    /^(?:et )?(?:(?:est ce qu )?(?:elle|il)(?: est)?|c est|est (?:elle|il)) (?:encore |toujours )?(?:bonne?|perimee?|utilisable)$/.test(
+    /^(?:et )?(?:(?:est ce qu )?(?:elle|il)(?: est)?|c est|est (?:elle|il)) (?:encore |toujours )?(?:bon(?:ne)?|perimee?|utilisable)$/.test(
       texte,
     );
   if (!quoi && !nom && !bon) return null;

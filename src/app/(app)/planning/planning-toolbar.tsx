@@ -120,6 +120,15 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
               </Link>
             )}
             {canManage && <DuplicateWeekButton c={c} week={monday} />}
+            {canManage && (
+              <Link
+                href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`}
+                className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2 sm:hidden"
+                data-send-signature-phone
+              >
+                Envoyer à signer
+              </Link>
+            )}
             <Link href={`/planning/modeles?e=${est.id}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2">
               Horaires types
             </Link>

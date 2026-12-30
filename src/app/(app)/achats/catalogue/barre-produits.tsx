@@ -27,7 +27,9 @@ export function CatalogToolbar({
           type="button"
           onClick={() => onSuppliers()}
           aria-haspopup="dialog"
-          aria-label="Fournisseurs"
+          aria-label={
+            onlySup.length ? `Fournisseurs, ${onlySup.length} choisi${onlySup.length > 1 ? "s" : ""}` : "Fournisseurs"
+          }
           data-supplier-filter
           className={cn(
             "flex h-12 shrink-0 items-center gap-2 rounded-2xl border px-3 text-body font-semibold shadow-xs touch-manipulation sm:h-14 sm:px-4",

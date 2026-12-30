@@ -8,6 +8,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
 import {
   createCampaign,
+  duplicateCampaign,
   getCampaign,
   listCampaigns,
   sendCampaign,
@@ -131,6 +132,22 @@ describe("newsletter en plusieurs jours", () => {
     expect(await getCampaign(A.ctx, autre, TODAY)).toMatchObject({ audienceCount: 3 });
     await envoyer((await suiteCampaign(A.ctx, id, TODAY)).id);
     expect(await getCampaign(A.ctx, autre, TODAY)).toMatchObject({ audienceCount: 0 });
+  });
+
+  it("copie d'une suite : une nouvelle newsletter, pour tout le groupe de départ (C04-439)", async () => {
+    const id = await nouvelle("À copier");
+    await envoyer(id, 2);
+    const copie = await duplicateCampaign(A.ctx, (await suiteCampaign(A.ctx, id, TODAY)).id);
+    expect(copie).toMatchObject({ title: "À copier (copie)", segment: "accord" });
+    expect(await getCampaign(A.ctx, copie.id, TODAY)).toMatchObject({ audienceCount: 5 });
+  });
+
+  it("envoi complet : un client ajouté ensuite n'est pas dit oublié (C04-440)", async () => {
+    const id = await nouvelle("Complète");
+    await envoyer(id);
+    const c = await createCustomer(A.ctx, { lastName: "Test fay", email: "fay.test@example.com" });
+    await setConsent(A.ctx, c.id, { email: true, sms: false, tracking: false, source: "ecrit" });
+    expect(await getCampaign(A.ctx, id, TODAY)).toMatchObject({ restants: 0 });
   });
 
   it("refuse un brouillon, un autre restaurant et une personne sans le droit", async () => {

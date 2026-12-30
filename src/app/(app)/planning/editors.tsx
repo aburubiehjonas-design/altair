@@ -1,7 +1,7 @@
 "use client";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { ChampsLus, ValeurLue } from "@/components/ui/champs-lus";
-import { UtensilsCrossed } from "lucide-react";
+import { UtensilsCrossed, X } from "lucide-react";
 import { useActionState, useState } from "react";
 import {
   addFromTemplateAction,
@@ -325,14 +325,14 @@ export function AbsenceEditor({
   );
 }
 
-/** Publier, republier ou dépublier la semaine (barre du haut du planning). */
 export function WeekActions({ c, week, published }: { c: Ctx; week: string; published: boolean }) {
   const [ps, pa, pp] = useActionState(sansCoupure(publishWeekAction), init);
   const paSubmit = useKeptSubmit(ps, pa);
+  const [lu, setLu] = useState<ActionState | null>(null);
   return (
     <div className="flex items-center gap-2" data-week-actions>
       {published && (
-        <form action={pa} onSubmit={paSubmit}>
+        <form action={pa} onSubmit={(e) => confirmSubmit(e, depublier("la semaine"), paSubmit)}>
           <Hidden c={c} />
           <input type="hidden" name="week" value={week} />
           <input type="hidden" name="publish" value="0" />
@@ -356,20 +356,39 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
           )}
         </Button>
       </form>
-      {ps.message && (
-        <p
-          role="status"
+      {ps.message && lu !== ps && (
+        <div
+          data-publish-result
           className={cn(
-            "fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-xl border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop",
+            // Au-dessus de la barre d'onglets du téléphone, qui cachait la réponse. Elle reste jusqu'à sa fermeture : le message
+            // d'un geste fait ensuite (« Shift ajouté », refus, « Annuler ») prend la même place et passe devant, quelques secondes.
+            "[body:has([data-planning-toast])_&]:hidden fixed bottom-[calc(var(--tabbar-h)+0.75rem)] left-1/2 z-50 flex w-max max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2 rounded-xl border bg-surface py-1 pl-4 pr-1 text-meta font-medium shadow-pop lg:bottom-5",
             ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger",
           )}
         >
-          {ps.message}
-        </p>
+          <p role="status" className="min-w-0 py-1.5">
+            {ps.message}
+          </p>
+          <button
+            type="button"
+            onClick={() => setLu(ps)}
+            aria-label="Fermer ce message"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"
+          >
+            <X aria-hidden className="h-4 w-4" />
+          </button>
+        </div>
       )}
     </div>
   );
 }
+
+/** Dépublier prévient les salariés : un doigt posé à côté de « Republier » ne doit pas suffire. */
+const depublier = (quoi: string) => ({
+  message: `Dépublier ${quoi} ? Les salariés ne verront plus ce planning et en seront prévenus. Vos shifts restent en place, vous pourrez republier.`,
+  confirmLabel: "Dépublier",
+  danger: true,
+});
 
 /** « Dupliquer la semaine précédente » (menu ⋯ du planning). */
 export function DuplicateWeekButton({ c, week }: { c: Ctx; week: string }) {
@@ -413,7 +432,12 @@ export function TeamPublishButton({
   const [s, a, p] = useActionState(sansCoupure(publishWeekAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} onSubmit={aSubmit} className="inline-flex items-center gap-2" data-team-publish={team}>
+    <form
+      action={a}
+      onSubmit={(e) => (published ? confirmSubmit(e, depublier(`l'équipe ${team}`), aSubmit) : aSubmit(e))}
+      className="inline-flex items-center gap-2"
+      data-team-publish={team}
+    >
       <Hidden c={c} />
       <input type="hidden" name="week" value={week} />
       <input type="hidden" name="team" value={team} />
@@ -438,7 +462,18 @@ export function TeamPublishButton({
 }
 
 /** Note du jour (ligne « Notes » du planning) : texte court, vide pour effacer. */
-export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: string }) {
+export function DayNoteForm({
+  c,
+  date,
+  text,
+  phone = false,
+}: {
+  c: Ctx;
+  date: string;
+  text: string;
+  /** Vue Jour du téléphone : grand champ et bouton toujours visible. */
+  phone?: boolean;
+}) {
   const [s, a, p] = useActionState(sansCoupure(saveDayNoteAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
@@ -451,20 +486,29 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
         name="text"
         defaultValue={text}
         maxLength={500}
-        placeholder="+ note"
+        placeholder={phone ? "Ajouter une note pour l'équipe" : "+ note"}
         aria-label={`Note du ${date.split("-").reverse().join("/")}`}
-        className="h-7 w-full min-w-0 rounded-lg border border-transparent bg-transparent px-1.5 text-xs text-fg placeholder:text-muted/60 hover:border-border focus:border-accent focus:bg-surface focus:outline-none"
+        className={cn(
+          "w-full min-w-0 rounded-lg border text-fg hover:border-border focus:border-accent focus:bg-surface focus:outline-none",
+          phone
+            ? "h-11 border-border bg-surface px-3 text-sm placeholder:text-muted"
+            : "h-7 border-transparent bg-transparent px-1.5 text-xs placeholder:text-muted/60",
+        )}
       />
       <button
         type="submit"
         disabled={p}
-        className="hidden rounded px-1 text-xs text-muted hover:text-fg group-focus-within/note:block"
+        className={
+          phone
+            ? "min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-accent"
+            : "hidden rounded px-1 text-xs text-muted hover:text-fg group-focus-within/note:block"
+        }
         aria-label="Enregistrer la note"
       >
         OK
       </button>
-      {s.status === "error" && (
-        <span role="status" className="text-xs text-danger">
+      {(s.status === "error" || (phone && s.status === "success")) && (
+        <span role="status" className={cn("text-xs", s.status === "error" ? "text-danger" : "text-success")}>
           {s.message}
         </span>
       )}
