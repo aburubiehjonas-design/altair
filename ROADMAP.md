@@ -1,6 +1,6 @@
 # Feuille de route
 
-**30/12/2026 (v0.31300.0)** : Marketing, tours 190 à 192 : les pages les moins bien notées reprises : horaires Facebook à choisir, statistiques plus courtes au téléphone, pages vides expliquées (C04-452 à C04-455).
+**30/12/2026 (v0.3510.0)** : Marketing, tours 190 à 192 : les pages les moins bien notées reprises : horaires Facebook à choisir, statistiques plus courtes au téléphone, pages vides expliquées (C04-452 à C04-455).
 
 **30/12/2026 (v0.3503.0)** : Marketing, tours 187 à 189 : textes relus un par un, une publication se recopie enfin vers un autre restaurant avec sa photo, conseils qui menaient au mauvais endroit (C04-449 à C04-451).
 
