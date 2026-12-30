@@ -63,3 +63,32 @@ describe("tour 260 : gobelets jetables", () => {
   );
   it("commander des gobelets reste une commande", () => expect(gerant("commander des gobelets")).not.toMatch(/2030/));
 });
+
+/** Tour 261 : d'autres urgences, dites sans le mot attendu, et les phrases voisines qui n'en sont pas. */
+describe("tour 261 : urgences dites autrement", () => {
+  it.each([
+    ["il a la main dans le hachoir", "Une personne prise dans une machine"],
+    ["le doigt est parti dans la trancheuse", "Une personne prise dans une machine"],
+    ["il a un côté qui bouge plus", "Une personne va très mal"],
+    ["un client s'est cogné la tête et il vomit", "Une personne va très mal"],
+    ["un client a fait une crise et il tremble par terre", "Une personne va très mal"],
+    ["le bébé est tout mou", "Une personne va très mal"],
+    ["il a avalé du détergent", "Un produit chimique avalé, respiré ou reçu"],
+    ["j'ai du produit four sur les mains ça brûle", "Un produit chimique avalé, respiré ou reçu"],
+    ["j'ai mal à la tête et tout le monde aussi dans la cuisine", "Monoxyde de carbone possible"],
+    ["il y a un homme qui suit ma serveuse", "Une personne est suivie"],
+    ["un type attend ma serveuse à la sortie", "Une personne est suivie"],
+  ])("« %s » → %s", (q, titre) => expect(helpEmergency(q)?.title).toBe(titre));
+
+  it.each([
+    "il faut pas mettre la main dans le hachoir",
+    "il a les mains dans la farine",
+    "un client me suit sur instagram",
+    "un homme attend ma serveuse pour commander",
+    "je commande du produit four",
+    "où ranger le détergent",
+    "le pain est tout mou",
+    "le frigo a un côté qui ne marche plus",
+    "le serveur fait une crise pour ses congés",
+  ])("« %s » : aucune urgence", (q) => expect(helpEmergency(q)).toBeNull());
+});
