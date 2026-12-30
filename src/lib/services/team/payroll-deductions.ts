@@ -259,7 +259,10 @@ export async function cancelMyAdvance(ctx: AccessContext, id: string, dbx: DB = 
       )
       .returning();
     if (!r) {
-      const [now] = await tx.select({ status: T.status }).from(T).where(eq(T.id, id));
+      const [now] = await tx
+        .select({ status: T.status })
+        .from(T)
+        .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId), eq(T.employeeId, me.id)));
       // Déjà retirée, réponse perdue par une coupure de réseau (tour 172) : la ligne n'existe plus, c'est ce qui est demandé.
       if (!now) return;
       throw new PayrollDeductionError(

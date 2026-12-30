@@ -39,6 +39,8 @@ export default async function ClockDayPage({
   // La borne se pose sur la tablette : le comptable la voyait et tombait sur « Accès refusé ».
   const canKiosk = hasPermission(s.ctx, "clock.kiosk");
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;
+  // Restaurant qui démarre : « Ouvrir la borne » ne menait à rien, personne ne pouvait y pointer (tour 255).
+  const sansEquipe = !!b && !b.employees.length && !b.rows.length && hasPermission(s.ctx, "team.manage");
   const cherche = nomCherche(sp.q);
   // « À regarder » : seulement les lignes avec une remarque, sinon il fallait les repérer une à une dans toute l'équipe.
   const aRegarder = sp.voir === "regarder";
@@ -92,7 +94,15 @@ export default async function ClockDayPage({
             <EmptyState
               title="Personne n'est prévu ni n'a pointé ce jour-là"
               action={
-                canManage && canKiosk ? (
+                sansEquipe ? (
+                  <Link
+                    href="/equipe/nouveau"
+                    className="text-sm text-accent hover:underline"
+                    data-pointeuse-sans-equipe
+                  >
+                    Ajouter un premier salarié
+                  </Link>
+                ) : canManage && canKiosk ? (
                   <Link href={`/pointeuse/borne?e=${est.id}`} className="text-sm text-accent hover:underline">
                     Ouvrir la borne
                   </Link>
@@ -134,7 +144,9 @@ export default async function ClockDayPage({
               />
             </div>
           )}
-          {canManage && <Saisie establishmentId={est.id} day={day} employees={b.employees} canApply={canApply} />}
+          {canManage && (b.employees.length > 0 || b.rows.length > 0) && (
+            <Saisie establishmentId={est.id} day={day} employees={b.employees} canApply={canApply} />
+          )}
         </div>
       )}
     </>

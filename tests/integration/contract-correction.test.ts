@@ -270,17 +270,17 @@ describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
     expect(await team()).toBe("Bar");
   });
 
-  it("C02-037 : fin refusée tant qu'un avenant suit, ou si elle recouvre le contrat suivant", async () => {
+  it("C02-037 : fin refusée si un avenant commence après, portée par l'avenant sinon, refusée si elle recouvre le contrat suivant", async () => {
     const id = (
       await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Fin", birthName: "Avenant" })
     ).id;
     const root = await addContract(A.ctx, id, { ...base, startDate: "2098-01-05" });
     const av = await addContract(A.ctx, id, { ...base, startDate: "2098-03-01", amendsId: root.id });
-    for (const endDate of ["2098-02-10", "2098-04-30"])
-      await expect(endContract(A.ctx, root.id, { endDate, endReason: "demission" })).rejects.toThrow(
-        /avenant prend effet le 01\/03\/2098/,
-      );
-    await endContract(A.ctx, av.id, { endDate: "2098-04-30", endReason: "demission" });
+    await expect(endContract(A.ctx, root.id, { endDate: "2098-02-10", endReason: "demission" })).rejects.toThrow(
+      /avenant prend effet le 01\/03\/2098/,
+    );
+    // L'écran ne propose que la version du jour : la fin va à l'avenant qui court ce jour-là (C02-345).
+    await endContract(A.ctx, root.id, { endDate: "2098-04-30", endReason: "demission" });
     await addContract(A.ctx, id, { ...base, startDate: "2098-06-01" });
     await expect(endContract(A.ctx, av.id, { endDate: "2098-06-01", endReason: "demission" })).rejects.toThrow(
       /autre contrat commence le 01\/06\/2098/,

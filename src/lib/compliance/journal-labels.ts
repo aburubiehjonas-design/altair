@@ -702,6 +702,7 @@ const EXACT: Record<string, string> = {
   "employee.archive": "Salarié archivé (départ)",
   "employee.rehire": "Salarié réembauché",
   "employee.employees_import": "Salariés importés",
+  "planning.import": "Planning importé d'un fichier",
   "planning.publish": "Planning publié",
   "purchase_order.backorder": "Reliquat de commande",
   "purchase_order.cart": "Commande créée depuis le panier",

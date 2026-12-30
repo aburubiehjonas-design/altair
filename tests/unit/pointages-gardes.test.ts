@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { envoyerGardes, garder, readKept, readRefus, reprendreAncienne } from "@/lib/web/pointages-gardes";
+import {
+  envoyerGardes,
+  garder,
+  oublierAnciens,
+  readKept,
+  readRefus,
+  reprendreAncienne,
+} from "@/lib/web/pointages-gardes";
 
 const MOI = "u1";
 const geste = (societe: string, kind: "in" | "out" = "in") => ({
@@ -16,12 +23,19 @@ const repond = (corps: (items: { id: string }[]) => unknown, status = 200) =>
   );
 
 beforeEach(() => {
-  const m = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => void m.set(k, v),
-    removeItem: (k: string) => void m.delete(k),
-  });
+  // Comme dans un navigateur : les clés sont les propriétés, les méthodes n'en font pas partie.
+  const methods = {
+    getItem(this: Record<string, string>, k: string) {
+      return Object.hasOwn(this, k) ? this[k]! : null;
+    },
+    setItem(this: Record<string, string>, k: string, v: string) {
+      this[k] = v;
+    },
+    removeItem(this: Record<string, string>, k: string) {
+      delete this[k];
+    },
+  };
+  vi.stubGlobal("localStorage", Object.create(methods));
   vi.stubGlobal("navigator", { onLine: true });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -83,5 +97,17 @@ describe("pointages gardés sur le téléphone sans réseau", () => {
     reprendreAncienne(MOI);
     reprendreAncienne(MOI);
     expect(readKept(MOI).map((x) => x.id)).toEqual(["x"]);
+  });
+
+  it("téléphone prêté : le pointage d'un autre s'efface après 31 jours, jamais le mien ni un récent (tour 257)", () => {
+    garder("ancien", geste("A"));
+    garder("autre", geste("A"));
+    garder("autre", { ...geste("A", "out"), at: "2027-01-20T10:00:00.000Z" });
+    garder(MOI, geste("A"));
+    oublierAnciens(MOI, Date.parse("2027-01-26T08:00:00Z"));
+    expect(readKept("ancien")).toEqual([]);
+    expect(localStorage.getItem("altair.pointage.telephone.hors-ligne.ancien")).toBeNull();
+    expect(readKept("autre").map((x) => x.kind)).toEqual(["out"]);
+    expect(readKept(MOI)).toHaveLength(1);
   });
 });

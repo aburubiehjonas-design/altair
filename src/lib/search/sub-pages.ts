@@ -59,6 +59,10 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/equipe/conges", "Compteurs de congés payés", "team.view", ["solde de congés"]),
     page("/equipe/importer", "Importer son équipe", "team.manage", ["importer des salariés"]),
     page("/equipe/emails", "Boîte Gmail d'envoi", "team.view", ["message aux salariés", "e-mails de l'équipe"]),
+    page("/planning/importer", "Importer un planning", "team.manage", [
+      "planning excel",
+      "ancien logiciel de planning",
+    ]),
     page("/planning/modeles", "Horaires types", "team.view", ["modèles de planning", "semaine type"]),
     page("/planning/proposition", "Planning proposé", "team.view", ["planning automatique"]),
     page("/planning/signatures", "Envoyer le planning à signer", "team.manage", ["signature du planning"]),
