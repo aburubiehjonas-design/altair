@@ -110,8 +110,8 @@ async function scanText(f: FormData, file: File, mime: OcrMime): Promise<string>
 
 const fail = (e: unknown, scope: string): string => {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
-  if (e instanceof DomainError || e instanceof OcrError) return e.message;
   if (e instanceof PlatformAccessError) return "Réservé à l'administration ALTAIR.";
+  if (e instanceof DomainError || e instanceof OcrError) return e.message;
   console.error(`[${scope}]`, e);
   return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 };

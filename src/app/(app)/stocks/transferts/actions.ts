@@ -15,9 +15,9 @@ export type TransferState = { status: "idle" | "success" | "error"; message: str
 function toError(e: unknown): TransferState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   if (e instanceof PermissionDeniedError)
     return { status: "error", message: "Vous devez avoir accès aux deux établissements pour ce transfert." };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error("[transferts]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

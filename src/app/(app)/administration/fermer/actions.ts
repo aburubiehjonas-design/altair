@@ -9,9 +9,9 @@ import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
 const fail = (e: unknown): FormState => {
-  if (e instanceof DomainError) return { status: "error", message: e.message };
   if (e instanceof PermissionDeniedError)
     return { status: "error", message: "Seul le propriétaire du compte peut le fermer." };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[fermeture de compte]", e);
   return { status: "error", message: "Erreur technique : rien n'a changé. Réessayez dans un instant." };
 };
