@@ -91,6 +91,8 @@ describe("IA.LTAIR, tour 190", () => {
     ["comment dégraisser la hotte", "Cocher le nettoyage du jour"],
     ["La banque m'appelle pour me demander mes codes", "Un message suspect"],
     ["J'ai reçu un mail du comptable qui demande le RIB", "Un message qui demande votre RIB"],
+    ["Le fournisseur demande le RIB par mail", "Un message qui demande votre RIB"],
+    ["La tablette me demande un mot de passe au téléphone", "Votre mot de passe"],
   ])("relecture, « %s » : %s", async (question, titre) => {
     expect((await poser(question))[0]?.titre).toBe(titre);
   });
@@ -105,6 +107,13 @@ describe("IA.LTAIR, tour 190", () => {
     expect((await suite("La semaine dernière", "Le meilleur jour ?"))[0]?.portee).toContain(
       "du 14 au 20 décembre 2026",
     );
+  });
+
+  it.each([
+    "Un client appelle et demande le code du wifi",
+    "Un client demande mon numéro de téléphone et un code promo",
+  ])("« %s » n'est pas une arnaque", async (question) => {
+    expect((await poser(question))[0]?.titre).not.toBe("Un message suspect");
   });
 
   it("« contrôle manuel » ne veut pas dire « annuel »", async () => {

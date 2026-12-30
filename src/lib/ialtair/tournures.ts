@@ -2551,8 +2551,8 @@ const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => st
     /^(?:est ce que )?(?:je suis |on est )(?:dans les clous|dans la norme|bon|bien|large) (?:niveau|cote|sur le|au niveau du|pour le) (personnel|salaires|equipe|matiere|marchandises?|nourriture)$/,
     (m) =>
       /^(?:personnel|salaires|equipe)$/.test(m[1]!)
-        ? "ma masse salariale est trop elevee"
-        : "mon cout matiere est trop eleve",
+        ? "ma masse salariale est dans les clous"
+        : "mon cout matiere est dans les clous",
   ],
   // « Combien de temps je tiens si demain je ferme tout ? »
   [

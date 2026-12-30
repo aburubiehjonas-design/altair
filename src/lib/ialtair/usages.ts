@@ -3306,9 +3306,9 @@ const USAGES: readonly RegleDite[] = [
       mots("mails?|e mails?|messages?|sms|courriel"),
       mots("ribs?|iban|coordonnees bancaires"),
       mots("demand\\w*|reclam\\w*|veu(?:t|lent)"),
-      mots("comptables?|cabinet|associe|assureur|assurance|banquier|collegue"),
+      mots("comptables?|cabinet|associe|assureur|assurance|banquier|collegue|fournisseurs?|grossiste"),
     ],
-    sauf: mots("salariee?s?|fournisseurs?|bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux"),
+    sauf: mots("salariee?s?|chang\\w*|nouve\\w*|bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux"),
     dit: {
       titre: "Un message qui demande votre RIB",
       texte:
@@ -3323,7 +3323,9 @@ const USAGES: readonly RegleDite[] = [
       mots("ribs?|iban|coordonnees bancaires|carte bancaire|numero de carte|codes?|mots? de passe|identifiants?"),
       mots("demand\\w*|reclam\\w*|veu(?:t|lent)|bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux"),
     ],
-    sauf: mots("salariee?s?|fournisseurs?|proprietaire|bailleur|altair|oublie|perdu|combien"),
+    sauf: mots(
+      "salariee?s?|fournisseurs?|proprietaire|bailleur|altair|oublie|perdu|combien|wifi|wi fi|promos?|promotion|reduction|tablette|caisse|appli|application|clients?|clientes?|reservation|porte|alarme|cadenas|postal|coffre",
+    ),
     dit: {
       titre: "Un message suspect",
       texte:

@@ -37,6 +37,7 @@ describe("la question dite à voix haute, comme elle s'écrit", () => {
     ["Qui c'est qui fait la fermeture ce soir", "qui fait la fermeture ce soir"],
     ["C'est quand que je dois payer la TVA déjà ?", "quand est-ce que je dois payer la TVA?"],
     ["Il finit à quelle heure Lou", "Lou finit à quelle heure"],
+    ["J'ai fait combien d heurs", "J'ai fait combien d heures"],
     ["J'aimerais bien savoir ce qui se vend pas", "ce qui se vend pas"],
     ["Combien ma raporter la terasse", "Combien ma rapporter la terrasse"],
   ])("« %s »", (dite, ecrite) => {
