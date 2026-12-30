@@ -2,6 +2,7 @@
  * Référentiels RH (convention collective HCR, IDCC 1979) et contrôles de saisie purs.
  * Les montants légaux (SMIC, minima conventionnels) ne sont pas codés en dur : ils changent par avenant.
  */
+import { type employeeContracts } from "@/lib/db/schema";
 
 export const CONTRACT_KINDS = [
   { code: "cdi", label: "CDI" },
@@ -253,6 +254,92 @@ export function endAfterAmendments<
   for (let i = 0, n = next; n && i < 100; i++, n = after(n)) last = n;
   return { endDate: last.endDate, endReason: last.endReason, next };
 }
+
+type Version = { id: string; amendsId: string | null; startDate: string; createdAt: Date };
+
+/** La version et toutes celles qu'elle modifie, de la plus récente à l'origine. */
+function behind<V extends Version>(c: V, contracts: readonly V[]): V[] {
+  const out: V[] = [];
+  for (let v: V | undefined = c; v && out.length < 100;) {
+    out.push(v);
+    const from: string | null = v.amendsId;
+    v = from ? contracts.find((x) => x.id === from) : undefined;
+  }
+  return out;
+}
+
+/** L'avenant temporaire que cette version clôt : écrit du même geste, donc à la même heure exacte. */
+const openedBy = <V extends Version>(r: V, contracts: readonly V[]): V | undefined =>
+  behind(r, contracts)
+    .slice(1)
+    .find((a) => a.amendsId && a.createdAt.getTime() === r.createdAt.getTime());
+
+/**
+ * Avenant temporaire (tour 167), sinon null : dernier jour, début du provisoire et version qui le clôt. Un changement fait pendant
+ * le provisoire s'arrête le même jour. Deux avenants saisis l'un après l'autre n'en font pas un avenant temporaire.
+ */
+export function temporary<V extends Version>(
+  c: V,
+  contracts: readonly V[],
+): { until: string; since: string; back: V } | null {
+  for (const back of contracts) {
+    if (back.id === c.id) continue;
+    const opener = openedBy(back, contracts);
+    if (
+      opener &&
+      behind(back, contracts).some((v) => v.id === c.id) &&
+      behind(c, contracts).some((v) => v.id === opener.id)
+    )
+      return { until: dayBefore(back.startDate), since: opener.startDate, back };
+  }
+  return null;
+}
+const dayBefore = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+export const temporaryUntil = <V extends Version>(c: V, contracts: readonly V[]): string | null =>
+  temporary(c, contracts)?.until ?? null;
+
+type Terms = Pick<
+  typeof employeeContracts.$inferSelect,
+  | "kind"
+  | "position"
+  | "level"
+  | "step"
+  | "category"
+  | "weeklyHours"
+  | "hourlyRateGross"
+  | "monthlyGross"
+  | "timeMeasure"
+  | "cddReason"
+  | "replacedPerson"
+  | "partTimeSchedule"
+  | "internTutor"
+  | "internPlace"
+  | "mealBenefit"
+>;
+
+/** Ce qu'un avenant temporaire rend à sa fin. */
+export function returnedTerms(c: Terms): Terms {
+  const { kind, position, level, step, category, weeklyHours, hourlyRateGross, monthlyGross, timeMeasure } = c;
+  const { cddReason, replacedPerson, partTimeSchedule, internTutor, internPlace, mealBenefit } = c;
+  return {
+    ...{ kind, position, level, step, category, weeklyHours, hourlyRateGross, monthlyGross, timeMeasure },
+    ...{ cddReason, replacedPerson, partTimeSchedule, internTutor, internPlace, mealBenefit },
+  };
+}
+
+/**
+ * Retour aux conditions d'avant, déjà écrit dans l'avenant temporaire : pas de document. Ses conditions changées depuis, c'est un
+ * avenant comme un autre, à signer. `base` : seulement si ces conditions sont celles de cette version.
+ */
+export function isReturn<V extends Version & Terms>(r: V, contracts: readonly V[], base?: string): boolean {
+  const from = openedBy(r, contracts)?.amendsId;
+  const before = from && (!base || base === from) ? contracts.find((x) => x.id === from) : undefined;
+  return !!before && JSON.stringify(returnedTerms(before)) === JSON.stringify(returnedTerms(r));
+}
+
+/** Numéro d'un avenant dans la suite des versions : le retour d'un avenant temporaire n'est pas un document, il n'en prend pas. */
+export const amendmentNumber = <V extends Version & Terms>(versions: readonly V[], i: number): number =>
+  i - versions.slice(0, i).filter((v) => isReturn(v, versions)).length;
 
 /**
  * Contrat entier derrière une version : début de la première version de même nature, fin de la dernière (C02-190). La durée
