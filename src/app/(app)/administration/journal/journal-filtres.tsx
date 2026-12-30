@@ -14,7 +14,12 @@ export function ModulesJournal({ f, params }: { f: Filtres; params: Params }) {
       className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
       data-audit-modules
     >
-      {[{ code: "", label: "Tout" }, ...JOURNAL_MODULES, { code: "autres", label: "Autres" }].map((m) => {
+      {[
+        { code: "", label: "Tout" },
+        { code: "reglages", label: "Réglages" },
+        ...JOURNAL_MODULES,
+        { code: "autres", label: "Autres" },
+      ].map((m) => {
         const on = (f.module ?? "") === m.code;
         return (
           <Link

@@ -7,6 +7,7 @@ import { listFryers, listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import { OIL_CHECK_KINDS, OIL_POLAR_MAX, OIL_TEMP_MAX, formatTemperature, oilCheckKindLabel } from "@/lib/haccp/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { PagesRegistre, pageDuRegistre } from "../pages-registre";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { cancelOilAction } from "../actions";
@@ -25,7 +26,8 @@ export default async function OilsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
@@ -36,6 +38,7 @@ export default async function OilsPage({
         listOilChecks(s.ctx, [est.id], { from: minus(today, 60), to: today }),
       ])
     : [[], []];
+  const registre = pageDuRegistre(rows, sp.p);
   return (
     <>
       <PageHeader
@@ -77,12 +80,12 @@ export default async function OilsPage({
               />
             </Card>
           )}
-          <Card>
+          <Card id="registre" className="scroll-mt-20">
             <CardTitle hint="60 derniers jours">Historique</CardTitle>
             {!rows.length ? (
               <EmptyState title="Aucun contrôle d'huile">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <PhoneMore count={rows.length} step={10}>
+              <PhoneMore count={registre.lignes.length} step={10}>
                 <div className="overflow-x-auto">
                   <table data-cartes className={tableClass}>
                     <thead>
@@ -99,7 +102,7 @@ export default async function OilsPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {rows.map(({ check: c, fryer, by }) => (
+                      {registre.lignes.map(({ check: c, fryer, by }) => (
                         <tr key={c.id} className={c.cancelledAt ? "ligne-annulee" : undefined}>
                           <td className="num whitespace-nowrap">
                             {fmtDateTime(c.checkedAt)}
@@ -164,6 +167,7 @@ export default async function OilsPage({
                 </div>
               </PhoneMore>
             )}
+            <PagesRegistre chemin="/haccp/huiles" etablissement={est.id} page={registre.page} pages={registre.pages} />
           </Card>
         </div>
       )}

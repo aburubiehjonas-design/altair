@@ -3,19 +3,31 @@ import Link from "next/link";
 import { insecable } from "@/lib/format/espaces";
 import { coolingSummaryText, dangerExitText } from "@/lib/haccp/cooling-text";
 import { Badge, Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
+import { PagesRegistre, pageDuRegistre } from "../pages-registre";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { fmtDateTime, fmtTime } from "@/lib/format/date-heure";
 import type { Suivi } from "./suivi-en-cours";
 
 /** Les refroidissements terminés ou annulés des 30 derniers jours. */
-export function RegistreRefroidissements({ history, q }: { history: Suivi[]; q: string }) {
+export function RegistreRefroidissements({
+  history,
+  q,
+  p: demandee,
+  etablissement,
+}: {
+  history: Suivi[];
+  q: string;
+  p: string | string[] | undefined;
+  etablissement: string;
+}) {
+  const registre = pageDuRegistre(history, demandee);
   return (
-    <Card className="min-w-0 xl:self-start">
+    <Card id="registre" className="min-w-0 scroll-mt-20 xl:self-start">
       <CardTitle hint="30 derniers jours">Registre</CardTitle>
       {!history.length ? (
         <EmptyState title="Aucun refroidissement terminé">Rien pour l&apos;instant.</EmptyState>
       ) : (
-        <PhoneMore count={history.length} step={10}>
+        <PhoneMore count={registre.lignes.length} step={10}>
           <div className="overflow-x-auto">
             <table data-cartes data-serre className={tableClass} data-testid="cooling-register">
               <thead>
@@ -30,7 +42,7 @@ export function RegistreRefroidissements({ history, q }: { history: Suivi[]; q: 
               <tbody>
                 <StagedRows
                   first={30}
-                  rows={history.map(({ row: p, by, curve }) => (
+                  rows={registre.lignes.map(({ row: p, by, curve }) => (
                     <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
                       <td className="num whitespace-nowrap">
                         <Link href={`/haccp/refroidissement/${p.id}${q}`} className="underline underline-offset-2">
@@ -78,6 +90,12 @@ export function RegistreRefroidissements({ history, q }: { history: Suivi[]; q: 
           </div>
         </PhoneMore>
       )}
+      <PagesRegistre
+        chemin="/haccp/refroidissement"
+        etablissement={etablissement}
+        page={registre.page}
+        pages={registre.pages}
+      />
     </Card>
   );
 }
