@@ -1,11 +1,16 @@
-import { cn } from "@/components/ui/cn";
-import { PhoneTable } from "@/components/ui/phone-table";
-import { Card, tableClass } from "@/components/ui/primitives";
+import { Card } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 import { when, type FinDeMois } from "./fin-donnees";
 
-/** Variables changées depuis le dernier envoi. */
+/** Jusqu'à ce nombre de salariés, les corrections sont déjà dépliées. */
+const OUVERTS = 3;
+
+/** Variables changées depuis le dernier envoi, rangées par salarié. */
 export function ModifieDepuis({ m }: { m: FinDeMois }) {
   const { v } = m;
+  const groupes = new Map<string, typeof v.changes>();
+  for (const c of v.changes) groupes.set(c.employeeId, [...(groupes.get(c.employeeId) ?? []), c]);
+  const parSalarie = [...groupes];
   return (
     <section className="mb-6" aria-labelledby="fm-changes">
       <h2 id="fm-changes" className="mb-2 text-lead font-semibold">
@@ -17,28 +22,39 @@ export function ModifieDepuis({ m }: { m: FinDeMois }) {
         </p>
       ) : (
         <Card className="!p-0">
-          <div className="overflow-x-auto">
-            <PhoneTable className={cn(tableClass, "text-xs")} data-changes>
-              <thead>
-                <tr>
-                  <th>Salarié</th>
-                  <th>Variable</th>
-                  <th>Envoyé</th>
-                  <th>Aujourd&apos;hui</th>
-                </tr>
-              </thead>
-              <tbody>
-                {v.changes.map((c) => (
-                  <tr key={`${c.employeeId}-${c.field}`} data-change={`${c.name}:${c.field}`}>
-                    <td className="whitespace-nowrap font-medium">{c.name}</td>
-                    <td>{c.label}</td>
-                    <td className="text-muted line-through">{c.before || "—"}</td>
-                    <td className="font-semibold">{c.after || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </PhoneTable>
-          </div>
+          {/* Une ligne par salarié, à ouvrir : au téléphone, une carte par variable faisait défiler une trentaine d'écrans. */}
+          <ul className="divide-y divide-border" data-changes>
+            {parSalarie.map(([id, l]) => (
+              <li key={id}>
+                <details open={parSalarie.length <= OUVERTS}>
+                  <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 py-2 text-sm">
+                    <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{l[0]!.name}</span>
+                    <span className="shrink-0 text-xs text-muted">{pluriel(l.length, "correction")}</span>
+                  </summary>
+                  <dl className="space-y-2 px-4 pb-3 text-xs">
+                    {l.map((c) => (
+                      <div
+                        key={c.field}
+                        className="sm:grid sm:grid-cols-[12rem_1fr] sm:gap-3"
+                        data-change={`${c.name}:${c.field}`}
+                      >
+                        <dt className="text-muted">{c.label}</dt>
+                        <dd className="[overflow-wrap:anywhere]">
+                          <span className="sr-only">Envoyé : </span>
+                          <span className={c.before ? "text-muted line-through" : "text-muted"}>
+                            {c.before || "Vide"}
+                          </span>
+                          <span aria-hidden> → </span>
+                          <span className="sr-only">, aujourd&apos;hui : </span>
+                          <span className="font-semibold">{c.after || "Vide"}</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
     </section>

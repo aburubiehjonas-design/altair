@@ -35,7 +35,8 @@ const chacun = async <T>(d: Demande, lire: (id: string) => Promise<T>) =>
 
 /** « La dernière réception », « les réceptions d'hier » : le registre des réceptions, sur 30 jours sans date écrite. */
 export async function receptions(d: Demande): Promise<Bloc> {
-  const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -30), to: d.today };
+  const parJour = /(?<= )par jour de la semaine$/.test(d.texte);
+  const p = (parJour ? null : d.periode?.entiere) ?? { from: addDaysIso(d.today, parJour ? -90 : -30), to: d.today };
   const lues = await listReceptionControls(
     d.ctx,
     lus(d).map((s) => s.id),
@@ -44,6 +45,7 @@ export async function receptions(d: Demande): Promise<Bloc> {
     LUES_MAX,
   );
   const xs = lues.filter((x) => !x.control.cancelledAt);
+  if (parJour && xs.length) return receptionsParJour(d, p, xs);
   const derniere = xs[0]?.control;
   const mauvaises = xs.filter((x) => !x.control.conform).length;
   return blocChiffres("haccp", d, null, {
@@ -68,6 +70,32 @@ export async function receptions(d: Demande): Promise<Bloc> {
       "Le contrôle note la famille (frais, surgelé, sec), pas chaque produit livré.",
       ...nonLus(d, lues.length),
     ],
+    liens: [lienSite(d, "/haccp/receptions", "Voir les réceptions")],
+  });
+}
+
+/** « Quel jour on reçoit le plus de livraisons ? » donnait le meilleur jour de ventes (C01-563). */
+function receptionsParJour(
+  d: Demande,
+  p: { from: string; to: string },
+  xs: readonly { control: { receivedAt: Date } }[],
+) {
+  const n = SEMAINE.map((nom) => ({ nom, n: 0 }));
+  for (const { control: c } of xs) n[new Date(`${serviceDay(c.receivedAt)}T12:00:00Z`).getUTCDay()]!.n += 1;
+  const rangs = [...n].sort((a, b) => b.n - a.n);
+  const premiers = rangs.filter((x) => x.n === rangs[0]!.n).map((x) => x.nom);
+  return blocChiffres("haccp", d, null, {
+    titre: "Réceptions par jour de la semaine",
+    texte: `Le plus de réceptions : ${premiers.join(", ")}, avec ${rangs[0]!.n} sur ${xs.length} notées ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › réceptions"],
+    ...lignesDe(
+      rangs.map((x) => [x.nom, String(x.n)]),
+      ["Jour", "Réceptions notées"],
+      "jours",
+    ),
+    aSavoir: nonLus(d, xs.length),
     liens: [lienSite(d, "/haccp/receptions", "Voir les réceptions")],
   });
 }
@@ -97,7 +125,9 @@ export async function analyses(d: Demande): Promise<Bloc> {
       certitude: xs.length ? "sure" : "absente",
       sources: ["HACCP › laboratoire"],
       ...lignesDe(
-        xs.map(({ s, v }) => [avecSite(d, s.name, jour(v.visitOn)), RESULTAT[v.result] ?? v.result]),
+        [...xs]
+          .sort((a, b) => Number(b.v.result === "non_conforme") - Number(a.v.result === "non_conforme"))
+          .map(({ s, v }) => [avecSite(d, s.name, jour(v.visitOn)), RESULTAT[v.result] ?? v.result]),
         ["Prélèvement du", "Résultat"],
         "prélèvements",
       ),
@@ -159,14 +189,15 @@ const SEMAINE = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", 
 /** Les nettoyages dus demain, ou le prochain jour nommé, d'après la fréquence de chaque poste et son dernier passage noté. */
 export async function aNettoyer(d: Demande): Promise<Bloc> {
   const nomme = SEMAINE.findIndex((x) => d.texte.endsWith(x));
-  const ecart = nomme < 0 ? 1 : (nomme - new Date(`${d.today}T12:00:00Z`).getUTCDay() + 7) % 7;
+  const apres = d.texte.endsWith("apres demain");
+  const ecart = apres ? 2 : nomme < 0 ? 1 : (nomme - new Date(`${d.today}T12:00:00Z`).getUTCDay() + 7) % 7;
   const demain = addDaysIso(d.today, ecart);
-  const dit = nomme < 0 ? "demain" : SEMAINE[nomme]!;
+  const dit = apres ? "après-demain" : nomme < 0 ? "demain" : SEMAINE[nomme]!;
   const xs = (await chacun(d, (id) => cleaningDueOn(d.ctx, id, demain))).flatMap(({ s, r }) =>
     r.filter((x) => x.due).map((x) => ({ s, x })),
   );
   return blocChiffres("haccp", d, null, {
-    titre: nomme < 0 ? "Nettoyages de demain" : `Nettoyages de ${dit}`,
+    titre: nomme < 0 ? `Nettoyages ${apres ? "d'" : "de "}${dit}` : `Nettoyages de ${dit}`,
     texte: xs.length
       ? `${pluriel(xs.length, "nettoyage à faire", "nettoyages à faire")} ${dit}, le ${jour(demain)}.`
       : `Aucun nettoyage n'est dû ${dit}, le ${jour(demain)}, d'après votre plan.`,
@@ -275,6 +306,9 @@ async function listesPassees(d: Demande, p: { from: string; to: string }): Promi
       .map((x) => avecSite(d, s.name, x.template.name)),
   );
   const non = faites.filter((x) => x.run.noCount > 0).length;
+  // « Lesquelles étaient non conformes ? » : le tableau ne garde que celles-là (C01-561).
+  const montrees =
+    non && /(?<= )non conformes?(?= |$)/.test(d.texte) ? faites.filter((x) => x.run.noCount > 0) : faites;
   return blocChiffres("haccp", d, null, {
     titre: "Listes de contrôle",
     texte: `${faites.length ? pluriel(faites.length, "liste remplie", "listes remplies") : "Aucune liste remplie"} : ${periodeTexte(p)}${non ? `, dont ${non} avec un point non conforme` : ""}.${sans.length ? ` Sans aucun passage noté : ${sans.slice(0, 5).join(", ")}${sans.length > 5 ? ` et ${pluriel(sans.length - 5, "autre")}` : ""}.` : ""}`,
@@ -282,7 +316,7 @@ async function listesPassees(d: Demande, p: { from: string; to: string }): Promi
     certitude: faites.length || sans.length ? "sure" : "absente",
     sources: ["HACCP › listes de contrôle"],
     ...lignesDe(
-      faites.map(({ run: r, establishmentName }) => [
+      montrees.map(({ run: r, establishmentName }) => [
         avecSite(d, establishmentName, r.templateName),
         quand(r.doneAt),
         r.noCount ? `${pluriel(r.noCount, "point")} non ${r.noCount > 1 ? "conformes" : "conforme"}` : "Conforme",

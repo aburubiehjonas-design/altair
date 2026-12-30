@@ -118,7 +118,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « Le plan de nettoyage de demain » donnait les contrôles du jour (C01-547).
     id: "a_nettoyer",
-    dit: /^(?:quels? (?:sont )?|combien de |les |le |que |quoi |qu est ce qu(?: (?:il faut|on doit|on|il y a a))? )?(?:(?:plan de |plan du )?nettoyages?|(?:(?:doit on|faut il|on|on doit|a) )?(?:nettoyer|nettoie)(?: quoi)?) (?:(?:sont )?prevus? |a faire |(?:pour|de) )?demain$|^les nettoyages prevus (?:pour )?(?:le )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    dit: /^(?:quels? (?:sont )?|combien de |les |le |que |quoi |qu est ce qu(?: (?:il faut|on doit|on|il y a a))? )?(?:(?:plan de |plan du )?nettoyages?|(?:(?:doit on|faut il|on|on doit|a) )?(?:nettoyer|nettoie)(?: quoi)?) (?:(?:sont )?prevus? |a faire |(?:pour|de|d) )?(?:apres )?demain$|^les nettoyages prevus (?:pour )?(?:le )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
   },
   {
     // « Fais-moi le bilan HACCP du mois » donnait les ventes, « combien de contrôles aujourd'hui » aussi (C01-428).
@@ -189,7 +189,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // Un classement sans date écrite se lit sur 30 jours de relevés, pas sur le seul jour (C01-436).
     id: "releves",
-    dit: /^(?:quels? (?:frigos?|appareils?|congelateurs?|equipements?)|quelle chambre froide|quelle vitrine) (?:\w+ ){0,3}le plus (?:de |souvent )(?:\w+ ){0,3}(?:hors (?:des )?(?:limites?|normes?|plage)|non conformes?|trop chaude?s?|en alerte)(?: (?:hier|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier))?$/,
+    dit: /^(?:quels? (?:frigos?|appareils?|congelateurs?|equipements?)|quelle chambre froide|quelle vitrine) (?:\w+ ){0,3}le plus (?:de |souvent )(?:\w+ ){0,3}(?:hors (?:des )?(?:limites?|normes?|plage)|non conformes?|trop chaude?s?|en alerte)(?: (?:(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|cette annee|l annee derniere|hier|cette semaine|ce mois(?: ci)?|la semaine derniere|le mois dernier))?$/,
   },
   {
     // « Qui doit repasser sa formation hygiène ? » donnait la règle (C01-437).
@@ -415,6 +415,8 @@ const NETTOYAGES_SUR =
 
 /** Le registre demandé, ou `null` : la question suit alors son chemin habituel. */
 export function registreDemande(texte: string): Registre | null {
+  // « Exporte les relevés de novembre » : le chemin de l'export, pas la liste (C01-565).
+  if (/^(?:exporte|telecharge)\w* /.test(texte)) return null;
   const lu = registreNomme(texte);
   // « Nettoyage non enregistré le 22/12 » est le titre d'un écart recopié : on l'explique, on ne liste pas.
   if (lu || !DATE_LONGUE.test(texte) || / non (?:enregistre|fait)/.test(texte)) return lu;
@@ -426,11 +428,20 @@ export function registreDemande(texte: string): Registre | null {
   return null;
 }
 
+/** « Les écarts de nettoyage de novembre » : l'origine est dite, la date aussi (C01-564). */
+const ECARTS_DE =
+  /^(?:les |combien d |quels )?ecarts? (?:(?:de |du |d |des |sur )(?:le |la |les |l )?)(?:nettoyages?|receptions?|livraisons?|refroidissements?|huiles?|friteuses?|labo(?:ratoire)?|nuisibles?|thermometres?|sondes?|checklists?|frigos?)$/;
+
 /** « La traçabilité de novembre » donnait le bilan HACCP (C01-557). */
 const TRACES =
   /^(?:(?:combien de|les|la|le registre de(?: la)?|l historique de(?: la)?) )?(?:tracabilites?|produits? traces?|photos? d etiquettes?)(?: (?:faites?|prises?|notees?|enregistrees?))?$/;
 
 function registreNomme(texte: string): Registre | null {
+  if (DATE_LONGUE.test(texte) && /^(?:les|mes|tous les|combien de) controles$/.test(texte.replace(DATE_LONGUE, "")))
+    return "bilan";
+  if (DATE_FINALE.test(texte) && /^(?:les |mes |nos |combien de |quels )?releves$/.test(texte.replace(DATE_FINALE, "")))
+    return "releves";
+  if (DATE_FINALE.test(texte) && ECARTS_DE.test(texte.replace(DATE_FINALE, ""))) return "ecarts";
   if (DATE_FINALE.test(texte) && TRACES.test(texte.replace(DATE_FINALE, ""))) return "traces";
   const directe = DIRECTES.find((r) => r.dit.test(texte) && !r.sauf?.test(texte));
   if (directe) return directe.id;

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomerInvoices } from "@/lib/services/finance/customer-invoices";
 import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
 import { Money, formatEUR } from "@/lib/finance";
@@ -41,6 +42,19 @@ const PL: Record<string, { ok: boolean; text: string }> = {
 const btn =
   "h-9 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-fg hover:border-border-strong hover:bg-surface-2";
 
+async function nomsClients(ctx: AccessContext, etablissements: string[]) {
+  const listes = await Promise.all(
+    etablissements.map(async (e) =>
+      ((await pennylaneCustomers(ctx, e).catch(logged("factures/clients", null))) ?? []).map(
+        (c) => [`${e}:${c.id}`, c.name] as const,
+      ),
+    ),
+  );
+  return new Map(listes.flat());
+}
+
+const nomClient = async (names: Promise<Map<string, string>>, cle: string) => (await names).get(cle) ?? "Client";
+
 /** Ventes facturées dans Pennylane (lot 4 « Pennylane dans ALTAIR ») : factures client, gestes d'un clic. */
 export default async function SalesInvoicesPage({
   searchParams,
@@ -53,13 +67,18 @@ export default async function SalesInvoicesPage({
   const write = hasPermission(s.ctx, "pennylane.write");
   const rows = await listCustomerInvoices(s.ctx, scope.establishmentIds);
   // Nom du client lu dans Pennylane quand la facture ne le porte pas (la liste ne donne que customer.id).
-  const names = new Map<string, string>();
-  for (const e of new Set(rows.filter((r) => !r.thirdParty).map((r) => r.establishmentId)))
-    for (const c of (await pennylaneCustomers(s.ctx, e).catch(logged("factures/clients", null))) ?? [])
-      names.set(`${e}:${c.id}`, c.name);
+  // La liste s'affiche sans l'attendre (C10-186).
+  const names = nomsClients(s.ctx, [...new Set(rows.filter((r) => !r.thirdParty).map((r) => r.establishmentId))]);
   const who = (r: (typeof rows)[number]) => {
     const cid = ((r.raw as Record<string, unknown>).customer as { id?: unknown } | null)?.id;
-    return r.thirdParty ?? (cid != null ? names.get(`${r.establishmentId}:${String(cid)}`) : undefined) ?? "Client";
+    if (r.thirdParty || cid == null) return r.thirdParty ?? "Client";
+    return (
+      <LuDehors
+        chez="Pennylane"
+        attente="Client"
+        partie={() => nomClient(names, `${r.establishmentId}:${String(cid)}`)}
+      />
+    );
   };
   const due = toCollect(rows);
   const neverRead = await neverReadInPennylane(s.ctx, scope.establishmentIds);

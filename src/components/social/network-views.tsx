@@ -7,6 +7,7 @@ import { trouveMots } from "@/lib/format/sans-accent";
 import { PhotoSearch, photoQuery } from "@/components/social/photo-search";
 import { apercu } from "@/lib/format/apercu";
 import { Suspense } from "react";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -738,20 +739,28 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
 
 export async function InstagramProfileView({ s, sp }: { s: Session; sp: SP }) {
   const { est, filter } = await oneEstablishment(s, sp, "/instagram/profil");
-  let profile: Awaited<ReturnType<typeof getInstagramProfile>> = null,
-    error: string | null = null;
-  try {
-    profile = await getInstagramProfile(s.ctx, est.id);
-  } catch (e) {
-    if (e instanceof SocialError) error = e.message;
-    else throw e;
-  }
   const meta = await getMetaStatus(s.ctx, est.id);
-  const picture = await inlineMetaPicture(profile?.picture ?? null);
   return (
     <>
       <PageHeader eyebrow="Marketing · Instagram" title="Profil" actions={filter} />
       <NotLinked network="instagram" state={meta.state} />
+      <LuDehors chez="Instagram" cle={est.id} partie={() => ProfilLu({ s, establishmentId: est.id })} />
+    </>
+  );
+}
+
+async function ProfilLu({ s, establishmentId }: { s: Session; establishmentId: string }) {
+  let profile: Awaited<ReturnType<typeof getInstagramProfile>> = null,
+    error: string | null = null;
+  try {
+    profile = await getInstagramProfile(s.ctx, establishmentId);
+  } catch (e) {
+    if (e instanceof SocialError) error = e.message;
+    else throw e;
+  }
+  const picture = await inlineMetaPicture(profile?.picture ?? null);
+  return (
+    <>
       {error && (
         <div className="mb-4">
           <Alert tone="danger" title={error} />
@@ -810,23 +819,7 @@ const DAY_LABELS: Record<(typeof PAGE_DAYS)[number], string> = {
 
 export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
   const { est, filter } = await oneEstablishment(s, sp, "/facebook/page");
-  const manage = hasPermission(s.ctx, "marketing.manage");
-  let page: Awaited<ReturnType<typeof getFacebookPage>> = null,
-    error: string | null = null;
-  try {
-    page = await getFacebookPage(s.ctx, est.id);
-  } catch (e) {
-    if (e instanceof SocialError) error = e.message;
-    else throw e;
-  }
   const meta = await getMetaStatus(s.ctx, est.id);
-  const dayValue = (d: string) =>
-    [1, 2]
-      .map((i) =>
-        page?.hours[`${d}_${i}_open`] ? `${page.hours[`${d}_${i}_open`]}-${page.hours[`${d}_${i}_close`] ?? ""}` : "",
-      )
-      .filter(Boolean)
-      .join(" ");
   return (
     <>
       <PageHeader
@@ -836,6 +829,30 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
         actions={filter}
       />
       <NotLinked network="facebook" state={meta.state} />
+      <LuDehors chez="Facebook" cle={est.id} partie={() => PageLue({ s, establishmentId: est.id })} />
+    </>
+  );
+}
+
+async function PageLue({ s, establishmentId }: { s: Session; establishmentId: string }) {
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  let page: Awaited<ReturnType<typeof getFacebookPage>> = null,
+    error: string | null = null;
+  try {
+    page = await getFacebookPage(s.ctx, establishmentId);
+  } catch (e) {
+    if (e instanceof SocialError) error = e.message;
+    else throw e;
+  }
+  const dayValue = (d: string) =>
+    [1, 2]
+      .map((i) =>
+        page?.hours[`${d}_${i}_open`] ? `${page.hours[`${d}_${i}_open`]}-${page.hours[`${d}_${i}_close`] ?? ""}` : "",
+      )
+      .filter(Boolean)
+      .join(" ");
+  return (
+    <>
       {error && (
         <div className="mb-4">
           <Alert tone="danger" title={error} />
@@ -856,7 +873,7 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
           <Card data-facebook-page>
             <ActionForm
               action={saveFacebookPageAction}
-              hidden={{ establishmentId: est.id }}
+              hidden={{ establishmentId }}
               submit="Mettre à jour Facebook"
               pending="Envoi à Facebook…"
               className="space-y-3"
@@ -907,7 +924,7 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
                   </div>
                   <p className="mt-1.5 text-xs text-muted">
                     Plus simple : saisissez vos horaires une seule fois dans{" "}
-                    <a href={`/referencement?e=${est.id}`} className="underline">
+                    <a href={`/referencement?e=${establishmentId}`} className="underline">
                       Référencement
                     </a>{" "}
                     ; ils partent sur Google et sur cette page.
