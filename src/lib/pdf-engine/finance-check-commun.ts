@@ -228,6 +228,10 @@ export interface Lu {
   articleSum: D;
   due: { value: D; line: number } | null;
   extras: Extra[];
+  /** Lignes « libellé … montant » sans quantité × prix : un forfait, ou une ligne à moitié lue (`half`). */
+  bare: (Extra & { half: boolean })[];
+  /** Montants qu'une autre lecture de la ligne changerait, avec la différence que cela fait. */
+  misread: Extra[];
   /** « TVA 4,00 » ou « Montant TVA 4,00 », sans taux écrit. */
   vatAlone: D[];
   vatTable: boolean;
