@@ -4,7 +4,7 @@ import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { contractKindLabel, HCR_POSITIONS, hcrPosition, HCR_POLES } from "@/lib/team/hr";
+import { contractKindLabel, HCR_POSITIONS, hcrPosition, HCR_POLES, returnedTerms, temporary } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dpaeVue } from "@/lib/team/dpae";
@@ -13,6 +13,13 @@ import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { computePayrollEstimate, addDays, D } from "@/lib/finance";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import {
+  assertSameVersions,
+  amendmentsTiedTo,
+  returnKept,
+  returnRow,
+  returnToFollow,
+} from "@/lib/services/team/avenant-temporaire";
 import {
   type ContractInput,
   type RetroImpact,
@@ -59,7 +66,13 @@ async function payrollTotals(
 export async function addContract(
   ctx: AccessContext,
   employeeId: string,
-  input: ContractInput & { amendsId?: string | null; retroReason?: string | null },
+  input: ContractInput & {
+    amendsId?: string | null;
+    retroReason?: string | null;
+    temporaryUntil?: string | null;
+    /** Le salarié reste finalement : l'avenant annule le départ déjà saisi. */
+    cancelExit?: boolean;
+  },
   dbx: DB = defaultDb,
 ): Promise<typeof schema.employeeContracts.$inferSelect & { retroImpact: RetroImpact | null; rehired: boolean }> {
   assertPermission(ctx, "team.manage");
@@ -82,10 +95,32 @@ export async function addContract(
     if (amended.endDate && amended.endDate < data.startDate)
       throw new TeamError("Le contrat d'origine est déjà terminé à cette date.");
   }
+  // Départ déjà saisi (préavis en cours) : l'avenant le garde. Il l'effaçait, le salarié ne sortait plus des effectifs (C02-336).
+  const kept = returnKept(amended, contracts, data, input.temporaryUntil);
+  const leaving = kept
+    ? { endDate: amended!.endDate, endReason: "avenant" }
+    : !input.cancelExit &&
+        amended?.endDate &&
+        amended.endReason &&
+        amended.endReason !== "avenant" &&
+        amended.kind === data.kind &&
+        (!data.endDate || data.endDate === amended.endDate)
+      ? { endDate: amended.endDate, endReason: amended.endReason }
+      : { endDate: data.endDate };
+  const back =
+    amended && input.temporaryUntil && !kept
+      ? returnRow(amended, data, input.temporaryUntil, leaving.endDate, !!input.cancelExit)
+      : null;
+  // Dernier jour où l'avenant change quelque chose : ensuite, les conditions d'avant reviennent.
+  const lastDay = (kept ? amended!.endDate : back ? input.temporaryUntil : data.endDate) ?? "9999-12-31";
   // Pas deux contrats qui se chevauchent (hors version amendée, close la veille).
   const overlap = contracts
-    .filter((c) => c.id !== amended?.id)
-    .find((c) => c.startDate <= (data.endDate ?? "9999-12-31") && (c.endDate ?? "9999-12-31") >= data.startDate);
+    .filter((c) => c.id !== amended?.id && c.id !== kept?.id)
+    .find((c) => c.startDate <= (leaving.endDate ?? "9999-12-31") && (c.endDate ?? "9999-12-31") >= data.startDate);
+  if (overlap && amended && overlap.amendsId === amended.id)
+    throw new TeamError(
+      `Un avenant suit déjà cette version, le ${overlap.startDate.split("-").reverse().join("/")} : supprimez-le d'abord s'il ne doit plus s'appliquer.`,
+    );
   if (overlap)
     throw new TeamError(
       `Un contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`,
@@ -96,15 +131,13 @@ export async function addContract(
     dbx,
     ctx.organizationId,
     employeeId,
-    { from: data.startDate, to: data.endDate ?? "9999-12-31" },
+    { from: data.startDate, to: lastDay },
     [emp.establishmentId],
     (m) => new TeamError(m),
   );
   const now = today();
   const retro =
-    amended && data.startDate < now
-      ? { from: data.startDate, to: [addDays(now, -1), data.endDate ?? "9999-12-31"].sort()[0]! }
-      : null;
+    amended && data.startDate < now ? { from: data.startDate, to: [addDays(now, -1), lastDay].sort()[0]! } : null;
   const retroReason = retro ? (input.retroReason ?? "").trim() : null;
   if (retro && (!retroReason || retroReason.length < 5))
     throw new TeamError(
@@ -131,6 +164,8 @@ export async function addContract(
         .limit(1);
       if (enregistre)
         throw new TeamError("Un contrat vient d'être enregistré pour ce salarié : rouvrez sa fiche pour le voir.");
+      await tenirSalarie(tx, ctx.organizationId, employeeId);
+      await assertSameVersions(tx, employeeId, contracts);
       const [fiche] = await tx
         .select({ archivedAt: schema.employees.archivedAt })
         .from(schema.employees)
@@ -151,12 +186,41 @@ export async function addContract(
         .insert(schema.employeeContracts)
         .values({
           ...data,
+          ...(input.temporaryUntil && back ? { endDate: input.temporaryUntil, endReason: "avenant" } : leaving),
           amendsId: amended?.id ?? null,
           organizationId: ctx.organizationId,
           employeeId,
           createdBy: ctx.userId,
         })
         .returning();
+      if (kept)
+        await tx
+          .update(schema.employeeContracts)
+          .set({ amendsId: row!.id, updatedAt: new Date() })
+          .where(eq(schema.employeeContracts.id, kept.id));
+      if (back) {
+        const [retour] = await tx
+          .insert(schema.employeeContracts)
+          .values({
+            ...back,
+            ...leaving,
+            amendsId: row!.id,
+            organizationId: ctx.organizationId,
+            employeeId,
+            createdBy: ctx.userId,
+          })
+          .returning();
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "contract.amend",
+          entityType: "employee_contract",
+          entityId: retour!.id,
+          establishmentId: emp.establishmentId,
+          before: row,
+          after: retour,
+        });
+      }
       const rehired = !!emp.archivedAt && (!data.endDate || data.endDate >= now);
       if (rehired) {
         await tx
@@ -297,6 +361,13 @@ export async function correctContract(
       `Le contrat doit commencer avant son avenant du ${next.startDate.split("-").reverse().join("/")}.`,
     );
   if (endDate && endDate < data.startDate) throw new TeamError("La date de fin est avant la date de début.");
+  // Retour d'un avenant temporaire : sa date et le terme du contrat sont écrits ailleurs, dans un document signé ou à signer.
+  const closes = prev && temporary(prev, contracts)?.back.id === c.id;
+  if (closes && c.kind !== "cdi" && data.endDate !== c.endDate)
+    throw new TeamError("La fin du contrat se change par un avenant sur cette version, pas en corrigeant le retour.");
+  const tied =
+    closes && data.startDate !== c.startDate ? await amendmentsTiedTo(c, contracts, ctx.organizationId, dbx) : [];
+  const follows = returnToFollow(c, contracts);
   const chainIds = new Set([c.id, prev?.id, next?.id].filter(Boolean) as string[]);
   const overlap = contracts
     .filter((x) => !chainIds.has(x.id))
@@ -306,7 +377,10 @@ export async function correctContract(
       `Un autre contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`,
     );
   const from = [c.startDate, data.startDate].sort()[0]!;
-  const to = [c.endDate ?? "9999-12-31", endDate ?? "9999-12-31"].sort().at(-1)!;
+  const to = [c.endDate, endDate, ...(follows ? [follows.endDate] : [])]
+    .map((d) => d ?? "9999-12-31")
+    .sort()
+    .at(-1)!;
   await assertEmployeePeriodOpen(
     dbx,
     ctx.organizationId,
@@ -318,6 +392,7 @@ export async function correctContract(
   return dbx
     .transaction(async (tx) => {
       await tenirSalarie(tx, ctx.organizationId, emp.id);
+      await assertSameVersions(tx, emp.id, contracts, c.id);
       // Demandes en attente closes d'abord : une signature donnée au même instant est vue, et le contrat signé reste (C13-132).
       const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await assertNotSigned(tx, ctx.organizationId, c.id);
@@ -348,6 +423,13 @@ export async function correctContract(
         })
         .where(eq(C.id, c.id))
         .returning();
+      for (const id of tied) await cancelPendingSignatures(tx, ctx.organizationId, id);
+      if (tied.length) await amendmentsTiedTo(c, contracts, ctx.organizationId, tx);
+      if (follows)
+        await tx
+          .update(C)
+          .set({ ...returnedTerms(row!), updatedAt: new Date() })
+          .where(eq(C.id, follows.id));
       if (prev && data.startDate !== c.startDate)
         await tx
           .update(C)
@@ -435,13 +517,20 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
   if (reason.length < 3) throw new TeamError("Indiquez pourquoi ce contrat est supprimé (ex. « saisi en double »).");
   await assertNotSigned(dbx, ctx.organizationId, c.id);
   const contracts = await dbx.select().from(C).where(eq(C.employeeId, c.employeeId));
-  if (contracts.some((x) => x.amendsId === c.id))
+  const temp = temporary(c, contracts);
+  // Changement fait pendant un avenant temporaire : supprimé seul, le retour reste à sa date.
+  const relinked = temp && c.startDate !== temp.since && temp.back.amendsId === c.id ? temp.back : null;
+  if (!relinked && contracts.some((x) => x.amendsId === c.id))
     throw new TeamError("Supprimez d'abord l'avenant qui suit ce contrat.");
   if (!c.amendsId && c.dpaeStatus)
     throw new TeamError(
       "Une DPAE est enregistrée sur ce contrat : effacez-la d'abord (bloc DPAE), puis supprimez le contrat.",
     );
   const prev = c.amendsId ? contracts.find((x) => x.id === c.amendsId) : undefined;
+  const tied =
+    prev && temporary(prev, contracts)?.back.id === c.id
+      ? await amendmentsTiedTo(c, contracts, ctx.organizationId, dbx)
+      : [];
   const back = prev ? await endGivenBack(ctx.organizationId, contracts, prev, c, dbx) : null;
   await assertEmployeePeriodOpen(
     dbx,
@@ -455,12 +544,16 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
     // Signé, déclaré ou suivi d'un avenant au même instant (C13-132) : revérifié contrat verrouillé, demandes en attente closes.
     await unSeulGeste(tx, `contrat:${c.employeeId}`);
     await tenirSalarie(tx, ctx.organizationId, c.employeeId);
+    await assertSameVersions(tx, c.employeeId, contracts, c.id);
     await cancelPendingSignatures(tx, ctx.organizationId, c.id);
     await assertNotSigned(tx, ctx.organizationId, c.id);
     const [vu] = await tx.select({ dpae: C.dpaeStatus }).from(C).where(eq(C.id, c.id)).for("update");
     const [suite] = await tx.select({ id: C.id }).from(C).where(eq(C.amendsId, c.id)).limit(1);
-    if (!vu || suite || vu.dpae !== c.dpaeStatus)
+    if (!vu || suite?.id !== relinked?.id || vu.dpae !== c.dpaeStatus)
       throw new TeamError("Ce contrat vient de changer : rien n'est supprimé. Rechargez la page pour le voir.");
+    for (const id of tied) await cancelPendingSignatures(tx, ctx.organizationId, id);
+    if (tied.length) await amendmentsTiedTo(c, contracts, ctx.organizationId, tx);
+    if (relinked) await tx.update(C).set({ amendsId: c.amendsId, updatedAt: new Date() }).where(eq(C.id, relinked.id));
     if (prev)
       await tx
         .update(C)

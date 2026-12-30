@@ -45,6 +45,7 @@ export function XhsConnectionView({ s, states }: { s: Session; states: Awaited<R
                     <ActionForm
                       action={unlinkXhsAction}
                       hidden={{ establishmentId: est.id }}
+                      quoi={est.name}
                       submit="Délier"
                       confirm="Délier ce compte ? Vos publications préparées restent dans ALTAIR."
                       className="space-y-0"
@@ -53,7 +54,7 @@ export function XhsConnectionView({ s, states }: { s: Session; states: Awaited<R
                   )}
                 </div>
               ) : manage ? (
-                <ActionForm action={linkXhsAction} hidden={{ establishmentId: est.id }} submit="Relier">
+                <ActionForm action={linkXhsAction} hidden={{ establishmentId: est.id }} quoi={est.name} submit="Relier">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <Label htmlFor={`xhs-name-${est.id}`} required>

@@ -225,10 +225,14 @@ describe("équipe", () => {
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
   });
 
-  it("deuxième état des lieux : 16 ans après l'embauche, pas avant", () => {
+  it("deuxième état des lieux : 8 ans après le premier, pas avant", () => {
     const done = { id: "r", kind: "etat_des_lieux", status: "realise", doneOn: "2018-06-01", scheduledOn: null };
     const kinds = (today: string) => reviewsDue("2010-06-01", [done], today).find((r) => r.kind === "etat_des_lieux");
-    expect(kinds("2025-06-01")).toMatchObject({ dueOn: "2026-06-01", basis: "16 ans d'ancienneté", late: false });
+    expect(kinds("2025-06-01")).toMatchObject({
+      dueOn: "2026-06-01",
+      basis: "8 ans après le dernier (01/06/2018)",
+      late: false,
+    });
     expect(kinds("2025-05-31")).toBeUndefined();
   });
 

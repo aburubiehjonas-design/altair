@@ -141,7 +141,11 @@ export function Label({
   return aide ? (
     <div className="mb-1.5 flex items-center gap-1.5">
       {label}
-      <Bulle name="Que mettre dans cette case ?" className="-my-1 shrink-0">
+      <Bulle
+        // Quatorze « ? » sur une page disaient tous la même chose au lecteur d'écran (C07-302).
+        name={`Que mettre dans cette case ?${typeof children === "string" ? ` ${children}` : ""}`}
+        className="-my-1 shrink-0"
+      >
         {aide}
       </Bulle>
     </div>

@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { db, pool } from "@/lib/db/pool";
+import { jourParis } from "@/lib/format/date-heure";
+import { writeAudit } from "@/lib/services/core/audit";
 import { changementSociete, changerDeSociete } from "@/lib/services/account/changement-societe";
 import {
   createCompany,
@@ -56,6 +58,91 @@ describe("C07-298 : un restaurant rangé dans la mauvaise société", () => {
     expect(await hr(un)).toEqual({ nafLabel: "x", restaurants: { autre: { urssaf: "y" } } });
     expect(await hr(deux)).toMatchObject({ restaurants: { [est]: { urssaf: "Île-de-France" } } });
     await expect(changerDeSociete(A.ctx, { establishmentId: est, companyId: deux })).rejects.toThrow(/déjà dans/);
+  });
+
+  describe("embauches et prêts en cours", () => {
+    const organizationId = () => A.ctx.organizationId;
+    let lyon: string, zoe: string, contrat: string;
+    beforeAll(async () => {
+      lyon = (await createEstablishment(A.ctx, { companyId: deux, name: "Lyon" })).id;
+      const [f] = await db
+        .insert(schema.employees)
+        .values({
+          organizationId: organizationId(),
+          establishmentId: est,
+          team: "salle",
+          registryNumber: 1,
+          birthName: "Test",
+          firstName: "Zoé",
+          lastName: "Test",
+        } as never)
+        .returning();
+      zoe = f!.id;
+      const [c] = await db
+        .insert(schema.employeeContracts)
+        .values({
+          organizationId: organizationId(),
+          employeeId: zoe,
+          kind: "cdi",
+          position: "Serveur",
+          startDate: "2026-01-05",
+          weeklyHours: "35",
+          hourlyRateGross: "13.00",
+          monthlyGross: "1971.71",
+          createdBy: A.ctx.userId,
+        } as never)
+        .returning();
+      contrat = c!.id;
+    });
+    const empeche = async (id = est) => (await changementSociete(A.ctx, id))!.empeche;
+    const envoi = (action: string, after: object) =>
+      writeAudit(db, {
+        organizationId: organizationId(),
+        userId: A.ctx.userId,
+        action,
+        entityType: "employee_contract",
+        entityId: contrat,
+        after,
+      });
+
+    it("DPAE partie, accusé pas encore reçu : refusé ; essai, refus ou rejet : non", async () => {
+      await envoi("dpae.send", { test: true, fluxId: "essai", accepted: true });
+      await envoi("dpae.send", { test: false, fluxId: null, accepted: false });
+      expect(await empeche()).toEqual([]);
+      await envoi("dpae.send", { test: false, fluxId: "vrai", accepted: true });
+      expect(await empeche()).toEqual(["1 embauche déclarée"]);
+      expect(await empeche(lyon)).toEqual([]);
+      await expect(changerDeSociete(A.ctx, { establishmentId: est, companyId: un })).rejects.toThrow(
+        /1 embauche déclarée.*Seconde SARL/,
+      );
+      await envoi("dpae.ar", { test: false, fluxId: "vrai", registered: false });
+      expect(await empeche()).toEqual([]);
+    });
+
+    it("salarié prêté à l'autre restaurant : refusé des deux côtés, sauf un prêt ancien", async () => {
+      const service = (date: string) =>
+        db
+          .insert(schema.shifts)
+          .values({
+            organizationId: organizationId(),
+            establishmentId: lyon,
+            employeeId: zoe,
+            team: "salle",
+            date,
+            startTime: "10:00",
+            endTime: "15:00",
+            createdBy: A.ctx.userId,
+          } as never)
+          .returning();
+      await service("2025-01-15");
+      expect(await empeche()).toEqual([]);
+      const [s] = await service(jourParis(new Date(Date.now() + 5 * 86_400_000)));
+      expect(await empeche()).toEqual([expect.stringMatching(/^1 service prêté entre restaurants depuis le 01/)]);
+      expect(await empeche(lyon)).toEqual([expect.stringMatching(/^1 service prêté/)]);
+      await expect(changerDeSociete(A.ctx, { establishmentId: lyon, companyId: un })).rejects.toThrow(/prêté/);
+      await db.delete(schema.shifts).where(eq(schema.shifts.id, s!.id));
+      expect(await empeche()).toEqual([]);
+    });
   });
 
   it("refusé dès qu'un compte Pennylane de la société est relié, sans rien changer", async () => {

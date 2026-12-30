@@ -148,3 +148,66 @@ describe("contre-audit de la 3102", () => {
     "un client fait une crise pour l'addition",
   ])("« %s » : aucune urgence", (q) => expect(helpEmergency(q)).toBeNull());
 });
+
+/** Tour 262 : les restes du contre-audit de la 3102. */
+describe("tour 262", () => {
+  it.each([
+    ["je peux pas sortir de la réserve ça brûle", /feu/i],
+    ["ma serveuse a peur, il y a un homme qui l'attend dehors", /suivie/],
+    ["il a reçu de la javel dans les yeux et il y a le feu", /feu/i],
+    ["il a bu du déboucheur et il convulse", /très mal/],
+    ["un client fait une crise à cause des noix et du retard", /./],
+  ])("« %s » → %s", (q, titre) => expect(helpEmergency(q)?.title ?? "").toMatch(titre));
+  it.each([
+    "la poignée du four est cassée je suis à l'intérieur du restaurant",
+    "un client fait une crise à cause du retard",
+    "mon commis a peur du contrôle",
+    "j'ai peur que le client attende dehors",
+  ])("« %s » : aucune urgence", (q) => expect(helpEmergency(q)).toBeNull());
+});
+
+/** Tour 263 : nouveautés des versions 0.3528 à 0.3538. */
+describe("tour 263", () => {
+  it.each([
+    ["c'est quoi prêt dans le tableau du mois", /autre de vos restaurants/],
+    ["mon salarié est déjà prévu dans l'autre restaurant", /11 h de repos/],
+    ["mon commis travaille déjà dans deux restaurants", /11 h de repos/],
+    ["ma photo est incomplète", /pas arrivée en entier/],
+    ["c'est quoi prévue le sur mes photos", /vraiment paru/],
+    ["la part mutuelle payée par le restaurant", /moitié/],
+    ["je vois que 50 nettoyages", /pages de 50/],
+  ])("« %s »", (q, texte) => expect(gerant(q)).toMatch(texte));
+  it("ce qui est parti au comptable, côté salarié", () =>
+    expect(salarie("on a envoyé quoi au comptable pour moi")).toMatch(/Ma paie/));
+  it("les phrases voisines gardent leur guide", () => {
+    expect(gerant("la photo de la facture est illisible")).not.toMatch(/pas arrivée/);
+    expect(gerant("il me reste que 50 couverts")).not.toMatch(/pages de 50/);
+  });
+});
+
+describe("contre-audit de la 3108 : une réponse sûre d'elle ne parle pas à côté", () => {
+  const TOUR_263 = /autre de vos restaurants|pas arrivée en entier|vraiment paru|pages de 50/;
+  it.each([
+    "pourquoi mon planning n'est pas prêt",
+    "pourquoi le planning n'est jamais prêt à temps",
+    "photo de la carte d'identité illisible",
+    "la photo du bon de livraison est illisible",
+    "photo de réception abîmée",
+    "la photo du salarié est incomplète",
+    "la livraison est prévue le lundi avec photo",
+    "la photo de nettoyage est prévue le lundi",
+    "on a commandé seulement 50 lignes",
+    "seulement 50 lignes dans l'export",
+    "je n'ai que 50 lignes de facture",
+  ])("« %s »", (q) => expect(gerant(q)).not.toMatch(TOUR_263));
+  it.each(["qui a envoyé mes heures au comptable", "est-ce que mes heures sont transmises au cabinet comptable"])(
+    "« %s » → Ma paie",
+    (q) => expect(salarie(q)).toMatch(/Ma paie/),
+  );
+  it.each(["j'ai donné mon RIB au comptable", "mon fournisseur a donné la facture au comptable"])(
+    "« %s » : pas Ma paie",
+    (q) => expect(salarie(q)).not.toMatch(/Ma paie/),
+  );
+  it("la peur d'un chien n'appelle pas le 17", () =>
+    expect(helpEmergency("mon commis a peur du chien qui traîne dehors")).toBeNull());
+});

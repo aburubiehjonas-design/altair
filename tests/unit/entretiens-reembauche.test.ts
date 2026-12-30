@@ -34,4 +34,13 @@ describe("entretiens et réembauche", () => {
     const due = reviewsDue("2019-03-01", [done("2018-01-10", "etat_des_lieux")], T);
     expect(due.find((x) => x.kind === "etat_des_lieux")!.dueOn).toBe("2027-03-01");
   });
+
+  it("état des lieux signé : ni entretien professionnel réclamé en plus, ni second état des lieux aussitôt (C02-335)", () => {
+    const due = reviewsDue("2009-03-01", [done("2019-03-01"), done("2026-12-10", "etat_des_lieux")], T);
+    expect(due).toHaveLength(1);
+    expect(due[0]).toMatchObject({ kind: "professionnel", dueOn: "2030-12-10", late: false });
+    // Un entretien professionnel plus récent que l'état des lieux garde la main.
+    const after = reviewsDue("2009-03-01", [done("2025-01-10", "etat_des_lieux"), done("2026-06-01")], T);
+    expect(after.map((x) => x.dueOn)).toEqual(["2030-06-01"]);
+  });
 });

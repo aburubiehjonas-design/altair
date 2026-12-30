@@ -59,6 +59,7 @@ export function ClubConnectionView({ s, states }: { s: Session; states: Awaited<
                   <ActionForm
                     action={syncClubAction}
                     hidden={{ establishmentId: est.id }}
+                    quoi={est.name}
                     submit="Lire maintenant"
                     pending="Lecture…"
                     buttonClass={small}
@@ -69,6 +70,7 @@ export function ClubConnectionView({ s, states }: { s: Session; states: Awaited<
                   <ActionForm
                     action={disconnectClubAction}
                     hidden={{ establishmentId: est.id }}
+                    quoi={est.name}
                     submit="Délier"
                     confirm="Arrêter la lecture du compte du Club ? L'identifiant est effacé, les groupes reçus restent."
                     buttonClass={`${small} text-danger`}
@@ -81,6 +83,7 @@ export function ClubConnectionView({ s, states }: { s: Session; states: Awaited<
             <ActionForm
               action={connectClubAction}
               hidden={{ establishmentId: est.id }}
+              quoi={est.name}
               submit="Relier le compte"
               pending="Connexion au Club…"
               reset

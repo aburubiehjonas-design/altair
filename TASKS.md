@@ -3,6 +3,9 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.3544.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
+- [x] v0.3547.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 131 : unités, remises et virgules perdues dans « Vérifier une facture » (CA20-309 à CA20-313).
+- [x] v0.3548.0 (30/12/2026) : aide, tours 262 et 263 : deux dangers dans la même phrase, nouveautés 0.3528 à 0.3539 expliquées.
+- [x] v0.32800.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
 - [x] v0.3537.0 : Marketing, tours 202 à 204, photos abîmées en série, étiquettes, alertes réglées (C04-470 à C04-476).
 - [x] v0.3539.0 (30/12/2026) : aide, tours 258 et 259 : vingt-quatre réponses de plus, contre-visite en Alsace-Moselle corrigée.
 - [x] v0.3529.0 : Marketing, tours 199 à 201, photos incomplètes et dates de publication (C04-465 à C04-469).
@@ -719,6 +722,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 175 et 176 (v0.3505.0) : seuil de hausse des prix d'un restaurant suivi par la page des prix et les alertes (C07-289), page « Comparer deux restaurants » (C07-290), recherche « configurer la caisse » et logo sur un PDF (C07-291), réglages mesurés avec 10 restaurants et 150 salariés.
 - [x] Audit 360°, chantier 07, Réglages, tours 177 à 179 (v0.3524.0) : jour de repos suivi par tous les modules (C07-292), jours de fermeture sans le module HACCP (C07-293), TVA par société (C07-294), accès qui ne couvre pas le restaurant de la fiche (C07-295) ; première semaine d'un nouveau membre et réglages au téléphone vérifiés, sans autre défaut.
 - [x] Audit 360°, chantier 07, Réglages, tours 180 à 182 (v0.3536.0) : filtre « Réglages » du journal (C07-296), SIRET restés sur l'ancien SIREN signalés (C07-297), restaurant déplacé dans une autre société (C07-298) ; SIREN, SIRET, nom et adresse changés sans trace de l'ancienne valeur ; modules affichés un par un sans lien refusé
+- [x] Audit 360°, chantier 07, Réglages, tours 183 à 186 (v0.3546.0) : changement de société refusé avec une DPAE sans accusé (C07-299) ou un salarié prêté (C07-300), page « Qui est prévenu » (C07-301), noms lus par le lecteur d'écran (C07-302)
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
