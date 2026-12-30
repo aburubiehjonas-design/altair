@@ -2,6 +2,7 @@
 
 **30/12/2026 (v0.3510.0)** : Marketing, tours 190 à 192 : les pages les moins bien notées reprises : horaires Facebook à choisir, statistiques plus courtes au téléphone, pages vides expliquées (C04-452 à C04-455).
 **30/12/2026 (v0.3511.0)** : HACCP, tours 158 à 160 : IA.LTAIR lit un seuil sous zéro avec son signe, une vingtaine de questions de cuisine corrigées ; vitesse et affichage contrôlés sur 18 mois de registres (C01-586 à C01-591).
+v0.3514.0 (30/12/2026) : aide, tours 253 et 254 : surdose, verre drogué, insuline et asthme donnent le 15 ; loyer impayé, inspection du travail, pourboires.
 
 **30/12/2026 (v0.3503.0)** : Marketing, tours 187 à 189 : textes relus un par un, une publication se recopie enfin vers un autre restaurant avec sa photo, conseils qui menaient au mauvais endroit (C04-449 à C04-451).
 v0.3508.0 (30/12/2026) : aide, tours 251 et 252 : quinze réponses de tous les jours en plus, guide « note du jour » du planning.

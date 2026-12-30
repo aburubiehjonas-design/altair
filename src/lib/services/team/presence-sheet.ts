@@ -21,7 +21,8 @@ import { mapLimit } from "@/lib/db/concurrency";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { buildSessions, parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
+import { buildSessions, parisHHMM, serviceDay, stillWorking, type ClockKind } from "@/lib/team/clock";
+import { clockUnfinished } from "@/lib/team/day-hours";
 import { addDays, mondayOf, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { renderPresenceSheetPdf } from "@/lib/team/presence-sheet-pdf";
@@ -81,6 +82,8 @@ export interface PresenceDay {
   /** Minutes réalisées : validées à l'émargement, sinon pointées ; null sans donnée. */ workedMin: number | null;
   breakMin: number | null;
   validated: boolean;
+  /** Jour passé, non validé, avec un départ ou une arrivée oublié (tour 37) : les heures montrées ne sont pas toute la journée. */
+  incomplete: boolean;
   proof: PresenceProof;
 }
 export interface PresenceSignature {
@@ -98,6 +101,7 @@ export interface PresenceRow {
   daysPresent: number;
   daysEmarged: number;
   daysMissing: number;
+  daysIncomplete: number;
   signature: PresenceSignature;
 }
 export interface PresenceSheet {
@@ -361,6 +365,13 @@ export async function presenceSheet(
         workedMin,
         breakMin,
         validated,
+        // Un pointage à accepter est peut-être celui qui manque : la feuille le montre déjà.
+        incomplete:
+          !validated &&
+          date < today &&
+          !pending.length &&
+          clockUnfinished(ev) &&
+          !stillWorking(sessions, sh, date, now),
         proof: dayProof({
           planned: sh.length,
           absences: ab.map((a) => a.kind),
@@ -382,6 +393,7 @@ export async function presenceSheet(
       daysPresent: present.length,
       daysEmarged: days.filter((d) => d.proof === "emarge").length,
       daysMissing: days.filter((d) => d.proof === "manquant").length,
+      daysIncomplete: days.filter((d) => d.incomplete).length,
       signature: signs.get(p.id) ?? {
         status: "aucun",
         label: SIGN_LABELS.aucun,

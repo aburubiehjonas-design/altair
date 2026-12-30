@@ -84,7 +84,8 @@ export function monthCell(d: PresenceDay): MonthCellData {
   }
   if (d.proof === "aucun") return null;
   const text = d.workedMin != null ? fmtHours(d.workedMin) : fmtHours(d.plannedMin);
-  return ["h", text, d.workedMin != null, d.proof === "absent", PROOF_DOT[d.proof], PROOF_LABELS[d.proof]];
+  const label = d.incomplete ? `${PROOF_LABELS[d.proof]}, ${INCOMPLETE.toLowerCase()}` : PROOF_LABELS[d.proof];
+  return ["h", text, d.workedMin != null, d.proof === "absent", PROOF_DOT[d.incomplete ? "a_valider" : d.proof], label];
 }
 
 export function ProofIcons({ p, proof }: { p: PresencePunch | null; proof: boolean }) {
@@ -160,8 +161,17 @@ export function DayContent({ d, proof }: { d: PresenceDay; proof: boolean }) {
   );
 }
 
-/** Pointages faits hors ligne, encore à accepter dans l'Émargement. */
+/** Départ ou arrivée oublié : les heures montrées ne comptent que les périodes entières (tour 37). */
+const INCOMPLETE = "Pointage incomplet";
+
+/** Pointage incomplet, ou pointages faits hors ligne encore à accepter dans l'Émargement. */
 export function PendingPunches({ d }: { d: PresenceDay }) {
+  if (d.incomplete)
+    return (
+      <p className="font-semibold text-rust" data-presence-incomplete>
+        {INCOMPLETE}
+      </p>
+    );
   if (!d.pending.length) return null;
   return (
     <p className="font-semibold text-rust" data-presence-pending={d.pending.length}>
