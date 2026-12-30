@@ -51,7 +51,7 @@ function Suite({ lignes }: { lignes: ReadableAuditRow[] }) {
           <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 py-2" data-audit-row={r.action}>
             <span className="num text-muted">{HOUR.format(r.createdAt)}</span>
             <span className="min-w-0 flex-1">{r.label}</span>
-            <TechDetail id={r.id} />
+            <TechDetail id={r.id} quoi={`${r.label}, ${HOUR.format(r.createdAt)}`} />
           </li>
         ))}
       </ul>
@@ -101,7 +101,7 @@ function CartesJournal({ groupes }: { groupes: Groupe<ReadableAuditRow>[] }) {
               <p className="min-w-0 flex-1 text-meta text-muted">
                 {[author(r), place(r), r.moduleLabel, source(r)].filter(Boolean).join(" · ")}
               </p>
-              <TechDetail id={r.id} />
+              <TechDetail id={r.id} quoi={`${r.label}, ${HOUR.format(r.createdAt)}`} />
             </div>
             <Suite lignes={suite} />
           </li>
@@ -151,7 +151,7 @@ function TableauJournal({ groupes }: { groupes: Groupe<ReadableAuditRow>[] }) {
                 </td>
                 {avecLieu && <td>{place(r) ?? "—"}</td>}
                 <td className="min-w-40">
-                  <TechDetail id={r.id} />
+                  <TechDetail id={r.id} quoi={`${r.label}, ${HOUR.format(r.createdAt)}`} />
                 </td>
               </tr>
             </Fragment>

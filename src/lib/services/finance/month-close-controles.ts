@@ -28,6 +28,20 @@ const hiredWithin = (own: EmployeeMonth["own"], c: EmployeeMonth["own"][number],
   c.startDate <= last &&
   declaredHire(own, c).id === c.id;
 
+/** Deux montants du même dispositif en même temps : l'ancien n'a pas été arrêté, les deux partent en paie (C02-334). */
+const paidTwice = (l: EmployeeMonth["myTransport"]) =>
+  l.some((a, i) =>
+    l
+      .slice(i + 1)
+      .some(
+        (b) =>
+          a.kind === b.kind &&
+          a.label === b.label &&
+          (!a.endDate || a.endDate >= b.startDate) &&
+          (!b.endDate || b.endDate >= a.startDate),
+      ),
+  );
+
 /** Oublis à signaler, salarié par salarié. */
 function oversights(people: readonly EmployeeMonth[], first: string, last: string) {
   const transportMissing: Person[] = [],
@@ -44,7 +58,8 @@ function oversights(people: readonly EmployeeMonth[], first: string, last: strin
     if (m.idle) idle.push({ id, name });
     if (myPass && (myPass.status === "manquant" || myPass.status === "expire")) transportMissing.push({ id, name });
     if (myPass?.status === "a_verifier") transportPending.push({ id, name });
-    if (myPass?.text && myTransport.some((t) => t.kind === "transports_publics")) transportTwice.push({ id, name });
+    if (paidTwice(myTransport) || (myPass?.text && myTransport.some((t) => t.kind === "transports_publics")))
+      transportTwice.push({ id, name });
     if (own.some((c) => hiredWithin(own, c, first, last) && !c.dpaeStatus)) entriesWithoutDpae.push({ id, name });
     // Fin d'un stage ou d'un mandat : ni solde de tout compte ni attestation France Travail (C02-261).
     const left = mv.exits.filter((d) => own.some((c) => c.endDate === d && isEmployment(c.kind)));

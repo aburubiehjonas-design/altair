@@ -71,14 +71,18 @@ export function verifierSomme(lu: Lu, { htV, ttcV, labels }: Totaux) {
     // Carte de restaurant, ticket : les prix des lignes sont déjà TTC.
     const taxed = !same && !why && ttcV && close(sum.abs(), ttcV.abs());
     // Une seule lecture possible d'un montant abîmé rend la somme juste : à relire, l'erreur n'est pas celle du fournisseur.
-    const reread = same || why || taxed ? null : explainGap(gap, lu.misread);
+    const reread =
+      same || why || taxed || !lu.misread.length
+        ? null
+        : (explainGap(gap, lu.misread) ??
+          explainGap(gap, [...lu.misread, ...lu.bare.filter((x) => x.line < lu.htLine)]));
     if (reread) {
       findings.push({
         kind: "total_ht",
         status: "a_verifier",
         line: lu.htLine,
         source: rows[lu.htLine - 1]!.trim(),
-        message: `La somme des lignes donne le total HT ${fr(htV)} seulement si ${labels(reread)} se lit comme proposé`,
+        message: `La somme des lignes donne le total HT ${fr(htV)} seulement si le montant de ${labels(reread)} est mal lu`,
       });
       return;
     }

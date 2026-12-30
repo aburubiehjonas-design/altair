@@ -903,10 +903,10 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Changer les heures, le poste ou le salaire d'un salarié",
     steps: [
-      "Touchez le nom du salarié, puis l'onglet « Contrats ».",
-      "Ouvrez « Actions », puis touchez « Déclarer un changement ».",
+      "Touchez le nom du salarié, puis l'onglet « Contrats ». Ouvrez « Actions », puis touchez « Déclarer un changement ».",
       "Gardez « Créer un avenant », puis touchez « Suivant ».",
       "Changez ce qui est nouveau, et écrivez dans « Date de début » le jour où cela commence. Un temps partiel ? Remplissez aussi « Répartition par jour (temps partiel) ».",
+      "Changement provisoire ? Remplissez « Avenant temporaire : dernier jour » : le contrat reprend seul ses conditions d'avant.",
       "Touchez « Enregistrer l'avenant ».",
     ],
     tip: "L'avenant se fait ensuite signer depuis l'onglet « Documents ».",

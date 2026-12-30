@@ -403,7 +403,7 @@ function transportChecks(i: CheckInput): MonthCheck[] {
       key: "transport_double",
       severity: "orange",
       title: "Transport compté deux fois",
-      detail: `${names(tt)} : un justificatif vérifié et un montant mensuel fixe de transports publics sur la fiche. Arrêtez l'un des deux`,
+      detail: `${names(tt)} : deux montants pour le même transport ce mois-ci (un justificatif vérifié et un montant fixe, ou deux montants fixes). Arrêtez celui qui est en trop sur la fiche`,
       href: tt.length === 1 ? `/equipe/${tt[0]!.id}?onglet=contrats` : "/equipe",
       action: tt.length === 1 ? "Voir la fiche" : "Équipe",
     });

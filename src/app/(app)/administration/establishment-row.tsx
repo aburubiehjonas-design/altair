@@ -78,6 +78,7 @@ export function establishmentRow({
             <Link
               key={p.label}
               href={`/administration/etablissements/${e.id}${p.query}`}
+              aria-label={`${p.label}, ${e.name}`}
               className="inline-flex min-h-8 items-center text-meta font-semibold text-accent no-underline hover:underline pointer-coarse:min-h-11"
             >
               {p.label}
