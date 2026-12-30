@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.30600.0 : Marketing, tours 184 à 186, photo d'une campagne du groupe et listes coupées (C04-445 à C04-448).
 - [x] v0.3486.0 : Marketing, tours 181 à 183, limites qui bloquaient un usage normal (C04-439 à C04-444).
 - [x] v0.3479.0 : Marketing, tours 178 à 180, newsletter à une grande liste et suite pour ceux qui ne l'ont pas reçue (C04-435 à C04-438).
 - [x] v0.3487.0 (audit 360°, chantier 11, tours 163 à 165) : appareil trop ancien, un message dit quoi mettre à jour (C11-201) ; contraste élevé, choix annoncés, bouton de panne stable (C11-202 à C11-204).

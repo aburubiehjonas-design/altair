@@ -101,11 +101,11 @@ describe("campagnes e-mail", () => {
     await expect(getCampaign(B.ctx, c.id, TODAY)).rejects.toThrow(/introuvable/);
     const copy = await duplicateCampaign(A.ctx, c.id);
     await deleteCampaign(A.ctx, copy.id);
-    expect((await listCampaigns(A.ctx, "all")).map((x) => [x.id, x.delivery])).toEqual([[c.id, null]]);
+    expect((await listCampaigns(A.ctx, "all")).rows.map((x) => [x.id, x.delivery])).toEqual([[c.id, null]]);
   });
 
   it("envoi : refusé sans boîte, puis une seule fois, personnalisé, avec désabonnement", async () => {
-    const [c] = await listCampaigns(A.ctx, "all");
+    const [c] = (await listCampaigns(A.ctx, "all")).rows;
     await updateCampaign(A.ctx, c!.id, draft());
     await expect(sendCampaign(A.ctx, c!.id, TODAY)).rejects.toThrow(/Boîte d'envoi/);
     await db.insert(schema.integrationConnections).values({
@@ -130,7 +130,7 @@ describe("campagnes e-mail", () => {
       "marc.test@example.com",
     ]);
     // La liste dit où en est l'envoi, comme la page de la campagne (C04-262).
-    const sending = async () => (await listCampaigns(A.ctx, "all")).find((x) => x.id === c!.id)!.delivery;
+    const sending = async () => (await listCampaigns(A.ctx, "all")).rows.find((x) => x.id === c!.id)!.delivery;
     expect(await sending()).toEqual({ pending: 3, failed: 0, resendable: 0 });
     await db.update(schema.emailOutbox).set({ status: "echec" }).where(eq(schema.emailOutbox.id, mails[0]!.id));
     expect(await sending()).toEqual({ pending: 2, failed: 1, resendable: 1 });
