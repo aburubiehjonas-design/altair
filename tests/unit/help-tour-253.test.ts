@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { guidesFor, SALARIE_ANSWERS, SALARIE_GUIDES, searchHelp } from "@/lib/help";
 import { helpEmergency } from "@/lib/help/urgence";
 import { emergencyFor } from "@/lib/search/secours";
 
@@ -54,4 +55,30 @@ describe("tour 253 : trop de médicaments, une drogue, un verre drogué", () => 
     "un serveur a mis du produit dans le verre",
     "je vais tout foutre en l'air",
   ])("pas une urgence : « %s »", (q) => expect(helpEmergency(q)).toBeNull());
+});
+
+const ALL = guidesFor({ can: () => true, open: () => true } as never);
+const gerant = (q: string) => searchHelp(q, ALL, 3).missing ?? "";
+const salarie = (q: string) => searchHelp(q, SALARIE_GUIDES, 3, SALARIE_ANSWERS).missing ?? "";
+
+describe("tour 254 : loyer, augmentation, contrôle, pourboires et heures non pointées", () => {
+  it.each([
+    ["je ne peux pas payer mon loyer", /plusieurs fois/],
+    ["j'ai un retard de loyer", /plusieurs fois/],
+    ["le propriétaire augmente le loyer", /suit un indice/],
+    ["comment refuser une augmentation", /minimum de sa catégorie/],
+    ["l'inspecteur du travail est là", /sans prévenir/],
+  ])("« %s »", (q, text) => expect(gerant(q)).toMatch(text));
+  it.each([
+    ["un fournisseur veut une augmentation", /minimum de sa catégorie/],
+    ["noter le loyer", /plusieurs fois/],
+  ])("pas de réponse à côté : « %s »", (q, no) => expect(gerant(q)).not.toMatch(no));
+  it.each([
+    ["mon collègue me vole mes pourboires", /ni un collègue/],
+    ["comment partager les pourboires", /IA.LTAIR/],
+    ["on me demande de travailler sans être pointé", /Toute heure/],
+    ["on m'a mis à la porte", /12 mois/],
+  ])("« %s »", (q, text) => expect(salarie(q)).toMatch(text));
+  it("un oubli n'est pas un travail caché", () =>
+    expect(salarie("je suis parti sans pointer")).not.toMatch(/Toute heure/));
 });
