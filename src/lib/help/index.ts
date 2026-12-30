@@ -1274,12 +1274,13 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     // code.travail.gouv.fr : contre-visite ; code de la sécurité sociale pour le travail pendant l'arrêt.
-    words: ["faux arrêt", "arrêt bidon", "arrêt de complaisance"],
+    // Alsace-Moselle comprise depuis la loi du 25 juin 2026 (L1226-23), relu le 30/12/2026.
+    words: ["faux arrêt", "arrêt bidon", "arrêt maladie bidon", "faux arrêt maladie", "arrêt de complaisance"],
     when: (asked) =>
       / arret /.test(asked) &&
       / (?:controler|contre visite|travaille ailleur|travailler ailleur|verifier) /.test(asked),
     gerant: true,
-    text: "Vous pouvez demander une contre-visite à un organisme de médecins, sauf en Alsace-Moselle. Si l'arrêt n'est pas justifié, vous pouvez arrêter le complément de salaire. Prévenez l'Assurance maladie, et ne le sanctionnez pas sans l'avis d'un avocat.",
+    text: "Si vous complétez son salaire pendant l'arrêt, vous pouvez demander une contre-visite à un médecin. L'arrêt n'est pas justifié ? Vous pouvez stopper ce complément. Pas de sanction sans l'avis d'un avocat : beaucoup de maladies ne se voient pas.",
     guide: "poser-une-absence",
   },
   {
@@ -1853,6 +1854,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "inondé",
       "incendie dans",
       "vitrine cassée",
+      "après un incendie",
+      "après l'incendie",
+      "incendie que faire après",
     ],
     unless: ["accident", "registre"],
     text: "Danger immédiat ? Appelez le 18, ou le 17 pour un vol. Prenez des photos, puis prévenez l'assurance : 2 jours ouvrés pour un vol, 5 pour un dégât ou un incendie. Le contrat est dans vos papiers.",
@@ -3710,6 +3714,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "chaussures trouées",
       "chaussures sont trouées",
       "chaussures abîmées",
+      "chaussures sont cassées",
+      "chaussures cassées",
+      "froid dans la chambre froide",
       "pas de gants",
       "sol glisse",
       "sol glissant",
@@ -4026,6 +4033,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "pas reçu ma paie",
       "pas eu mon salaire",
       "pas eu ma paie",
+      "pas reçu ma paye",
+      "pas eu ma paye",
+      "pas reçu la paye",
       "pas touché mon salaire",
       "salaire pas arrivé",
       "salaire n'est pas arrivé",
@@ -4360,8 +4370,10 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "papiers de fin de contrat",
       "je quitte le resto",
       "fin de mon contrat je reçois quoi",
+      "combien je touche si je pars",
+      "je touche quoi si je pars",
     ],
-    text: "Votre employeur vous remet le solde de tout compte à la fin du contrat, avec le certificat de travail et l'attestation France Travail. Il ne se demande pas dans ALTAIR : parlez-en à votre responsable.",
+    text: "Le dernier jour, vous touchez votre salaire jusqu'à ce jour et vos congés pas pris : c'est le solde de tout compte. À la fin du contrat, un CDD ajoute souvent 10 %, sauf pour une saison. Demandez aussi le certificat de travail et l'attestation France Travail.",
   },
   {
     words: ["plus d'heures", "faire plus d'heure", "travailler plus"],
