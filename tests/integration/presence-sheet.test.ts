@@ -323,6 +323,32 @@ describe("Feuille de présence", () => {
     });
   });
 
+  it("tour 37 : un départ du midi oublié est dit, au lieu de donner les seules heures du soir", async () => {
+    const org = A.ctx.organizationId;
+    await db.execute(sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, created_by)
+      SELECT ${org}, ${est}, ${bob}, 'Cuisine', d::date, s, e, ${A.ctx.userId} FROM (VALUES
+        ('2026-11-12', '11:00', '15:00'), ('2026-11-12', '18:00', '23:00'), ('2026-11-13', '18:00', '23:00')) AS t(d, s, e)`);
+    await db.execute(sql`INSERT INTO clock_events (organization_id, establishment_id, employee_id, kind, at, day, source, status, created_by)
+      SELECT ${org}, ${est}, ${bob}, k, a::timestamptz, d::date, 'manuel', st, ${A.ctx.userId} FROM (VALUES
+        ('in', '2026-11-12T10:00:00Z', '2026-11-12', 'ok'), ('in', '2026-11-12T17:00:00Z', '2026-11-12', 'ok'),
+        ('out', '2026-11-12T22:00:00Z', '2026-11-12', 'ok'), ('in', '2026-11-13T17:00:00Z', '2026-11-13', 'ok'),
+        ('out', '2026-11-13T22:00:00Z', '2026-11-13', 'a_valider')) AS t(k, a, d, st)`);
+    const jour = async (d: string, now = NOW) =>
+      (await presenceSheet(A.ctx, est, "jour", d, now)).rows.find((r) => r.employee.id === bob)!;
+    expect(await jour("2026-11-12")).toMatchObject({
+      daysIncomplete: 1,
+      days: [{ workedMin: 300, incomplete: true, proof: "pointe" }],
+    });
+    // Le jour même, il reste du temps pour corriger ; un départ à accepter est déjà montré.
+    expect((await jour("2026-11-12", at("2026-11-12", "23:30"))).daysIncomplete).toBe(0);
+    expect((await jour("2026-11-13")).days[0]).toMatchObject({ incomplete: false, pending: [{ kind: "out" }] });
+    expect((await presenceSheetPdf(A.ctx, est, "jour", "2026-11-12", NOW)).employees).toBeGreaterThan(0);
+    // Heures validées par le responsable : plus rien à compléter.
+    await db.execute(sql`UPDATE shifts SET validated_at = now(), actual_start = start_time, actual_end = end_time, actual_break_minutes = 0
+      WHERE employee_id = ${bob} AND date = '2026-11-12'`);
+    expect((await jour("2026-11-12")).days[0]).toMatchObject({ incomplete: false, workedMin: 540 });
+  });
+
   it("C02-065 : semaine à cheval, un seul mois signé et rien de changé : pas « à re-signer »", async () => {
     const day = { establishmentId: est, employeeId: ana, startTime: "11:00", endTime: "15:00" };
     await createShift(A.ctx, { ...day, date: "2026-11-30" });

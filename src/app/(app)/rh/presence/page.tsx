@@ -25,6 +25,7 @@ import { LatinNamesNotice } from "@/components/team/latin-names-notice";
 import { MonthRows } from "./month-rows";
 import { PresencePhone } from "./phone-cards";
 import { DayContent, ProofBadge, Punch, SignatureCell, WD, WD_LONG, monthCell, wd } from "./presence-parts";
+import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "RH · Feuille de présence" };
@@ -296,7 +297,13 @@ function MonthTable({
                 planned: fmtHours(r.plannedMin),
                 emarged: r.daysEmarged,
                 present: r.daysPresent,
-                missing: r.daysMissing ? `${r.daysMissing} j sans pointage` : null,
+                missing:
+                  [
+                    r.daysMissing ? `${r.daysMissing} j sans pointage` : "",
+                    r.daysIncomplete ? pluriel(r.daysIncomplete, "pointage incomplet") : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || null,
                 signature: <SignatureCell sig={r.signature} />,
                 cells: r.days.map((d) => ({
                   date: d.date,
