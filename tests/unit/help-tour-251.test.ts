@@ -42,3 +42,19 @@ describe("tour 251 : questions du salarié", () => {
     ["quand je vais avoir ma paie du mois", /salaire net/],
   ])("pas de réponse à côté : « %s »", (q, no) => expect(salarie(q)).not.toMatch(no));
 });
+
+describe("tour 252 : planning, chômage et papiers à signer", () => {
+  it.each([
+    ["suis-je déclaré", /DPAE/],
+    ["comment avoir le chômage", /6 mois/],
+    ["je veux refuser de signer", /jamais obligé/],
+    ["je veux mon certificat de travail", /dernier jour/],
+    ["mon responsable ne répond pas", /message daté/],
+    ["je veux démissionner", /./],
+  ])("« %s »", (q, text) => expect(salarie(q)).toMatch(text));
+  it.each([
+    ["écrire un mot pour le jour sur le planning", "ecrire-une-note-du-jour"],
+    ["qu'est-ce qu'il faut vérifier avant de publier le planning", "publier-le-planning"],
+    ["un salarié veut travailler moins", "faire-un-avenant"],
+  ])("« %s » ouvre le bon guide", (q, slug) => expect(searchHelp(q, ALL, 3).guides[0]?.slug).toBe(slug));
+});

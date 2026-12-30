@@ -1,8 +1,12 @@
 # Feuille de route
 
-v0.30400.0 (30/12/2026) : aide, tours 248 à 250 : une vingtaine de réponses à des questions de tous les jours, guides « absents d'un mois » et « report du matin ».
+v0.30700.0 (30/12/2026) : aide, tours 251 et 252 : quinze réponses de tous les jours en plus, guide « note du jour » du planning.
+
+**30/12/2026 (v0.3486.0)** : Marketing, tours 181 à 183 : chaque limite relue ; inscription à la fidélité d'une grande table, renvoi d'une newsletter en plusieurs jours, chiffres entiers d'un client très fidèle, copie d'une suite (C04-439 à C04-444).
+v0.3492.0 (30/12/2026) : aide, tours 248 à 250 : une vingtaine de réponses à des questions de tous les jours, guides « absents d'un mois » et « report du matin ».
 
 **29/12/2026 (v0.3479.0)** : Marketing, tours 178 à 180 : newsletter envoyée à plus de 400 clients en plusieurs jours ou finie après un arrêt, sans écrire deux fois à personne, limite du jour dite avant l'envoi (C04-435 à C04-438).
+**30/12/2026 (v0.3485.0)** : HACCP, tours 152 à 154 : IA.LTAIR garde le registre, la date et l'origine d'une question à la suivante, dit une date impossible, donne l'état réel des sondes, deux guides pour retirer un thermomètre ou une sonde (C01-561 à C01-569).
 
 **29/12/2026 (v0.3471.0)** : HACCP, tours 144 à 151 : registres relus sur une année entière et à toute date dans IA.LTAIR, plus de compte arrêté à 5 000 lignes, consigne après une analyse positive, une cinquantaine de questions de cuisine remises sur le bon registre (C01-541 à C01-560).
 **29/12/2026 (v0.3472.0)** : Marketing, tours 175 à 177 : chaque fiche de détail ouverte dans tous ses états, anciens avis qui attendent une personne annoncés, publication annulée remise depuis sa page (C04-432 à C04-434).
@@ -43,7 +47,6 @@ v0.3373.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce qu
 v0.3440.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
 v0.3382.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
 v0.3387.0 : aide, tour 225 (audit 360°, chantier 17) : fumée, chute, produit avalé et personne qui ne bouge plus reconnus en sept autres langues, centre antipoison à toucher.
-v0.25000.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
 v0.24700.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
 v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
 **29/12/2026 (v0.3372.0)** : Marketing, tour 147 : l'accueil lit la connexion Instagram et Facebook sans la modifier (C04-405).

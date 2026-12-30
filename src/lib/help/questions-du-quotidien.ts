@@ -198,4 +198,28 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     text: "ALTAIR ne calcule pas votre salaire net. Regardez vos heures du mois et votre dernière fiche de paie : le montant y ressemble, sauf heures en plus, absence ou acompte. Votre responsable peut vous donner une estimation.",
     guide: "voir-mes-heures",
   },
+  {
+    words: ["suis-je déclaré", "suis-je déclarée", "je suis bien déclaré", "savoir si je suis déclaré"],
+    text: "Demandez à votre responsable l'accusé de la déclaration d'embauche, la DPAE : il doit vous la montrer. Vous pouvez aussi regarder vos employeurs sur votre compte ameli ou mesdroitssociaux.gouv.fr. Rien n'y est ? L'inspection du travail répond gratuitement.",
+  },
+  {
+    words: ["avoir le chômage", "droit au chômage", "toucher le chômage", "inscrire au chômage"],
+    unless: ["démissionner", "démission"],
+    text: "Il faut en général avoir travaillé 6 mois (5 pour une première fois) et ne pas avoir démissionné. Demandez l'attestation France Travail à votre responsable le dernier jour, puis inscrivez-vous sur francetravail.fr dans les 12 mois.",
+  },
+  {
+    words: ["refuser de signer", "obligé de signer", "obligée de signer"],
+    text: "Vous n'êtes jamais obligé de signer tout de suite. Lisez, posez vos questions, et demandez une copie. Pour vos heures, dites ce qui est faux avant de signer. Une lettre de sanction signée veut dire reçue, pas acceptée.",
+    guide: "signer-un-document",
+  },
+  {
+    words: ["certificat de travail"],
+    text: "Votre employeur vous le remet le dernier jour du contrat, avec le solde de tout compte et l'attestation France Travail. Encore dans l'équipe ? Une attestation d'emploi suffit : elle se fait ici.",
+    guide: "faire-mon-attestation-employeur",
+  },
+  {
+    words: ["responsable ne répond pas", "chef ne répond pas", "patron ne répond pas"],
+    unless: ["congé", "demande", "acompte"],
+    text: "Pour aujourd'hui, appelez le restaurant ou un collègue du même service. Pour le reste, écrivez un message daté et gardez-le. Une question de paie ou de contrat reste sans réponse ? L'inspection du travail répond gratuitement.",
+  },
 ];

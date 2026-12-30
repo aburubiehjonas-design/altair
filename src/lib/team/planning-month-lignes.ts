@@ -30,7 +30,7 @@ export function ligneBandeau(d: Plume, g: Grille, pg: PDFPage, nom: string, haut
 
 /** Total de l'équipe ; rend la hauteur de la ligne suivante. */
 export function ligneTotal(d: Plume, g: Grille, pg: PDFPage, haut: number): number {
-  const { p, bold, put } = d;
+  const { p, bold, clean, put } = d;
   const {
     W,
     countCols,
@@ -48,20 +48,22 @@ export function ligneTotal(d: Plume, g: Grille, pg: PDFPage, haut: number): numb
     xMeal,
     xCnt,
   } = g;
+  // Un total trop large pour sa colonne s'écrit plus petit : « 1043 » devenait « 10... » (C02-319).
+  const taille = (t: string, width: number) => Math.min(7.5, (7.5 * (width - 1)) / textWidth(bold, clean(t), 7.5));
   let y = haut;
   y -= 2;
   pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: NAVY });
   pg.drawRectangle({ x: M, y: y - rowH, width: W - 2 * M, height: rowH, color: BAND });
   put(pg, "TOTAL", M + 4, y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY });
   put(pg, p.totalHours, xHours, y - rowH + 4.5, {
-    size: 7.5,
+    size: taille(p.totalHours, hoursW - 3),
     font: bold,
     color: NAVY,
     width: hoursW - 3,
     align: "right",
   });
   put(pg, joursTravailles(workedAll), xDays, y - rowH + 4.5, {
-    size: 7.5,
+    size: taille(joursTravailles(workedAll), daysW),
     font: bold,
     color: NAVY,
     width: daysW,
@@ -69,7 +71,7 @@ export function ligneTotal(d: Plume, g: Grille, pg: PDFPage, haut: number): numb
   });
   if (hasMeals)
     put(pg, String(mealsAll), xMeal, y - rowH + 4.5, {
-      size: 7.5,
+      size: taille(String(mealsAll), mealW),
       font: bold,
       color: NAVY,
       width: mealW,
@@ -77,7 +79,7 @@ export function ligneTotal(d: Plume, g: Grille, pg: PDFPage, haut: number): numb
     });
   countCols.forEach((c, k) =>
     put(pg, fmtCount(sum(c.code)), xCnt(k), y - rowH + 4.5, {
-      size: 7.5,
+      size: taille(fmtCount(sum(c.code)), cntW),
       font: bold,
       color: NAVY,
       width: cntW,

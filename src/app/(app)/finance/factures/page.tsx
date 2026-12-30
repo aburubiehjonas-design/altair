@@ -62,6 +62,7 @@ function Tile({
   return (
     <Link
       href={href}
+      aria-current={active ? "true" : undefined}
       className={cn(
         "rounded-[var(--radius-card)] border bg-surface p-4 shadow-xs hover:border-border-strong",
         active ? "border-accent/50" : "border-border",

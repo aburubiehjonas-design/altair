@@ -9,6 +9,7 @@ import {
   storeAppPairingMode,
   avecPageDemandee,
   pageDuSite,
+  storeAppOwns,
   storeAppRedirect,
   storeAppVersion,
   storeAppOutdated,
@@ -78,6 +79,10 @@ describe("Applications des stores (v0.333)", () => {
     expect(storeAppRedirect(commande, "/achats/catalogue")).toBeNull();
     expect(storeAppRedirect(commande, "/haccp")).toBe("/hors-application");
     expect(storeAppRedirect(planning, "/pointeuse")).toBe("/hors-application");
+    // Tour 227 : le responsable valide les heures depuis PLANNING ; la page reste celle de POINTEUSE (avis, liens).
+    expect(storeAppRedirect(planning, "/pointeuse/emargement?d=2026-12-28")).toBeNull();
+    expect(storeAppRedirect(planning, "/pointeuse/reglages")).toBe("/hors-application");
+    expect(storeAppOwns(planning, "/pointeuse/emargement")).toBe(false);
     expect(storeAppRedirect(planning, "/mon-planning/documents")).toBeNull();
     expect(storeAppRedirect(pointeuse, "/planning")).toBe("/hors-application");
     // Fichiers (logo, icônes) toujours servis.

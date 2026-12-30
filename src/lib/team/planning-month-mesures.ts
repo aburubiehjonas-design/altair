@@ -23,7 +23,6 @@ export async function mesurer(d: Plume) {
         logged("signature absente du planning du mois", null)(e); // image illisible : texte seul
       }
     }
-  const sigPages = hasSignature ? 1 : 0;
   const legendRows = Math.ceil(legend.length / 4) + (hasHalf ? 1 : 0);
   const legendH = 24 + legendRows * 13 + 22;
 
@@ -67,7 +66,6 @@ export async function mesurer(d: Plume) {
     W,
     H: (W * H) / A4,
     sigImages,
-    sigPages,
     legendH,
     nameW,
     contractW,

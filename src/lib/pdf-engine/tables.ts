@@ -6,7 +6,7 @@
  * n'est deviné : un mot n'est jamais perdu, et un nombre n'est écrit comme nombre que si son écriture est sans ambiguïté.
  */
 import { compteur, type Morceaux } from "@/lib/files/par-morceaux";
-import { height, numeric, toRows, type Cell, type PlacedWord, type Row } from "./rows";
+import { height, numeric, toRows, unglued, type Cell, type PlacedWord, type Row } from "./rows";
 import { gridText, ruledTables, type Rules } from "./ruled";
 
 export type { PlacedWord };
@@ -97,7 +97,7 @@ export function columnsOf(g: Row[]): { cols: [number, number][]; clash: number }
  * Titre de colonne écrit à gauche au-dessus de montants alignés à droite : ils ne se chevauchent pas, et formaient deux
  * colonnes. Un titre seul dans la sienne, sans titre au-dessus de la suivante, est celui de la suivante.
  */
-function joinHeads(rows: Row[], cols: [number, number][]): [number, number][] {
+export function joinHeads(rows: Row[], cols: [number, number][]): [number, number][] {
   const [head, ...rest] = rows;
   if (!head || rest.length < 2) return cols;
   const titled = new Set(head.cells.map((c) => columnOf(c, cols)));
@@ -151,6 +151,61 @@ function joinAiry(groups: Row[][]): Row[][] {
 /** Ligne de titres : trois cases ou plus, toutes de texte. */
 const isTitle = (r: Row) => r.cells.length > 2 && r.cells.every((c) => /\p{L}/u.test(c.text) && !/\d/.test(c.text));
 
+const covered = (c: { x0: number; x1: number }, [a, b]: [number, number]) => Math.min(b, c.x1) - Math.max(a, c.x0);
+
+/**
+ * Titres d'une ligne, chacun commencé par une majuscule ou après un grand blanc. Seule une case qui touche plusieurs colonnes,
+ * ou des titres collés, est ainsi coupée ; null si rien n'est à couper et qu'aucun titre n'en recouvre un autre.
+ */
+function capitals(row: Row, cols: [number, number][]): Cell[] | null {
+  const out: Cell[] = [];
+  let cuts = 0;
+  for (const c of row.cells) {
+    const parts = c.words.flatMap((w) => unglued(w).map((part, i) => ({ part, glued: i > 0 })));
+    const wide = parts.some((p) => p.glued) || cols.filter((col) => covered(c, col) > 0).length > 1;
+    parts.forEach(({ part, glued }, i) => {
+      const last = out.at(-1);
+      const far = !last || part.x0 - last.x1 > 1.2 * height(part);
+      const starts = i ? wide && /^\p{Lu}/u.test(part.text) : far || /^\p{Lu}/u.test(part.text);
+      if (last && !starts && !(i && far && wide)) {
+        last.text += glued ? part.text : ` ${part.text}`;
+        last.x1 = Math.max(last.x1, part.x1);
+        last.words.push(part);
+      } else {
+        if (i) cuts++;
+        out.push({ x0: part.x0, x1: part.x1, text: part.text, words: [part] });
+      }
+    });
+  }
+  return cuts || out.some((c, i) => i && c.x0 < out[i - 1]!.x1) ? out : null;
+}
+
+/**
+ * Titres qui se touchent ou se recouvrent (« RetenueTaux patr.Part patronale »), rangés dans l'ordre des colonnes : un par
+ * colonne s'il y en a autant, sinon chacun dans celle qu'il recouvre le plus, et à sa place s'il n'en recouvre aucune (colonne
+ * vide). null au moindre doute.
+ */
+function titlesInOrder(row: Row, cols: [number, number][]): Row | null {
+  const titles = capitals(row, cols);
+  if (!titles) return null;
+  const center = (at: number) => (cols[at] ? (cols[at][0] + cols[at][1]) / 2 : at < 0 ? -Infinity : Infinity);
+  const ranked = titles.length === cols.length && titles.every((c, i) => c.x1 > center(i - 1) && c.x0 < center(i + 1));
+  const most = (c: Cell) =>
+    cols.reduce((best, col, k) => (covered(c, col) > (best < 0 ? 0 : covered(c, cols[best]!)) ? k : best), -1);
+  const at = titles.map((c, i) => (ranked ? i : most(c)));
+  const placed = at.filter((k) => k >= 0);
+  if (placed.length < 2 || placed.some((k, i) => i && k <= placed[i - 1]!)) return null;
+  const cells = titles.map((c, i) => (at[i]! < 0 ? { ...c } : { ...c, x0: cols[at[i]!]![0], x1: cols[at[i]!]![1] }));
+  // Un titre sans colonne ne déborde pas sur celles de ses voisins.
+  cells.forEach((c, i) => {
+    if (at[i]! >= 0) return;
+    const [before, after] = [cells[i - 1], cells[i + 1]];
+    if (before) c.x0 = Math.max(c.x0, before.x1 + 0.3);
+    if (after) c.x1 = Math.min(c.x1, after.x0 - 0.3);
+  });
+  return cells.every((c) => c.x1 > c.x0) ? { ...row, cells } : null;
+}
+
 /**
  * Titres voisins trop serrés (« Retenue Taux patr. ») : coupés entre deux mots, là où passent deux colonnes du tableau, si
  * leur blanc est plus large que les espaces de ces titres, ou si chaque colonne reçoit ainsi son titre. Un titre qui mord à
@@ -158,6 +213,8 @@ const isTitle = (r: Row) => r.cells.length > 2 && r.cells.every((c) => /\p{L}/u.
  */
 function splitTitle(row: Row, cols: [number, number][]): Row {
   if (!isTitle(row) || cols.length > 200) return row;
+  const inOrder = titlesInOrder(row, cols);
+  if (inOrder) return inOrder;
   const own = (c: Cell): Cell => {
     const at = columnOf(c, cols);
     const [here, next] = [cols[at]!, cols[at + 1]];

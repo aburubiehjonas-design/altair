@@ -78,6 +78,12 @@ export function Historique({
                 Voir les {history.length - HISTORY_FIRST} précédentes
               </summary>
               <ul className="divide-y divide-border">{history.slice(HISTORY_FIRST).map(row)}</ul>
+              {bookings > history.length && (
+                <p className="mt-2 text-xs text-muted" data-history-cut>
+                  Seules les {history.length} réservations les plus récentes sont listées ; les chiffres du client les
+                  comptent toutes.
+                </p>
+              )}
             </details>
           )}
         </>

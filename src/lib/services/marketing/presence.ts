@@ -42,17 +42,18 @@ export async function getPresence(
 ) {
   assertPermission(ctx, "marketing.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const v = await getVisibility(ctx, establishmentId, today, origin, dbx);
   const meta = await getMetaStatus(ctx, establishmentId, dbx);
   const fbLinked = meta.state === "connected" && !!meta.pageId;
-  let page: Awaited<ReturnType<typeof getFacebookPage>> = null,
-    fbError: string | null = null;
-  if (fbLinked)
-    try {
-      page = await getFacebookPage(ctx, establishmentId, dbx, metaFetcher);
-    } catch (e) {
-      fbError = safe(e);
-    }
+  // Lus l'un après l'autre, Google et Facebook muets faisaient attendre 40 secondes au lieu de 20 (C10-186).
+  const [v, { page, fbError }] = await Promise.all([
+    getVisibility(ctx, establishmentId, today, origin, dbx),
+    fbLinked
+      ? getFacebookPage(ctx, establishmentId, dbx, metaFetcher).then(
+          (page) => ({ page, fbError: null }),
+          (e: unknown) => ({ page: null, fbError: safe(e) }),
+        )
+      : { page: null, fbError: null },
+  ]);
   const report = presenceReport({
     reference: v.reference,
     bookingOnly: v.bookingOnly,

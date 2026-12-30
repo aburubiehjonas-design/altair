@@ -407,13 +407,22 @@ export async function setSupplierArchived(ctx: AccessContext, id: string, archiv
   await requireAllEstablishments(ctx, dbx);
   const before = await getSupplier(ctx, id, dbx);
   if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
-  if (before.deletedAt)
-    throw new PurchaseError("Fournisseur supprimé : il ne reste que pour l'historique et ne peut pas être restauré.");
+  const supprime = "Fournisseur supprimé : il ne reste que pour l'historique et ne peut pas être restauré.";
+  if (before.deletedAt) throw new PurchaseError(supprime);
   await dbx.transaction(async (tx) => {
-    await tx
+    // Supprimé par un collègue entre-temps : il ne revient pas dans les listes (C12-384).
+    const [row] = await tx
       .update(schema.suppliers)
       .set({ archivedAt: archived ? new Date() : null })
-      .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+      .where(
+        and(
+          eq(schema.suppliers.id, id),
+          eq(schema.suppliers.organizationId, ctx.organizationId),
+          isNull(schema.suppliers.deletedAt),
+        ),
+      )
+      .returning({ id: schema.suppliers.id });
+    if (!row) throw new PurchaseError(supprime);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

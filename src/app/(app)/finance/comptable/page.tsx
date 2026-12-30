@@ -1,13 +1,14 @@
 import { PhoneTable } from "@/components/ui/phone-table";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import Link from "next/link";
 import { LienIci } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { LoansCard } from "./loans";
 import { requirePage } from "@/lib/auth/session";
 import { Money, SIG_ROWS, amountChange, formatEUR, yearLabel, sigFigure, type Sig } from "@/lib/finance";
-import { accountingView, type AccountingView } from "@/lib/services/finance/accounting-balance";
+import { accountingView } from "@/lib/services/finance/accounting-balance";
 import { Alert, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -43,27 +44,6 @@ export default async function AccountantPage({
   const s = await requirePage("accounting.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { closedDays: true });
-  const v: AccountingView | null = scope.error
-    ? null
-    : await accountingView(s.ctx, scope.establishmentIds, scope.period);
-  const names = new Map(scope.establishments.map((e) => [e.id, e.name]));
-  const holes = v && salesHolesNotice(v.sales.holes, names);
-  const missing = [v && lateSalesNotice(v.sales.late, names), holes && `Aucune vente : ${holes}`].filter(Boolean);
-  const y1 = v ? yearLabel(v.previousPeriod) : "",
-    y2 = v ? yearLabel(v.previousPeriod2) : "";
-  const card = (key: keyof Sig, label: string, emphasis = false) =>
-    v && (
-      <FigureCard
-        key={key}
-        figure={sigFigure(v.sig, key, label, v.period)}
-        emphasis={emphasis}
-        previous={sigFigure(v.sigPrevious, key, label, v.previousPeriod)}
-        previousLabel={y1}
-        previous2={sigFigure(v.sigPrevious2, key, label, v.previousPeriod2)}
-        previous2Label={y2}
-      />
-    );
-
   return (
     <>
       <PageHeader
@@ -81,20 +61,50 @@ export default async function AccountantPage({
           />
         }
       />
-      {scope.error && (
+      {scope.error ? (
         <div className="mb-4">
           <Alert tone="warning" title={scope.error} />
         </div>
+      ) : (
+        <LuDehors
+          chez="Pennylane"
+          cle={`${scope.selection}:${scope.period.from}:${scope.period.to}`}
+          partie={() => Chiffres({ ctx: s.ctx, scope })}
+        />
       )}
+    </>
+  );
+}
 
-      {v && !v.connected && (
+async function Chiffres({ ctx, scope }: { ctx: AccessContext; scope: Awaited<ReturnType<typeof loadScope>> }) {
+  const v = await accountingView(ctx, scope.establishmentIds, scope.period);
+  const names = new Map(scope.establishments.map((e) => [e.id, e.name]));
+  const holes = salesHolesNotice(v.sales.holes, names);
+  const missing = [lateSalesNotice(v.sales.late, names), holes && `Aucune vente : ${holes}`].filter(Boolean);
+  const y1 = yearLabel(v.previousPeriod),
+    y2 = yearLabel(v.previousPeriod2);
+  const card = (key: keyof Sig, label: string, emphasis = false) => (
+    <FigureCard
+      key={key}
+      figure={sigFigure(v.sig, key, label, v.period)}
+      emphasis={emphasis}
+      previous={sigFigure(v.sigPrevious, key, label, v.previousPeriod)}
+      previousLabel={y1}
+      previous2={sigFigure(v.sigPrevious2, key, label, v.previousPeriod2)}
+      previous2Label={y2}
+    />
+  );
+
+  return (
+    <>
+      {!v.connected && (
         <Alert tone="info" title="Pennylane n'est pas relié pour ces établissements.">
           <LienIci className="font-medium text-accent hover:underline" href="/banque/pennylane">
             Relier Pennylane
           </LienIci>
         </Alert>
       )}
-      {v?.companies
+      {v.companies
         .filter((c) => c.error)
         .map((c) => (
           <div key={c.name} className="mb-3">
@@ -102,7 +112,7 @@ export default async function AccountantPage({
           </div>
         ))}
 
-      {v?.companies
+      {v.companies
         .filter((c) => c.gap)
         .map((c) => (
           <div key={c.name} className="mb-3" data-balance-gap>
@@ -113,7 +123,7 @@ export default async function AccountantPage({
           </div>
         ))}
 
-      {v?.sig && (
+      {v.sig && (
         <>
           <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="sig-cards">
             <h2 className="sr-only">Chiffres clés</h2>
@@ -230,17 +240,17 @@ export default async function AccountantPage({
           </div>
         </>
       )}
-      {v?.connected && (
+      {v.connected && (
         <Suspense fallback={<p className="mt-6 text-sm text-muted">Lecture des emprunts…</p>}>
           <LoansCard
-            ctx={s.ctx}
+            ctx={ctx}
             establishmentIds={scope.establishmentIds}
             to={scope.period.to}
-            canBank={hasPermission(s.ctx, "bank.view")}
+            canBank={hasPermission(ctx, "bank.view")}
           />
         </Suspense>
       )}
-      {v?.connected && !v.sig && !v.companies.some((c) => c.error) && (
+      {v.connected && !v.sig && !v.companies.some((c) => c.error) && (
         <Alert tone="info" title="Aucune écriture dans Pennylane sur la période." />
       )}
     </>

@@ -167,7 +167,7 @@ export async function resendCampaign(
   id: string,
   dbx: DB = defaultDb,
   now: Date = new Date(),
-): Promise<{ requeued: number }> {
+): Promise<{ requeued: number; left: number }> {
   assertPermission(ctx, "marketing.manage");
   await campagneDe(ctx, id, dbx);
   if (!(await activeMailConfig(ctx.organizationId, dbx)))
@@ -175,16 +175,19 @@ export async function resendCampaign(
   return dbx.transaction(async (tx) => {
     // Même verrou que l'envoi d'une campagne : la limite du jour compte les deux.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`campagne-envoi:${ctx.organizationId}`}))`);
-    const rows = await tx
+    const tous = await tx
       .select({ id: o.id })
       .from(cr)
       .innerJoin(o, sameSend(ctx.organizationId))
-      .where(and(eq(cr.organizationId, ctx.organizationId), eq(cr.campaignId, id), canGoAgain(now)));
-    if (!rows.length) throw new ResendError("Plus aucun e-mail de cette campagne à renvoyer.");
+      .where(and(eq(cr.organizationId, ctx.organizationId), eq(cr.campaignId, id), canGoAgain(now)))
+      .orderBy(o.id);
+    if (!tous.length) throw new ResendError("Plus aucun e-mail de cette campagne à renvoyer.");
     const today = await envoisDuJour(tx, ctx.organizationId, now);
-    if (today + rows.length > MAX_MARKETING_PER_DAY)
+    // Ce que la journée permet, le reste demain : tout refuser bloquait une grande liste jusqu'à la fin des 7 jours (C04-441).
+    const rows = tous.slice(0, Math.max(0, MAX_MARKETING_PER_DAY - today));
+    if (!rows.length)
       throw new ResendError(
-        `Limite d'envoi de Gmail : ${pluriel(today, "e-mail déjà parti ou en attente", "e-mails déjà partis ou en attente")} en 24 h, ${rows.length} à renvoyer. Réessayez demain.`,
+        `Limite d'envoi de Gmail : ${pluriel(today, "e-mail déjà parti ou en attente", "e-mails déjà partis ou en attente")} en 24 h, ${tous.length} à renvoyer. Réessayez demain.`,
       );
     await tx
       .update(o)
@@ -206,7 +209,7 @@ export async function resendCampaign(
       entityId: id,
       after: { count: rows.length },
     });
-    return { requeued: rows.length };
+    return { requeued: rows.length, left: tous.length - rows.length };
   });
 }
 

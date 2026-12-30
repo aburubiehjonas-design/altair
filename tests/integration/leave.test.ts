@@ -548,6 +548,20 @@ describe("jours fériés et travail de nuit (HCR, C02-229)", () => {
     await setAbsence(A.ctx, { employeeId: id, date: "2026-11-23", until: "2026-11-27", kind: "conge_paye" });
     await setAbsence(A.ctx, { employeeId: id, date: "2026-11-30", until: "2026-11-30", kind: "recuperation" });
     expect((await balancesOnExit(A.ctx, [{ id, date: "2026-11-20" }])).get(id)).toEqual(left);
+    // Repris dix jours plus tard, le mois même ou le 1er du suivant : le solde payé reste celui du départ (C02-323).
+    const C = schema.employeeContracts;
+    const [cdi] = await db.select().from(C).where(eq(C.employeeId, id));
+    const { id: _, ...copie } = cdi!;
+    await db.update(C).set({ endDate: "2026-11-20", endReason: "demission" }).where(eq(C.id, cdi!.id));
+    for (const startDate of ["2026-11-25", "2026-12-01"]) {
+      const [again] = await db
+        .insert(C)
+        .values({ ...copie, startDate })
+        .returning({ id: C.id });
+      expect((await balancesOnExit(A.ctx, [{ id, date: "2026-11-20" }])).get(id)!.cp!.days, startDate).toBe("87.17");
+      await db.delete(C).where(eq(C.id, again!.id));
+    }
+    await db.update(C).set({ endDate: null, endReason: null }).where(eq(C.id, cdi!.id));
     // Le rappel de janvier porte sur l'année finie.
     const { rhWatch } = await import("@/lib/services/team/rh-overview");
     const { items } = await rhWatch(A.ctx, one, "2027-01-05", undefined, { staffOnly: true });

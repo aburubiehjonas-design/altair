@@ -47,7 +47,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Publier le planning à l'équipe",
     steps: [
-      "Relisez la semaine et les alertes affichées en haut.",
+      "Relisez la semaine. En haut, « Avant de publier » compte les shifts à pourvoir, les heures au-delà du contrat et les jours fériés.",
       "Touchez « Publier » (« Publier la semaine » sur un ordinateur).",
       "Chaque salarié voit alors ses horaires dans Mon planning.",
     ],
@@ -431,7 +431,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Noter un arrêt maladie ou un congé",
     steps: [
-      "Touchez la case du salarié, au premier jour d'absence.",
+      "Touchez la case du salarié, au premier jour d'absence. Au téléphone, touchez le « + » à côté de son nom.",
       "Touchez « Nouvelle absence », puis choisissez le type d'absence.",
       "Pour plusieurs jours, indiquez le dernier dans « Jusqu'au (inclus) ».",
       "Touchez « Ajouter ».",
@@ -1491,7 +1491,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Retirer un planning publié trop tôt",
     steps: [
       "Choisissez la semaine avec les flèches en haut.",
-      "Touchez « Dépublier », en haut du planning.",
+      "Touchez « Dépublier », en haut du planning, puis confirmez.",
       "Corrigez ce qui n'allait pas.",
       "Touchez « Publier » quand tout est prêt.",
     ],
@@ -1500,6 +1500,20 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Planning",
     needs: ["team.view", "team.manage"],
     words: ["dépublier", "planning publié par erreur", "annuler la publication"],
+  },
+  {
+    slug: "ecrire-une-note-du-jour",
+    area: "rh",
+    title: "Écrire un mot pour l'équipe sur un jour du planning",
+    steps: [
+      "Sur un ordinateur, touchez « + note », sous la date. Au téléphone, choisissez le jour en vue « Jour ».",
+      "Écrivez un texte court, puis touchez « OK ». Pour l'effacer, videz la case et touchez encore « OK ».",
+    ],
+    tip: "Toute l'équipe peut la lire : n'y mettez rien de personnel, ni maladie ni reproche.",
+    href: "/planning",
+    open: "Planning",
+    needs: ["team.view", "team.manage"],
+    words: ["note du jour", "mot pour l'équipe", "événement du jour", "note sur le planning"],
   },
   {
     slug: "supprimer-des-shifts-en-masse",
