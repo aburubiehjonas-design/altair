@@ -22,6 +22,7 @@ import {
   inSegment,
   isSegment,
   mergeContacts,
+  marqueurInconnu,
   personalize,
   suiteDe,
   suiteSegment,
@@ -57,19 +58,32 @@ import { parisDate } from "@/lib/team/clock";
 export class CampaignError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
+/** « {nom} », « [date] » partaient tels quels à tous les clients : refusés dès l'écriture, et avant l'envoi d'un ancien brouillon (C04-490). */
+const inconnu = (m: string) => `« ${m} » ne sera pas remplacé. Écrivez {prénom} ou {restaurant}, ou votre texte.`;
+const sansMarqueurInconnu = (v: string | null, c: z.RefinementCtx) => {
+  const m = marqueurInconnu(v);
+  if (m) c.addIssue({ code: "custom", message: inconnu(m) });
+};
+
 export const campaignSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   title: z.string().trim().min(2, "Nom de la campagne obligatoire").max(120),
   segment: z.string().trim().refine(isSegment, "Choisissez les destinataires"),
-  subject: z.string().trim().min(3, "Objet obligatoire").max(150),
-  body: z.string().trim().min(10, "Message trop court").max(5000, "Message trop long (5 000 caractères au plus)"),
+  subject: z.string().trim().min(3, "Objet obligatoire").max(150).superRefine(sansMarqueurInconnu),
+  body: z
+    .string()
+    .trim()
+    .min(10, "Message trop court")
+    .max(5000, "Message trop long (5 000 caractères au plus)")
+    .superRefine(sansMarqueurInconnu),
   smsText: z
     .string()
     .trim()
     .max(MAX_SMS_LENGTH, `Version SMS : ${MAX_SMS_LENGTH} caractères au plus`)
     .optional()
     .nullable()
-    .transform((v) => (v ? v : null)),
+    .transform((v) => (v ? v : null))
+    .superRefine(sansMarqueurInconnu),
 });
 export type CampaignInput = z.input<typeof campaignSchema>;
 
@@ -775,6 +789,8 @@ export async function sendCampaign(
   const c = await load(ctx, id, dbx);
   if (c.status !== "brouillon") throw new CampaignError("Campagne déjà envoyée.");
   if (vue && vue !== versionCampagne(c)) throw new CampaignError(CHANGE_AVANT_ENVOI);
+  const reste = marqueurInconnu(c.subject) ?? marqueurInconnu(c.body);
+  if (reste) throw new CampaignError(inconnu(reste));
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)

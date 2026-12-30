@@ -99,6 +99,44 @@ describe("carte d'avis : chat", () => {
   });
 });
 
+describe("carte d'avis : demandes écrites comme on parle (C04-483 à C04-485)", () => {
+  const base = defaultCard({ ...D, telephone: "01 23 45 67 89" });
+  it("« ne mets pas », « n'affiche pas », « je ne veux plus » retirent, sans jamais ajouter", () => {
+    expect(say("ne mets pas l'adresse").card.infos.adresse).toBe("");
+    expect(say("n'affiche pas le téléphone", base).card.infos.telephone).toBe("");
+    expect(say("je ne veux plus du logo").card.logo).toBe(false);
+    expect(say("recto seulement").card.verso).toBe(false);
+  });
+  it("deux couleurs : le fond puis les textes, aucune perdue", () => {
+    for (const m of ["noir et or", "fond noir texte doré", "or sur noir", "fond noir, écriture dorée"])
+      expect(say(m).card.colors, m).toMatchObject({ fond: "#111111", texte: "#e8b931" });
+    expect(say("fond noir et étoiles dorées").card.colors).toMatchObject({ fond: "#111111", accent: "#e8b931" });
+    // Une couleur dite pour autre chose ne repeint pas le fond.
+    for (const m of ["logo en bleu", "ajoute un cadre doré", "bleu blanc rouge"])
+      expect(say(m).card, m).toEqual(defaultCard(D));
+    expect(say("fond plus clair").card.colors.fond).not.toBe(defaultCard(D).colors.fond);
+  });
+  it("tailles, textes et réponses", () => {
+    expect(say("format 10x15").card.custom).toEqual({ w: 100, h: 150 });
+    expect(say("90 x 60").card.custom).toEqual({ w: 90, h: 60 });
+    expect(say("format vertical").card.custom).toEqual({ w: 55, h: 85 });
+    expect(say('écris "Merci !" en bas').card.phrase).toBe("Merci !");
+    expect(say("mets Donnez votre avis à la place de la phrase").card.phrase).toBe("Donnez votre avis");
+    expect(say("l'adresse est 3 rue du Port, 13000 Marseille").card.infos.adresse).toBe(
+      "3 rue du Port, 13000 Marseille",
+    );
+    expect(say("adresse 3 rue du Port et fond noir").card).toMatchObject({
+      infos: { adresse: "3 rue du Port" },
+      colors: { fond: "#111111" },
+    });
+    expect(say("le nom est coupé").card.titre).toBe(D.name);
+    const wifi = say("fond noir et ajoute le wifi");
+    expect(wifi.card.colors.fond).toBe("#111111");
+    expect(wifi.replies.join(" ")).toMatch(/Écris/);
+    expect(say("annule").replies[0]).toMatch(/Annuler/);
+  });
+});
+
 describe("carte d'avis : mise en page", () => {
   const inside = (ops: CardOp[], w: number, h: number) =>
     textOps(ops).every((t) => {
@@ -168,5 +206,36 @@ describe("carte d'avis : annuler un message", () => {
     const depart = defaultCard(D);
     const libre = say("90 x 60 mm", depart).card;
     expect(reporterChangements(libre, libre, depart)).toEqual(depart);
+  });
+});
+
+describe("carte d'avis : « n'oublie pas » veut dire oui (C04-492)", () => {
+  it("l'élément demandé reste ou revient", () => {
+    const sans = say("enlève l'adresse", defaultCard(D)).card;
+    for (const t of [
+      "n'oublie pas de mettre l'adresse",
+      "N'oubliez pas l’adresse",
+      "oublie pas l'adresse",
+      "n'enlève pas l'adresse",
+      "ne retire surtout pas l'adresse",
+      "garde l'adresse",
+      "il manque l'adresse",
+      "pense à mettre l'adresse",
+      "fond noir et n'oublie pas l'adresse",
+    ])
+      for (const c of [defaultCard(D), sans])
+        expect(say(t, c).card.infos.adresse, t).toBe(defaultCard(D).infos.adresse);
+    for (const t of ["n'oublie pas d'enlever l'adresse", "ne mets pas l'adresse"])
+      expect(say(t, defaultCard(D)).card.infos.adresse, t).toBe("");
+  });
+  it("l'adresse écrite à la main n'est pas remplacée, une phrase imprimée n'est pas une consigne", () => {
+    const c = say("n'oublie pas l'adresse : 3 rue du Port, 13000 Marseille", defaultCard(D)).card;
+    expect(c.infos.adresse).toBe("3 rue du Port, 13000 Marseille");
+    expect(say("garde l'adresse", c).card.infos.adresse).toBe("3 rue du Port, 13000 Marseille");
+    expect(say("écris : N'oubliez pas de revenir !", c).card.phrase).toBe("N'oubliez pas de revenir !");
+  });
+  it("« rose saumon », « vert kaki » : une couleur et sa nuance", () => {
+    expect(say("rose saumon", defaultCard(D)).card.colors.fond).toBe("#f4a58a");
+    expect(say("vert kaki", defaultCard(D)).card.colors.fond).toBe("#6f6b3f");
   });
 });

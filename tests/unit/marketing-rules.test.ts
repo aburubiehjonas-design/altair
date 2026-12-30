@@ -15,7 +15,7 @@ describe("règles des campagnes", () => {
     expect(personalize("Bonjour, {prénom}, comment allez-vous ?", null)).toBe("Bonjour, comment allez-vous ?");
     expect(personalize("À très vite, {prénom}", null)).toBe("À très vite");
     expect(personalize("Et vous, {prénom} ?", null)).toBe("Et vous ?");
-    expect(personalize("{prénom}", "$& Léa")).toBe("$& Léa");
+    expect(personalize("{prénom}", "Lé$&a")).toBe("Lé$&a");
     for (const t of CAMPAIGN_TEMPLATES)
       for (const x of [t.subject, t.body, t.sms]) {
         const v = personalize(x, null, "Le Bistrot");
