@@ -68,9 +68,12 @@ it("inventaire validé en Excel : chaque produit, et les totaux enregistrés à 
     ["Œufs", "360", "0.2436", "87.7"],
   ]);
   const saved = (await getInventory(A.ctx, inv))!.inv.totalValue!;
-  expect(rows.at(-1)![0]).toBe("Total de l'inventaire HT");
-  expect(new D(rows.at(-1)![6]!).eq(saved)).toBe(true);
-  expect(rows.slice(3, -1).map((x) => [x[0], x[6]])).toEqual([
+  // Sous le total : la remarque, puis de quel restaurant et de quel jour il s'agit (C07-284).
+  expect(rows.at(-1)![0]).toContain("Inventaire du ");
+  const total = rows.at(-3)!;
+  expect(total[0]).toBe("Total de l'inventaire HT");
+  expect(new D(total[6]!).eq(saved)).toBe(true);
+  expect(rows.slice(3, -3).map((x) => [x[0], x[6]])).toEqual([
     ["Total liquide", "57.6"],
     ["Total solide alimentaire", "110.45"],
   ]);

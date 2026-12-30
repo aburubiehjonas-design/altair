@@ -821,53 +821,25 @@ f
 24 TL
 1 0 0 1 775.54 575.28 Tm
 « ALTAIR »
-0.0471 0.2235 0.4549 rg
-1 0 0 1 28 534.28 cm
-0 0 m
-0 18 l
-785.89 18 l
-785.89 0 l
-h
-f
-1 1 1 rg
-/Nom 6.5 Tf
+0.0745 0.1294 0.2471 rg
+/Nom 9 Tf
 24 TL
 1 0 0 1 32 540.28 Tm
-« FOURNISSEUR »
-1 1 1 rg
-/Nom 6.5 Tf
-24 TL
-1 0 0 1 256.54 540.28 Tm
-« PRODUIT »
-1 1 1 rg
-/Nom 6.5 Tf
-24 TL
-1 0 0 1 671.98 540.28 Tm
-« PRIX HT »
-1 1 1 rg
-/Nom 6.5 Tf
-24 TL
-1 0 0 1 777.75 540.28 Tm
-« CONTENU »
-0.0745 0.1294 0.2471 rg
-/Nom 9 Tf
-24 TL
-1 0 0 1 32 520.28 Tm
 « remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque »
 0.0745 0.1294 0.2471 rg
 /Nom 9 Tf
 24 TL
-1 0 0 1 32 507.28 Tm
+1 0 0 1 32 527.28 Tm
 « remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque »
 0.0745 0.1294 0.2471 rg
 /Nom 9 Tf
 24 TL
-1 0 0 1 32 494.28 Tm
+1 0 0 1 32 514.28 Tm
 « remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque remarque »
 0.0745 0.1294 0.2471 rg
 /Nom 9 Tf
 24 TL
-1 0 0 1 32 481.28 Tm
+1 0 0 1 32 501.28 Tm
 « remarque remarque remarque »
 0.88 0.87 0.84 RG
 0.5 w

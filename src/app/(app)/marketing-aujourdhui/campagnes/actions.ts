@@ -19,7 +19,7 @@ export async function createGroupCampaignAction(_p: FormState, f: FormData): Pro
         googleText: String(f.get("googleText") ?? ""),
         socialCaption: String(f.get("socialCaption") ?? ""),
         networks: f.getAll("network").map(String),
-        mediaId: String(f.get("mediaId") ?? "") || null,
+        mediaId: String(f.get("mediaIds") ?? "") || null,
         scheduledAt: String(f.get("scheduledAt") ?? ""),
         sites: ids.map((id) => ({ establishmentId: id, budget: String(f.get(`budget_${id}`) ?? "") })),
       });

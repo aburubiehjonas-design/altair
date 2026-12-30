@@ -6,6 +6,7 @@ import { type DoneDay, doneRanges, doubledMinutes, shiftsWithoutBreak, workRegim
 import { addDays, weekDates } from "@/lib/team/planning";
 import {
   absentButClocked,
+  clockUnfinished,
   chooseDayMinutes,
   dayMeals,
   dayMinutesAfterMidnight,
@@ -127,11 +128,9 @@ function compterJournee(
   if (h.pendingClock && (!row.firstPending || day < row.firstPending)) row.firstPending = day;
   const worked = h.minutes;
   if (absentButClocked(mine, ev)) row.absentClocked.push(day);
-  // RH-16 : période ouverte (arrivée ou pause sans départ) sur une journée non validée.
-  const okEv = ev.filter((x) => x.status === "ok");
-  const lastKind = okEv[okEv.length - 1]?.kind;
+  // RH-16 : arrivée ou départ qui manque sur une journée non validée.
   // Toutes les semaines de ce mois de paie : un oubli du 2 janvier, payé avec décembre, n'était signalé dans aucun mois (tour 174).
-  if (h.method !== "validated" && lastKind && lastKind !== "out" && day < today) row.incompleteDays.push(day);
+  if (h.method !== "validated" && day < today && clockUnfinished(ev)) row.incompleteDays.push(day);
   countDay(row, h.method, worked, day, today, () => mine.some((s) => halfAbsentShifts.has(s.id)));
   if (
     worked > 0 &&

@@ -1,10 +1,12 @@
 "use client";
-import { memo, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { cn } from "@/components/ui/cn";
+import { deNom } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 import type { EmargementRow } from "@/lib/services/team/emargement";
 import { Coche, Controle, Emarge, Planifie, Reel, Statut, Voir } from "./emargement-cellules";
-import { dur } from "./emargement-commun";
+import { LISTE_LONGUE, sansSurprise } from "@/lib/team/emargement-liste";
+import { dur, hm } from "./emargement-commun";
 import { DetailShift } from "./emargement-detail";
 import { memeLigne, useEmargement, type Emargement } from "./emargement-etat";
 
@@ -43,6 +45,47 @@ function BarreValidation({ e, canValidate }: { e: Emargement; canValidate: boole
     </div>
   );
 }
+
+/** Grande équipe : une ligne sans surprise tient en deux lignes de texte, « Ouvrir » donne la carte entière. */
+const CarteRepliee = memo(function CarteRepliee({ r, e, onOpen }: Ligne) {
+  const minutes = e.minutesOf(r);
+  const heures = r.status === "valide" && r.real ? r.real : null;
+  const pointe = r.clocked.in
+    ? `${hm(r.clocked.in.time)} - ${r.clocked.out ? hm(r.clocked.out.time) : "en cours"}`
+    : "";
+  return (
+    <li
+      data-emargement-card="repliee"
+      className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-2 text-sm shadow-xs"
+    >
+      {e.editable(r) && <Coche r={r} e={e} />}
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-fg [overflow-wrap:anywhere]">{r.employee.name}</p>
+        <p className="text-xs text-muted">
+          {r.planned ? `Prévu ${hm(r.planned.start)} - ${hm(r.planned.end)}` : "Pas de shift prévu"}
+        </p>
+        <p className="text-xs text-fg">
+          {heures
+            ? `Validé ${hm(heures.start)} - ${hm(heures.end)}`
+            : r.status === "absent_valide"
+              ? "Absent"
+              : pointe
+                ? `Pointé ${pointe}`
+                : "Pas encore pointé"}
+          {minutes !== null && minutes !== undefined ? ` · ${dur(minutes)}` : ""}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onOpen(r.key)}
+        aria-label={`Ouvrir la ligne ${deNom(r.employee.name)}`}
+        className="min-h-11 shrink-0 px-1 text-sm font-semibold text-accent hover:underline"
+      >
+        Ouvrir
+      </button>
+    </li>
+  );
+}, memeLigne);
 
 const Carte = memo(function Carte({ r, e, onOpen }: Ligne) {
   const { editable, minutesOf } = e;
@@ -86,9 +129,45 @@ const Carte = memo(function Carte({ r, e, onOpen }: Ligne) {
 /** Téléphone et tablette (v0.894) : une carte par shift. Avant, les heures réelles étaient hors de l'écran. */
 function Cartes({ rows, e, onOpen }: Liste) {
   const { selectable, allOn, noBulk, toggleAll } = e;
+  const longue = rows.length > LISTE_LONGUE;
+  const [aRegarder, setARegarder] = useState(false);
+  // Une ligne ouverte le reste, même une fois ses heures corrigées.
+  const [ouvertes, setOuvertes] = useState<ReadonlySet<string>>(new Set());
+  const ouvrir = useCallback((key: string) => setOuvertes((s) => new Set(s).add(key)), []);
+  const surprises = longue ? rows.filter((r) => !sansSurprise(r) || e.doubled.has(r.key)) : [];
+  const vues = longue && aRegarder ? surprises : rows;
+  const replie = (r: EmargementRow) =>
+    longue && sansSurprise(r) && !e.doubled.has(r.key) && !e.drafts[r.key] && !ouvertes.has(r.key);
   return (
     <div className="@5xl:hidden">
-      {selectable.length > 1 && (
+      {longue && (
+        <div className="mb-2 flex gap-2" role="group" aria-label="Lignes affichées" data-emargement-filtre>
+          {[
+            { on: !aRegarder, texte: `Toutes (${rows.length})`, val: false },
+            { on: aRegarder, texte: `À regarder (${surprises.length})`, val: true },
+          ].map((x) => (
+            <button
+              key={x.texte}
+              type="button"
+              aria-pressed={x.on}
+              onClick={() => setARegarder(x.val)}
+              className={cn(
+                "min-h-11 flex-1 rounded-btn border px-3 text-sm font-semibold",
+                x.on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg",
+              )}
+            >
+              {x.texte}
+            </button>
+          ))}
+        </div>
+      )}
+      {longue && aRegarder && !surprises.length && (
+        <p className="rounded-2xl border border-border bg-surface p-4 text-sm text-muted">
+          Rien à regarder : tout le monde a pointé comme prévu.
+        </p>
+      )}
+      {/* « Tout sélectionner » coche aussi les lignes repliées : proposé seulement quand elles sont à l'écran. */}
+      {selectable.length > 1 && !(longue && aRegarder) && (
         <label className="mb-1 flex min-h-11 w-fit items-center gap-3 px-3.5 text-sm font-medium text-fg">
           <input
             type="checkbox"
@@ -101,9 +180,13 @@ function Cartes({ rows, e, onOpen }: Liste) {
         </label>
       )}
       <ul className="grid items-start gap-2 @2xl:grid-cols-2 @2xl:gap-3">
-        {rows.map((r) => (
-          <Carte key={r.key} r={r} e={e} onOpen={onOpen} />
-        ))}
+        {vues.map((r) =>
+          replie(r) ? (
+            <CarteRepliee key={r.key} r={r} e={e} onOpen={ouvrir} />
+          ) : (
+            <Carte key={r.key} r={r} e={e} onOpen={onOpen} />
+          ),
+        )}
       </ul>
     </div>
   );

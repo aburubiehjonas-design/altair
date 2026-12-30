@@ -2018,7 +2018,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Publier la même annonce dans plusieurs restaurants",
     steps: [
       "Sous « Nouvelle campagne », donnez-lui un nom, puis écrivez le texte pour Google, pour Instagram et Facebook, ou pour les deux.",
-      "Cochez les réseaux et les restaurants. Pour une photo, rangez-la d'abord dans Mes fichiers, sans choisir d'établissement.",
+      "Cochez les réseaux et les restaurants. Pour Instagram et Facebook, choisissez une photo ou touchez « Ajouter des photos ».",
       "Choisissez la date et l'heure de publication, puis touchez « Envoyer aux établissements pour validation ».",
       "Chaque restaurant relit et valide sa version : rien ne part avant.",
     ],
@@ -3334,7 +3334,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Remplissez « Visites (+ ou −) » : 1 pour en ajouter une, -1 pour en retirer une.",
       "Écrivez le « Motif », puis touchez « Enregistrer l'ajustement ».",
     ],
-    tip: "Il faut que le client ait déjà une carte de fidélité.",
+    tip: "« Ajuster le nombre de visites » n'est pas là ? Lancez d'abord votre carte de fidélité dans Clients, Fidélité.",
     href: "/clients",
     open: "Clients",
     needs: ["customers.view", "customers.manage"],

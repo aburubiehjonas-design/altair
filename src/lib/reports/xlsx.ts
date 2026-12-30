@@ -89,21 +89,38 @@ function displayedLength(num: string, euros: boolean): number {
   return whole!.length + Math.ceil(whole!.length / 3) + Math.max(2, decimals.length) + 3;
 }
 
+/**
+ * Impression (C07-282) : les colonnes tiennent sur la largeur d'une feuille A4, couchée quand le tableau est large, avec
+ * le nom de la feuille et le numéro de page en bas. Sans cela, Excel coupait « Mon argent » en deux : les mois sur une feuille,
+ * le bénéfice sur une autre.
+ */
+const FIT_WIDTH = '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+/** Largeur, en caractères, au-delà de laquelle une feuille debout devient trop petite à lire. */
+const PORTRAIT_WIDTH = 95;
+/** Au-delà, même couchée, une feuille est illisible : le tableau prend plusieurs feuilles de large (variables de paie). */
+const LANDSCAPE_WIDTH = 210;
+const totalWidth = (widths: readonly number[]) => widths.reduce((a, b) => a + b, 0);
+const pagesWide = (widths: readonly number[]) => Math.max(1, Math.ceil(totalWidth(widths) / LANDSCAPE_WIDTH));
+const printSetup = (widths: readonly number[], name: string) =>
+  `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${totalWidth(widths) > PORTRAIT_WIDTH ? "landscape" : "portrait"}" fitToWidth="${pagesWide(widths)}" fitToHeight="0"/><headerFooter><oddFooter>&amp;L${esc(name.replace(/&/g, "&&"))}&amp;RPage &amp;P / &amp;N</oddFooter></headerFooter>`;
+
 type DocRow = (string | number | null)[];
+/** `tail` : lignes du bas hors du tri (total, remarques). `footer` : bas de page imprimé, sinon le nom de la feuille. */
+type DocOptions = { moneyColumns?: readonly string[]; tail?: number; footer?: string };
 
 /** Une feuille avec sa ligne d'en-tête, écrite par morceaux et compressée hors du fil principal, comme `xlsxBook` (C13-204). */
 export const xlsxDoc = async (
   sheetName: string,
   head: string[],
   rows: DocRow[],
-  opts: { moneyColumns?: readonly string[]; tail?: number } = {},
+  opts: DocOptions = {},
 ): Promise<Uint8Array> => zipHorsDuFil(await parMorceaux(docFiles(sheetName, head, rows, opts)));
 
 function* docFiles(
   sheetName: string,
   head: string[],
   rows: DocRow[],
-  opts: { moneyColumns?: readonly string[]; tail?: number },
+  opts: DocOptions,
 ): Morceaux<Record<string, Uint8Array>> {
   const money = new Set(head.flatMap((h, j) => (opts.moneyColumns?.includes(h) ? [j] : [])));
   const cell = (v: string | number | null, ref: string, bold = false, col = -1) => {
@@ -134,6 +151,7 @@ function* docFiles(
     written.push(Buffer.from(part, "utf8"));
     part = "";
   }
+  const plainName = sheetName.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Export";
   const body = rows.length - (opts.tail ?? 0);
   // Une remarque sous le tableau déborde à droite : elle n'élargit pas la première colonne.
   const sized = rows.slice(0, 500).filter((r, i) => i < body || r.filter((v) => v !== null && v !== "").length > 1);
@@ -142,21 +160,19 @@ function* docFiles(
   );
   // Le total et les remarques restent sous le tableau quand on trie ou filtre.
   const last = Math.max(1, body + 1);
-  // Imprimé (C02-320) : paysage au-delà d'environ 95 signes de large, titres répétés. Un tableau très large se partage sur
-  // plusieurs pages, avec la première colonne en rappel : réduit sur une seule, il devenait illisible.
-  const wide = widths.reduce((t, w) => t + w, 0);
-  const across = Math.max(1, Math.ceil(wide / 230));
   const before = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>`;
-  const after = `${part}</sheetData>${head.length ? `<autoFilter ref="A1:${colName(head.length - 1)}${last}"/>` : ""}<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="${wide > 95 ? "landscape" : "portrait"}" fitToWidth="${across}" fitToHeight="0"/></worksheet>`;
-  const name = esc(sheetName.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Export");
-  const sheet = `'${name.replace(/'/g, "''")}'`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${FIT_WIDTH}<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>`;
+  const after = `${part}</sheetData>${head.length ? `<autoFilter ref="A1:${colName(head.length - 1)}${last}"/>` : ""}${printSetup(widths, opts.footer ?? plainName)}</worksheet>`;
+  const name = esc(plainName);
+  // L'en-tête sur chaque feuille ; la première colonne aussi quand le tableau en prend plusieurs de large.
+  const quoted = `'${name.replace(/'/g, "''")}'!`;
+  const titles = `${pagesWide(widths) > 1 ? `${quoted}$A:$A,` : ""}${quoted}$1:$1`;
   return {
     "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`),
     "_rels/.rels": strToU8(ROOT_RELS),
     "xl/workbook.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">${across > 1 ? `${sheet}!$A:$A,` : ""}${sheet}!$1:$1</definedName></definedNames></workbook>`),
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">${titles}</definedName></definedNames></workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
     "xl/styles.xml": strToU8(withFormats([PRECISE_EUROS])),
@@ -259,12 +275,15 @@ function* bookFiles(sheets: BookSheet[]): Morceaux<Record<string, Uint8Array>> {
     files[`xl/worksheets/sheet${i + 1}.xml`] = Buffer.concat([
       Buffer.from(
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${cols.length ? `<cols>${cols.join("")}</cols>` : ""}<sheetData>`,
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${FIT_WIDTH}${cols.length ? `<cols>${cols.join("")}</cols>` : ""}<sheetData>`,
         "utf8",
       ),
       ...rows,
       Buffer.from(
-        `${part}</sheetData>${links.length ? `<hyperlinks>${links.map((l, k) => `<hyperlink ref="${l.ref}" r:id="rId${k + 1}"/>`).join("")}</hyperlinks>` : ""}</worksheet>`,
+        `${part}</sheetData>${links.length ? `<hyperlinks>${links.map((l, k) => `<hyperlink ref="${l.ref}" r:id="rId${k + 1}"/>`).join("")}</hyperlinks>` : ""}${printSetup(
+          widths.map((w) => Math.min(60, w + 2)),
+          names[i]!,
+        )}</worksheet>`,
         "utf8",
       ),
     ]);
