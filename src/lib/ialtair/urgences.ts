@@ -313,7 +313,58 @@ const COUPURE_GRAVE = {
   },
 };
 
+/** Un enfant seul dans une voiture, un mélange avec la javel, une fièvre pendant la grossesse (contre-audit de la 3114). */
+const ENFANT_EN_VOITURE: Definition = {
+  titre: "Un enfant seul dans une voiture",
+  texte:
+    "Appelez tout de suite le 18 ou le 112, même s'il semble dormir : dans une voiture fermée, la chaleur peut le tuer en quelques minutes. Essayez les portes et faites chercher les parents pendant l'appel. Dites aux secours où est la voiture et comment va l'enfant, et suivez ce qu'ils disent, même s'il faut casser une vitre. Une fois sorti : à l'ombre, au frais, déshabillez-le un peu. Il ne réagit pas ou respire mal ? Dites-le aussitôt.",
+};
+
+const MELANGE_JAVEL: Definition = {
+  titre: "De la javel mélangée à un autre produit",
+  texte:
+    "Sortez tout de suite et faites sortir tout le monde : ce mélange peut dégager un gaz dangereux, même sans odeur forte. Ouvrez les fenêtres seulement si elles sont sur votre chemin. N'ajoutez rien, ne rincez pas et ne revenez pas chercher le seau. Quelqu'un tousse, a les yeux qui piquent ou respire mal ? Appelez le 15 ou le 112. Le gaz se répand ou vous ne pouvez pas aérer : le 18. Le centre antipoison répond jour et nuit : 01 40 05 48 48.",
+};
+
+const FIEVRE_ENCEINTE: Definition = {
+  titre: "Une femme enceinte a de la fièvre",
+  texte:
+    "Appelez un médecin aujourd'hui, sans attendre que la fièvre passe. Il n'est pas joignable ? Appelez le 15. Dites depuis combien de mois elle est enceinte, et si elle a mangé du fromage au lait cru, de la charcuterie, de la viande ou du poisson cru ou fumé : une infection venue d'un aliment se soigne, mais vite. Pas de médicament sans l'avis du médecin.",
+};
+
 const URGENCES: readonly RegleDite[] = [
+  {
+    si: [
+      mots(
+        "(?:oublie\\w*|laisse\\w*|enferme\\w*) (?:un |une |l |le |la |son |sa |mon |ma |leur |notre |des |ses |leurs )?(?:petite?s? |jeunes? )?(?:enfants?|bebes?|nourrissons?|fils|filles?|garcons?|gamine?s?|gosses?)(?= ).*(?<= )(?:dans|a) (?:\\w+ )?(?:voitures?|vehicules?|camionnette|auto)|(?:enfants?|bebes?|nourrissons?|fils|fille|petite?|garcon|gamine?|gosse) (?:est |reste |dort |pleure |tout |toute |encore |a ete )*(?:seule?s?|enfermee?s?|coincee?s?|bloquee?s?|oubliee?s?|laissee?s?|dort|pleure)(?= ).*(?<= )(?:dans|a) (?:\\w+ )?(?:voitures?|vehicules?|camionnette|auto)|(?:enfants?|bebes?|nourrissons?) (?:\\w+ ){0,2}?dans (?:une |la |sa |leur |ma )?(?:voiture|auto)(?= ).*(?<= )(?:soleil|chaleur|fermee|parents?|personne)",
+      ),
+    ],
+    sauf: mots(`combien|siege auto|jouets?|doudou|formation|${PLUS_DE_SOUFFLE}|feu|flammes?|fumees?|incendie`),
+    dit: ENFANT_EN_VOITURE,
+  },
+  {
+    si: [
+      mots(
+        "(?:ai|a|as|avons|avez|ont) (?:\\w+ )?(?:mis|mise|verse\\w*|melange\\w*|ajoute\\w*|jete\\w*|utilise\\w*)|melangee?s?|viens de (?:mettre|verser|melanger)",
+      ),
+      mots("javel"),
+      mots("vinaigre|detartrants?|acide|ammoniaque|deboucheurs?|anti ?calcaire"),
+    ],
+    sauf: mots(
+      `combien|formation|bu|avale\\w*|ingere\\w*|yeux|oeil|peau|separement|aerer|${PLUS_DE_SOUFFLE}|respire mal|malaise|hier|la semaine derniere`,
+    ),
+    dit: MELANGE_JAVEL,
+  },
+  {
+    si: [
+      mots("enceintes?|grossesse"),
+      mots("fievre|fievreuse|frissons?|(?:38|39|40)(?: \\d)? (?:de )?(?:fievre|temperature)"),
+    ],
+    sauf: mots(
+      `arrets?|conges?|absen\\w*|planning|${PLUS_DE_SOUFFLE}|saigne\\w*|convuls\\w*|perd (?:les eaux|du sang)|mal au ventre|feu|incendie`,
+    ),
+    dit: FIEVRE_ENCEINTE,
+  },
   {
     si: [
       mots(

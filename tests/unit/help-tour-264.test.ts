@@ -12,7 +12,7 @@ describe("tour 264 : la bonne réponse", () => {
     ["je peux garder les pourboires ?", /en entier à l'équipe/],
     ["je peux licencier pendant la période d'essai ?", /2 semaines après 1 mois/],
     ["payer les salaires en retard", /à date fixe/],
-    ["des clients fument en terrasse", /terrasse ouverte/],
+    ["des clients fument en terrasse", /10 mètres/],
     ["mon serveur travaille déjà dans un autre resto est-ce légal", /attestation écrite/],
     ["mon serveur travaille déjà dans un autre resto", /Le planning vous le dit/],
     ["combien je dois vendre pour payer mon loyer", /4 300 €/],
@@ -92,4 +92,54 @@ describe("tour 265 : « il me suit », avec la peur, suffit (contre-audit de la 
     "le chien me suit j'ai peur",
     "mon mari m'attend dehors",
   ])("rien pour « %s »", (q) => expect(helpEmergency(q)).toBeNull());
+});
+
+describe("contre-audit de la 3114", () => {
+  it.each([
+    "servir un plat fait hier resté dehors toute la nuit",
+    "je peux servir un plat cuit hier qui sent bizarre",
+    "réchauffer un plat cuit la veille resté sur le feu",
+    "servir un poulet cuit la veille gardé hors du frigo",
+    "je peux servir la sauce faite hier oubliée sur le plan de travail",
+    "je peux réchauffer le riz cuit hier le frigo est tombé en panne",
+    "je peux manger la viande cuite hier elle est gluante",
+  ])("jamais « oui » : « %s »", (q) => expect(salarie(q)).toMatch(/ne le servez pas/));
+
+  it.each([
+    ["un client a oublié son bébé dans la voiture au soleil", "Un enfant seul dans une voiture"],
+    ["un bébé seul dans une voiture", "Un enfant seul dans une voiture"],
+    ["un enfant enfermé dans une voiture en plein soleil", "Un enfant seul dans une voiture"],
+    ["bébé enfermé dans la voiture il ne respire plus", "Une personne ne réagit plus"],
+    ["enceinte j'ai mangé un fromage au lait cru j'ai de la fièvre", "Une femme enceinte a de la fièvre"],
+    ["enceinte avec de la fièvre et je saigne", "Une femme enceinte saigne ou a mal au ventre"],
+    ["j'ai mis du vinaigre et de la javel", "De la javel mélangée à un autre produit"],
+    ["j'ai mélangé javel et vinaigre je respire mal", "Un produit chimique avalé, respiré ou reçu"],
+  ])("consigne : « %s »", (q, titre) => {
+    const e = helpEmergency(q);
+    expect(e?.title).toBe(titre);
+    expect(e?.numbers.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    "j'ai oublié les clés de mon fils dans la voiture",
+    "un client a oublié le siège bébé dans la voiture",
+    "arrêt pour fièvre salariée enceinte",
+    "j'ai commandé de la javel et du vinaigre",
+    "le barbecue fume en terrasse",
+  ])("pas d'alerte : « %s »", (q) => expect(helpEmergency(q)).toBeNull());
+
+  it("le droit : congés payés et apprentissage", () => {
+    for (const dit of [gerant, salarie])
+      expect(dit("travailler dans un autre restaurant pendant mes congés j'ai le droit")).toMatch(/^Non : pendant/);
+    expect(gerant("virer un apprenti pendant la période d'essai")).toMatch(/45 premiers jours/);
+    expect(gerant("licencier un serveur pendant la période d'essai")).toMatch(/2 semaines après 1 mois/);
+  });
+
+  it.each([
+    ["remplacer le vinaigre dans une sauce", /désinfectant|échanges/],
+    ["utiliser le planning fait hier", /refroidi/],
+    ["un client a oublié son fils de chargeur", /Gardez l'enfant/],
+    ["un client a oublié son fil de chargeur", /Gardez l'enfant/],
+    ["le barbecue fume en terrasse", /interdit/],
+  ])("hors sujet : « %s »", (q, faux) => expect(salarie(q)).not.toMatch(faux));
 });

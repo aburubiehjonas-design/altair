@@ -4,6 +4,17 @@
  */
 import type { Answer } from "./index";
 
+const cookedYesterday = (asked: string): boolean =>
+  / (?:servir|resservir|utiliser|rechauffer|manger) /.test(asked) &&
+  (/ (?:cuit|cuite|cuisine|cuisinee) (?:\w+ )?(?:la veille|hier) /.test(asked) ||
+    (/ (?:plat|riz|poulet|viande|poisson|sauce|soupe|pate|legume|gratin|puree|dessert|gateau|creme|repa|bouillon|quiche|tarte) /.test(
+      asked,
+    ) &&
+      / (?:prepare|preparee|fait|faite) (?:la veille|hier) /.test(asked)));
+/** Resté dehors, odeur, aspect, panne de froid, déjà servi : on ne sert pas. */
+const DOUBTFUL =
+  / (?:dehor|oublie\w*|laisse\w*|hor|sorti\w*|sent|sen|odeur|pue|bizarre|louche|nuit|journee|tourne\w*|moisi\w*|gonfle\w*|colle\w*|gluant\w*|visqueu|couleur|gout|acide|mousse|mouche|tombe\w*|tiede|ambiante|panne|coupure|arrete|deja servi\w*|revenu\w*|assiette|reste\w* (?:dehor|sorti\w*|sur|dan|au|a|en|toute|hor|\d+)|sur (?:le|la) (?:feu|table|plan|plaque|comptoir)) /;
+
 /** Du côté du responsable. */
 export const QUOTIDIENNES: readonly Answer[] = [
   {
@@ -477,7 +488,7 @@ export const QUOTIDIENNES: readonly Answer[] = [
     when: (asked) =>
       / (?:licencier|virer|renvoyer) /.test(asked) && / (?:periode d essai|pendant l essai|a l essai) /.test(asked),
     words: [],
-    unless: ["me virer", "me licencier", "me renvoyer"],
+    unless: ["me virer", "me licencier", "me renvoyer", "apprenti", "apprentie", "apprentissage"],
     gerant: true,
     text: "Pendant l'essai, on met fin à l'essai : ce n'est pas un licenciement. La raison doit tenir au travail, jamais à la santé ou à une grossesse. Prévenez par écrit : 24 h avant, 48 h après 8 jours, 2 semaines après 1 mois, 1 mois après 3 mois.",
     guide: "enregistrer-un-depart",
@@ -491,9 +502,24 @@ export const QUOTIDIENNES: readonly Answer[] = [
     guide: "suivre-la-tresorerie",
   },
   {
-    when: (asked) => / fument? /.test(asked) && / terrasse /.test(asked),
+    // Code du travail, articles D3141-1 et D3141-2.
+    when: (asked) =>
+      / (?:travaille|travailler|bosse|bosser|job|boulot|extra) /.test(asked) &&
+      / (?:autre|ailleur|deuxieme|second|extra) /.test(asked) &&
+      / (?:pendant|durant) (?:\w+ ){0,2}?(?:conge|vacance) /.test(asked),
     words: [],
-    text: "C'est permis sur une terrasse ouverte. C'est interdit si elle est couverte et fermée sur les côtés. Posez des cendriers et, si la fumée gêne une table, proposez-lui une autre place.",
+    text: "Non : pendant les congés payés, on ne travaille pas pour un autre employeur, même quelques heures. Le salarié et celui qui l'embauche risquent des dommages et intérêts. Un congé sans solde suit d'autres règles : demandez avant.",
+  },
+  {
+    // Code du travail, article L6222-18.
+    when: (asked) =>
+      / (?:apprenti|apprentie|apprentissage) /.test(asked) &&
+      (/ (?:licencier|virer|renvoyer|rompre|arreter|rupture) /.test(asked) ||
+        / (?:periode d essai|45 jour) /.test(asked)),
+    words: [],
+    unless: ["me virer", "arrêt maladie", "machine"],
+    gerant: true,
+    text: "Pendant ses 45 premiers jours de travail au restaurant, hors école, vous pouvez arrêter le contrat par écrit, sans donner de raison. Après, il faut son accord ou un cas prévu par la loi. Prévenez aussi l'école et l'organisme qui finance.",
   },
   {
     // code.travail.gouv.fr, cumul d'emplois.
@@ -502,6 +528,7 @@ export const QUOTIDIENNES: readonly Answer[] = [
       / (?:autre|deu|deuxieme|second) (?:restaurant|resto|job|boulot|emploi|patron) /.test(asked) &&
       / (?:legal|droit|autorise|interdit|permi) /.test(asked),
     words: [],
+    unless: ["congé", "congés", "vacances"],
     gerant: true,
     text: "Oui, il en a le droit, sauf clause d'exclusivité valable ou travail chez un concurrent. Au total, pas plus de 10 heures par jour et 48 heures par semaine en général. Demandez-lui une attestation écrite.",
   },
@@ -537,6 +564,11 @@ function longueJournee(asked: string): boolean {
 export const MES_QUOTIDIENNES: readonly Answer[] = [
   // Tour 264 : questions qui recevaient une réponse voisine. Chiffres relus le 30/12/2026 sur justice.fr et code.travail.gouv.fr.
   {
+    when: (asked) => / enceinte /.test(asked) && / (?:ai|a) (?:\w+ ){0,1}?(?:mange|bu|goute|avale) /.test(asked),
+    words: [],
+    text: "Pas de fièvre et tout va bien ? Parlez-en quand même à votre médecin ou à votre sage-femme, en disant quoi et quand. De la fièvre, des frissons ou mal au ventre ? Appelez un médecin aujourd'hui, ou le 15.",
+  },
+  {
     when: (asked) =>
       / enceinte /.test(asked) &&
       / (?:manger|mange|boire|tartare|fromage|saumon|lait cru|cru|crue|sushi|charcuterie) /.test(asked),
@@ -546,10 +578,11 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   },
   {
     when: (asked) =>
-      / (?:client|cliente|parent|famille|couple|quelqu un|gen|il|elle) (?:a|ont) oublie (?:un|une|son|sa|leur) (?:petit |petite )?(?:enfant|bebe|fil|fille|gamin) /.test(
+      / (?:client|cliente|parent|famille|couple|quelqu un|gen|il|elle) (?:a|ont) oublie (?:un|une|son|sa|leur) (?:petit |petite )?(?:enfant|bebe|fille|gamin|fil(?! (?:de|du|d|electrique|chargeur|telephone|usb))) /.test(
         asked,
       ),
     words: [],
+    unless: ["voiture"],
     text: "Gardez l'enfant à l'intérieur, au calme, avec deux adultes de l'équipe, et prévenez votre responsable. Appelez les parents si vous avez leur numéro. Personne ne revient vite ? Appelez le 17.",
   },
   {
@@ -874,15 +907,18 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     guide: "voir-mes-heures",
   },
   {
-    when: (asked) =>
-      / vinaigre /.test(asked) && / (?:remplacer|remplace|desinfectant|desinfecter|desinfecte) /.test(asked),
+    when: (asked) => / vinaigre /.test(asked) && / (?:desinfectant|desinfecter|desinfecte|desinfection) /.test(asked),
     words: [],
     text: "Non : le vinaigre nettoie et enlève le calcaire, il ne remplace pas un désinfectant. Prenez le produit du plan de nettoyage. Jamais de vinaigre avec de la javel : le gaz est dangereux.",
   },
   {
-    when: (asked) =>
-      / (?:servir|resservir|utiliser|rechauffer) /.test(asked) &&
-      / (?:cuit|cuite|prepare|fait|cuisine) (?:la veille|hier) /.test(asked),
+    // Un signe douteux l'emporte toujours sur « oui, s'il a été gardé au froid ».
+    when: (asked) => cookedYesterday(asked) && DOUBTFUL.test(asked),
+    words: [],
+    text: "Ne le goûtez pas et ne le servez pas. Un plat resté hors du froid, qui sent ou qui a changé d'aspect se jette, même bien réchauffé. Mettez-le à part et prévenez tout de suite votre responsable.",
+  },
+  {
+    when: (asked) => cookedYesterday(asked) && !DOUBTFUL.test(asked),
     words: [],
     text: "Oui, s'il a été refroidi vite, de 63 à 10 °C en moins de 2 heures, gardé au froid avec une étiquette, et jamais servi. Réchauffez-le vite, à 63 °C au moins. Un doute ? Jetez et prévenez votre responsable.",
   },

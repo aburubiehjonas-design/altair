@@ -1519,7 +1519,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     // Service-Public F160 ; terrasses : arrêté du 21 juillet 2025 (abords des écoles, parcs, plages).
     words: [],
-    when: (asked) => / (?:fumer|fume|cigarette|fumeur|vapoter) /.test(asked) && / terrasse /.test(asked),
+    when: (asked) => / (?:fumer|fume|fument|cigarette|fumeur|vapoter) /.test(asked) && / terrasse /.test(asked),
+    unless: ["barbecue", "parasol", "chauffage", "plancha", "brasero"],
     text: "En salle, c'est interdit, comme sur une terrasse fermée et couverte. Sur une terrasse ouverte, c'est permis en général, sauf dans un parc, sur une plage ou, sur le trottoir, à moins de 10 mètres d'une école. L'affiche est obligatoire.",
     guide: "imprimer-laffichage-obligatoire",
   },
@@ -3986,7 +3987,19 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     when: (asked) =>
       / (?:venir|vienne|revienne|revenir|appelle|appele|travailler|deranger|message|repondre|rappelle) /.test(asked) &&
       / (?:repo|vacance|conge) /.test(asked),
-    unless: ["demander", "poser", "combien", "reste", "fiche", "notification", "notifications"],
+    unless: [
+      "demander",
+      "poser",
+      "combien",
+      "reste",
+      "fiche",
+      "notification",
+      "notifications",
+      "autre restaurant",
+      "autre resto",
+      "autre patron",
+      "un extra",
+    ],
     text: "Votre repos et vos congés sont à vous : vous n'êtes pas obligé de répondre ni de venir. Vous acceptez ? Demandez que l'heure soit ajoutée au planning avant, pour être payé. Cela arrive souvent ? Parlez-en à votre responsable.",
   },
   {
@@ -4190,7 +4203,18 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "veut mon shift",
       "prendre mon service",
     ],
-    unless: ["plat", "produit", "par quoi", "désinfectant", "extincteur", "extincteurs", "ingrédient"],
+    unless: [
+      "plat",
+      "produit",
+      "par quoi",
+      "désinfectant",
+      "extincteur",
+      "extincteurs",
+      "ingrédient",
+      "vinaigre",
+      "sauce",
+      "recette",
+    ],
     text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable, qui peut changer le planning.",
   },
   {
