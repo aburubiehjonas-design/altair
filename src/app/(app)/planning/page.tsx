@@ -8,6 +8,7 @@ import { PlanningGrid } from "./grid";
 import { PlanningToast } from "./grille/gestes";
 import { loadPlanningView } from "./view-data";
 import { shiftStates } from "@/lib/services/team/planning-retablir";
+import { packAilleurs } from "@/lib/team/ailleurs-pack";
 import { packShiftStates } from "@/lib/team/shift-state-pack";
 import { DAY_LABELS, addDays, shortDate } from "@/lib/team/planning";
 import { PlanningToolbar } from "./planning-toolbar";
@@ -57,6 +58,7 @@ export default async function PlanningPage({
       undoState={undoState}
       leaveRule={v.leaveRule}
       employees={employees}
+      ailleurs={canManage ? packAilleurs(monday, v.ailleurs, v.sansRepos) : null}
       days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))}
       publishLabel={
         w.status === "brouillon"

@@ -1,3 +1,4 @@
+import { shiftsAilleurs } from "@/lib/services/team/planning-ailleurs";
 import { weekAnnounced } from "@/lib/services/team/planning-collegue";
 import { shiftsOfAbsentees } from "@/lib/services/team/planning-shifts-absents";
 import { estTelephone } from "@/lib/web/telephone";
@@ -264,6 +265,15 @@ export async function loadPlanningView(
   const leaveRule = { unit: [...leave.values()][0]?.cp.unit ?? ("ouvrables" as const), department };
   // Absence longue posée sur un planning déjà fait : ses shifts des semaines suivantes se voient d'ici (tour 239).
   const absents = canManage ? await shiftsOfAbsentees(s.ctx, est.id, monday) : [];
+  const ailleurs = await shiftsAilleurs(s.ctx, est.id, monday, {
+    rows: w.rows.map((r) => r.employee.id),
+    loanable: canManage ? w.loanable.map((x) => x.id) : [],
+  });
+  /** Dirigeants : aucun repos imposé entre deux journées. */
+  const sansRepos = w.rows.filter((r) => r.contract?.kind === "dirigeant").map((r) => r.employee.id);
+  /** Ses shifts de la semaine dans les autres restaurants : dits dans la case du jour (tour 244). */
+  const awayOf = (empId: string) =>
+    ailleurs.shifts.filter((x) => x.away && x.employeeId === empId && w.days.includes(x.date));
   const annonce = canManage && w.status === "modifie" ? await weekAnnounced(s.ctx, est.id, monday) : null;
   const c = { leaveRule, vuA, establishmentId: est.id, vue: month ? ("mois" as const) : vue };
   const employees = salaries(w);
@@ -301,6 +311,8 @@ export async function loadPlanningView(
     today,
     clocked,
     restaurant: est.name,
+    ailleurs,
+    sansRepos,
   });
 
   const teamPublished = (t: string) => w.status !== "brouillon" && (!w.publishedTeams || w.publishedTeams.includes(t));
@@ -360,6 +372,9 @@ export async function loadPlanningView(
     statusBadge,
     dayMinutes,
     alertsBy,
+    awayOf,
+    ailleurs,
+    sansRepos,
     workedWeek,
     card,
     clockedLine,

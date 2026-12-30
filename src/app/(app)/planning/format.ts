@@ -6,6 +6,9 @@ import { sansAccent } from "@/lib/format/sans-accent";
 export const isDate = (v: unknown): v is string => typeof v === "string" && isCalendarDay(v);
 /** 07:00 → 7h00, comme sur un planning papier. */
 export const hm = (t: string) => `${Number(t.slice(0, 2))}h${t.slice(3, 5)}`;
+/** Shift d'un autre restaurant, dans la case du jour (tiret insécable : l'horaire ne se coupe pas) ; restaurant que ce compte ne voit pas : ni lieu ni horaires. */
+export const ailleursTexte = (x: { place?: string; startTime?: string; endTime?: string }) =>
+  x.place && x.startTime && x.endTime ? `${x.place} ${hm(x.startTime)}\u2011${hm(x.endTime)}` : "Autre restaurant";
 export const signed = (m: number) => `${m > 0 ? "+" : m < 0 ? "−" : ""}${fmtHours(Math.abs(m))}`;
 /** Écart pointé / prévu : « +03mn », « -1h14 ». */
 export const deltaLabel = (m: number) => {

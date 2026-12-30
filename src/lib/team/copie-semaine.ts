@@ -28,6 +28,7 @@ export const semaineSource = (voulue: string, to: string): string => {
 export const RAISONS = {
   deja: "Déjà au planning",
   occupe: "Un autre shift à ces heures",
+  ailleurs: "Prévu dans un autre restaurant à ces heures",
   absence: "Absence posée",
   contrat: "Sans contrat ce jour-là",
   parti: "Parti",

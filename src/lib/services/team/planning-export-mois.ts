@@ -1,6 +1,6 @@
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { allFor } from "@/lib/db/concurrency";
-import { eq, and, gte, lte, asc, inArray } from "drizzle-orm";
+import { eq, and, gte, lte, asc, inArray, isNotNull, ne, not } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
@@ -103,7 +103,26 @@ async function lireLeMois(org: string, establishmentId: string, first: string, l
             ),
       ])
     : [[], []];
-  return { shifts, events, emps, contracts, allAbsences };
+  // Jours travaillés dans un autre restaurant : ni un repos, ni des heures d'ici (tour 244).
+  const S = schema.shifts;
+  const ailleurs = ids.length
+    ? await dbx
+        .selectDistinct({ employeeId: S.employeeId, date: S.date })
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, org),
+            inArray(S.employeeId, ids),
+            ne(S.establishmentId, establishmentId),
+            expectedShift(),
+            not(and(S.noShow, isNotNull(S.validatedAt))!),
+            gte(S.date, first),
+            lte(S.date, last),
+          ),
+        )
+    : [];
+  const prets = new Set(ailleurs.map((x) => `${x.employeeId}|${x.date}`));
+  return { shifts, events, emps, contracts, allAbsences, prets };
 }
 
 /** Case d'une journée, avec ses minutes, et le jour travaillé et les repas qu'elle ajoute au total. */
@@ -113,6 +132,7 @@ function caseDuJour(
   clocked: Lectures["events"],
   abs: Lectures["allAbsences"],
   inContract: (d: string) => boolean,
+  prete: boolean,
 ) {
   const ds = mine.filter((s) => s.date === d),
     da = abs.filter((a) => a.date === d && a.kind !== "repos_hebdo");
@@ -159,6 +179,7 @@ function caseDuJour(
       ...(main.part !== "journee" && !both ? { halfDay: true } : {}),
     });
   if (ds.length) return jour({ text: "NV", style: "noshow" });
+  if (prete) return jour({ text: gridStyle("prete").code, style: "prete" });
   if (!inContract(d)) return jour({ text: "-", style: "off" });
   return jour({ text: "R", style: "rest" });
 }
@@ -166,7 +187,7 @@ function caseDuJour(
 /** Ligne d'un salarié, ou rien s'il n'a rien dans le mois et pas de contrat qui le couvre. */
 function ligneDuSalarie(
   e: Lectures["emps"][number],
-  { shifts, events, contracts, allAbsences: absences }: Lectures,
+  { shifts, events, contracts, allAbsences: absences, prets }: Lectures,
   days: string[],
 ): Ligne | null {
   const first = days[0]!,
@@ -180,7 +201,7 @@ function ligneDuSalarie(
     .sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
   if (!mine.length && !clocked.length && !abs.length && (e.archivedAt || !covering.length)) return null;
   const inContract = (d: string) => !own.length || own.some((c) => isActiveOn(c, d));
-  const parJour = days.map((d) => caseDuJour(d, mine, clocked, abs, inContract));
+  const parJour = days.map((d) => caseDuJour(d, mine, clocked, abs, inContract, prets.has(`${e.id}|${d}`)));
   const somme = (k: "minutes" | "worked" | "meals") => parJour.reduce((n, j) => n + j[k], 0);
   const minutes = somme("minutes");
   const position = covering[0]?.position?.trim() || e.team;
