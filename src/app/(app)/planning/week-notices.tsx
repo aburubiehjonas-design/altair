@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Check, PenLine, UtensilsCrossed } from "lucide-react";
-import { absenceLabel, shiftColor, templateHours } from "@/lib/team/planning";
+import { absenceLabel, addDays, shiftColor, templateHours } from "@/lib/team/planning";
 import { nomsCourts } from "@/lib/team/noms-courts";
 import { cn } from "@/components/ui/cn";
 import { DraggableAbsence, DraggableTemplate } from "./dnd";
@@ -8,9 +8,37 @@ import { pluriel } from "@/lib/format/pluriel";
 import { LatinNamesNotice } from "@/components/team/latin-names-notice";
 import { hm } from "./format";
 import type { PlanningView } from "./view-data";
+import { avantDePublier } from "@/lib/team/avant-publier";
 
 /** Grande équipe : quelques noms suffisent, « Relancer » mène à la liste entière. */
 const NOMS_MAX = 12;
+
+/** Semaine pas encore envoyée à l'équipe : ce qu'il faut avoir vu avant de toucher « Publier » (tour 228). */
+function AvantDePublier({ v, noms }: { v: PlanningView; noms: Map<string, string> }) {
+  const { w, canManage, today, monday, department } = v;
+  if (!canManage || w.status === "publie" || addDays(monday, 6) < today) return null;
+  const points = avantDePublier(w, (id) => noms.get(id) ?? "", department);
+  if (!points.length) return null;
+  return (
+    <details
+      className="mb-2 rounded-xl border border-border bg-surface px-3 text-meta print:hidden"
+      data-avant-publier
+      open={points.length <= 2}
+    >
+      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 py-2 font-semibold text-fg">
+        <span>Avant de publier :</span>
+        <span className="font-normal text-muted">{points.map((p) => p.titre).join(" · ")}</span>
+      </summary>
+      <ul className="space-y-1.5 pb-3">
+        {points.map((p) => (
+          <li key={p.titre} data-avant-publier-point={p.cle}>
+            <b className="font-semibold">{p.titre}</b>, {p.detail}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /** État de la semaine, signatures à relancer, modèles à glisser. */
 export function WeekNotices({ v }: { v: PlanningView }) {
@@ -52,6 +80,7 @@ export function WeekNotices({ v }: { v: PlanningView }) {
             })()}
         </p>
       }
+      <AvantDePublier v={v} noms={noms} />
       {canManage && (
         <LatinNamesNotice
           people={w.rows.map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}` }))}

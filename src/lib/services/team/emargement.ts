@@ -585,6 +585,9 @@ export async function matchingShifts(
     actualBreakMinutes: number;
     meals: number;
     vu: string;
+    name: string;
+    date: string;
+    planned: { start: string; end: string };
   }[] = [];
   await requireEstablishment(ctx, establishmentId, dbx);
   // Seules les journées qui ont à la fois un service à valider et un pointage sont relues (avant : les 35 jours du mois,
@@ -637,6 +640,9 @@ export async function matchingShifts(
         actualBreakMinutes: r.real.breakMinutes,
         meals: r.mealTaken ? Math.max(1, r.meals) : r.meals,
         vu: plannedVu(r.planned),
+        name: r.employee.name,
+        date: r.day,
+        planned: { start: r.planned.start, end: r.planned.end },
       });
     }
   }
