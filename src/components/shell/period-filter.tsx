@@ -47,6 +47,9 @@ export function ScopeFilter({
     return `${action}?${q}`;
   };
   const words = periodInWords(from, to);
+  const chips = periodChips(today, closedDays);
+  // Le 30 du mois, « Ce mois » et « 30 jours » couvrent les mêmes dates : une seule pastille allumée.
+  const choisie = chips.find((c) => c.from === from && c.to === to)?.code;
   return (
     <form
       method="get"
@@ -106,8 +109,8 @@ export function ScopeFilter({
         Appliquer
       </button>
       <div className="col-span-2 flex basis-full flex-wrap items-center gap-1.5" data-period-chips>
-        {periodChips(today, closedDays).map((c) => {
-          const on = c.from === from && c.to === to;
+        {chips.map((c) => {
+          const on = c.code === choisie;
           return (
             <Link
               key={c.code}

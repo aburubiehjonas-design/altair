@@ -1,5 +1,7 @@
 # Feuille de route
 
+**30/12/2026 (v0.31300.0)** : Marketing, tours 190 à 192 : les pages les moins bien notées reprises : horaires Facebook à choisir, statistiques plus courtes au téléphone, pages vides expliquées (C04-452 à C04-455).
+
 **30/12/2026 (v0.3503.0)** : Marketing, tours 187 à 189 : textes relus un par un, une publication se recopie enfin vers un autre restaurant avec sa photo, conseils qui menaient au mauvais endroit (C04-449 à C04-451).
 
 **30/12/2026 (v0.3495.0)** : Marketing, tours 184 à 186 : campagne du groupe avec photo enfin possible, newsletters par pages, tous les plats lus pour les mots-clés, listes coupées annoncées (C04-445 à C04-448).

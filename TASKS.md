@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.31300.0 : Marketing, tours 190 à 192, pages les moins bien notées (C04-452 à C04-455).
 - [x] v0.3503.0 : Marketing, tours 187 à 189, recopie d'une publication et conseils impossibles à suivre (C04-449 à C04-451).
 - [x] v0.3495.0 : Marketing, tours 184 à 186, photo d'une campagne du groupe et listes coupées (C04-445 à C04-448).
 - [x] v0.3486.0 : Marketing, tours 181 à 183, limites qui bloquaient un usage normal (C04-439 à C04-444).

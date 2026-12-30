@@ -41,7 +41,7 @@ export default async function CustomersPage({
       <PageHeader
         eyebrow="Marketing · Clients"
         title="Fiches clients"
-        meta={`${pluriel(nombre(list.total), "client")}${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
+        meta={`${pluriel(nombre(list.total), "fiche")}${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
         actions={
           canManage && list.total > 0 ? (
             <div className="flex flex-wrap gap-2">
