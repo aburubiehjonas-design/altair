@@ -89,7 +89,7 @@ export function Jour({
         className={cn(
           "shrink-0 text-center xl:w-auto xl:text-left",
           // « Modifié » est plus large que le jour : il recouvrait le début du poste sur téléphone (tour 139).
-          changed.size ? "w-14" : "w-10",
+          changed.size ? "w-16" : "w-10",
           slim && "flex items-baseline justify-center gap-1 xl:block",
         )}
       >
@@ -110,7 +110,8 @@ export function Jour({
           {d.slice(8, 10)}
         </p>
         {changed.has(d) && (
-          <Badge tone="warning" className="mt-0.5 px-1.5">
+          // Traduit, le mot est plus long (« Modificado ») : il passe à la ligne au lieu de couvrir la note (tour 224).
+          <Badge tone="warning" className="mt-0.5 max-w-full whitespace-normal! px-1.5 [overflow-wrap:anywhere]">
             Modifié
           </Badge>
         )}

@@ -21,6 +21,8 @@ import { autreLangue } from "@/lib/search/autre-langue";
 import { BoutonDemande } from "@/components/help/bouton";
 import { EtatDemande } from "@/components/help/etat";
 import { PageDemandee } from "@/components/help/page-demandee";
+import { langueAide } from "@/lib/help/mots-langues";
+import { DansMaLangue } from "@/components/help/mots-langue";
 import { AutreLangue } from "@/components/help/autre-langue";
 import { CallNumbers, EmergencyNotice } from "@/components/emergency-notice";
 import { isPlanningOnly } from "@/lib/team/access-parts";
@@ -201,7 +203,7 @@ export default async function MyHelpPage({
         <GuideSteps guide={g} />
         {g.href !== from && (
           <Link href={g.href} className={`${buttonClass("primary")} mt-4 w-full sm:w-auto`}>
-            Ouvrir « {g.open} »
+            <span>Ouvrir « {g.open} »</span>
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         )}
@@ -217,11 +219,13 @@ export default async function MyHelpPage({
         q={q}
         action="/mon-planning/aide"
         placeholder="Ex. poser un congé"
+        langues={false}
         found={
           danger ? "Une consigne d'urgence, juste en dessous." : red ? "Une réponse trouvée." : hits && foundText(hits)
         }
       />
       <AutreLangue lue={lue} />
+      <DansMaLangue q={q} lue={lue} langue={langueAide(sp.langue)} />
       {danger && (
         <div className="mb-6">
           <EmergencyNotice e={danger} />

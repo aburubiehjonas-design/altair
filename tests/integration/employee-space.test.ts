@@ -248,8 +248,21 @@ describe("Planning publié et annuaire", () => {
     expect(draft.published).toBe(false);
     expect(draft.people).toEqual([]);
     await setWeekPublished(A.ctx, est, "2026-11-23", true);
+    await db
+      .update(schema.shifts)
+      .set({ note: "Mot du responsable", noShow: true, validatedAt: new Date() })
+      .where(eq(schema.shifts.organizationId, A.org.id));
     const w = await publishedWeek(cookCtx, "2026-11-25");
     expect(w.published).toBe(true);
+    // Mot du responsable, « pas venu », heures validées d'un collègue : jamais transmis (tour 222).
+    const seen = (me: boolean) => w.people.filter((p) => p.isMe === me).flatMap((p) => p.shifts);
+    for (const s of seen(false))
+      expect(s).toMatchObject({ note: null, noShow: false, validated: false, realMinutes: null });
+    expect(seen(true)[0]).toMatchObject({ note: "Mot du responsable", noShow: true, validated: true });
+    await db
+      .update(schema.shifts)
+      .set({ note: null, noShow: false, validatedAt: null })
+      .where(eq(schema.shifts.organizationId, A.org.id));
     expect(w.people.map((p) => [p.firstName, p.isMe, p.minutes])).toEqual([
       ["Inès", true, 330],
       ["Lou", false, 330],

@@ -29,6 +29,7 @@ import {
   RappelQcm,
   ServiceEnCours,
 } from "./rappels";
+import { EnRetard } from "./retard";
 import { PremiereSemaineVide, SansPlanning } from "./sans-planning";
 import { ChoixSemaine, Jour } from "./semaine";
 
@@ -103,6 +104,7 @@ export default async function MyPlanningApp({
         <FicheACompleter count={missing.length} />
       )}
       {night && <ServiceEnCours night={night} />}
+      {thisWeek && <EnRetard ctx={s.ctx} />}
       {toSign.length > 0 && <PlanningsASigner toSign={toSign} />}
       {quiz && <RappelQcm quiz={quiz} />}
       {tiles.length > 0 && <Compteurs tiles={tiles} />}
