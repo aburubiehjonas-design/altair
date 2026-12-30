@@ -28,6 +28,7 @@ import { duplicateWeek, saveDayNote, setWeekPublished } from "@/lib/services/tea
 import { ShiftChangedError } from "@/lib/services/team/planning-shifts-commun";
 import { setWeekBudget, unvalidateShift, validateDay, validateShift } from "@/lib/services/team/planning-validation";
 import { removeAbsenceUntil } from "@/lib/services/team/planning-absence-suite";
+import { freeAbsentShifts } from "@/lib/services/team/planning-shifts-absents";
 import { suggestReplacements } from "@/lib/services/team/planning-remplacant";
 import { restoreShifts } from "@/lib/services/team/planning-retablir";
 import { mondayOf, shortDate } from "@/lib/team/planning";
@@ -131,6 +132,27 @@ export async function setAbsenceAction(_p: ActionState, f: FormData): Promise<Ac
   }
   revalidatePath("/planning");
   redirect(back(f, str(f, "date")));
+}
+
+/** Shifts d'une personne absente, sur toutes les semaines à venir (tour 239). */
+export async function freeAbsentShiftsAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
+  const s = await requirePage("team.manage");
+  try {
+    const r = await freeAbsentShifts(s.ctx, {
+      establishmentId: str(f, "establishmentId"),
+      employeeId: str(f, "employeeId"),
+      from: isoDate.parse(str(f, "from")),
+    });
+    revalidatePath("/planning");
+    return {
+      status: "success",
+      message: r.shifts ? `${pluriel(r.shifts, "shift à pourvoir", "shifts à pourvoir")}.` : "Plus rien à redonner.",
+      fieldErrors: {},
+    };
+  } catch (e) {
+    return toError(e);
+  }
 }
 
 export async function removeAbsenceAction(_p: ActionState, f: FormData): Promise<ActionState> {

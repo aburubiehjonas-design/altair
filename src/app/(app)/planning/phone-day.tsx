@@ -150,6 +150,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                                 key={x.id}
                                 href={`${here}&shift=${x.id}`}
                                 scroll={false}
+                                aria-label={`${noms.get(r.employee.id)}, ${hm(x.startTime)}-${hm(x.endTime)}`}
                                 className={cn(tap, shiftColor(x).cls)}
                               >
                                 {hm(x.startTime)}-{hm(x.endTime)}
@@ -188,6 +189,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                         prefetch={false}
                         href={`${here}&shift=${x.id}`}
                         scroll={false}
+                        aria-label={`À pourvoir, ${hm(x.startTime)}-${hm(x.endTime)}`}
                         className={cn(tap, shiftColor(x).cls)}
                       >
                         {hm(x.startTime)}-{hm(x.endTime)}

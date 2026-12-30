@@ -435,6 +435,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez « Nouvelle absence » (au téléphone, « Poser un repos ou une absence »), puis choisissez le type.",
       "Pour plusieurs jours, indiquez le dernier dans « Jusqu'au (inclus) » (« Au (inclus) » au téléphone).",
       "Touchez « Ajouter ». Au téléphone, touchez « Poser pour », suivi du prénom.",
+      "Des shifts étaient déjà prévus ? Le planning les compte en haut : « Rendre à pourvoir » les libère tous, pour les confier à d'autres.",
     ],
     tip: "En fin de mois, ALTAIR rappelle de joindre les arrêts de travail à l'envoi pour la comptable.",
     href: "/planning",

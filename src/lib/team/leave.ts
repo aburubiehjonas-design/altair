@@ -415,6 +415,37 @@ export function computeCp(input: {
   };
 }
 
+/** Un mois plus tard, « 2027-08 ». */
+const monthAfter = (month: string) => {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+};
+
+/**
+ * Solde prévu au début de chacun des 13 mois à venir, congés déjà posés déduits (tour 238). Une demande de janvier pour le mois
+ * d'août était comparée au solde de janvier : « c'est plus que votre solde », alors que sept mois restaient à acquérir.
+ * Vide si le solde est à confirmer ; s'arrête à la fin du dernier contrat. Une prévision, jamais un droit.
+ */
+export function cpForecast(input: Parameters<typeof computeCp>[0]): { month: string; projected: string }[] {
+  const now = computeCp(input);
+  if (!now.eligible || now.toConfirm) return [];
+  const own = input.contracts.filter(cpEligible);
+  const end = own.some((c) => !c.endDate)
+    ? null
+    : (own
+        .map((c) => c.endDate!)
+        .sort()
+        .at(-1) ?? null);
+  const out: { month: string; projected: string }[] = [];
+  let month = input.today.slice(0, 7);
+  for (let i = 0; i < 13; i++) {
+    month = monthAfter(month);
+    if (end && end < `${month}-01`) break;
+    out.push({ month, projected: computeCp({ ...input, today: `${month}-01` }).projected });
+  }
+  return out;
+}
+
 /**
  * Reprise du solde écrit sur un bulletin (C02-041) : écarts à ajouter en N-1 et en N, à la fin du mois du bulletin, pour que
  * les compteurs affichent exactement ces soldes. Null si aucun contrat ne couvre encore ce mois.

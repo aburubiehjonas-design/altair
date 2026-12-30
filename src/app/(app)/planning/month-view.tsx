@@ -87,7 +87,9 @@ export function MonthView({ m, establishments, estId, canManage, today }: Props)
           <Link href={monthHref(addMonths(m.month, -1))} className={nav} aria-label="Mois précédent">
             <ChevronLeft className="h-4 w-4" />
           </Link>
-          <h2 className="min-w-36 text-center text-sm font-semibold first-letter:uppercase">{m.monthLabel}</h2>
+          <h2 className="min-w-36 text-center max-sm:min-w-0 max-sm:flex-1 text-sm font-semibold first-letter:uppercase">
+            {m.monthLabel}
+          </h2>
           <Link href={monthHref(addMonths(m.month, 1))} className={nav} aria-label="Mois suivant">
             <ChevronRight className="h-4 w-4" />
           </Link>
@@ -327,7 +329,7 @@ function PhoneCalendar({
         </div>
         <ul className="grid grid-cols-7 gap-1">
           {m.days.map((d, i) => (
-            <li key={d.date} style={i === 0 ? { gridColumnStart: lead + 1 } : undefined}>
+            <li key={d.date} className="@container" style={i === 0 ? { gridColumnStart: lead + 1 } : undefined}>
               <Link
                 href={`${base}&semaine=${d.monday}&vue=jour&jour=${d.date}`}
                 aria-current={d.date === today ? "date" : undefined}
@@ -347,7 +349,7 @@ function PhoneCalendar({
                 <span className="num text-sm font-semibold">{d.day}</span>
                 <span className="num whitespace-nowrap">
                   {d.people || "-"}
-                  {d.people > 0 && <span className="max-[359px]:hidden"> pers.</span>}
+                  {d.people > 0 && <span className="hidden @[2.6rem]:inline"> pers.</span>}
                 </span>
                 {d.open > 0 && (
                   <span className={cn("num font-semibold", d.date !== today && "text-warning")}>+{d.open}</span>

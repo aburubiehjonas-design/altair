@@ -1,3 +1,4 @@
+import { shiftsOfAbsentees } from "@/lib/services/team/planning-shifts-absents";
 import { estTelephone } from "@/lib/web/telephone";
 import { requirePage } from "@/lib/auth/session";
 import { canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -258,6 +259,8 @@ export async function loadPlanningView(
   const month = sp.vue === "mois";
   // Unité des congés (réglage de l'établissement) et département : fériés compris dans un congé posé (C02-011).
   const leaveRule = { unit: [...leave.values()][0]?.cp.unit ?? ("ouvrables" as const), department };
+  // Absence longue posée sur un planning déjà fait : ses shifts des semaines suivantes se voient d'ici (tour 239).
+  const absents = canManage ? await shiftsOfAbsentees(s.ctx, est.id, monday) : [];
   const c = { leaveRule, establishmentId: est.id, vue: month ? ("mois" as const) : vue };
   const employees = salaries(w);
   const allShifts = [...w.rows.flatMap((r) => r.shifts), ...w.unassigned];
@@ -328,6 +331,7 @@ export async function loadPlanningView(
     monthTotals,
     monthLabel,
     unsigned,
+    absents,
     w,
     canManage,
     canPayroll,
