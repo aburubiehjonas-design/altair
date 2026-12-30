@@ -9,6 +9,7 @@ import { horsAlphabetLatin } from "@/lib/format/sans-accent";
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
 import { CDD_REASONS, categoryLabel, contractKindLabel } from "./hr";
+import { monthlyFromHourly } from "./salary";
 
 export interface Employer {
   companyName: string;
@@ -141,13 +142,16 @@ const Salarie = (p: Person) => (p.gender === "F" ? "La Salariée" : "Le Salarié
 const eur = (v: D) => formatEUR(Money.of(v.toFixed(2)));
 const hoursTxt = (v: D) => v.toDecimalPlaces(2).toString().replace(".", ",");
 
-/** Heures mensualisées (h × 52 / 12) et salaire mensuel brut correspondant, en décimal. */
+/**
+ * Heures mensualisées (h × 52 / 12) et salaire mensuel brut correspondant, en décimal. Depuis un taux horaire, les heures de la 36e
+ * à la dernière du contrat sont majorées comme partout dans ALTAIR (`monthlyFromHourly`) : le contrat à 39 h écrivait le taux
+ * fois 169 h en disant les majorations comprises (C02-328).
+ */
 export function monthlyPay(c: ContractData): { hours: D | null; gross: D | null } {
   const hours = c.weeklyHours ? new D(c.weeklyHours).times(52).div(12).toDecimalPlaces(2, D.ROUND_HALF_UP) : null;
   if (c.monthlyGross) return { hours, gross: new D(c.monthlyGross) };
-  if (c.hourlyRateGross && hours)
-    return { hours, gross: new D(c.hourlyRateGross).times(hours).toDecimalPlaces(2, D.ROUND_HALF_UP) };
-  return { hours, gross: null };
+  const gross = c.hourlyRateGross && c.weeklyHours ? monthlyFromHourly(c.hourlyRateGross, c.weeklyHours) : null;
+  return { hours, gross: gross === null ? null : new D(gross) };
 }
 
 function employerIdentity(em: Employer): string {
@@ -332,7 +336,7 @@ function dureeDuTravail(p: Person, c: ContractData, pay: Paye): Block[] {
         kind: "para",
         text: `Les heures accomplies au-delà de 35 heures par semaine sont des heures supplémentaires, rémunérées avec les majorations prévues par la convention collective.`,
       });
-    if (h.lt(35))
+    if (isPartTime(c))
       b.push({
         kind: "para",
         text: `Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine comme suit : ${c.partTimeSchedule?.trim() || "____________"}. ${partTimeChanges(salarie(p))} Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.`,
@@ -356,7 +360,7 @@ function remuneration(p: Person, c: ContractData, pay: Paye, fixed: boolean, pre
   else if (c.hourlyRateGross)
     b.push({
       kind: "para",
-      text: `${Salarie(p)} percevra un taux horaire brut de ${eur(new D(c.hourlyRateGross))}${pay.gross ? `, soit un salaire mensuel brut de ${eur(pay.gross)} pour ${hoursTxt(pay.hours!)} heures mensuelles` : ""}.`,
+      text: `${Salarie(p)} percevra un taux horaire brut de ${eur(new D(c.hourlyRateGross))}${pay.gross ? `, soit un salaire mensuel brut de ${eur(pay.gross)} pour ${hoursTxt(pay.hours!)} heures mensuelles${new D(c.weeklyHours!).gt(35) ? ", majorations des heures supplémentaires comprises" : ""}` : ""}.`,
     });
   if (precaire)
     b.push({
@@ -462,7 +466,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
   b.push({
     kind: "para",
     text: fixed
-      ? "Le contrat prend fin à son terme. Il ne peut être rompu avant son échéance que dans les cas prévus par l'article L. 1243-1 du Code du travail."
+      ? "Le contrat prend fin à son terme. Il ne peut être rompu avant son échéance que dans les cas prévus par les articles L. 1243-1 et L. 1243-2 du Code du travail."
       : "Le contrat peut être rompu par l'une ou l'autre des parties dans les conditions prévues par le Code du travail et la convention collective, notamment quant au préavis.",
   });
   b.push({

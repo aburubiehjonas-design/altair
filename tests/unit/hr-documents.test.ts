@@ -70,7 +70,7 @@ describe("documents RH", () => {
     expect(frDate("2026-01-01")).toBe("1er janvier 2026");
     const m = monthlyPay(cdi);
     expect(m.hours!.toString()).toBe("169");
-    expect(m.gross!.toFixed(2)).toBe("2112.50");
+    expect(m.gross!.toFixed(2)).toBe("2134.17");
   });
 
   it("contrat CDI : parties, classification HCR, durée, salaire, essai, repas", () => {
@@ -79,7 +79,7 @@ describe("documents RH", () => {
     expect(t).toContain("Madame Lucie Martin, née le 1er mars 1995 à Lyon (France)");
     expect(t).toContain("niveau I, échelon 2, statut employé");
     expect(t).toContain("39 heures, soit 169 heures par mois");
-    expect(t).toMatch(/2\s112,50\s€ pour 169 heures/);
+    expect(t).toMatch(/2\s134,17\s€ pour 169 heures mensuelles, majorations des heures/);
     expect(t).toContain("se terminant le 4 mars 2026");
     expect(t).toContain("heures supplémentaires");
     expect(t).toContain("avantage en nature");
