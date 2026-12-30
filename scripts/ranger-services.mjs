@@ -38,7 +38,7 @@ export const DOMAINES = {
   billing:
     "accounts billing-admin billing-run collections einvoices invoice-export invoice-pdf invoices offer revenue settings subscription trials",
   platform:
-    "admin-journal adresses-refusees client-list client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-accounts platform-admin platform-feedback platform-catalog platform-catalog-common platform-catalog-suppliers catalogue-commun catalogue-comptes catalogue-copie catalogue-masquage catalogue-report platform-costs platform-family-icons platform-incidents platform-price-list platform-settings public-sources security-overview supervision team-notice",
+    "admin-journal adresses-refusees client-list client-measures data-room promotion db-cube db-explorer db-guard db-speed journal-recherche platform platform-accounts platform-admin platform-feedback platform-catalog platform-catalog-common platform-catalog-suppliers catalogue-commun catalogue-comptes catalogue-copie catalogue-masquage catalogue-report platform-costs platform-family-icons platform-incidents platform-price-list platform-settings public-sources security-overview supervision team-notice",
 };
 
 const ROOT = process.cwd();
