@@ -88,7 +88,43 @@ export const LABEL = {
 export const LESS =
   /\b(remise|rabais|ristourne|escompte|acompte|arrhes|avoir|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|vers))/i;
 export const MORE =
-  /\b(frais|port|livraison|transport|participation|[ée]co[- ]?(?:contribution|participation|taxe)|consignes?|emballages?|droits|accises?|vignette|s[ée]curit[ée]\s+sociale|timbre|gazole|surcharge)\b/i;
+  /^\W*(?:\w*\d+\s+)?frais\b|(?:[:|]\s?|\s{2})frais\b|\b(?:autres|vos|total|nos)\s+frais\b|\bfrais\s+(?:de?\b|d['’]|port|fixes|annexes|transport|livraison|d[ée]pla)|\b(port(?![- ]salut)|livraison|transport|participation|[ée]co[- ]?(?:contribution|participation|taxe)|consignes?|emballages?|droits|accises?|vignette|s[ée]curit[ée]\s+sociale|timbre|gazole|surcharge)\b/i;
+const CENTS = /[.,]\d{2}$/;
+
+/**
+ * « Emballage burger 100 0,12 12,50 » : une quantité suivie d'un prix, puis un montant. C'est un article, même si son nom
+ * parle d'emballage ou de transport. Règle pure.
+ */
+export function pricedLikeArticle(line: string): boolean {
+  const nums = numbersOf(line).filter((x) => !isPercent(line, x));
+  const price = nums.findIndex((x, i) => i > 0 && CENTS.test(x.raw) && !CENTS.test(nums[i - 1]!.raw));
+  return price > 0 && price < nums.length - 1 && CENTS.test(nums.at(-1)!.raw);
+}
+
+/**
+ * Lignes de description sous un article : « Origine France, catégorie 1, calibre 56/78 ». Rien qu'en nombres entiers,
+ * sans calcul juste, dans un document dont les articles ont des centimes. Règle pure.
+ */
+export function descriptionRows(rows: string[]): Set<number> {
+  const whole = new Set<number>();
+  let priced = false;
+  for (const [i, row] of rows.entries()) {
+    if (!/\p{L}{3,}/u.test(row)) continue;
+    if (/\d[.,]\d{2}(?!\d)/.test(row)) {
+      priced ||= numbersOf(row).filter((x) => CENTS.test(x.raw)).length > 1;
+      continue;
+    }
+    const nums = numbersOf(row.replace(DATE_RE, " ").replace(TIME, " "));
+    if (nums.length < 3) continue;
+    // Des articles en euros entiers : rien n'est mis de côté.
+    const last = nums.at(-1)!.value.abs();
+    const [q, price] = nums.slice(-3).map((x) => x.value.abs());
+    if (q!.gt(1) && q!.times(price!).eq(last)) return new Set();
+    whole.add(i + 1);
+  }
+  return priced ? whole : new Set();
+}
+
 /** « TVA 4,00 », « Montant de la TVA : 4,00 € » : rien d'autre sur la ligne, sinon ce n'est pas un montant de TVA. */
 export const VAT_ALONE =
   /^(?:dont\s+|montant\s+(?:de\s+(?:la\s+)?)?)?t\.?v\.?a\.?\s*:?\s*[-−]?\d[\d\s.,]*[.,]\d{2}\s*(?:€|EUR)?$/i;
@@ -405,6 +441,8 @@ export interface Lu {
   /** « TVA 4,00 » ou « Montant TVA 4,00 », sans taux écrit. */
   vatAlone: D[];
   vatTable: boolean;
+  /** Lignes de description, sans prix. */
+  notes: Set<number>;
   /** Le document parle de remises, ou n'a pas de TVA : un « 10 % » d'article peut en être une. */
   discounts: boolean;
   /** Colonnes du tableau s'il en a une de remises. */

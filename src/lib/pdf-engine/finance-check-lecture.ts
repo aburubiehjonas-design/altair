@@ -5,6 +5,8 @@ import {
   fr,
   confusableNumber,
   numbersOf,
+  descriptionRows,
+  pricedLikeArticle,
   LABEL,
   LESS,
   MORE,
@@ -139,6 +141,7 @@ function lireSupplement(lu: Lu, src: string, n: number): boolean {
     const less = LESS.test(src);
     const plain = src.replace(DATE_RE, " ");
     const known = matchLine(plain, numbersOf(plain), left);
+    if (!known && !less && pricedLikeArticle(plain)) return false;
     const v = known ? null : lastAmount(plain);
     if (v && /\d[.,]\d{2}(?!\d)/.test(plain)) {
       extras.push({ value: less ? v.abs().negated() : v, line: n });
@@ -307,7 +310,7 @@ function lireLigne(lu: Lu, row: string, n: number): void {
   if (!src) return;
   caracteresConfondus(lu, src, n);
   if (lireTotal(lu, src, n) || lireSupplement(lu, src, n)) return;
-  lireArticle(lu, src, n);
+  if (!lu.notes.has(n)) lireArticle(lu, src, n);
 }
 
 /** Lit tout le document, y compris les totaux présentés en tableau ou en colonnes. */
@@ -333,6 +336,7 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     misread: [],
     vatAlone: [],
     vatTable: false,
+    notes: descriptionRows(rows),
     rateColumns: null,
     discounts: !/\btva\b/i.test(text) || /\brem(?:ise|\.|\s*%)|rabais|ristourne|r[ée]duc|promo|\bdisc/i.test(text),
   };
