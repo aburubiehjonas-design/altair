@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.30400.0 (30/12/2026) : aide, tours 248 à 250 : une vingtaine de réponses à des questions de tous les jours, guides « absents d'un mois » et « report du matin ».
+v0.3492.0 (30/12/2026) : aide, tours 248 à 250 : une vingtaine de réponses à des questions de tous les jours, guides « absents d'un mois » et « report du matin ».
 
 **29/12/2026 (v0.3479.0)** : Marketing, tours 178 à 180 : newsletter envoyée à plus de 400 clients en plusieurs jours ou finie après un arrêt, sans écrire deux fois à personne, limite du jour dite avant l'envoi (C04-435 à C04-438).
 
