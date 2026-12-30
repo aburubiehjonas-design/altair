@@ -72,13 +72,13 @@ const UNITE = new RegExp(
 );
 const DERNIERE_FOIS = ici("(?:pour )?la derniere fois");
 
-const JOUR_JUGE = `(hier|avant hier|${NOM_DE_JOUR})(?: derniere?)?(?: (?:au |a )?(midi|soir))?`;
+const JOUR_JUGE = `(hier|avant hier|${NOM_DE_JOUR}|\\d{2}/\\d{2}/\\d{4})(?: derniere?)?(?: (?:au |a )?(midi|soir))?`;
 const JUGE =
   "(?:(?:si|aussi|tres|trop|tellement|vraiment) )?(?:bas|basse|faible|calme|mauvais|mauvaise|haut|fort|forte|bon|creux|mou|nul|vide)";
 const VENTES_DE = "(?:(?:les ventes|le ca|le chiffre(?: d affaires)?|mes ventes|mon ca|mon chiffre) (?:de |d |du )?)?";
 /** Un jour précis à juger. « Un dimanche normal » ou « le lundi » désignent l'habitude elle-même, et non un jour. */
 const JOUR_NORMAL = new RegExp(
-  `^(?:et )?(?:(?:est ce que )?(?:c est|est ce|est il|c etait) (?:bien |vraiment )?(?:normal|bizarre|etrange|inquietant|grave) (?:que |si )?${VENTES_DE}${JOUR_JUGE}(?: (?:soit|est|etait|ait ete|a ete|soient|sont) ${JUGE})?|(?:pourquoi (?:est ce que )?)${VENTES_DE}${JOUR_JUGE}(?: (?:est|etait|a ete|sont|etaient))(?: (?:il|elles))? ${JUGE}|${VENTES_DE}${JOUR_JUGE} (?:c est|c etait|est ce|est|etait|a ete|sont|etaient)(?: (?:il|elles))?(?: (?:normal\\w*|habituel\\w*|comme d habitude|dans la moyenne|dans la norme)| un bon ${NOM_DE_JOUR}| un mauvais ${NOM_DE_JOUR})|(?:est ce que )${VENTES_DE}${JOUR_JUGE} (?:est|etait|a ete|sont|etaient) (?:normal\\w*|habituel\\w*|comme d habitude|dans la moyenne|dans la norme|un (?:bon|mauvais) ${NOM_DE_JOUR})|(?:ca |ventes |chiffre |les ventes |mes ventes |le ca |mon ca )?(?:de |d )?${JOUR_JUGE} par rapport (?:a (?:d habitude|l habitude|la normale|la moyenne|un ${NOM_DE_JOUR} (?:normal|habituel|moyen))|aux autres ${NOM_DE_JOUR}s))$`,
+  `^(?:et )?(?:(?:est ce que )?(?:c est|est ce|est il|c etait) (?:bien |vraiment )?(?:normal|bizarre|etrange|inquietant|grave) (?:que |si )?${VENTES_DE}${JOUR_JUGE}(?: (?:soit|est|etait|ait ete|a ete|soient|sont) ${JUGE})?|(?:pourquoi (?:est ce que )?)${VENTES_DE}${JOUR_JUGE}(?: (?:est|etait|a ete|sont|etaient))(?: (?:il|elles))? ${JUGE}|${VENTES_DE}${JOUR_JUGE} (?:c est|c etait|est ce|est|etait|a ete|sont|etaient)(?: (?:il|elles))?(?: (?:normal\\w*|habituel\\w*|comme d habitude|dans la moyenne|dans la norme)| un bon ${NOM_DE_JOUR}| un mauvais ${NOM_DE_JOUR})|(?:est ce que )${VENTES_DE}${JOUR_JUGE} (?:est|etait|a ete|sont|etaient) (?:normal\\w*|habituel\\w*|comme d habitude|dans la moyenne|dans la norme|un (?:bon|mauvais) ${NOM_DE_JOUR})|(?:ca |ventes |chiffre |les ventes |mes ventes |le ca |mon ca )?(?:de |du |d )?${JOUR_JUGE} par rapport (?:a (?:d habitude|l habitude|la normale|la moyenne|un ${NOM_DE_JOUR} (?:normal|habituel|moyen))|aux autres ${NOM_DE_JOUR}s))$`,
 );
 
 const HORS = ici(

@@ -293,6 +293,7 @@ export async function loadPlanningView(
     templates,
     today,
     clocked,
+    restaurant: est.name,
   });
 
   const teamPublished = (t: string) => w.status !== "brouillon" && (!w.publishedTeams || w.publishedTeams.includes(t));

@@ -28,9 +28,12 @@ const Msg = ({ s }: { s: ActionState }) => (
 export function AddContractForm({
   employeeId,
   amends,
+  rouvrir,
 }: {
   employeeId: string;
   amends?: { id: string; values: ContractValues };
+  /** Réembauche d'une personne qui avait un accès : proposé d'un même geste (tour 232, extras rappelés chaque semaine). */
+  rouvrir?: boolean;
 }) {
   const [s, a, p] = useActionState(sansCoupure(addContractAction), init);
   const aSubmit = useKeptSubmit(s, a);
@@ -63,6 +66,17 @@ export function AddContractForm({
             chiffré est inscrit au journal. Un mois clôturé doit d&apos;abord être rouvert.
           </p>
         </div>
+      )}
+      {rouvrir && (
+        <label className="flex min-h-11 items-center gap-3 text-sm" data-rouvrir-acces>
+          <input
+            type="checkbox"
+            name="rouvrirAcces"
+            defaultChecked
+            className="h-5 w-5 shrink-0 accent-[var(--accent)]"
+          />
+          Rouvrir son accès à Mon planning, avec son mot de passe habituel
+        </label>
       )}
       <Button type="submit" size="sm" disabled={p}>
         {p ? "Enregistrement…" : amends ? "Enregistrer l'avenant" : "Ajouter le contrat"}

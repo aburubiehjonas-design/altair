@@ -42,7 +42,7 @@ const readingsHref = (establishmentId: string, readings: readonly { readAt: Date
 /* ──────────────── Relevés de température ──────────────── */
 
 /** Auteur affiché d'un relevé : la personne, ou « Sonde … » pour une mesure transmise par une sonde (v0.136). */
-const readingAuthor = sql<string>`coalesce(${schema.users.displayName}, 'Sonde « ' || regexp_replace(${schema.temperatureSensors.name}, '^sonde\\s+', '', 'i') || ' »')`;
+const readingAuthor = sql<string>`coalesce(${schema.users.displayName}, 'Sonde « ' || regexp_replace(${schema.temperatureSensors.name}, '^sonde\\s+', '', 'i') || ' »')`;
 
 export const readingsSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),

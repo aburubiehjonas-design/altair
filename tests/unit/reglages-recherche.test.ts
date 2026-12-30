@@ -16,6 +16,14 @@ const owner = settingsFor(
 );
 const first = (q: string) => searchSettings(owner, q)?.items.map((i) => i.href) ?? [];
 
+it("C07-291 : un réglage nommé n'est pas précédé de la page qui rassemble les réglages", () => {
+  expect(first("configurer la caisse")).toEqual(["/ventes/caisse"]);
+  expect(first("réglage de la caisse")).toEqual(["/ventes/caisse"]);
+  expect(first("configurer")).toEqual(["/administration/modules"]);
+  expect(first("configurer un module")[0]).toBe("/administration/modules");
+  expect(first("configurer les congés")).toContain("/administration/modules");
+});
+
 describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
   it.each([
     ["siret", "/administration/etablissements/courant"],
