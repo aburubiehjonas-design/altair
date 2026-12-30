@@ -354,6 +354,10 @@ export async function addPriceRequestSupplier(ctx: AccessContext, id: string, su
     : [];
   if (!s) throw new PriceRequestError("Fournisseur introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
+    // Attribuée ou annulée entre-temps : plus personne n'y est ajouté (C12-387).
+    const [locked] = await tx.select({ status: R.status }).from(R).where(eq(R.id, r.id)).for("update");
+    if (locked?.status !== "brouillon" && locked?.status !== "envoyee")
+      throw new PriceRequestError("Cette demande est close.");
     const ins = await tx
       .insert(RS)
       .values({ organizationId: ctx.organizationId, requestId: id, supplierId })
