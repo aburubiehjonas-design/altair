@@ -640,7 +640,7 @@ export async function metaLinked(organizationId: string, establishmentId: string
 export async function requireConnection(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<MetaConnection> {
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const conn = await activeConnection(ctx.organizationId, e.id, dbx);
-  if (!conn) throw new SocialError("Reliez d'abord Facebook et Instagram (onglet Connexion).");
+  if (!conn) throw new SocialError("Reliez d'abord Facebook et Instagram (Réglages › Connexions).");
   return conn;
 }
 /**

@@ -181,6 +181,10 @@ async function audience(
   ).filter((x) => inSegment(segment, x, today));
 }
 
+/** Titre de départ d'une suite. */
+const sansSuite = (c: { title: string; segment: string }) =>
+  suiteDe(c.segment) ? c.title.replace(/ \(suite\)$/, "") : c.title;
+
 type Campagne = Pick<typeof schema.marketingCampaigns.$inferSelect, "id" | "establishmentId" | "segment">;
 
 /** Clients et adresses qui ont déjà reçu cette newsletter ou l'une de ses suites (C04-435). */
@@ -201,6 +205,32 @@ async function dejaRecue(ctx: AccessContext, c: Campagne, dbx: Pick<DB, "select"
     );
   const vus = new Set(rows.flatMap((r) => [r.email, r.customerId]));
   return (x: { id: string; email: string }) => vus.has(x.email) || vus.has(x.id);
+}
+
+/**
+ * Partie à une partie du groupe seulement : arrêtée en route, ou suivie d'une suite. Sinon un client ajouté le lendemain
+ * faisait dire à chaque newsletter récente qu'il ne l'avait pas reçue (C04-440).
+ */
+async function inachevee(ctx: AccessContext, c: Campagne, dbx: DB) {
+  if (suiteDe(c.segment)) return true;
+  const mc = schema.marketingCampaigns,
+    al = schema.auditLog;
+  const [suites, arrets] = await Promise.all([
+    dbx.$count(
+      mc,
+      and(eq(mc.organizationId, ctx.organizationId), sql`starts_with(${mc.segment}, ${suiteSegment(c.id, "")})`),
+    ),
+    dbx.$count(
+      al,
+      and(
+        eq(al.organizationId, ctx.organizationId),
+        eq(al.entityType, "campaign"),
+        eq(al.entityId, c.id),
+        eq(al.action, "campaign.stop"),
+      ),
+    ),
+  ]);
+  return suites + arrets > 0;
 }
 
 /** Clients à qui cette newsletter peut encore être écrite : son segment, moins ceux qui l'ont déjà reçue. */
@@ -358,8 +388,9 @@ export async function duplicateCampaign(ctx: AccessContext, id: string, dbx: DB 
     ctx,
     {
       establishmentId: c.establishmentId,
-      title: `${c.title} (copie)`.slice(0, 120),
-      segment: c.segment,
+      // Copie d'une suite : une nouvelle newsletter, pour tout le groupe de départ (C04-439).
+      title: `${sansSuite(c).slice(0, 112)} (copie)`,
+      segment: suiteDe(c.segment)?.base ?? c.segment,
       subject: c.subject,
       body: c.body,
       smsText: c.smsText,
@@ -394,7 +425,7 @@ export async function suiteCampaign(ctx: AccessContext, id: string, today: strin
     )
     .limit(1);
   if (prete) return prete;
-  const title = `${c.title.replace(/ \(suite\)$/, "").slice(0, 112)} (suite)`;
+  const title = `${sansSuite(c).slice(0, 112)} (suite)`;
   return createCampaign(
     ctx,
     { establishmentId: c.establishmentId, title, segment, subject: c.subject, body: c.body },
@@ -647,7 +678,10 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
           )
         : null,
     /** Envoyée : clients du même groupe qui ne l'ont pas reçue. */
-    restants: recente && hasPermission(ctx, "marketing.manage") ? (await destinataires(ctx, c, today, dbx)).length : 0,
+    restants:
+      recente && hasPermission(ctx, "marketing.manage") && (await inachevee(ctx, c, dbx))
+        ? (await destinataires(ctx, c, today, dbx)).length
+        : 0,
     refusedCount: c.status === "brouillon" ? (await destinataires(ctx, c, today, dbx, "email", true)).length : null,
     /** Brouillon : fermeture proche, les clients liraient l'invitation pendant les congés (C04-301). */
     away: c.status === "brouillon" ? await closingSoon(ctx.organizationId, c.establishmentId, today, dbx) : null,

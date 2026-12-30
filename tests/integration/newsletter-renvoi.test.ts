@@ -91,7 +91,7 @@ describe("newsletter non partie : dite, puis renvoyée", () => {
 
   it("respecte la limite de Gmail du jour", async () => {
     await db.insert(O).values(
-      Array.from({ length: 448 }, (_, i) => ({
+      Array.from({ length: 449 }, (_, i) => ({
         organizationId: A.ctx.organizationId,
         kind: "limite",
         toEmail: `n${i}.test@example.com`,
@@ -118,8 +118,27 @@ describe("newsletter non partie : dite, puis renvoyée", () => {
     await db.delete(O).where(eq(O.kind, "limite"));
   });
 
+  it("C04-441 : renvoie ce que la journée permet, le reste attend demain", async () => {
+    await db.insert(O).values(
+      Array.from({ length: 448 }, (_, i) => ({
+        organizationId: A.ctx.organizationId,
+        kind: "limite",
+        toEmail: `n${i}.test@example.com`,
+        subject: "Essai",
+        text: "Essai",
+        status: "envoye",
+        sentAt: new Date(),
+      })),
+    );
+    expect(await resendCampaign(A.ctx, camp)).toEqual({ requeued: 1, left: 1 });
+    expect((await getCampaign(A.ctx, camp, TODAY)).delivery).toMatchObject({ pending: 1, resendable: 1 });
+    await db.delete(O).where(eq(O.kind, "limite"));
+    const enFile = (await mails()).filter((m) => m.status === "en_attente");
+    await db.update(O).set({ status: "echec", lastError: "Boîte déliée avant l'envoi" }).where(eq(O.id, enFile[0]!.id));
+  });
+
   it("remet en file seulement ceux-là, une fois", async () => {
-    expect(await resendCampaign(A.ctx, camp)).toEqual({ requeued: 2 });
+    expect(await resendCampaign(A.ctx, camp)).toEqual({ requeued: 2, left: 0 });
     const state = Object.fromEntries((await mails()).map((m) => [m.toEmail.split(".")[0], m.status]));
     expect(state).toEqual({ ana: "envoye", bob: "en_attente", cleo: "en_attente", dan: "echec" });
     await expect(resendCampaign(A.ctx, camp)).rejects.toThrow(/Plus aucun e-mail/);
@@ -145,7 +164,7 @@ describe("newsletter non partie : dite, puis renvoyée", () => {
     const I = schema.integrationConnections;
     await db.update(I).set({ status: "connected" }).where(eq(I.organizationId, A.ctx.organizationId));
     // Renvoyée d'un geste, elle repart vraiment.
-    expect(await resendCampaign(A.ctx, camp, db, jours(3))).toEqual({ requeued: 2 });
+    expect(await resendCampaign(A.ctx, camp, db, jours(3))).toEqual({ requeued: 2, left: 0 });
     expect(await dropPastMails(A.ctx.organizationId, db, jours(3))).toBe(0);
     expect((await mails()).filter((m) => m.status === "en_attente")).toHaveLength(2);
   });
