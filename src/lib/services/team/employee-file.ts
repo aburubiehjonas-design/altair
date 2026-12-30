@@ -651,7 +651,7 @@ export async function listCoverages(ctx: AccessContext, employeeId: string, dbx:
     .select()
     .from(H)
     .where(and(eq(H.organizationId, ctx.organizationId), eq(H.employeeId, e.id)))
-    .orderBy(desc(H.startDate));
+    .orderBy(desc(H.startDate), desc(H.createdAt), desc(H.id));
   // Motif de dispense : vie privée (couverture du conjoint, aide sociale), réservé à la gestion des dossiers (C13-011).
   return seesCivilStatus(ctx)
     ? rows
