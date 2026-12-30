@@ -22,7 +22,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { parisDate } from "@/lib/team/clock";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock-prix";
 import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
-import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
+import { purchaseControlForUnchecked, sharedRiseControlUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { listEstablishments } from "@/lib/services/account/structure";
 
 export interface PriceRiseRow {
@@ -281,7 +281,7 @@ export async function priceRises(ctx: AccessContext, establishmentIds: string[],
   return { rows: out, controls };
 }
 
-/** Hausses au niveau organisation (tous les établissements accessibles, seuil de l'organisation) : page des prix, fiche produit. */
+/** Hausses au niveau organisation (tous les établissements accessibles, seuil commun, `sharedRiseControlUnchecked`) : page des prix, fiche produit. */
 export async function organizationPriceRises(
   ctx: AccessContext,
   today: string,
@@ -290,7 +290,7 @@ export async function organizationPriceRises(
 ) {
   assertPermission(ctx, "purchases.view");
   const ests = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
-  const controls = await purchaseControlForUnchecked(ctx, [], dbx);
-  const rows = await measureRisesUnchecked(ctx, ests, today, controls.org, opts, dbx);
-  return { rows, control: controls.org, byItem: new Map(rows.map((r) => [r.item.id, r])) };
+  const { control, differents } = await sharedRiseControlUnchecked(ctx, ests, dbx);
+  const rows = await measureRisesUnchecked(ctx, ests, today, control, opts, dbx);
+  return { rows, control, differents, byItem: new Map(rows.map((r) => [r.item.id, r])) };
 }

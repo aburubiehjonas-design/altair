@@ -157,6 +157,21 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     ],
   },
   {
+    slug: "comparer-deux-restaurants",
+    area: "reglages",
+    title: "Voir ce qui est réglé autrement dans deux restaurants",
+    steps: [
+      "Choisissez les deux restaurants, puis touchez « Comparer ».",
+      "Lisez d'abord ce qui est réglé autrement.",
+      "Touchez une valeur pour ouvrir le réglage de ce restaurant.",
+    ],
+    href: "/administration/comparer",
+    open: "Comparer deux restaurants",
+    needs: ["structure.view"],
+    words: ["différence de réglages", "différence entre deux restaurants", "même réglage partout"],
+    pages: ["/administration/comparer"],
+  },
+  {
     slug: "reprendre-les-reglages",
     area: "reglages",
     title: "Reprendre les réglages d'un autre restaurant",
