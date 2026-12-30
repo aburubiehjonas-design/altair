@@ -15,13 +15,27 @@ describe("Tour 132 : remises en euros, prix brut et prix net", () => {
     expect(check(NET, "Tomate  10  8,00  25 %  6,00  60,00").verdict).toBe("ok");
     expect(check(NET, "Tomate  10  6,00  6,00  60,00").verdict).toBe("ok");
   });
+  it("quantité égale à la remise, ou nombre du nom suivi de l'unité : la ligne reste juste", () => {
+    expect(check(NET, "Vin  15  5,00  15,00  4,00  60,00").verdict).toBe("ok");
+    const head = "Désignation  Unité  Qté  P.U. HT  Remise €  Montant HT";
+    expect(check(head, "Oeufs 30  kg  4,00  20,00  20,00  60,00").verdict).toBe("ok");
+  });
+  it("remise en euros avec un prix net, ou avec son taux", () => {
+    const net = "Désignation  Qté  P.U. brut  Remise €  P.U. net  Montant HT";
+    expect(check(net, "Vin  4  15,00  1,50  13,50  60,00").verdict).toBe("a_verifier");
+    expect(check(net, "Vin  4  16,50  1,50  15,00  60,00").verdict).toBe("ok");
+    const both = "Désignation  Qté  P.U. HT  Rem. %  Remise €  Montant HT";
+    expect(check(both, "Vin  4  15,00  10 %  6,00  60,00").verdict).toBe("a_verifier");
+    expect(check(both, "Vin  4  20,00  25 %  20,00  60,00").verdict).toBe("ok");
+    expect(check(both, "Vin  4  15,00  60,00").verdict).toBe("ok");
+  });
   it("remise écrite « 25,00 » sans son signe", () => {
     const head = "Désignation  Qté  P.U. HT  Rem. %  TVA  Montant HT";
     expect(check(head, "Tomate  4  20,00  25,00  5,5 %  60,00").verdict).toBe("ok");
     expect(check(head, "Tomate  4  15,00  25,00  5,5 %  60,00").verdict).toBe("a_verifier");
     expect(check(head, "Tomate  4  15,00  0,00  5,5 %  60,00").verdict).toBe("ok");
   });
-  it.each(["Remise €", "Rem. (€)", "Remise EUR"])("colonne « %s »", (name) => {
+  it.each(["Remise €", "Rem. (€)", "Remise EUR", "Montant remise"])("colonne « %s »", (name) => {
     const head = `Désignation  Qté  P.U. HT  ${name}  Montant HT`;
     expect(check(head, "Tomate  4  20,00  20,00  60,00").verdict).toBe("ok");
     expect(check(head, "Tomate  4  17,00  2,00  60,00").verdict).toBe("ok");

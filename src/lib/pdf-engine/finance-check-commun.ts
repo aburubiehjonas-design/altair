@@ -238,8 +238,10 @@ export interface RateColumns {
   packs: boolean;
   /** Le prix net suit la remise : « P.U. brut  Rem. %  P.U. net  Montant ». */
   netPrice: boolean;
-  /** La remise est un montant : « Remise € ». */
+  /** La remise est un montant : « Remise € », « Montant remise ». */
   euro: boolean;
+  /** Le taux et le montant de la remise ont chacun leur colonne. */
+  both: boolean;
 }
 
 /** Colonnes d'une ligne de titres ; null si elle n'annonce pas de remises. Règle pure. */
@@ -251,14 +253,20 @@ export function rateColumns(row: string): RateColumns | null {
   const vat = row.search(/\bt\.?v\.?a\b/i);
   const between = row.slice(Math.max(price, 0), amount > price ? amount : undefined);
   const others = between.replace(
-    /prix|unit\S*|p\.?\s?u\b|h\.?t\b|rem(?:ises?)?\b|r[ée]duc\S*|t\.?v\.?a\b|taux|net|brut|eur/gi,
+    /prix|valeur|montant|unit\S*|p\.?\s?u\b|h\.?t\b|rem(?:ises?)?\b|r[ée]duc\S*|t\.?v\.?a\b|taux|net|brut|eur/gi,
     " ",
   );
   const inside = vat > price && (amount < price || vat < amount);
   const after = row.slice(rebate.index).trimStart();
+  const euros =
+    /(?:rem(?:ises?|\.)?|r[ée]duc\S{0,5})\s?\(?(?:€|eur)|(?:montant|valeur)\s+(?:de\s+)?(?:la\s+)?(?:rem|r[ée]duc)/i.test(
+      row,
+    );
+  const both = euros && /(?:rem(?:ises?|\.)?|r[ée]duc\S{0,5}|taux)\s?\(?%/i.test(row);
   return {
     netPrice: /\bp\.?\s?u\.?\s*(?:h\.?t\.?\s*)?nets?\b|\bprix\s+nets?\b/i.test(after),
-    euro: /^\S+\s?\(?(?:€|eur)/i.test(after),
+    euro: euros && !both,
+    both,
     vat: inside ? (vat < rebate.index ? "avant" : "apres") : null,
     quantityFirst: price > row.search(/qt[ée]|quantit/i) && /qt[ée]|quantit/i.test(row),
     packs: /colis|poids|carton|cond|\bnb\b|nombre/i.test(row),
@@ -282,6 +290,9 @@ export function writtenDiscount(line: string, nums: Num[], found: Matched, colum
   );
   if (said || !columns) return real(said);
   const cents = inside.filter((x) => /[.,]\d{2}$/.test(x.raw) && !isPercent(line, x));
+  // Prix net et montant de la remise : ni un taux, ni une remise de plus.
+  const known = cents.splice(cents.length - Number(columns.netPrice));
+  if (columns.both) known.push(...cents.splice(cents.length - 1));
   // Remise en euros : un montant seul, ni le prix répété, ni un taux de TVA.
   if (columns.euro) {
     const [only, ...more] = cents.filter(
@@ -289,8 +300,9 @@ export function writtenDiscount(line: string, nums: Num[], found: Matched, colum
     );
     return only && !more.length && !only.value.isZero() ? only : null;
   }
-  const net = columns.netPrice ? cents.at(-1) : undefined;
-  const plain = inside.filter((x) => x !== net && /^\d{1,2}(?:[.,]\d{1,2})?$/.test(x.raw) && !x.value.eq(found.pu));
+  const plain = inside.filter(
+    (x) => !known.includes(x) && /^\d{1,2}(?:[.,]\d{1,2})?$/.test(x.raw) && !x.value.eq(found.pu),
+  );
   const rates = columns.only ? plain : signed;
   if (!columns.vat) return rates.length === 1 ? real(rates[0]) : null;
   // Un seul taux : celui de la TVA, toujours remplie, même mal lu (« 5,9 » pour « 5,5 % »).
@@ -303,11 +315,16 @@ export function writtenDiscount(line: string, nums: Num[], found: Matched, colum
  */
 export function rateAsQuantity(line: string, nums: Num[], found: Matched, columns: RateColumns | null): Num | null {
   const at = nums.findIndex((x) => x.index === found.from);
-  if (!columns?.quantityFirst || at < 2 || !/^\d{1,2}(?:[.,]\d{1,2})?$/.test(nums[at]!.raw)) return null;
+  if (!columns?.quantityFirst || at < 2 || !/^\d{1,2}(?:[.,][05]0?)?$/.test(nums[at]!.raw)) return null;
+  // La quantité égale à la remise (« 15  47,90  15,00  40,72 ») a servi, pas la remise.
+  if (found.less || nums.slice(0, at - 1).some((x) => x.value.eq(found.q))) return null;
   if (columns.packs && !/^\d{1,2}$/.test(nums[at]!.raw)) return null;
   const [quantity, price] = [nums[at - 2]!, nums[at - 1]!];
   if (!/[.,]\d{2}$/.test(price.raw) || !price.value.eq(found.q)) return null;
-  const own = /\p{L}{2,}/u.test(line.slice(0, quantity.index)) && !isPercent(line, quantity) && !inName(line, quantity);
+  // « Oeufs 30  kg  9,00 » : une colonne d'unités sépare le nombre du nom de la quantité.
+  const near = /^ ?(?:\p{L}{1,6}\.?)?\s+$/u.test(line.slice(quantity.index + quantity.raw.length, price.index));
+  const own =
+    near && /\p{L}{2,}/u.test(line.slice(0, quantity.index)) && !isPercent(line, quantity) && !inName(line, quantity);
   return own ? nums[at]! : null;
 }
 
