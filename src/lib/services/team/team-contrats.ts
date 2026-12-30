@@ -61,6 +61,7 @@ function returnTerms(
   amended: typeof schema.employeeContracts.$inferSelect,
   data: z.output<typeof contractSchema>,
   until: string,
+  end: string | null,
 ) {
   if (!isCalendarDay(until)) throw new TeamError("Fin de l'avenant temporaire : date incomplète.");
   const annee = anneeInvraisemblable(until, { apres: 10 });
@@ -70,7 +71,6 @@ function returnTerms(
     throw new TeamError(
       "Un avenant temporaire garde le type de contrat : retirez sa date de fin, ou le changement de type.",
     );
-  const end = data.endDate ?? amended.endDate;
   if (end && until >= end)
     throw new TeamError(
       `Le contrat se termine le ${end.split("-").reverse().join("/")} : l'avenant temporaire doit finir avant cette date.`,
@@ -92,7 +92,13 @@ function returnTerms(
 export async function addContract(
   ctx: AccessContext,
   employeeId: string,
-  input: ContractInput & { amendsId?: string | null; retroReason?: string | null; temporaryUntil?: string | null },
+  input: ContractInput & {
+    amendsId?: string | null;
+    retroReason?: string | null;
+    temporaryUntil?: string | null;
+    /** Le salarié reste finalement : l'avenant annule le départ déjà saisi. */
+    cancelExit?: boolean;
+  },
   dbx: DB = defaultDb,
 ): Promise<typeof schema.employeeContracts.$inferSelect & { retroImpact: RetroImpact | null; rehired: boolean }> {
   assertPermission(ctx, "team.manage");
@@ -117,6 +123,7 @@ export async function addContract(
   }
   // Départ déjà saisi (préavis en cours) : l'avenant le garde. Il l'effaçait, le salarié ne sortait plus des effectifs (C02-336).
   const leaving =
+    !input.cancelExit &&
     amended?.endDate &&
     amended.endReason &&
     amended.endReason !== "avenant" &&
@@ -124,7 +131,8 @@ export async function addContract(
     (!data.endDate || data.endDate === amended.endDate)
       ? { endDate: amended.endDate, endReason: amended.endReason }
       : { endDate: data.endDate };
-  const back = amended && input.temporaryUntil ? returnTerms(amended, data, input.temporaryUntil) : null;
+  const back =
+    amended && input.temporaryUntil ? returnTerms(amended, data, input.temporaryUntil, leaving.endDate) : null;
   // Pas deux contrats qui se chevauchent (hors version amendée, close la veille).
   const overlap = contracts
     .filter((c) => c.id !== amended?.id)

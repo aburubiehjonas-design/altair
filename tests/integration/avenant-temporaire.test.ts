@@ -138,5 +138,10 @@ describe("avenant temporaire", () => {
       .from(C)
       .where(and(eq(C.employeeId, id2), eq(C.startDate, "2027-02-01")));
     expect(last).toMatchObject({ endDate: "2027-05-31", endReason: "demission" });
+    // « Le salarié reste finalement » : le départ est annulé.
+    const id3 = await hire("Tom");
+    await endContract(A.ctx, await first(id3), { endDate: "2027-05-31", endReason: "demission" });
+    await addContract(A.ctx, id3, { ...up, amendsId: await first(id3), cancelExit: true });
+    expect((await versions(id3)).at(-1)).toMatchObject({ endDate: null, endReason: null });
   });
 });

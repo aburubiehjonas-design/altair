@@ -31,7 +31,8 @@ export function AddContractForm({
   rouvrir,
 }: {
   employeeId: string;
-  amends?: { id: string; values: ContractValues };
+  /** `leavesOn` : départ déjà saisi sur ce contrat, gardé par l'avenant sauf avis contraire. */
+  amends?: { id: string; values: ContractValues; leavesOn?: string | null };
   /** Réembauche d'une personne qui avait un accès : proposé d'un même geste (tour 232, extras rappelés chaque semaine). */
   rouvrir?: boolean;
 }) {
@@ -52,6 +53,12 @@ export function AddContractForm({
         errors={s.fieldErrors}
         initial={amends ? { ...amends.values, startDate: "", trialEndDate: "" } : undefined}
       />
+      {amends?.leavesOn && (
+        <label className="flex min-h-11 items-center gap-3 text-sm" data-cancel-exit>
+          <input type="checkbox" name="cancelExit" className="h-5 w-5 shrink-0 accent-[var(--accent)]" />
+          Le salarié reste finalement : annuler son départ prévu le {amends.leavesOn.split("-").reverse().join("/")}
+        </label>
+      )}
       {amends && (
         <div>
           <Label htmlFor={`jusqu-${amends.id}`}>Avenant temporaire : dernier jour (facultatif)</Label>

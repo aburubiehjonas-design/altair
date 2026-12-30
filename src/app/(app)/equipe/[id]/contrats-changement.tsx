@@ -183,7 +183,14 @@ export function FenetreChangement({ v }: { v: DonneesContrats }) {
           <ChoisirChangement v={v} />
         ) : sp.choix === "avenant" ? (
           <Modal title="Créer un avenant" closeHref={base} wide>
-            <AddContractForm employeeId={e.id} amends={{ id: current.id, values: current }} />
+            <AddContractForm
+              employeeId={e.id}
+              amends={{
+                id: current.id,
+                values: current,
+                leavesOn: current.endReason && current.endReason !== "avenant" ? current.endDate : null,
+              }}
+            />
           </Modal>
         ) : (
           <Rectifier v={v} current={current} />

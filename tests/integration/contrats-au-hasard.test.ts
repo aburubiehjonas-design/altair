@@ -62,7 +62,8 @@ it("trente suites de gestes : ni recouvrement, ni trou, ni terme perdu", async (
       try {
         if (gesture <= 1) {
           const row = await addContract(A.ctx, id, { ...terms(cdd, from, to), amendsId: last.id });
-          agreed.set(row.id, cdd ? to : null);
+          // Un départ déjà saisi reste vrai après l'avenant (C02-336).
+          agreed.set(row.id, cdd ? to : last.endReason ? last.endDate : null);
           trail.push(`avenant ${from} → ${to}`);
           done.avenant++;
         } else if (gesture === 2) {
