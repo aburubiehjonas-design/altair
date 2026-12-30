@@ -3,6 +3,7 @@ import { addDays, fmtHours, shiftColor, shortDate } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
 import { TeamPublishButton } from "./editors";
 import { GridCell } from "./grille/case";
+import { ailleursTexte } from "./format";
 import type { PlanningView } from "./view-data";
 import { EmployeeRow, WeekShift, type WeekRowData } from "./week-row";
 
@@ -11,12 +12,13 @@ import { EmployeeRow, WeekShift, type WeekRowData } from "./week-row";
  * elles partaient deux fois (page et copie pour React), soit la moitié du poids du planning.
  */
 function rowData(v: PlanningView, r: PlanningView["w"]["rows"][number]): WeekRowData {
-  const { w, alertsBy, workedWeek, card, balances, hourBank, sigs, leave } = v;
+  const { w, awayOf, alertsBy, workedWeek, card, balances, hourBank, sigs, leave } = v;
   const { id, firstName, lastName } = r.employee;
   const alerts = alertsBy(id).map((a) => a.message);
   const balance = balances.get(id);
   const rc = leave.get(id)?.rc;
   const signature = sigs.get(id);
+  const away = awayOf(id).map((x) => ({ date: x.date, label: ailleursTexte(x) }));
   const noContract = w.days.filter((d) => !r.contractByDay[d]);
   // v0.283 : jours de fin de contrat (hors avenant).
   const contractEnds = w.days.filter((d) => {
@@ -29,6 +31,7 @@ function rowData(v: PlanningView, r: PlanningView["w"]["rows"][number]): WeekRow
     lastName,
     minutes: r.minutes,
     ...(r.elsewhereMinutes !== 0 && { elsewhere: r.elsewhereMinutes }),
+    ...(away.length && { away }),
     worked: workedWeek(id),
     diffMinutes: r.diffMinutes,
     contractMinutes: r.contractMinutes,

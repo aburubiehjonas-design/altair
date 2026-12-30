@@ -9,6 +9,7 @@ import { isoDate } from "@/lib/services/team/planning-commun";
 import {
   indisponibilites,
   lireSemaine,
+  nomsDesRestaurants,
   salariesPretables,
   semainesAvant,
   servicesAilleurs,
@@ -93,6 +94,7 @@ export async function fullWeek(ctx: AccessContext, establishmentId: string, anyD
     };
   });
   const weekShifts = [...edgeShifts, ...shiftRows, ...elsewhere];
+  const places = await nomsDesRestaurants(ctx, weekShifts, dbx);
   const availabilityRows = await indisponibilites(ctx, rowIds, dbx);
   const alerts = alertesSemaine(rows, {
     monday,
@@ -102,6 +104,7 @@ export async function fullWeek(ctx: AccessContext, establishmentId: string, anyD
     idleShifts,
     previousWeeks,
     availabilityRows,
+    places,
   });
   const unassigned = shiftRows.filter((s) => !s.employeeId);
   const rowSet = new Set(rows.map((r) => r.employee.id));

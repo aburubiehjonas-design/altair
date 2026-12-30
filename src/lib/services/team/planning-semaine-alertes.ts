@@ -35,6 +35,7 @@ export function alertesSemaine(
     absences: LecturesSemaine["allAbsences"];
     idleShifts: LecturesSemaine["idleShifts"];
     previousWeeks: Awaited<ReturnType<typeof semainesAvant>>;
+    places?: ReadonlyMap<string, string>;
     availabilityRows: Awaited<ReturnType<typeof indisponibilites>>;
   },
 ): ComplianceAlert[] {
@@ -45,6 +46,7 @@ export function alertesSemaine(
     alerts.push(
       ...checkEmployeeWeek(r.employee.id, r.employee.team, monday, weekShifts, absences, {
         idle: idleShifts,
+        places: s.places,
         regime: workRegime(r.contract),
         birthDate: r.employee.birthDate,
         previousWeeksMinutes: [...previousWeeks(r.employee.id)],

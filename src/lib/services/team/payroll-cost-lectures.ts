@@ -32,7 +32,7 @@ const shiftCols = () => {
  * personnes a 20 000 pointages par an ; regroupés par la base, il reste 6 000 lignes à transporter et à lire. L'heure est
  * transmise en millisecondes, la précision d'une `Date` JavaScript.
  */
-async function clockEventsByDay(
+export async function clockEventsByDay(
   dbx: DB,
   where: SQL | undefined,
 ): Promise<{ establishmentId: string; employeeId: string; day: string; events: DayClockEvent[] }[]> {

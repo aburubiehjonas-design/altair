@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { LienIci } from "@/components/ui/lien-ici";
 import { Plus, Trash2 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import { pointsAilleurs } from "@/lib/team/ailleurs-pack";
 import { SHIFT_TAGS } from "@/lib/team/planning";
 import { quickCreateShifts } from "../actions";
 import { type CellInfo, useGrid, type Template } from "./etat";
@@ -345,6 +346,14 @@ export function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => v
     setMeals(t.meals ?? 0);
   };
   const people = g.employees.map((e) => ({ value: e.id, label: e.name, hint: e.team }));
+  const deja = g.ailleurs
+    ? pointsAilleurs(g.ailleurs, g.days[0]?.date ?? cell.date, {
+        // « Omar Fictif (prêt · Café) » : le restaurant est déjà dit dans la phrase.
+        people: g.employees.filter((e) => who.includes(e.id)).map((e) => ({ ...e, name: e.name.split(" (prêt")[0]! })),
+        dates,
+        services: [{ start: startTime, end: endTime }, ...(split ? [split] : [])],
+      })
+    : [];
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(
@@ -405,6 +414,12 @@ export function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => v
             split={split}
             setSplit={setSplit}
           />
+          <div role="status" className="space-y-1 text-sm font-medium text-warning empty:hidden" data-ailleurs-saisie>
+            {deja.slice(0, 5).map((x) => (
+              <p key={x}>{x}</p>
+            ))}
+            {deja.length > 5 && <p>{`Et ${deja.length - 5} de plus.`}</p>}
+          </div>
           <Breaks breaks={breaks} setBreaks={setBreaks} />
           <Meals meals={meals} setMeals={setMeals} />
           <div>

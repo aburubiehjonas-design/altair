@@ -4,6 +4,7 @@ import { type LeaveRule } from "../holiday-hint";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { ArmedPhoto, UndoEntry } from "@/lib/team/grid-memory";
 import { type GridLive, type GridStore as Store } from "@/lib/team/grid-store";
+import type { AilleursPack } from "@/lib/team/ailleurs-pack";
 import { type DndResult } from "../actions";
 
 export const SHIFT_MIME = "application/x-altair-shift";
@@ -80,6 +81,8 @@ export type GridCtx = {
   moreHref: (q: string) => string;
   favoriteAbsences: string[];
   employees: Person[];
+  /** Ce que chacun a déjà dans les autres restaurants (tour 244). */
+  ailleurs: AilleursPack | null;
   days: Day[];
   publishLabel: string | null;
   openCreate: (cell: CellInfo | null) => void;

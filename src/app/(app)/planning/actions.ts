@@ -12,6 +12,7 @@ import {
   addShiftFromTemplate,
   createSplitShift,
   deleteShiftsById,
+  undoCopiedShifts,
   deleteShiftTemplate,
   deleteShifts,
   moveShift,
@@ -197,22 +198,16 @@ export async function undoDuplicateAction(_p: ActionState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("team.manage");
   const ids = str(f, "ids").split(",").filter(Boolean).slice(0, 2000);
-  let retires = 0;
+  let r: Awaited<ReturnType<typeof undoCopiedShifts>>;
   try {
-    for (let i = 0; i < ids.length; i += 200)
-      retires += (
-        await deleteShiftsById(s.ctx, ids.slice(i, i + 200)).catch((e) => {
-          if (alreadyGone(e)) return { ids: [] as string[] };
-          throw e;
-        })
-      ).ids.length;
+    r = await undoCopiedShifts(s.ctx, ids);
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/planning");
   return {
     status: "success",
-    message: `Copie annulée : ${pluriel(retires, "shift retiré")}.`,
+    message: `Copie annulée : ${pluriel(r.retires, "shift retiré")}.${r.gardes ? ` ${pluriel(r.gardes, "shift modifié depuis la copie est gardé", "shifts modifiés depuis la copie sont gardés")}.` : ""}`,
     fieldErrors: {},
     vu: ids[0],
   };

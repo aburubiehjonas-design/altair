@@ -34,7 +34,7 @@ export function employeeMonth(data: MonthData, id: string) {
   const own = byEmp(id);
   const mv = {
     ...movesBetween(own, first, last),
-    amendments: own.filter((c) => c.amendsId && c.startDate >= first && c.startDate <= last).map((c) => c.startDate),
+    amendments: own.filter((c) => c.amendsId && c.startDate >= first && c.startDate <= last),
   };
   const current = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).at(-1) ?? null;
   // Une saisie « jusqu'à nouvel ordre » s'arrête avec le contrat : sans salaire, rien à retenir (C02-034).
@@ -121,6 +121,16 @@ function contractText(c: EmployeeMonth["own"][number]) {
   return `${contractKindLabel(c.kind)}${temps}`;
 }
 
+/**
+ * « Avenant au 12/11 (avant : CDI 24 h) » : la colonne Contrat ne montre que la fin du mois, la comptable ne savait pas quelle durée
+ * payer jusqu'au 11 (tour 248). Durée et type inchangés (poste, taux) : la date seule.
+ */
+function amendmentText(a: EmployeeMonth["own"][number], own: EmployeeMonth["own"]) {
+  const before = own.find((c) => c.id === a.amendsId);
+  const changed = before && contractText(before) !== contractText(a);
+  return `Avenant au ${fr(a.startDate)}${changed ? ` (avant : ${contractText(before)})` : ""}`;
+}
+
 /** RH-05 : en cours de mois, la part encore à venir (planning) est dite à côté du total. */
 function hoursText(r: Heures) {
   if (r.upcomingMin <= 0) return hh(r.workedMin);
@@ -171,7 +181,7 @@ export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boo
   const mouvement = [
     later && `Embauche le ${fr(later.startDate)} : heures de la semaine commencée avant le 1er`,
     moveText("Entrée", mv.entries),
-    ...mv.amendments.map((a) => `Avenant au ${fr(a)}`),
+    ...mv.amendments.map((a) => amendmentText(a, own)),
     moveText("Sortie", mv.exits),
   ]
     .filter(Boolean)

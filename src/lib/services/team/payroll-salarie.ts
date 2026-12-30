@@ -41,6 +41,8 @@ type Personne = LecturesPaie["people"][number];
 type Contrat = LecturesPaie["contracts"][number];
 type Part = { date: string; establishmentId: string; minutes: number };
 
+const totalSplit = (s: typeof EMPTY_SPLIT) => s.complementary + s.ot10 + s.ot20 + s.ot50;
+
 type DayMinutes = ReturnType<typeof chooseDayMinutes>;
 
 /** Journée rangée selon ce qui la prouve : validée, pointée, ou seulement prévue. */
@@ -90,7 +92,8 @@ function nightAndHolidays(
   if (nextHoliday) row.holidays.push({ date: next, label: nextHoliday, minutes: late, eve: day });
 }
 
-function hoursElsewhere(m: MoisDePaie, p: Personne, day: string, row: PayrollRow, parts: Part[]) {
+/** Heures des autres restaurants de la société ce jour-là ; `pending` : les heures seulement prévues d'un jour déjà passé. */
+function hoursElsewhere(m: MoisDePaie, p: Personne, day: string, row: PayrollRow, parts: Part[], pending: Part[]) {
   const { siblings, servicesDe, pointagesDe } = m;
   // Heures des autres établissements : validées ou pointées seulement (un planning non validé ailleurs, par exemple un
   // shift resté après une mutation, ne déplace pas le seuil des heures supplémentaires ; il est signalé).
@@ -100,7 +103,10 @@ function hoursElsewhere(m: MoisDePaie, p: Personne, day: string, row: PayrollRow
     if (o.method === "validated" || o.method === "clock") {
       parts.push({ date: day, establishmentId: est, minutes: o.minutes });
       row.elsewhereMin += o.minutes;
-    } else row.elsewherePendingMin += o.minutes;
+    } else {
+      row.elsewherePendingMin += o.minutes;
+      if (day < m.today) pending.push({ date: day, establishmentId: est, minutes: o.minutes });
+    }
   }
 }
 
@@ -112,6 +118,7 @@ function compterJournee(
   day: string,
   row: PayrollRow,
   parts: Part[],
+  pending: Part[],
   done: DoneDay[],
 ): number {
   const { establishmentId, today, department, legalSites, halfAbsentShifts, servicesDe, pointagesDe } = m;
@@ -146,7 +153,7 @@ function compterJournee(
   }
   if (worked > 0) nightAndHolidays(row, mine, ev, h, day, department);
   if (worked > 0) parts.push({ date: day, establishmentId, minutes: worked });
-  hoursElsewhere(m, p, day, row, parts);
+  hoursElsewhere(m, p, day, row, parts, pending);
   const d = doneDay(
     day,
     own,
@@ -180,10 +187,11 @@ function majorerSemaine(
     contractMin: number | null;
     daily: (number | null)[];
     parts: Part[];
+    pending: Part[];
     week: number;
   },
 ) {
-  const { monday, sunday, wc, contractMin, daily, parts, week } = s0;
+  const { monday, sunday, wc, contractMin, daily, parts, pending, week } = s0;
   const { establishmentId, monthLast, bankOn, overtimeAsRest, staff, weekLeave } = m;
   // Bande d'heures (v0.241) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
   // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
@@ -202,18 +210,26 @@ function majorerSemaine(
     }
   } else {
     const cm = wc?.kind === "extra" ? null : contractMin;
-    const leaveMin = parts.length
-      ? paidLeaveThresholdMinutes(
-          cm,
-          weekLeave.filter((a) => a.employeeId === p.id && a.date >= monday && a.date <= sunday),
-          parts.map((x) => x.date),
-        )
-      : 0;
+    const leave = weekLeave.filter((a) => a.employeeId === p.id && a.date >= monday && a.date <= sunday);
+    const leaveOf = (l: Part[]) =>
+      l.length
+        ? paidLeaveThresholdMinutes(
+            cm,
+            leave,
+            l.map((x) => x.date),
+          )
+        : 0;
+    const leaveMin = leaveOf(parts);
     row.leaveThresholdMin += leaveMin;
     const ws = splitWeekAcross(parts, cm, splitWeek, leaveMin).get(establishmentId) ?? EMPTY_SPLIT;
     // RHP-01 : part prévue au contrat = tout − ce qui dépasse la durée du contrat.
     const beyond = splitWeekAcross(parts, cm, splitBeyondContract, leaveMin).get(establishmentId) ?? EMPTY_SPLIT;
     row.contractOt = addSplits(row.contractOt, subSplits(ws, beyond));
+    if (pending.length) {
+      const all = [...parts, ...pending];
+      const confirmed = splitWeekAcross(all, cm, splitBeyondContract, leaveOf(all)).get(establishmentId);
+      if (confirmed && totalSplit(confirmed) !== totalSplit(beyond)) row.pendingAcrossWeeks.push(monday);
+    }
     // RH-02 : heures sup converties en repos → jamais aussi dans les colonnes payées (pas de double compensation).
     if (overtimeAsRest && wc && wc.kind !== "extra") {
       const r = splitWithRest(ws, contractMin);
@@ -260,6 +276,7 @@ export function ligneDePaie(
     absentClocked: [],
     halfAbsentDays: [],
     mixedWeeks: [],
+    pendingAcrossWeeks: [],
     legalOvers: [],
     legalAcross: false,
     doubledDays: [],
@@ -280,16 +297,18 @@ export function ligneDePaie(
     const comp = row.split.complementary;
     if (wc && wc.kind !== "extra" && contractMin && contractMin < LEGAL_WEEK_MIN) partTime.set(monday, contractMin);
     let week = 0;
-    const parts: Part[] = [];
-    for (let i = 0; i < 7; i++) week += compterJournee(m, p, own, addDays(monday, i), row, parts, done);
+    const parts: Part[] = [],
+      pending: Part[] = [];
+    for (let i = 0; i < 7; i++) week += compterJournee(m, p, own, addDays(monday, i), row, parts, pending, done);
     row.workedMin += week;
-    majorerSemaine(m, p, row, { monday, sunday, wc, contractMin, daily, parts, week });
+    majorerSemaine(m, p, row, { monday, sunday, wc, contractMin, daily, parts, pending, week });
     if (mixed !== null && row.split.complementary > comp) row.mixedWeeks.push(monday);
   }
   if (ailleursCache && (row.elsewhereMin > 0 || row.elsewherePendingMin > 0)) {
     row.elsewhereMin = 0;
     row.elsewherePendingMin = 0;
     row.elsewhereHidden = true;
+    row.pendingAcrossWeeks = [];
   }
   for (const a of absences.filter((x) => x.employeeId === p.id)) {
     row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
