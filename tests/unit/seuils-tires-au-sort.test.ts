@@ -165,16 +165,16 @@ describe("contrats, congés et stages", () => {
     // 21 jours l'été : 3 jours du congé principal restent ; 22 : 2 jours, trop peu.
     expect([gain(21, 6), gain(22, 6), gain(24, 6), gain(26, 6)]).toEqual([1, 0, 0, 0]);
   });
-  it("CDD rompu pour un CDI : un jour de préavis par semaine, 14 au plus, 1 au moins", () => {
+  it("CDD rompu pour un CDI : un jour de préavis par semaine, 2 semaines au plus, 1 au moins", () => {
     const phrase = (endDate: string) =>
       endReasonHint(
         "demission",
         { kind: "cdd", category: "employe", startDate: "2026-12-01", endDate, since: "2026-12-01" },
         "2026-12-10",
       )!;
-    expect(phrase("2026-12-04")).toMatch(/Préavis : 1 jour,/);
-    expect(phrase("2027-01-12")).toMatch(/Préavis : 6 jours,/);
-    expect(phrase("2027-12-01")).toMatch(/Préavis : 14 jours,/);
+    expect(phrase("2026-12-04")).toMatch(/Préavis : 1 jour ouvré,/);
+    expect(phrase("2027-01-12")).toMatch(/Préavis : 6 jours ouvrés,/);
+    expect(phrase("2027-12-01")).toMatch(/Préavis : 2 semaines,/);
   });
   it("gratification d'un stage : le minimum de l'année en cours, sinon du début ou de la fin", () => {
     const stage = { startDate: "2025-09-01", endDate: "2026-02-27", weeklyHours: "35", monthlyGross: null };

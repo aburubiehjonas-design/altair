@@ -41,17 +41,44 @@ describe("préavis HCR (art. 30)", () => {
     expect(endReasonHint("licenciement", cdi({ category: "inconnue" }), TODAY)).toBeNull();
   });
 
+  it("fin de l'essai : délai de chacun, sans prolonger l'essai (C02-327)", () => {
+    const h = (startDate: string, kind = "cdi") => endReasonHint("fin_periode_essai", cdi({ kind, startDate }), TODAY);
+    expect(h("2026-12-24")).toContain("24 heures avant si vous rompez l'essai (jusqu'au 28/12/2026), 24 heures si le");
+    expect(h("2026-12-19")).toContain("48 heures avant si vous rompez l'essai (jusqu'au 29/12/2026), 48 heures si le");
+    expect(h("2026-11-10", "cdd")).toContain(
+      "2 semaines avant si vous rompez l'essai (jusqu'au 10/01/2027), 48 heures",
+    );
+    expect(h("2026-09-01")).toContain("1 mois avant si vous rompez l'essai (jusqu'au 27/01/2027)");
+    expect(h("2027-01-04")).toBeNull();
+    expect(h("2026-12-01", "apprentissage")).toBeNull();
+    const trial = (trialEndDate: string | null) => endReasonHint("fin_periode_essai", cdi({ trialEndDate }), TODAY);
+    expect(trial(null)).toContain("Aucune période d'essai notée");
+    expect(trial("2026-12-26")).toContain("Essai noté jusqu'au 26/12/2026 : il est fini, sauf");
+    expect(trial(TODAY)).toContain("Prévenir par écrit");
+  });
+
   it("rupture conventionnelle : rétractation puis homologation, dimanches et fériés sautés", () => {
     // Signée le mardi 1er septembre 2026 : rétractation jusqu'au 16, demande le 17, 15 jours ouvrables, soit le 5 octobre.
     expect(endReasonHint("rupture_conventionnelle", cdi(), "2026-09-01")).toContain("avant le 06/10/2026 environ");
+    // Signée le vendredi 4 : le 15e jour est un samedi, la rétractation va jusqu'au lundi 21 ; 15 jours ouvrables après le 22.
+    expect(endReasonHint("rupture_conventionnelle", cdi(), "2026-09-04")).toContain("avant le 10/10/2026 environ");
+    // Signée le 14 : le délai d'instruction finirait le samedi 17 octobre, il va jusqu'au lundi 19.
+    expect(endReasonHint("rupture_conventionnelle", cdi(), "2026-09-14")).toContain("avant le 20/10/2026 environ");
   });
 
   it("CDD : un jour par semaine, 2 semaines au plus ; indemnité de fin sauf saisonnier", () => {
     const cdd = (o: Partial<EndingContract>) => cdi({ kind: "cdd", cddReason: "accroissement", ...o });
     expect(endReasonHint("demission", cdd({ startDate: "2026-12-01", endDate: "2027-01-05" }), TODAY)).toContain(
-      "Préavis : 5 jours, donc dernier jour le 01/01/2027",
+      "Préavis : 5 jours ouvrés, donc dernier jour vers le 04/01/2027",
     );
-    expect(endReasonHint("demission", cdd({ endDate: "2027-12-31" }), TODAY)).toContain("14 jours");
+    expect(endReasonHint("demission", cdd({ endDate: "2027-12-31" }), TODAY)).toContain(
+      "Préavis : 2 semaines, donc dernier jour vers le 10/01/2027",
+    );
+    // Saison et extra sont aussi des contrats à durée déterminée.
+    expect(endReasonHint("demission", cdd({ kind: "saisonnier", endDate: "2026-06-30" }), TODAY)).toContain(
+      "2 semaines",
+    );
+    expect(endReasonHint("fin_cdd", cdd({ kind: "saisonnier", cddReason: null }), TODAY)).toContain("pas d'indemnité");
     expect(endReasonHint("fin_cdd", cdd({}), TODAY)).toContain("10 %");
     expect(endReasonHint("fin_cdd", cdd({ cddReason: "saisonnier" }), TODAY)).toContain("pas d'indemnité");
   });
