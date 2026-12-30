@@ -59,6 +59,14 @@ const ENFERMEE: Definition = {
 /** Un lieu fermé d'où l'on ne sort plus (tour 260) : « la porte de la chambre froide est fermée sur moi ». */
 const LIEU_OU_L_ON_RESTE =
   "(?:chambres? (?:froides?|negatives?|positives?)|congelateur|congel|frigos?|cave|reserve|toilettes|wc|vestiaires?|monte charge|ascenseur)";
+/** Ce qui presse plus que la porte ou le produit : le feu, la fumée, une personne qui ne respire plus (contre-audit 3102). */
+const PLUS_DE_SOUFFLE =
+  "(?:respir\\w*|reagi\\w*|repond\\w*|bouge\\w*) (?:plus|pas)|inconsciente?s?|perdu connaissance|evanoui\\w*";
+const PLUS_GRAVE = `${PLUS_DE_SOUFFLE}|feu|flammes?|fumees?|incendie|gaz|saigne\\w*|malaise`;
+const PAS_UNE_PERSONNE_AU_FROID =
+  "combien|produits?|marchandises?|viande|poissons?|cartons?|bacs?|colis|livraison|palette|bouteilles?|sonde|temperature";
+/** Là où l'on ne reste jamais exprès ; une réserve ou une cave, si. */
+const FROID_CLOS = "(?:chambres? (?:froides?|negatives?|positives?)|congelateur|congel|frigos?|monte charge|ascenseur)";
 const COINCE = "(?:coincee?s?|bloquee?s?|enfermee?s?|prisonniere?s?)";
 const NE_PEUT_SORTIR =
   "(?:(?:arrive\\w*|peux|peut|peuvent|pouvons|reussi\\w*|sais|sait) (?:pas|plus) (?:a )?|impossible (?:de )?)";
@@ -440,16 +448,46 @@ const URGENCES: readonly RegleDite[] = [
       source: { label: "Pompiers de France, brûlure", url: "https://www.pompiers.fr/brulure/" },
     },
   },
+  // Enfermé, et le feu ou la fumée à côté : sortir et appeler (contre-audit 3102).
+  {
+    si: [
+      mots(LIEU_OU_L_ON_RESTE),
+      mots("feu|flammes?|fumees?|incendie"),
+      mots(`${COINCE}|${NE_PEUT_SORTIR}(?:re)?sortir|porte(?= ).*(?<= )(?:re)?(?:fermee?|claquee?) sur (?:\\w+)`),
+    ],
+    sauf: mots(
+      "combien|(?:pot au|au|a) feu|feu vert|saumon|coupe feu|detecteurs?|desenfumage|fumeurs?|si|bouteilles?|cartons?|exercice",
+    ),
+    dit: FEU_SANS_ISSUE,
+  },
   {
     si: [
       mots(LIEU_OU_L_ON_RESTE),
       mots(
-        `porte(?= ).*(?<= )(?:re)?(?:fermee?|claquee?|bloquee?|verrouillee?) (?:sur|derriere) (?:moi|lui|elle|nous|eux|elles)|(?:suis|sommes|on est|(?:${PERSONNES}|livreur|chef|apprentie?|stagiaire) (?:est|sont)) (?:\\w+ )?${COINCE} (?:dans|au|aux|a l interieur) (?:\\w+ ){0,3}?${LIEU_OU_L_ON_RESTE}|^${COINCE} (?:dans|au|aux) (?:\\w+ )?${LIEU_OU_L_ON_RESTE}|${NE_PEUT_SORTIR}(?:re)?sortir (?:du|de|des) (?:la |l )?${LIEU_OU_L_ON_RESTE}|(?:${UNE_PERSONNE}|livreur|chef|apprentie?|stagiaire) (?:est|sont) (?:encore |toujours )?restee?s? (?:dans|au|aux) (?:\\w+ )?${LIEU_OU_L_ON_RESTE}|(?:porte|poignee)(?= ).*(?<= )(?:suis|sommes|on est|il est|elle est) (?:encore |toujours )?(?:dedans|a l interieur)|(?:entend\\w*|quelqu un|ca) (?:\\w+ ){0,2}?(?:tape\\w*|crie\\w*|frappe\\w*|cogne\\w*|appelle\\w*) (?:dans|derriere|depuis) (?:\\w+ ){0,4}?${LIEU_OU_L_ON_RESTE}|(?:tape\\w*|crie\\w*|frappe\\w*|cogne\\w*) a la porte (?:de la |du )(?:chambre|congel)`,
+        `porte(?= ).*(?<= )(?:re)?(?:fermee?|claquee?|bloquee?|verrouillee?) sur (?:moi|lui|elle|nous|eux|elles)|(?:suis|sommes|on est|(?:${PERSONNES}|livreur|chef|apprentie?|stagiaire) (?:est|sont)) (?:\\w+ )?${COINCE} (?:dans|au|aux|a l interieur) (?:\\w+ ){0,3}?${LIEU_OU_L_ON_RESTE}|^${COINCE} (?:dans|au|aux) (?:\\w+ )?${LIEU_OU_L_ON_RESTE}|${NE_PEUT_SORTIR}(?:re)?sortir (?:du|de|des) (?:la |l )?${LIEU_OU_L_ON_RESTE}`,
       ),
     ],
-    sauf: mots(
-      "combien|produits?|marchandises?|viande|poissons?|cartons?|bacs?|colis|livraison|palette|bouteilles?|sonde|temperature",
-    ),
+    sauf: mots(`${PAS_UNE_PERSONNE_AU_FROID}|${PLUS_GRAVE}`),
+    dit: ENFERMEE,
+  },
+  {
+    si: [
+      mots(FROID_CLOS),
+      mots(
+        `porte(?= ).*(?<= )(?:re)?(?:fermee?|claquee?|bloquee?|verrouillee?) derriere (?:moi|lui|elle|nous|eux|elles)|(?:${UNE_PERSONNE}|livreur|chef|apprentie?|stagiaire) (?:est|sont) (?:encore |toujours )?restee?s? (?:dans|au|aux) (?:\\w+ )?${FROID_CLOS}|(?:entend\\w*|quelqu un|ca|collegue) (?:\\w+ ){0,2}?(?:tape\\w*|crie\\w*|frappe\\w*|cogne\\w*|appelle\\w*) (?:dans|derriere|depuis|a la porte (?:de|du)) (?:\\w+ ){0,4}?${FROID_CLOS}|(?:tape\\w*|crie\\w*|frappe\\w*|cogne\\w*) a la porte (?:de la |du )?${FROID_CLOS}`,
+      ),
+    ],
+    sauf: mots(`${PAS_UNE_PERSONNE_AU_FROID}|${PLUS_GRAVE}|pour|compter|ranger|nettoyer|inventaire|longtemps|trop`),
+    dit: ENFERMEE,
+  },
+  // « La poignée intérieure est cassée et je suis dedans » : le lieu n'est pas dit.
+  {
+    si: [
+      mots(
+        "(?:porte|poignee)(?= ).*(?<= )(?:cassee?|bloquee?|coincee?|s ouvre (?:plus|pas)|marche (?:plus|pas)|gelee?)(?= ).*(?<= )(?:suis|sommes|on est|il est|elle est) (?:encore |toujours )?(?:dedans|a l interieur)",
+      ),
+    ],
+    sauf: mots(`${PAS_UNE_PERSONNE_AU_FROID}|${PLUS_GRAVE}|voiture|camion`),
     dit: ENFERMEE,
   },
   {
@@ -460,7 +498,7 @@ const URGENCES: readonly RegleDite[] = [
     ],
     // « Une bouteille est coincée dans le congélateur » : une chose, personne à secourir (tour 260).
     sauf: mots(
-      "combien|produits?|marchandises?|^(?:une?|la|le|l|les|des|mon|ma) (?:bouteilles?|tiroirs?|bacs?|cartons?|caisses?|cles?|clayettes?|plateaux?|plaques?|telephone|bouchon|stock|viande|poissons?|glace|sac)(?= ).*",
+      `${PLUS_GRAVE}|combien|produits?|marchandises?|^(?:une?|la|le|l|les|des|mon|ma) (?:bouteilles?|tiroirs?|bacs?|cartons?|caisses?|cles?|clayettes?|plateaux?|plaques?|telephone|bouchon|stock|viande|poissons?|glace|sac)(?= ).*`,
     ),
     dit: ENFERMEE,
   },
@@ -473,6 +511,7 @@ const URGENCES: readonly RegleDite[] = [
         "(?:dans|aux|au) (?:les |la |le |l )?(?:toilettes|wc|cave|reserve|vestiaires?|monte charge|monte plats?|sous sol|local \\w+)",
       ),
     ],
+    sauf: mots(PLUS_GRAVE),
     dit: ENFERMEE,
   },
   {
@@ -651,7 +690,9 @@ const URGENCES: readonly RegleDite[] = [
         "detergents?|produits? (?:nettoyants?|menagers?|chimiques?|d entretien|vaisselle|de nettoyage|toxiques?|(?:a |de |du )?(?:four|sols?|vitres?|wc|inox|hotte|plonge)|pour (?:le |la |les )?(?:sol|four|vitres?|vaisselle))|nettoyants?|javel|detartrants?|decapants?|degraissants?|desinfectants?|deboucheurs?|soude|acide|ammoniaque|lessive|chlore|(?:avale|ingere|bu|goute) (?:du |un |le |(?:un )?verre de )(?:liquide|truc|flacon|bidon)(?: (?:bizarre|inconnu|toxique|bleu|vert|rose|jaune|suspect|dangereux))?(?: (?:du|de la|d un|dans le|dans un) (?:bidon|flacon|jerrican|pulverisateur|spray|seau))?$|(?:liquides?|produits?|pastilles?|tablettes?|capsules?|poudre|sel) (?:de |du |pour |a )?(?:le |la |les )?(?:lave (?:verres?|vaisselles?|linge|mains?)|laver|vaisselle|rincage|lave)|(?:avale|bu|goute|respire|recu) (?:du |un |le )produit|(?:bu|avale) (?:un |son |le |dans un )?verre (?:avec|ou il y avait|plein|qui contenait) (?:du |un |de )produit",
       ),
     ],
-    sauf: mots("combien|prix|stocks?|commande\\w*|factures?|livr\\w*"),
+    sauf: mots(
+      `combien|prix|stocks?|commande\\w*|factures?|livr\\w*|par (?:la |le )?(?:machine|lave vaisselle)|${PLUS_DE_SOUFFLE}`,
+    ),
     dit: CHIMIQUE,
   },
   // « Combien de temps rincer les yeux après de la javel » : la durée du rinçage, pas celle de conservation (contre-audit, tour 165).
@@ -726,16 +767,21 @@ const URGENCES: readonly RegleDite[] = [
         `(?:${PERSONNES}|je|j) (?:a|ai) (?:encore |toujours )?(?:la|sa|ma|les|ses|mes|un|une|le) (?:mains?|doigts?|bras|pouce|manche|cheveux) (?:dans|sous) (?:le |la |l |un |une )?(?:trancheu\\w*|hachoirs?|laminoir|petrin|batteu\\w*|melangeu\\w*|mixeu\\w*|robot|eplucheu\\w*|broyeur|essoreuse|monte charge)`,
       ),
     ],
-    sauf: mots("combien|formation|risques?|photos?"),
+    // « Il a les mains dans le pétrin toute la journée » : il travaille.
+    sauf: mots(
+      "combien|formation|risques?|photos?|mains dans le petrin|pate|farine|toute la (?:journee|matinee)|tous les",
+    ),
     dit: MACHINE_QUI_PREND,
   },
   {
     si: [
       mots(
-        `(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?(?:suit|poursuit|attend) (?:ma|notre|une|la|mon|un) (?:serveuse|salariee?|collegue|employee?|cuisiniere|barmaid|apprentie?|plongeuse|serveur|commis)(?: (?:dehors|dans la rue|a la sortie|devant|depuis|partout|jusqu).*)?$|(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?(?:me suit|m attend) (?:dehors|dans la rue|a la sortie|jusqu|chez moi|partout)`,
+        `(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?(?:suit|poursuit) (?:ma|notre|une|la|mon|un) (?:serveuse|salariee?|collegue|employee?|cuisiniere|barmaid|apprentie?|plongeuse|serveur|commis)(?: (?:dehors|dans la rue|a la sortie|depuis|partout|jusqu).*)?$|(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?attend (?:ma|notre|une|la|mon|un) (?:serveuse|salariee?|collegue|employee?|cuisiniere|barmaid|apprentie?|plongeuse|serveur|commis) (?:\\w+ )?(?:dehors|dans la rue|a la sortie(?! (?:du metro|de l ecole|du train))|sur le parking|pres de sa voiture|devant chez (?:elle|lui)|apres (?:le|son) service)|(?:homme|type|gars|mec|inconnu|quelqu un|client|ex) (?:\\w+ ){0,3}?(?:me suit|m attend) (?:dehors|dans la rue|a la sortie|jusqu|chez moi|partout$)`,
       ),
     ],
-    sauf: mots("instagram|facebook|tiktok|reseaux?|page|compte|commande\\w*|table|addition|formation"),
+    sauf: mots(
+      "instagram|facebook|tiktok|reseaux?|page|compte|commande\\w*|table|addition|formation|terrasse|minutes?|payer|e ?mails?|messages?|menage|en cuisine",
+    ),
     dit: SUIVIE,
   },
   // Une partie du corps prise dans une machine (CA15-76) : la machine d'abord.
@@ -796,7 +842,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "respir\\w* (?:tres )?(?:mal|difficilement|bizarrement|bruyamment)|crises? d asthme|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:dans |a |au )(?:le |la |son |l )?bras gauche|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|(?:il|elle|client|cliente|salariee?|collegue|cuisinier|serveu\\w+|commis|chef) (?:a |avait )?(?:un|tout un|le) cote (?:du corps |gauche |droit )?(?:qui )?(?:ne )?(?:bouge|repond|sent) (?:plus|pas)|(?:bebe|enfant|petite? fille|petit garcon|nourrisson|client|cliente|collegue) (?:est |devient )?toute? (?:mou|molle)|(?:fait|a fait|fais) une crise (?:et |il |elle )*(?:\\w+ )?(?:tremble|bave|secoue|se raidit)|(?:cogne\\w*|tape\\w*|choc|coup|tombee?) (?:\\w+ ){0,3}?(?:tete|crane)(?= ).*(?<= )(?:vomi\\w*|s endort|endormie?|voit (?:double|trouble|flou)|confuse?|dit n importe quoi|se souvient (?:plus|pas))|bouche (?:de travers|tordue)|arrive (?:plus|pas) a (?:parler$|(?:bien )?respirer)|(?:arrive plus a|peut (?:plus|pas)) parler$|(?:peut|peux) (?:\\w+ )?(?:plus|pas) (?:bien )?respirer|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
+        "respir\\w* (?:tres )?(?:mal|difficilement|bizarrement|bruyamment)|crises? d asthme|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:dans |a |au )(?:le |la |son |l )?bras gauche|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|(?:il|elle|client|cliente|salariee?|collegue|cuisinier|serveu\\w+|commis|chef) (?:a |avait )?(?:un|tout un|le) cote (?:du corps |gauche |droit )?(?:qui )?(?:ne )?(?:bouge|repond|sent) (?:plus|pas)(?! (?:sur|du|de la|au))|(?:bebe|enfant|petite? fille|petit garcon|nourrisson)(?: d une cliente)? (?:est |devient )?toute? (?:mou|molle)|(?:client|cliente|collegue|il|elle) (?:est |devient )(?:devenue? )?(?:toute? (?:mou|molle) d un coup|d un coup toute? (?:mou|molle))|(?:fait|a fait|fais) une crise (?:et |il |elle )*(?:\\w+ )?(?:tremble|bave|secoue|se raidit)|(?:cogne\\w*|tape\\w*|choc|coup|tombee?) (?:\\w+ ){0,3}?(?:tete|crane)(?= ).*(?<= )(?:vomi\\w*|s endort|endormie?|voit (?:double|trouble|flou)|confuse?|dit n importe quoi|se souvient (?:plus|pas))|bouche (?:de travers|tordue)|arrive (?:plus|pas) a (?:parler$|(?:bien )?respirer)|(?:arrive plus a|peut (?:plus|pas)) parler$|(?:peut|peux) (?:\\w+ )?(?:plus|pas) (?:bien )?respirer|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
       ),
     ],
     sauf: mots("combien|formation"),

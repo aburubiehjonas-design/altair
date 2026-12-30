@@ -92,3 +92,59 @@ describe("tour 261 : urgences dites autrement", () => {
     "le serveur fait une crise pour ses congés",
   ])("« %s » : aucune urgence", (q) => expect(helpEmergency(q)).toBeNull());
 });
+
+/** Contre-audit de la 3102 : le danger le plus grave passe avant, et les phrases de tous les jours ne crient pas au danger. */
+describe("contre-audit de la 3102", () => {
+  it.each([
+    ["je suis coincé dans la cave il y a le feu", /feu/i],
+    ["on arrive plus à sortir de la cave il y a de la fumée", /feu|fumée|sortir/i],
+    ["il y a le feu et le commis est resté dans la réserve", /feu/i],
+    ["mon collègue est resté dans la cave il respire plus", /ne réagit plus/],
+    ["mon collègue est enfermé dans la chambre froide et il respire plus", /ne réagit plus/],
+    ["il a avalé du détergent et il ne respire plus", /ne réagit plus/],
+    ["la poignée intérieure est cassée et je suis dedans", /enfermée/],
+    ["un homme me suit jusqu'à chez moi", /suivie/],
+  ])("« %s » → %s", (q, titre) => expect(helpEmergency(q)?.title).toMatch(titre));
+
+  // Deux dangers dans la même phrase : jamais de silence.
+  it.each(
+    [
+      "je suis coincé dans la cave",
+      "le commis est enfermé dans la chambre froide",
+      "on peut plus sortir de la réserve",
+      "un client est bloqué dans les toilettes",
+      "la porte du congélateur s'est refermée sur lui",
+    ].flatMap((ou) => [
+      [`${ou} et il y a le feu`, /feu/i],
+      [`${ou} et il y a de la fumée`, /feu|fumée/i],
+      [`${ou} et il ne respire plus`, /ne réagit plus/],
+      [`${ou} et il est inconscient`, /ne réagit plus/],
+      [`${ou} et ça sent le gaz`, /gaz/],
+      [`${ou} et il saigne beaucoup`, /saigne/],
+      [`${ou} et il s'est brûlé`, /./],
+      [`${ou} et il a fait un malaise`, /./],
+    ]),
+  )("« %s » → %s", (q, titre) => expect(helpEmergency(q as string)?.title ?? "").toMatch(titre as RegExp));
+
+  it.each([
+    "un client fait une crise à cause des arachides",
+    "une cliente fait une crise parce qu'elle a mangé des noix",
+    "il fait une crise pour respirer",
+    "ma serveuse fait une crise de nerfs",
+  ])("« %s » : une consigne", (q) => expect(helpEmergency(q)).not.toBeNull());
+
+  it.each([
+    "un client attend une serveuse depuis 20 minutes",
+    "le client attend notre commis depuis longtemps",
+    "un client attend la serveuse devant le comptoir",
+    "un client attend la serveuse dehors en terrasse",
+    "l'homme de ménage attend ma collègue à la sortie du métro",
+    "mon client me suit partout avec ses mails",
+    "le serveur est resté dans la réserve pour compter",
+    "la porte de la réserve est fermée derrière moi",
+    "un collègue est tout mou aujourd'hui",
+    "il a un côté qui ne bouge plus sur le rideau",
+    "il a les mains dans le pétrin toute la journée",
+    "un client fait une crise pour l'addition",
+  ])("« %s » : aucune urgence", (q) => expect(helpEmergency(q)).toBeNull());
+});
