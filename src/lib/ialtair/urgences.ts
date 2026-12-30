@@ -827,6 +827,20 @@ const URGENCES: readonly RegleDite[] = [
     sauf: mots("poissons?|commande\\w*|stocks?|prix|flacons?|rince oeil"),
     dit: CHIMIQUE,
   },
+  {
+    si: [mots("comprim\\w*|appuy\\w*|compression"), mots("coupures?|plaies?|entailles?")],
+    sauf: mots("horaires?|plannings?|temps partiel|paye\\w*"),
+    dit: COUPURE_LEGERE,
+  },
+  {
+    si: [
+      mots("combien de (?:temps|minutes)"),
+      mots("(?:reaction |choc |crise )?(?:allergi\\w*|anaphyla\\w*)"),
+      mots("apres|avant|attendre|surveiller|declar\\w*|reaction|choc|crise|dure"),
+    ],
+    sauf: mots("carte|affich\\w*|tableau|formation|registre|gard\\w*|conserv\\w*"),
+    dit: ALLERGIE,
+  },
   // « Combien de temps rincer une brûlure ? » donnait le registre des accidents du travail (C01-614).
   {
     si: [
@@ -1013,7 +1027,10 @@ const URGENCES: readonly RegleDite[] = [
         "(?:doigts?|main|bras|pied|orteil|pouce)(?= ).*(?<= )(?:tranchee?s?|sectionnee?s?|arrachee?s?|amputee?s?)|(?:tranche\\w*|sectionne\\w*|arrache\\w*)(?= ).*(?<= )(?:doigts?|main|pouce)|saigne\\w*|(?:plante\\w*|enfonce\\w*|poignarde\\w*)(?= ).*(?<= )(?:couteau|lame|fourchette|tesson|verre)(?= ).*(?<= )(?:dans|jambe|cuisse|ventre|bras|main|pied)|coup de couteau|(?:grosse|profonde|vilaine) coupure|coupure (?:profonde|au|a la)|hemorragie|perd (?:beaucoup de |du |son )sang|(?:beaucoup de|plein de|du) sang",
       ),
     ],
-    sauf: mots("combien|viandes?|steaks?|boudins?|cuisson|saignante?s?|nettoy\\w*|taches?"),
+    // « Du sang dans la salade », sans blessé : l'aliment à jeter. Dès qu'une personne est dite, la blessure passe avant.
+    sauf: mots(
+      "combien|viandes?|steaks?|boudins?|cuisson|saignante?s?|nettoy\\w*|taches?|^(?:il )?(?:y a |ya |on a trouve |j ai trouve |on a |une goutte de |des gouttes de )*(?:du |de )?sang (?:dans|sur) (?:le |la |les |l |un |une )(?:soupe|sauce|plats?|bac|preparation|salade|pate|aliments?|nourriture|assiettes?|dessert|riz|puree|plan de travail|planche)$",
+    ),
     dit: {
       titre: "Une personne saigne beaucoup",
       texte:
@@ -1241,11 +1258,26 @@ export const CHOSE_RENVERSEE =
   /^(?:la|le|les|l|un|une|mon|ma) ?(?:soupe|sauce|cafe|the|eau|lait|vin|biere|verre|bol|assiette|plat|plateau|bouteille|seau|poubelle|bac|carafe) (?:s est|est) (?:renversee?|tombee?) (?:par terre|au sol|sur (?:le sol|la table|la nappe))$/;
 
 /** Un danger pour quelqu'un, et rien d'autre ; la personne peut être dite par son seul prénom (CA15-214). */
+/**
+ * « Combien de temps comprimer une plaie qui saigne », « combien de claques quand il s'étouffe » : la durée d'un geste de
+ * secours. « Combien » écartait les consignes, faites pour ne pas répondre à un compte (tour 167, C01-615).
+ */
+const DUREE_DU_GESTE =
+  /(?<= |^)(?:pendant |au bout de |dans |apres )?combien de (?:temps|minutes|claques|tapes|compressions|coups dans le dos)(?: (?:faut il|il faut|doit on|on doit|on peut|je dois|avant (?:de |d )?|apres(?: avoir)?|pour(?= ))(?= |$))*(?= |$)/;
+const PAS_UN_GESTE = mots(
+  "arrets?|conges?|absen\\w*|declar\\w*|registre|travail\\w*|remplac\\w*|paye\\w*|indemni\\w*|cicatris\\w*|gueri\\w*|revenir|reprend\\w*|revient|gard\\w*|conserv\\w*|stock\\w*|cui[rts]\\w*|cuisson|livr\\w*|assurances?|factures?|repar\\w*|depann\\w*|formation|hier|mois|semaines?|annees?",
+);
+
 export function dangerDit(texte: string): Definition | null {
   if (feuEnImage(texte) || CHOSE_RENVERSEE.test(texte)) return null;
   const dit = danger(texte) ?? (PLUSIEURS_AU_PLUS_MAL.test(texte) ? danger(auSingulier(texte)) : null);
   if ((!dit || dit === PERSONNE_BLESSEE) && liquideChaudSur(texte)) return consigne("Une brûlure");
   if (dit) return dit;
+  if (DUREE_DU_GESTE.test(texte) && !PAS_UN_GESTE.test(texte)) {
+    const geste = texte.replace(DUREE_DU_GESTE, " ").replace(/ +/g, " ").trim();
+    const secours = geste ? dangerDit(geste) : null;
+    if (secours) return secours;
+  }
   const fin = personneALaFin(texte);
   const ecrasee = fin ? danger(fin) : null;
   if (ecrasee) return ecrasee;
