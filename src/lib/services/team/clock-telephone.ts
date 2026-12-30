@@ -327,13 +327,11 @@ export async function punchPhone(
   if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
   const found = await myEmployeeFor(ctx, v.establishmentId, now, dbx);
   if (!found)
-    throw new ClockError(
-      "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y avez pas de shift aujourd'hui : voyez votre responsable.",
-    );
+    throw new ClockError("D'après le planning, vous ne travaillez pas ici aujourd'hui. Voyez votre responsable.");
   const e = found.e;
   const settings = phoneSettingsOf(await qrSettings(ctx.organizationId, v.establishmentId, dbx));
   if (!settings.phoneEnabled)
-    throw new ClockError("Le pointage par téléphone n'est pas activé dans cet établissement : pointez sur la borne.");
+    throw new ClockError("Ici, on ne pointe pas avec son téléphone : pointez sur la borne du restaurant.");
   let geo: { distanceM: number; accuracyM: number } | null = null;
   if (settings.zone) {
     const verdict = checkGeofence(settings.zone, v.position);
@@ -398,13 +396,11 @@ export async function punchPhoneOffline(
   // Salarié prêté : le shift du jour du geste, pas du jour où le téléphone retrouve le réseau.
   const found = await myEmployeeFor(ctx, v.establishmentId, at, dbx);
   if (!found)
-    throw new ClockError(
-      "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y aviez pas de shift ce jour-là : voyez votre responsable.",
-    );
+    throw new ClockError("D'après le planning, vous ne travailliez pas ici ce jour-là. Voyez votre responsable.");
   const e = found.e;
   const settings = phoneSettingsOf(await qrSettings(ctx.organizationId, v.establishmentId, dbx));
   if (!settings.phoneEnabled)
-    throw new ClockError("Le pointage par téléphone n'est pas activé dans cet établissement : pointez sur la borne.");
+    throw new ClockError("Ici, on ne pointe pas avec son téléphone : pointez sur la borne du restaurant.");
   let geo: { distanceM: number; accuracyM: number } | null = null;
   if (settings.zone) {
     const verdict = checkGeofence(settings.zone, v.position);

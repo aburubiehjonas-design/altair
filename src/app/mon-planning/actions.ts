@@ -50,7 +50,7 @@ export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<Fo
       console.error("[mon planning, dépôt]", e);
       return {
         status: "error",
-        message: "Erreur technique : le document n'a pas été envoyé. Réessayez dans un instant.",
+        message: "ALTAIR a eu un problème : le document n'a pas été envoyé. Réessayez dans un instant.",
       };
     }
     revalidatePath("/mon-planning/documents");
@@ -71,7 +71,7 @@ export async function withdrawMyFileAction(_p: FormState, f: FormData): Promise<
       return { status: "error", message: e.message };
     }
     console.error("[mon planning, dépôt]", e);
-    return { status: "error", message: "Erreur technique : le document n'a pas été retiré." };
+    return { status: "error", message: "ALTAIR a eu un problème : le document n'a pas été retiré." };
   }
   revalidatePath("/mon-planning/documents");
   return { status: "success", message: "Document retiré." };
@@ -95,7 +95,7 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
       console.error("[mon planning, acompte]", e);
       return {
         status: "error",
-        message: "Erreur technique : la demande n'a pas été envoyée. Réessayez dans un instant.",
+        message: "ALTAIR a eu un problème : la demande n'a pas été envoyée. Réessayez dans un instant.",
       };
     }
     revalidatePath("/mon-planning/acompte");
@@ -119,7 +119,7 @@ export async function cancelMyAdvanceAction(_p: FormState, f: FormData): Promise
       return { status: "error", message: e.message };
     }
     console.error("[mon planning, acompte]", e);
-    return { status: "error", message: "Erreur technique : la demande n'a pas été retirée." };
+    return { status: "error", message: "ALTAIR a eu un problème : la demande n'a pas été retirée." };
   }
   revalidatePath("/mon-planning/acompte");
   return { status: "success", message: "Demande retirée." };
@@ -151,7 +151,7 @@ export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<Fo
     console.error("[mon planning, signature]", e);
     return {
       status: "error",
-      message: "Erreur technique : la signature n'a pas été enregistrée. Réessayez dans un instant.",
+      message: "ALTAIR a eu un problème : la signature n'a pas été enregistrée. Réessayez dans un instant.",
     };
   }
   revalidatePath("/mon-planning");
@@ -173,7 +173,7 @@ export async function saveMySignatureAction(_p: FormState, f: FormData): Promise
     console.error("[mon planning, ma signature]", e);
     return {
       status: "error",
-      message: "Erreur technique : la signature n'a pas été enregistrée. Réessayez dans un instant.",
+      message: "ALTAIR a eu un problème : la signature n'a pas été enregistrée. Réessayez dans un instant.",
     };
   }
   revalidatePath("/mon-planning", "layout");
@@ -196,7 +196,10 @@ export async function signWithMySignatureAction(_p: FormState, f: FormData): Pro
       return { status: "error", message: e.message };
     }
     console.error("[mon planning, signer un document]", e);
-    return { status: "error", message: "Erreur technique : le document n'a pas été signé. Réessayez dans un instant." };
+    return {
+      status: "error",
+      message: "ALTAIR a eu un problème : le document n'a pas été signé. Réessayez dans un instant.",
+    };
   }
   revalidatePath("/mon-planning", "layout");
   return {
@@ -263,7 +266,7 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
       console.error("[mon planning, transport]", e);
       return {
         status: "error",
-        message: "Erreur technique : le justificatif n'a pas été envoyé. Réessayez dans un instant.",
+        message: "ALTAIR a eu un problème : le justificatif n'a pas été envoyé. Réessayez dans un instant.",
       };
     }
   });
@@ -281,7 +284,7 @@ export async function withdrawMyPassAction(_p: FormState, f: FormData): Promise<
       return { status: "error", message: e.message };
     }
     console.error("[mon planning, transport]", e);
-    return { status: "error", message: "Erreur technique : le justificatif n'a pas été retiré." };
+    return { status: "error", message: "ALTAIR a eu un problème : le justificatif n'a pas été retiré." };
   }
   revalidatePath("/mon-planning/transport");
   revalidatePath("/mon-planning/documents");
@@ -299,7 +302,7 @@ export async function declareNoPassAction(_p: FormState, f: FormData): Promise<F
     console.error("[mon planning, transport]", e);
     return {
       status: "error",
-      message: "Erreur technique : votre réponse n'a pas été enregistrée. Réessayez dans un instant.",
+      message: "ALTAIR a eu un problème : votre réponse n'a pas été enregistrée. Réessayez dans un instant.",
     };
   }
   revalidatePath("/mon-planning/transport");

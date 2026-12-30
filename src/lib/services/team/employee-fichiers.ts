@@ -297,9 +297,10 @@ export async function uploadMyFile(
   const cat = SELF_UPLOAD_CATEGORIES.find((c) => c.code === input.category);
   if (!cat) throw new SpaceError("Choisissez le type de document.");
   if (!input.bytes.length) throw new SpaceError("Fichier vide.");
-  if (input.bytes.length > MAX_FILE_BYTES) throw new SpaceError("Fichier trop lourd : 5 Mo au maximum.");
+  if (input.bytes.length > MAX_FILE_BYTES)
+    throw new SpaceError("Fichier trop lourd (5 Mo au maximum). Prenez plutôt une photo.");
   const mime = sniffMime(input.bytes);
-  if (!mime) throw new SpaceError("Format accepté : PDF ou photo (JPEG, PNG, WebP).");
+  if (!mime) throw new SpaceError("Ce fichier ne convient pas : prenez une photo ou choisissez un PDF.");
   const arret = cat.code === "sante" ? readSickDates(input.sickFrom ?? "", input.sickTo ?? "", jourParis()) : null;
   if (typeof arret === "string") throw new SpaceError(arret);
   const title = (input.title?.trim() || (arret ? `Arrêt : ${sickDatesText(arret).toLowerCase()}` : cat.label)).slice(

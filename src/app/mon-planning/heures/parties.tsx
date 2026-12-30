@@ -340,7 +340,10 @@ export function MaBande({
       )}
       {bank.daysToPost > 0 && hourBankYearEndAlert(today) && !(ends && ends < nextStart) && (
         <div className="mt-3">
-          <Alert tone="warning" title={`À ramener à 0 avant le ${shortDate(nextStart)}`} />
+          <Alert
+            tone="warning"
+            title={`Ces heures sont à prendre avant le ${shortDate(nextStart)} : voyez avec votre responsable`}
+          />
         </div>
       )}
       {/* Très grand texte sur petit téléphone : « Fait » et « Contrat » s'effacent, « Semaine par semaine » les donne déjà. */}
@@ -405,11 +408,11 @@ export function MesConges({ leave }: { leave: NonNullable<Compteurs["leave"]> })
           </p>
           <dl className="mt-3 divide-y divide-border text-sm">
             <div className="flex justify-between py-1.5">
-              <dt>Solde N-1</dt>
+              <dt>Reste de l&apos;an dernier (N-1)</dt>
               <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balancePrev)}</dd>
             </div>
             <div className="flex justify-between py-1.5">
-              <dt>Solde N (en cours)</dt>
+              <dt>Reste de cette année (N)</dt>
               <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balanceCur)}</dd>
             </div>
             <div className="flex justify-between py-1.5">

@@ -31,7 +31,7 @@ export const INVITE_DAYS = 7;
 /** Fiche salarié reliée au compte connecté dans l'organisation active (la plus récente si plusieurs). */
 export async function requireMe(ctx: AccessContext, dbx: DB) {
   const me = await myEmployee(ctx, dbx);
-  if (!me) throw new SpaceError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!me) throw new SpaceError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   return me;
 }
 
