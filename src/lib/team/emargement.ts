@@ -16,7 +16,7 @@ import {
   parisHHMM,
   plannedRange,
   serviceDay,
-  sessionRange,
+  periodRange,
   type ClockKind,
   type ClockSession,
 } from "./clock";
@@ -53,7 +53,7 @@ export function assignSessions(
       unassigned.push(se);
       continue;
     }
-    const best = shifts[bestShift(sessionRange(se, nowMin, day), ranges)]!;
+    const best = shifts[bestShift(periodRange(se, sessions, nowMin, day), ranges)]!;
     byShift.get(best.id)!.push(se);
   }
   return { byShift, unassigned };

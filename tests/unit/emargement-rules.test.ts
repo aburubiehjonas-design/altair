@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSessions } from "@/lib/team/clock";
+import { buildSessions, planGaps } from "@/lib/team/clock";
 import {
   minutesApart,
   missedShift,
@@ -98,6 +98,21 @@ describe("Émargement : règles", () => {
     expect(r.byShift.get("m")).toHaveLength(1);
     expect(r.byShift.get("s")).toHaveLength(1);
     expect(assignSessions([], sessions, t("23:30")).unassigned).toHaveLength(2);
+  });
+
+  it("départ du midi oublié : le midi garde sa période, et le retard du soir reste compté (tour 36)", () => {
+    const shifts = [S("m", "10:00", "14:00", 0), S("s", "18:00", "23:00", 0)];
+    const { sessions } = buildSessions([
+      { kind: "in", at: t("10:00") },
+      { kind: "in", at: t("18:25") },
+      { kind: "out", at: t("23:00") },
+    ]);
+    for (const now of [t("23:30"), t("01:00", "2026-12-02"), t("09:00", "2026-12-02")]) {
+      const r = assignSessions(shifts, sessions, now, "2026-12-01");
+      expect(r.byShift.get("m")).toEqual([sessions[0]]);
+      expect(r.byShift.get("s")).toEqual([sessions[1]]);
+      expect(planGaps(shifts, sessions, now, "2026-12-01")).toMatchObject({ lateMinutes: 25, lateStart: "18:00" });
+    }
   });
 
   it("heures réelles proposées : arrivée, départ, pause pointée ou à défaut prévue", () => {
