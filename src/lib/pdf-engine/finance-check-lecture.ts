@@ -25,6 +25,7 @@ import {
   VAT_RATES,
   type TriesLeft,
   matchLine,
+  matchEuroDiscount,
   matchPlainDiscount,
   unglued,
   rateAsQuantity,
@@ -238,8 +239,9 @@ function avecRemise(lu: Lu, line: string, nums: Num[], found: Matched | null) {
     return { matched: matchLine(line, others, lu.left, [wrong.value]), forgotten: null };
   }
   const written = found && writtenDiscount(line, nums, found, lu.rateColumns);
-  if (!written || found.discount?.eq(written.value.abs())) return { matched: found, forgotten: null };
+  if (!written || found.less || found.discount?.eq(written.value.abs())) return { matched: found, forgotten: null };
   const rate = written.value.abs();
+  if (lu.rateColumns?.euro && !found.discount) return { matched: found, forgotten: rate };
   const others = nums.filter((x) => x !== written);
   const matched = matchLine(line, others, lu.left, [rate]) ?? (found.discount ? null : found);
   return { matched, forgotten: matched === found ? rate : null };
@@ -257,10 +259,12 @@ function lireArticle(lu: Lu, src: string, n: number) {
   if (deuxPoints(lu, src, n)) return;
   if (nums.length < 3) return ligneSansCalcul(lu, src, n, nums);
   const amount = nums[nums.length - 1]!;
+  const euro = lu.rateColumns?.euro;
   const found =
-    matchLine(clean, nums, left) ??
+    (euro ? matchEuroDiscount(clean, nums, left) : null) ??
+    matchLine(clean, nums, left, euro ? [null] : undefined) ??
     matchBeforeVat(clean, nums, left) ??
-    (lu.rateColumns ? matchPlainDiscount(clean, nums, left) : null);
+    (lu.rateColumns && !euro ? matchPlainDiscount(clean, nums, left) : null);
   // « 10 % » est ici la colonne de TVA, pas une remise : la ligne ne tombe juste que par erreur.
   const vatRate = !lu.discounts && VAT_RATES.some((v) => found?.discount?.eq(v));
   const { matched, forgotten } = avecRemise(lu, clean, nums, vatRate ? null : found);
@@ -279,9 +283,16 @@ function lireArticle(lu: Lu, src: string, n: number) {
       discountPct: matched.discount ? matched.discount.toString() : null,
     });
     if (forgotten) {
+      const euro = `Remise de ${fr(forgotten)} € écrite mais pas déduite de ${fr(matched.amount)}`;
       const due = matched.amount.times(toDecimal(100).minus(forgotten)).dividedBy(100).toDecimalPlaces(2);
-      const message = `Remise de ${String(forgotten).replace(".", ",")} % écrite mais pas déduite : ${fr(due)} attendu au lieu de ${fr(matched.amount)}`;
-      findings.push({ kind: "ligne", status: "a_verifier", line: n, source: src, message });
+      const percent = `Remise de ${String(forgotten).replace(".", ",")} % écrite mais pas déduite : ${fr(due)} attendu au lieu de ${fr(matched.amount)}`;
+      findings.push({
+        kind: "ligne",
+        status: "a_verifier",
+        line: n,
+        source: src,
+        message: lu.rateColumns?.euro ? euro : percent,
+      });
       return;
     }
     findings.push({ kind: "ligne", status: "ok", line: n, source: src, message: "Quantité × prix = montant" });

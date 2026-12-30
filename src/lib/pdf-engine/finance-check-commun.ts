@@ -156,8 +156,8 @@ export function validDate(d: number, m: number, y: number): boolean {
 
 /** Un nombre lu sur une ligne, à sa place. */
 export type Num = { raw: string; value: D; index: number };
-/** `from` et `to` : place du second facteur et du montant sur la ligne ; la remise s'écrit entre les deux. */
-export type Matched = { q: D; pu: D; discount: D | null; amount: D; from: number; to: number };
+/** `from` et `to` : place du second facteur et du montant sur la ligne, la remise entre les deux. `less` : remise en euros déduite. */
+export type Matched = { q: D; pu: D; discount: D | null; amount: D; from: number; to: number; less?: D };
 export const VAT_RATES = ["20", "10", "5.5", "2.1", "0"].map((x) => toDecimal(x));
 
 /** Même recherche quand la dernière colonne porte le taux ou le code de TVA, après le montant. */
@@ -216,7 +216,9 @@ export function matchPlainDiscount(line: string, nums: Num[], left: TriesLeft): 
   if (nums.length > 12) return null;
   for (let i = nums.length - 2; i > 0; i--) {
     const { raw, value } = nums[i]!;
-    if (!/^\d{1,2}(?:[.,]\d)?$/.test(raw) || value.isZero()) continue;
+    if (!/^\d{1,2}(?:[.,]\d{1,2})?$/.test(raw) || value.isZero()) continue;
+    // « 25,00 » peut être un prix : il n'est une remise qu'après un autre prix.
+    if (/[.,]\d{2}$/.test(raw) && !nums.slice(0, i).some((x) => /[.,]\d{2}$/.test(x.raw))) continue;
     const others = nums.filter((_, k) => k !== i);
     const found = matchLine(line, others, left, [value]);
     if (found?.discount) return found;
@@ -232,6 +234,12 @@ export interface RateColumns {
   only: boolean;
   /** La quantité est écrite avant le prix. */
   quantityFirst: boolean;
+  /** Une autre colonne de nombres précède le prix : colis, poids. */
+  packs: boolean;
+  /** Le prix net suit la remise : « P.U. brut  Rem. %  P.U. net  Montant ». */
+  netPrice: boolean;
+  /** La remise est un montant : « Remise € ». */
+  euro: boolean;
 }
 
 /** Colonnes d'une ligne de titres ; null si elle n'annonce pas de remises. Règle pure. */
@@ -247,9 +255,13 @@ export function rateColumns(row: string): RateColumns | null {
     " ",
   );
   const inside = vat > price && (amount < price || vat < amount);
+  const after = row.slice(rebate.index).trimStart();
   return {
+    netPrice: /\bp\.?\s?u\.?\s*(?:h\.?t\.?\s*)?nets?\b|\bprix\s+nets?\b/i.test(after),
+    euro: /^\S+\s?\(?(?:€|eur)/i.test(after),
     vat: inside ? (vat < rebate.index ? "avant" : "apres") : null,
     quantityFirst: price > row.search(/qt[ée]|quantit/i) && /qt[ée]|quantit/i.test(row),
+    packs: /colis|poids|carton|cond|\bnb\b|nombre/i.test(row),
     only: price >= 0 && !/\p{L}{2,}/u.test(others),
   };
 }
@@ -269,7 +281,16 @@ export function writtenDiscount(line: string, nums: Num[], found: Matched, colum
     /(?:rem(?:ise)?\.?\s*:?\s*|\s)[-−]\s?$|rem(?:ise)?\.?\s*:?\s*$/i.test(line.slice(0, x.index)),
   );
   if (said || !columns) return real(said);
-  const plain = inside.filter((x) => /^\d{1,2}(?:[.,]\d{1,2})?$/.test(x.raw) && !x.value.eq(found.pu));
+  const cents = inside.filter((x) => /[.,]\d{2}$/.test(x.raw) && !isPercent(line, x));
+  // Remise en euros : un montant seul, ni le prix répété, ni un taux de TVA.
+  if (columns.euro) {
+    const [only, ...more] = cents.filter(
+      (x) => !(columns.netPrice && x.value.eq(found.pu)) && !VAT_RATES.some((v) => v.eq(x.value)),
+    );
+    return only && !more.length && !only.value.isZero() ? only : null;
+  }
+  const net = columns.netPrice ? cents.at(-1) : undefined;
+  const plain = inside.filter((x) => x !== net && /^\d{1,2}(?:[.,]\d{1,2})?$/.test(x.raw) && !x.value.eq(found.pu));
   const rates = columns.only ? plain : signed;
   if (!columns.vat) return rates.length === 1 ? real(rates[0]) : null;
   // Un seul taux : celui de la TVA, toujours remplie, même mal lu (« 5,9 » pour « 5,5 % »).
@@ -282,7 +303,8 @@ export function writtenDiscount(line: string, nums: Num[], found: Matched, colum
  */
 export function rateAsQuantity(line: string, nums: Num[], found: Matched, columns: RateColumns | null): Num | null {
   const at = nums.findIndex((x) => x.index === found.from);
-  if (!columns?.quantityFirst || at < 2 || !/^\d{1,2}$/.test(nums[at]!.raw)) return null;
+  if (!columns?.quantityFirst || at < 2 || !/^\d{1,2}(?:[.,]\d{1,2})?$/.test(nums[at]!.raw)) return null;
+  if (columns.packs && !/^\d{1,2}$/.test(nums[at]!.raw)) return null;
   const [quantity, price] = [nums[at - 2]!, nums[at - 1]!];
   if (!/[.,]\d{2}$/.test(price.raw) || !price.value.eq(found.q)) return null;
   const own = /\p{L}{2,}/u.test(line.slice(0, quantity.index)) && !isPercent(line, quantity) && !inName(line, quantity);
@@ -293,8 +315,27 @@ export function rateAsQuantity(line: string, nums: Num[], found: Matched, column
 const inName = (line: string, n: Num) =>
   /\p{L}{2,}\.? $/u.test(line.slice(0, n.index)) && /^ {2,}\d/.test(line.slice(n.index + n.raw.length));
 
+/** Remise en euros, sur la ligne ou sur chaque unité : « 4  20,00  5,00  75,00 ». */
+export function matchEuroDiscount(line: string, nums: Num[], left: TriesLeft): Matched | null {
+  if (nums.length < 4 || nums.length > 12) return null;
+  const { value: amount, index: to } = nums.at(-1)!;
+  const before = nums.slice(0, -1).filter((x) => !isPercent(line, x));
+  for (let i = before.length - 1; i > 1; i--) {
+    const less = before[i]!.value.abs();
+    if (less.isZero() || !/[.,]\d{2}$/.test(before[i]!.raw)) continue;
+    // Le prix est juste avant la remise, la quantité juste avant le prix.
+    const [q, pu] = [before[i - 2]!.value, before[i - 1]!.value];
+    if (--left.tries < 0) return null;
+    if (q.isZero() || pu.isZero()) continue;
+    const full = q.times(pu).abs();
+    if ([full.minus(less), full.minus(q.abs().times(less))].some((v) => close(v.toDecimalPlaces(2), amount.abs())))
+      return { q, pu, discount: null, amount, from: before[i - 1]!.index, to, less };
+  }
+  return null;
+}
+
 /** Cherche quantité × prix unitaire (avec ou sans la remise en % lue sur la ligne) = dernier nombre de la ligne. `rates` impose la remise. */
-export function matchLine(line: string, nums: Num[], left: TriesLeft, rates?: D[]): Matched | null {
+export function matchLine(line: string, nums: Num[], left: TriesLeft, rates?: (D | null)[]): Matched | null {
   if (nums.length < 3 || nums.length > MAX_LINE_NUMBERS) return null;
   const { value: amount, index: to } = nums[nums.length - 1]!;
   // Un taux n'est ni une quantité ni un prix : « Beurre 82 % 24kg 16,90 20 % 338,00 » ne vaut pas 20 × 16,90.
