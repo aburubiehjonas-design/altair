@@ -270,11 +270,13 @@ export function parseCsvStatement(content: string): ParsedStatement {
     const cells = table[i]!;
     const line = i + 1;
     const cell = (j: number) => (j >= 0 ? (cells[j] ?? "").trim() : "");
-    if (!cell(idx("date"))) continue; // lignes de total ou de pied de relevé
+    const day = cell(idx("date"));
+    // Lignes de total ou de pied de relevé ; « Solde final » écrit sous la date faisait refuser tout le relevé (C12-406).
+    if (!day || isBalanceLine(day) || /^(sous )?totaux?$|^(sous )?total( |$)/.test(norm(day))) continue;
     try {
       const currency = cell(idx("devise"));
       if (currency && !EURO.test(currency)) throw notEuro(currency);
-      const bookingDate = parseBankDate(cell(idx("date")));
+      const bookingDate = parseBankDate(day);
       const valueDate = cell(idx("valeur")) ? parseBankDate(cell(idx("valeur"))) : null;
       let amount: string;
       if (idx("montant") >= 0 && cell(idx("montant")))

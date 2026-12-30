@@ -170,6 +170,12 @@ export function PhotoPicker({
           })}
         </div>
       )}
+      {multiple && picked.length >= max && (
+        <p className="text-sm text-muted" role="status" data-pick-full>
+          {max} photos choisies : c&apos;est le maximum d&apos;Instagram. Touchez-en une pour l&apos;enlever et en
+          prendre une autre.
+        </p>
+      )}
       {crops.length > 0 && (
         <p className="rounded-btn bg-warning/10 px-3 py-2 text-sm" role="status" data-carousel-crops>
           Instagram donne à toutes les photos le format de la première :{" "}

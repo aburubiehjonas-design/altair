@@ -72,7 +72,7 @@ describe("renvoi après une coupure (appli HACCP, tour 8)", () => {
 describe("nettoyages gardés sans réseau (appli HACCP, tour 8)", () => {
   it("chaque nettoyage gardé reçoit son propre identifiant", () => {
     const src = readFileSync("src/app/(app)/haccp/nettoyage/cleaning-form.tsx", "utf8");
-    const horsLigne = src.slice(src.indexOf("if (isOffline())"), src.indexOf("const refus = formulaireRefuse"));
+    const horsLigne = src.slice(src.indexOf("if (isOffline())"), src.indexOf("startTransition(() => action(fd))"));
     expect(horsLigne).toContain("nextOne();");
     expect(src).toMatch(/function nextOne\(\) \{\s*setRef\(crypto\.randomUUID\(\)\);/);
   });

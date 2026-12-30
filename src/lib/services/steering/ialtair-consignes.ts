@@ -25,7 +25,7 @@ import {
 } from "@/lib/ialtair/savoir";
 import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
 import { calendrierDemande } from "@/lib/ialtair/calendrier";
-import { dangerDit, urgenceDemandee, blessureDite } from "@/lib/ialtair/urgences";
+import { dangerDit, petitAccident, urgenceDemandee, blessureDite } from "@/lib/ialtair/urgences";
 import { normaliser } from "@/lib/ialtair/texte";
 import { demandeUneAugmentation, embaucheDemandee, salaireAugmente } from "@/lib/ialtair/embauche";
 import { usageDemande } from "@/lib/ialtair/usages";
@@ -47,7 +47,9 @@ export function repondreUrgence(e: Echange, c: Cloture): Reponse | null {
     (e.suiteLue ? dangerDit(ditBrut) : null) ??
     dangerDit(normaliser(e.motsEcrits)) ??
     urgenceDemandee(ditBrut) ??
-    urgenceDemandee(l.texte);
+    urgenceDemandee(l.texte) ??
+    petitAccident(ditBrut) ??
+    petitAccident(l.texte);
   if (urgence) return fin([blocDefinition(urgence, vue.view)], []);
   // « La chambre froide est montée à 12 » : le degré dit passe avant le dernier relevé, qui rassurerait à tort (C15-468).
   const degre = degreAnnonce(posee, avant?.derniere) ?? degreAnnonce(sansFautes(posee), avant?.derniere);

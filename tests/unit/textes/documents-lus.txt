@@ -1,0 +1,154 @@
+== montant banque
+« 12,50 » → "12.5000"
+« -12,50 » → "-12.5000"
+« 12,50- » → "-12.5000"
+« (12,50) » → "-12.5000"
+« +12,50 » → "12.5000"
+« 1 234,56 » → "1234.5600"
+« 1.234,56 » → "1234.5600"
+« 1,234.56 » → "1234.5600"
+« 12,50 D » → refus : montant invalide « 12,50 D »
+« 12,50 DB » → refus : montant invalide « 12,50 DB »
+« 12,50 CR » → refus : montant invalide « 12,50 CR »
+« − 12,50 » → "-12.5000"
+« 1234 » → "1234.0000"
+« 0,00 » → "0.0000"
+« 12,5 » → "12.5000"
+« 1.234 » → "1.2340"
+« 1,234 » → "1.2340"
+« 12,50 € » → "12.5000"
+« abc » → refus : montant invalide « abc »
+«  » → refus : montant invalide «  »
+== date banque
+« 01/02/2026 » → "2026-02-01"
+« 1/2/26 » → "2026-02-01"
+« 2026-02-01 » → "2026-02-01"
+« 20260201 » → "2026-02-01"
+« 01.02.2026 » → "2026-02-01"
+« 01-02-26 » → "2026-02-01"
+« 31/02/2026 » → refus : date inexistante « 31/02/2026 »
+« 01/02/2026 12:30 » → "2026-02-01"
+« 01 févr. 2026 » → refus : date invalide « 01 févr. 2026 »
+« 2/13/2026 » → refus : date inexistante « 2/13/2026 »
+== relevé
+« Date;Libellé;Débit;Crédit / 01/12/2026;CB METRO;120,50; / 02/12/2026;REMISE CB;;1 250,00 » → {"l":[["2026-12-01","CB METRO","-120.5000",null],["2026-12-02","REMISE CB","1250.0000",null]],"de":"2026-12-01","a":"2026-12-02"}
+« Date opération;Date valeur;Libellé;Montant;Solde / 01/12/2026;02/12/2026;LOYER;-2000,00;5000,00 / 03/12/2026;03/12/2026;VIR CLIENT;300,00;5300,00 » → {"l":[["2026-12-01","LOYER","-2000.0000","5000.0000"],["2026-12-03","VIR CLIENT","300.0000","5300.0000"]],"de":"2026-12-01","a":"2026-12-03"}
+« Date,Description,Amount / 2026-12-01,Card payment,-12.50 / 2026-12-02,Refund,3.00 » → {"l":[["2026-12-01","Card payment","-12.5000",null],["2026-12-02","Refund","3.0000",null]],"de":"2026-12-01","a":"2026-12-02"}
+« Compte 123;; / Période du 01/12/2026 au 31/12/2026;; / ;; / Date;Libellé;Montant EUR / 01/12/2026;EDF;-85,30 / Solde final;;1000,00 » → {"l":[["2026-12-01","EDF","-85.3000",null]],"de":"2026-12-01","a":"2026-12-01"}
+« Date;Libellé;Montant;Sens / 01/12/2026;EDF;85,30;D / 02/12/2026;REMISE;500,00;C » → {"l":[["2026-12-01","EDF","-85.3000",null],["2026-12-02","REMISE","500.0000",null]],"de":"2026-12-01","a":"2026-12-02"}
+« Date;Libellé;Débit euros;Crédit euros / 01/12/2026;EDF;-85,30; / 02/12/2026;REMISE;;+500,00 » → {"l":[["2026-12-01","EDF","-85.3000",null],["2026-12-02","REMISE","500.0000",null]],"de":"2026-12-01","a":"2026-12-02"}
+« Date;Libellé;Montant;Devise / 01/12/2026;USD FEE;-10,00;USD » → {"e":["2: opération en USD : ALTAIR ne lit que les comptes en euros"]}
+« Date;Libellé;Débit;Crédit / 01/12/2026;DOUBLE;10,00;20,00 / 02/12/2026;RIEN;; » → {"l":[["2026-12-01","DOUBLE","10.0000",null]],"e":["3: ni débit ni crédit"],"de":"2026-12-01","a":"2026-12-01"}
+« Date;Libellé;Montant / 01/12/2026;"Deux ; morceaux";-5,00 / 02/12/2026;"Un / deux";-6,00 » → {"l":[["2026-12-01","Deux ; morceaux","-5.0000",null],["2026-12-02","Un deux","-6.0000",null]],"de":"2026-12-01","a":"2026-12-02"}
+« Date;Libellé simplifié;Libellé opération;Montant / 01/12/2026;EDF;PRLV SEPA EDF 123;-85,30 » → {"l":[["2026-12-01","EDF · PRLV SEPA EDF 123","-85.3000",null]],"de":"2026-12-01","a":"2026-12-01"}
+« Date de comptabilisation;Libelle simplifie;Libelle operation;Reference;Informations complementaires;Type operation;Categorie;Sous categorie;Debit;Credit;Date operation;Date de valeur;Pointage operation / 01/12/2026;METRO;CB METRO 3011;REF1;;Carte bancaire;Alim;Courses;-54,20;;30/11/2026;01/12/2026;0 » → {"l":[["2026-12-01","METRO · CB METRO 3011 · REF1","-54.2000",null]],"de":"2026-12-01","a":"2026-12-01"}
+« dateOp;dateVal;label;category;categoryParent;supplierFound;amount;comment;accountNum;accountLabel;accountbalance / 2026-12-01;2026-12-01;CARTE METRO;x;y;metro;-54,20;;001;Compte;1200.5 » → {"l":[["2026-12-01","CARTE METRO","-54.2000",null]],"de":"2026-12-01","a":"2026-12-01"}
+== bon : ligne
+« Tomates grappe 5 kg 2,50 12,50 » → [null,"Tomates grappe","5","kg","2.5","12.5"]
+« A1234 Beurre doux 82% 2 colis 45,00 90,00 » → ["A1234","Beurre doux 82%","2","colis","45","90"]
+« Oeufs plein air x30 3 7,50 22,50 » → [null,"Oeufs plein air x30","3",null,"7.5","22.5"]
+« 6 x Bouteille Bordeaux 2019 8,00 48,00 » → [null,"Bouteille Bordeaux 2019","6",null,"8","48"]
+« Lait entier 1L 12 1,10 13,20 » → [null,"Lait entier 1L","12",null,"1.1","13.2"]
+« Farine T55 25 kg 2 18,00 36,00 » → [null,"Farine T55 25 kg","2",null,"18","36"]
+« Saumon 2,350 kg 18,50 43,48 » → [null,"Saumon","2.35","kg","18.5","43.48"]
+« TOTAL HT 250,00 » → rien
+« TVA 5,5 % 13,75 » → rien
+« Coca-Cola 33cl 24 0,45 10,80 » → [null,"Coca-Cola 33cl","24",null,"0.45","10.8"]
+« Citrons 3kg » → [null,"Citrons","3","kg",null,null]
+« 10 pce Pain burger » → [null,"Pain burger","10","pce",null,null]
+« Vin rouge 75 cl 6 5,00 30,00 » → [null,"Vin rouge 75 cl","6",null,"5","30"]
+« Crème 35% 5L 4 12,00 48,00 » → [null,"Crème 35% 5L","4",null,"12","48"]
+« Poulet fermier 1.850 kg 9.20 17.02 » → [null,"Poulet fermier","1.85","kg","9.2","17.02"]
+« 3017620422003 Pâte à tartiner 1kg 6 5,90 35,40 » → ["3017620422003","Pâte à tartiner 1kg","6",null,"5.9","35.4"]
+« Salade 12 0,80 9,60 5,5 » → [null,"Salade","12",null,"0.8","9.6"]
+« Remise 10 % -5,00 » → rien
+« Jambon 1 234,50 » → [null,"Jambon","1234.5",null,null,null]
+« 2 Cagettes pommes golden » → [null,"pommes golden","2","Cagettes",null,null]
+== bon
+« PRIMEUR EXEMPLE SARL / Bon de livraison N° BL-2026-118 / Date : 29/12/2026 / Désignation Qté Unité PU HT Montant / Tomates 5 kg 2,50 12,50 / Salade 12 pièce 0,80 9,60 / Total HT 22,10 » → {"supplierName":"PRIMEUR EXEMPLE SARL","number":"BL-2026-118","date":"2026-12-29","lines":[["Tomates","5","kg","2.5","12.5"],["Salade","12","pièce","0.8","9.6"]]}
+« BL 4567 du 28 décembre 2026 / Cave Exemple / Bordeaux 2019 6 bouteilles / Champagne brut 3 bouteilles » → {"supplierName":"Cave Exemple","number":"4567","date":"2026-12-28","lines":[["Bordeaux 2019","6","bouteilles",null,null],["Champagne brut","3","bouteilles",null,null]]}
+« Livraison prévue le 30/12/2026 / Commande du 28/12/2026 / BON DE LIVRAISON 0012345 / Date 29/12/26 / Beurre 2 colis » → {"number":"0012345","date":"2026-12-29","lines":[["Beurre","2","colis",null,null]]}
+== montant facture
+« 1 234,56 » → "1234.56"
+« 1.234,56 » → "1234.56"
+« 1,234.56 » → "1234.56"
+« 1234.5 » → "1234.50"
+« 12 » → "12.00"
+« -12,00 » → rien
+« abc » → rien
+« 1.234 » → "1234.00"
+« 12,345 » → rien
+« 0,00 » → "0.00"
+== facture
+« FROID SERVICE EXEMPLE / 1 rue des Essais 75001 Paris / SIRET 123 456 789 00012 / Facture N° F-2026-045 / Date : 15/12/2026 / Échéance : 15/01/2027 / Total HT 100,00 / TVA 20 % 20,00 / Total TTC 120,00 » → {"method":"texte","creditNote":false,"paper":"facture","number":"F-2026-045","date":"2026-12-15","seller":"FROID SERVICE EXEMPLE","siret":"12345678900012","totalHt":"100.00","totalVat":"20.00","totalTtc":"120.00","ttcComputed":false,"consistent":true}
+« Facture 2026/12/001 du 3 décembre 2026 / Plomberie Exemple SAS / Montant HT : 250,00 € / TVA (10%) : 25,00 € / Net à payer : 275,00 € » → {"method":"texte","creditNote":false,"paper":"facture","number":"2026/12/001","date":"2026-12-03","seller":"Plomberie Exemple SAS","totalHt":"250.00","totalVat":"25.00","totalTtc":"275.00","ttcComputed":false,"consistent":true}
+« DEVIS n° D-12 / Date 01/12/2026 / Total TTC 500,00 € » → {"method":"texte","creditNote":false,"paper":"devis","number":"D-12","date":"2026-12-01","totalTtc":"500.00","ttcComputed":false}
+« AVOIR N° AV-7 / Date : 02/12/2026 / Total HT -50,00 / TVA 20% -10,00 / Total TTC -60,00 » → {"method":"texte","creditNote":true,"date":"2026-12-02","ttcComputed":false}
+« Facture n° 12 / Le 01/12/2026 / Total HT 100,00 / TVA 5,5% 2,75 / TVA 20% 10,00 / Total TTC 112,75 / Acompte versé 50,00 / Reste à payer 62,75 » → {"method":"texte","creditNote":false,"paper":"facture","number":"12","date":"2026-12-01","totalHt":"100.00","totalVat":"12.75","totalTtc":"112.75","ttcComputed":false,"consistent":true}
+== document
+« Attestation d'assurance responsabilité civile professionnelle / valable du 01/01/2027 au 31/12/2027 / Fait le 15/12/2026 » → {"piece":"assur","expiresOn":"2027-12-31","issuedOn":"2026-12-15"}
+« Extrait Kbis / À jour au 10 décembre 2026 / Immatriculée le 05/03/2020 / Durée de la personne morale jusqu'au 05/03/2119 » → {"piece":"kbis","issuedOn":"2026-12-10"}
+« Rapport de vérification des installations électriques / Date de la visite : 12/11/2026 / Prochaine vérification : 11/2027 » → {"piece":"elec","expiresOn":"2027-11-30","issuedOn":"2026-11-12"}
+« Permis d'exploitation / Délivré le 04/05/2020 / Valable 10 ans » → {"piece":"permis","expiresOn":"2030-05-04","issuedOn":"2020-05-04"}
+« Attestation de vigilance URSSAF / À la date du 30/11/2026 » → {"issuedOn":"2026-11-30"}
+« Certificat de ramonage / Intervention du 03/10/2026 » → {"piece":"hotte","issuedOn":"2026-10-03"}
+« Contrat de bail commercial / prend effet le 1er avril 2021 pour neuf années » → {"piece":"bail"}
+« Vérification annuelle des extincteurs / Effectuée le 20.06.2026 / Prochaine visite juin 2027 » → {"piece":"ext","expiresOn":"2027-06-30","issuedOn":"2026-06-20"}
+« Attestation de formation hygiène alimentaire HACCP / le 14 et 15 septembre 2025 » → {"piece":"hyg"}
+« Liste de courses / pain, lait » → {}
+== unité
+« kg » → "kg"
+« Kilos » → "kg"
+« g » → "g"
+« L » → "L"
+« litres » → "L"
+« bouteille » → "bouteille"
+« btl » → "bouteille"
+« bt » → "bouteille"
+« pièce » → "pièce"
+« pce » → "pièce"
+« u » → "pièce"
+« colis » → "colis"
+« ctn » → rien
+« carton » → "carton"
+« barquette » → rien
+« botte » → "botte"
+« sachet » → rien
+« xyz » → rien
+« cl » → "cl"
+« bidon » → rien
+== fiche devinée
+« Tomates grappe » → {"family":"Fruits et légumes","category":"food","unit":"kg"}
+« Bordeaux 2019 75cl » → {"family":"Boissons","category":"beverage","unit":"bouteille"}
+« Coca-Cola 33cl » → {"family":"Boissons","category":"beverage","unit":"bouteille"}
+« Liquide vaisselle » → {"family":"Hygiène et entretien","category":"cleaning_maintenance","unit":"pièce"}
+« Saumon frais » → {"family":"Poissons et fruits de mer","category":"food","unit":"kg"}
+« Entrecôte » → {"family":"Viandes et volailles","category":"food","unit":"kg"}
+« Oeufs plein air x30 » → {"family":"Crèmerie","category":"food","unit":"pièce"}
+« Farine T55 » → {"family":"Épicerie","category":"food","unit":"pièce"}
+« Papier toilette » → {"family":"Hygiène et entretien","category":"cleaning_maintenance","unit":"pièce"}
+« Café grains » → {"family":"Boissons","category":"beverage","unit":"pièce"}
+« Crème 35% » → {"family":"Crèmerie","category":"food","unit":"pièce"}
+« Champagne brut » → {"family":"Boissons","category":"beverage","unit":"bouteille"}
+« Huile de friture » → {"family":"Épicerie","category":"food","unit":"pièce"}
+« Sacs poubelle 100L » → {"family":"Hygiène et entretien","category":"cleaning_maintenance","unit":"pièce"}
+« Pain burger » → {"family":"Boulangerie","category":"food","unit":"pièce"}
+« Eau minérale 1,5L » → {"family":"Boissons","category":"beverage","unit":"bouteille"}
+« Bière blonde fût » → {"family":"Boissons","category":"beverage","unit":"bouteille"}
+« Vinaigre de vin » → {"family":"Épicerie","category":"food","unit":"pièce"}
+« Sauce au vin » → {"family":"Épicerie","category":"food","unit":"pièce"}
+« Beurre de cacahuète » → {"family":"Épicerie","category":"food","unit":"pièce"}
+« Thé vert » → {"family":"Boissons","category":"beverage","unit":"pièce"}
+« Thon » → {"family":"Poissons et fruits de mer","category":"food","unit":"kg"}
+« Gants nitrile » → {"family":"Hygiène et entretien","category":"cleaning_maintenance","unit":"pièce"}
+« Serviettes papier » → {"family":"Hygiène et entretien","category":"cleaning_maintenance","unit":"pièce"}
+« Lait de coco » → {"family":"Épicerie","category":"food","unit":"pièce"}
+« Pomme de terre » → {"family":"Fruits et légumes","category":"food","unit":"kg"}
+« Pommes » → {"family":"Fruits et légumes","category":"food","unit":"kg"}
+« Jus d'orange » → {"family":"Boissons","category":"beverage","unit":"bouteille"}
+« Vin de cuisine » → {"family":"Boissons","category":"beverage","unit":"bouteille"}
+« Bar » → {"category":"food","unit":"pièce"}
+« Charbon de bois » → {"category":"food","unit":"pièce"}
+« Cabillaud sauce vierge » → {"family":"Poissons et fruits de mer","category":"food","unit":"kg"}
+« Pommes à compote » → {"family":"Fruits et légumes","category":"food","unit":"kg"}
+« Sauce au poivre » → {"family":"Épicerie","category":"food","unit":"pièce"}
