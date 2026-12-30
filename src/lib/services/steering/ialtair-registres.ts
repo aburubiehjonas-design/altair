@@ -544,6 +544,9 @@ async function nettoyage(d: Demande): Promise<Bloc> {
   );
   const restent = tous.filter((x) => x.t.due).sort((a, b) => Number(b.t.late) - Number(a.t.late));
   const retard = restent.filter((x) => x.t.late).length;
+  // Le total du jour, comme sur l'accueil : un nettoyage du mois déjà fait n'est pas « fait aujourd'hui ».
+  const jour = serviceDay(d.now);
+  const duJour = tous.filter((x) => x.t.due || (x.t.lastDoneAt && serviceDay(x.t.lastDoneAt) === jour)).length;
   return blocChiffres("haccp", d, null, {
     titre: "Nettoyage",
     texte: sansPlan
@@ -553,7 +556,7 @@ async function nettoyage(d: Demande): Promise<Bloc> {
         : !tous.length
           ? "Aucun plan de nettoyage n'est créé pour vos restaurants ouverts aujourd'hui."
           : restent.length
-            ? `Pas encore : ${pluriel(restent.length, "nettoyage reste", "nettoyages restent")} à faire sur ${tous.length}${retard ? `, dont ${retard} en retard` : ""}.`
+            ? `Pas encore : ${pluriel(restent.length, "nettoyage reste", "nettoyages restent")} à faire sur ${duJour}${retard ? `, dont ${retard} en retard` : ""}.`
             : "Oui, tous les nettoyages à faire à cette heure sont notés.",
     chiffres: [],
     certitude: sansPlan ? "absente" : "sure",

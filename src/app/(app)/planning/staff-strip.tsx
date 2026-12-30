@@ -1,5 +1,6 @@
 import { bornesFrise } from "@/lib/team/frise";
 import { span, staffByHour } from "@/lib/team/planning";
+import { presenceTexte } from "@/lib/team/presence-texte";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
 import type { PlanningView } from "./view-data";
@@ -43,7 +44,7 @@ export function StaffStrip({ v, compact = false }: { v: PlanningView; compact?: 
         : ""
     }${x.open ? `, ${x.open} à pourvoir` : ""}`;
   const cells = (
-    <div className="grid gap-px" style={{ gridTemplateColumns: `repeat(${view.length}, minmax(0, 1fr))` }}>
+    <div aria-hidden className="grid gap-px" style={{ gridTemplateColumns: `repeat(${view.length}, minmax(0, 1fr))` }}>
       {view.map((x) => (
         <div
           key={x.hour}
@@ -65,8 +66,9 @@ export function StaffStrip({ v, compact = false }: { v: PlanningView; compact?: 
     return (
       <section className="mb-4" data-staff-strip aria-label="Présents par heure">
         <p className="mb-1 text-meta font-semibold text-muted">Présents par heure</p>
+        <p className="sr-only">{presenceTexte(view)}</p>
         {cells}
-        <div className="num mt-0.5 flex justify-between text-xs text-muted">
+        <div aria-hidden className="num mt-0.5 flex justify-between text-xs text-muted">
           <span>{view[0]!.hour % 24}h</span>
           <span>{(view[view.length - 1]!.hour + 1) % 24}h</span>
         </div>
@@ -77,7 +79,9 @@ export function StaffStrip({ v, compact = false }: { v: PlanningView; compact?: 
       className="mb-5 grid grid-cols-[9rem_1fr] max-sm:grid-cols-[5.5rem_1fr] items-center gap-2 text-xs"
       data-staff-strip
     >
-      <span className="font-semibold text-fg">Présents par heure</span>
+      <span className="font-semibold text-fg">
+        Présents par heure<span className="sr-only"> : {presenceTexte(view)}</span>
+      </span>
       {cells}
     </div>
   );

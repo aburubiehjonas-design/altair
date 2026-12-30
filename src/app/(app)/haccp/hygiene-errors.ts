@@ -1,6 +1,5 @@
+import { DomainError } from "@/lib/errors";
 import { ZodError } from "zod";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { HaccpError } from "@/lib/haccp/errors";
 import type { FormState } from "@/components/ui/action-form";
 
 /**
@@ -11,7 +10,7 @@ import type { FormState } from "@/components/ui/action-form";
 export function toHygieneError(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[haccp hygiène]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

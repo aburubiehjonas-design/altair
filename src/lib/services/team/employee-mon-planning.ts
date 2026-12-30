@@ -316,7 +316,7 @@ async function myChangedDays(
     homes: ReadonlyMap<string, string>;
   },
   dbx: DB,
-): Promise<{ at: Date; days: string[] } | null> {
+): Promise<{ at: Date; days: string[]; avant: Record<string, string> } | null> {
   const N = schema.planningNotices,
     W = schema.planningWeeks;
   const notices = await dbx
@@ -333,6 +333,7 @@ async function myChangedDays(
   const own = w.people.find((p) => p.isMe)?.shifts ?? [];
   let at: Date | null = null;
   const days = new Set<string>();
+  const avant: Record<string, string> = {};
   for (const n of notices) {
     const here = n.est === w.me.establishmentId;
     if (here && !w.published) continue;
@@ -346,11 +347,17 @@ async function myChangedDays(
     const live = changedDays(n.lines, now);
     const mine = [...n.changedDays, ...live];
     if (!mine.length) continue;
-    for (const d of mine) days.add(d);
+    for (const d of mine) {
+      days.add(d);
+      const l = n.lines.find((x) => x.date === d);
+      // Pas encore annoncé : ce qu'il a lu est la version gardée.
+      const lu = live.includes(d) ? (l?.text ?? "") : l?.avant;
+      if (lu !== undefined) avant[d] = lu;
+    }
     const when = live.length && n.changedAt ? n.changedAt : n.notifiedAt;
     if (!at || when > at) at = when;
   }
-  return at ? { at, days: [...days].sort() } : null;
+  return at ? { at, days: [...days].sort(), avant } : null;
 }
 
 /**

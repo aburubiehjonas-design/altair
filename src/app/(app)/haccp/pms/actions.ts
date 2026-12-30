@@ -1,9 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { HaccpError } from "@/lib/haccp/errors";
 import { savePmsCcpAnswers, savePmsFamilies, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
 import { parseFamilyAnswers } from "@/lib/haccp/ccp";
 import { casesChangees, champsInchanges } from "@/lib/web/saisie-fusion";
@@ -13,7 +12,7 @@ export type PmsFormState = { status: "idle" | "success" | "error"; message: stri
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): PmsFormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
-  if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[haccp pms]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

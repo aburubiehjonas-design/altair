@@ -1,13 +1,14 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { type AccessContext } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { SupplierControlError, PhotoTurnedError } from "@/lib/services/purchasing/supplier-control-commun";
+import { PhotoTurnedError } from "@/lib/services/purchasing/supplier-control-commun";
 import { acknowledgeSupplierGaps } from "@/lib/services/purchasing/supplier-control-ecarts";
 import { removeDeliveryNoteScan, scanDeliveryNote } from "@/lib/services/purchasing/supplier-control";
 import { autoCreditFromReception } from "@/lib/services/finance/credit-auto";
@@ -56,13 +57,7 @@ export type OrderState = {
 function toError(e: unknown): OrderState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (
-    e instanceof OrderError ||
-    e instanceof SupplierControlError ||
-    e instanceof FinancialInputError ||
-    e instanceof PermissionDeniedError
-  )
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error("[commandes]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

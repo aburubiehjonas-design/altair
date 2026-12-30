@@ -2,7 +2,7 @@
 import { requestNow } from "@/lib/request-now";
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
 import { versionActualite, versionTexte } from "@/lib/marketing/version-vue";
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import Link from "next/link";
 import {
   CTA_LABELS,
@@ -303,7 +303,7 @@ export function Apercu({ p }: { p: Actu }) {
     <Card data-gpost-preview>
       <CardTitle hint="Aperçu indicatif : l'affichage exact dépend de Google.">Aperçu</CardTitle>
       {p.hasImage ? (
-        <Img
+        <PhotoOuMot
           src={`/reputation/actualites/image/${p.id}?v=${p.updatedAt.getTime()}`}
           alt="Image de l'actualité"
           className="mb-2 max-h-72 w-auto rounded-xl"

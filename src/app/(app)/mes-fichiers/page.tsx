@@ -12,7 +12,7 @@ import { Pager } from "@/components/ui/pager";
 import { listArchivedMarketingFiles, listMarketingFiles } from "@/lib/services/marketing/marketing-files";
 import { FILE_KINDS, frSize, isFileKind, kindLabel, matchesSearch } from "@/lib/fichiers/rules";
 import { ActionForm } from "@/components/ui/action-form";
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import { Badge, Card, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -78,7 +78,7 @@ export default async function MesFichiersPage({
               href={href(k.code)}
               aria-current={k.code === kind ? "page" : undefined}
               data-files-kind={k.code ?? "tous"}
-              className={`${chip} ${k.code === kind ? "border-accent bg-accent text-white" : "border-border bg-surface hover:bg-surface-2"}`}
+              className={`${chip} ${k.code === kind ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:bg-surface-2"}`}
             >
               {k.label}
               <span className="num text-xs opacity-80">{count(k.code)}</span>
@@ -141,15 +141,15 @@ export default async function MesFichiersPage({
                   href={`/mes-fichiers/${f.id}`}
                   target="_blank"
                   rel="noopener"
-                  className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden bg-surface-2 sm:aspect-[4/3] sm:h-auto sm:w-auto"
+                  className="relative grid min-h-32 w-24 shrink-0 place-items-center overflow-hidden bg-surface-2 sm:aspect-[4/3] sm:min-h-0 sm:w-auto"
                   aria-label={`${f.mime.startsWith("image/") ? "Ouvrir" : "Ouvrir le PDF"} ${f.title}`}
                 >
                   {f.mime.startsWith("image/") ? (
-                    <Img
+                    <PhotoOuMot
                       src={`/mes-fichiers/${f.id}?vignette=1`}
                       alt=""
                       loading="lazy"
-                      className="h-full w-full object-contain"
+                      className="absolute inset-0 h-full w-full object-contain"
                     />
                   ) : (
                     <span className="flex flex-col items-center gap-1 text-muted">

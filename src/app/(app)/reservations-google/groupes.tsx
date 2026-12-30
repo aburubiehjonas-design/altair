@@ -43,7 +43,7 @@ export function PlacesDesGroupes({
         ]
           .filter(Boolean)
           .join(", ")}
-        . À changer dans « Jours fermés à la réservation ».
+        . À changer dans «&nbsp;Jours fermés à la réservation&nbsp;».
       </p>
     );
   }

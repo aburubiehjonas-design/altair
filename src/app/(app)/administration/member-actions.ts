@@ -1,13 +1,13 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { AccountError, confirmOwnPassword } from "@/lib/services/account/account";
-import { MemberError } from "@/lib/services/account/members-commun";
+import { type AccessContext } from "@/lib/auth/permissions";
+import { confirmOwnPassword } from "@/lib/services/account/account";
 import { transferOwnership } from "@/lib/services/account/members-transfert";
 import { inviteMember, memberResetLink, resendInvite } from "@/lib/services/account/members-invitations";
 import { removeMember, updateMember } from "@/lib/services/account/members";
@@ -25,8 +25,7 @@ import { asForm } from "@/lib/web/action-args";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
-  if (e instanceof MemberError || e instanceof AccountError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[administration, membres]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

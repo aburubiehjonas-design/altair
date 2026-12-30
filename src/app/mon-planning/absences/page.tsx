@@ -21,7 +21,7 @@ import {
   fmtRestHours,
   isNegative,
 } from "@/lib/team/leave";
-import { leaveHalfDays } from "@/lib/team/leave-holidays";
+import { debutDe, leaveHalfDays } from "@/lib/team/leave-holidays";
 import { leftOn } from "@/lib/team/hr";
 import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -90,11 +90,19 @@ export default async function MyAbsences() {
                   </p>
                   <dl className="mt-3 divide-y divide-border text-sm">
                     <div className="flex justify-between py-1.5">
-                      <dt>Solde N-1</dt>
+                      <dt>
+                        Solde N-1
+                        <span className="block text-xs text-muted">
+                          acquis avant le {day(leave.cp.periodStart)}, à prendre en premier
+                        </span>
+                      </dt>
                       <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balancePrev)}</dd>
                     </div>
                     <div className="flex justify-between py-1.5">
-                      <dt>Solde N (en cours)</dt>
+                      <dt>
+                        Solde N (en cours)
+                        <span className="block text-xs text-muted">acquis depuis le {day(leave.cp.periodStart)}</span>
+                      </dt>
                       <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balanceCur)}</dd>
                     </div>
                     <div className="flex justify-between py-1.5">
@@ -221,6 +229,12 @@ export default async function MyAbsences() {
                 unit={leave?.cp.eligible ? leave.settings.cpUnit : null}
                 department={leave?.department ?? null}
                 planned={planned}
+                forecast={(leave?.forecast ?? []).map((f) => ({
+                  month: f.month,
+                  half: toDecimal(f.projected).times(2).floor().toNumber(),
+                  text: fmtDays(f.projected),
+                  quand: debutDe(f.month, todayParis()),
+                }))}
                 left={
                   // Solde à confirmer avec le responsable : pas de comparaison sur un chiffre incertain.
                   !leave?.cp.eligible || leave.cp.toConfirm

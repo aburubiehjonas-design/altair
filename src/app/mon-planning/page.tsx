@@ -144,6 +144,7 @@ export default async function MyPlanningApp({
                 i={i}
                 today={today}
                 changed={changed}
+                avant={w.myChange?.avant[d]}
                 ended={contractEndedBefore(contracts, d)}
               />
             ))}

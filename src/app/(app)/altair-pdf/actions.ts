@@ -1,15 +1,14 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FileUploadError, putChunk, startUpload, takeUpload, takeUploads } from "@/lib/fichiers/upload-staging";
 import { PdfEngineError, type PdfErrorReason } from "@/lib/pdf-engine/exec";
 import { PDF_MAX_FILE_BYTES, PDF_MAX_TOTAL_BYTES } from "@/lib/pdf-engine/limits";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
 import type { PagePreview, PageRender, PhotoPreview } from "@/lib/pdf-engine/preview";
 import type { FontVerdict } from "@/lib/pdf-engine/text-edit";
-import { MarketingFileError } from "@/lib/services/marketing/marketing-files";
 import {
   eraseStudioFiles,
   previewStudioPages,
@@ -28,8 +27,7 @@ type Result<T> = ({ ok: true } & T) | { ok: false; message: string; reason?: Pdf
 /** Message lisible ; jamais le contenu, les options ni les mots de passe dans le journal du serveur. */
 function fail(e: unknown): { ok: false; message: string; reason?: PdfErrorReason | null } {
   if (e instanceof PdfEngineError) return { ok: false, message: e.message, reason: e.reason };
-  if (e instanceof FileUploadError || e instanceof MarketingFileError || e instanceof PermissionDeniedError)
-    return { ok: false, message: e.message };
+  if (e instanceof DomainError || e instanceof FileUploadError) return { ok: false, message: e.message };
   if (e instanceof z.ZodError)
     return {
       ok: false,

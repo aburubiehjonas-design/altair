@@ -6,6 +6,12 @@ import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { Block, PdfMeta } from "@/lib/documents/pdf-blocs";
 
+/**
+ * Où une ligne peut se couper : jamais après « ni avant », ni avant deux-points, %, € ou °C, ni dans « 6 997 ». Le dossier
+ * HACCP finissait des lignes par « liste « » seul (C01-601).
+ */
+const COUPURE = /(?<![«›]) +(?![»:;!?%€°]|(?<=\d )\d{3}(?!\d))/;
+
 export const A4 = { w: 595.28, h: 841.89 };
 export const M = { top: 64, bottom: 64, left: 64, right: 64 };
 
@@ -74,7 +80,9 @@ export async function nouvelleFeuille(doc: PDFDocument, blocks: Block[], meta: P
     const lines: string[] = [];
     for (const raw of clean(text).split("\n")) {
       let line = "";
-      for (const word of raw.split(/ +/)) {
+      // Un ensemble plus large que la colonne se coupe quand même à ses espaces.
+      const mots = raw.split(COUPURE).flatMap((m) => (pen.width(m, font, size) <= w ? [m] : m.split(/ +/)));
+      for (const word of mots) {
         const tryLine = line ? `${line} ${word}` : word;
         if (pen.width(tryLine, font, size) <= w) {
           line = tryLine;

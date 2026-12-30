@@ -1,19 +1,14 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError, formatEUR, type Money } from "@/lib/finance";
 import { emailCreditRequest } from "@/lib/services/finance/credit-auto";
-import {
-  CreditReceiptError,
-  cancelCreditReceipt,
-  recordCreditReceipt,
-  waiveCreditRemainder,
-} from "@/lib/services/finance/credit-receipts";
+import { cancelCreditReceipt, recordCreditReceipt, waiveCreditRemainder } from "@/lib/services/finance/credit-receipts";
 import { CreditRequestError } from "@/lib/services/finance/credit-requests-commun";
 import { addCreditPhoto, removeCreditPhoto } from "@/lib/services/finance/credit-requests-photos";
 import {
@@ -30,13 +25,7 @@ export type CreditState = { status: "idle" | "success" | "error"; message: strin
 function toError(e: unknown): CreditState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (
-    e instanceof CreditRequestError ||
-    e instanceof CreditReceiptError ||
-    e instanceof FinancialInputError ||
-    e instanceof PermissionDeniedError
-  )
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error("[demandes d'avoir]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

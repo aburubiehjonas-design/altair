@@ -58,6 +58,7 @@ export function Jour({
   i,
   today,
   changed,
+  avant,
   ended,
 }: {
   w: Semaine;
@@ -65,6 +66,7 @@ export function Jour({
   /** Rang dans la semaine, lundi = 0. */ i: number;
   today: string;
   /** Jours modifiés après publication. */ changed: Set<string>;
+  /** Jour modifié : ce qu'il avait lu avant, vide = rien de prévu. */ avant?: string;
   /** Dernier jour du contrat, quand ce jour tombe après lui. */ ended?: string | null;
 }) {
   const shifts = w.shifts.filter((x) => x.date === d);
@@ -187,13 +189,18 @@ export function Jour({
             )}
           </div>
         ))}
+        {off && <p className="text-sm text-muted">{w.ownPublished ? "Pas de shift" : "Pas encore publié"}</p>}
+        {changed.has(d) && avant !== undefined && (
+          <p className="text-xs text-muted" data-avant>
+            {`Avant : ${avant || "rien de prévu"}`}
+          </p>
+        )}
         {/* Shift posé avant que la fin soit saisie : il reste au planning tant que le responsable ne l'a pas confié (tour 186). */}
         {ended && shifts.some((x) => !x.validated) && (
           <p className="text-xs font-medium text-warning" data-apres-contrat>
             Après la fin de votre contrat ({ended.slice(8, 10)}/{ended.slice(5, 7)}) : voyez avec votre responsable.
           </p>
         )}
-        {off && <p className="text-sm text-muted">{w.ownPublished ? "Pas de shift" : "Pas encore publié"}</p>}
       </div>
     </li>
   );

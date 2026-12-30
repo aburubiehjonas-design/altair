@@ -1,9 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { HaccpError } from "@/lib/haccp/errors";
 import { createHaccpShare, revokeHaccpShare } from "@/lib/services/haccp/haccp-inspector-share";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { todayParis } from "@/lib/web/scope";
@@ -19,7 +18,7 @@ export type ShareFormState = {
   until?: string;
 };
 function fail(e: unknown): ShareFormState {
-  if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[haccp contrôleur]", e);
   return { status: "error", message: "Erreur technique : aucun accès n'a été créé. Réessayez dans un instant." };
 }

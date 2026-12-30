@@ -5,6 +5,7 @@ import { setImmediate } from "node:timers/promises";
 import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { pluriel } from "@/lib/format/pluriel";
+import type { Image } from "@napi-rs/canvas";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { dateSerial, xlsxBook, type BookCell, type BookSheet } from "@/lib/reports/xlsx";
 import { logged } from "@/lib/fallback";
@@ -33,6 +34,7 @@ import type { QcCheck } from "./qc";
 import { parseBbox } from "./redact";
 import { renderPages, type Raster } from "./page-raster";
 import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
+import { seated } from "./scan-words";
 import { RULES_DPI, pageRules, type Rules } from "./ruled";
 import { levelPdf } from "./aside";
 import { uprightText } from "./upright";
@@ -137,16 +139,24 @@ function* missingCellsParts(book: Uint8Array, sheets: (BookCell | null)[][][]): 
 export const isOddNegative = (text: string) =>
   /^\(\s?\d[\d\s.,]*[.,]\d{2}\s?€?\s?\)$|^\d[\d\s.]*[.,]\d{2}\s?€?\s?[-−]$/.test(text.trim());
 
-/** Traits de la page, dans l'unité de ses mots : points du PDF, ou points de l'image lue pour une page scannée. */
-function rulesFor(
-  words: PlacedWord[],
-  page: Raster | undefined,
-  scan: { width: number; height: number } | undefined,
-  scanned: boolean,
-): Rules | undefined {
-  if (!page || !words.length || (scanned && !scan)) return undefined;
-  const { width, height } = scan ?? { width: (page.width * 72) / RULES_DPI, height: (page.height * 72) / RULES_DPI };
-  return pageRules(words, page, width, height);
+/** Traits de la page, en points du PDF comme ses mots. */
+const rulesFor = (words: PlacedWord[], page: Raster | undefined): Rules | undefined =>
+  page && pageRules(words, page, (page.width * 72) / RULES_DPI, (page.height * 72) / RULES_DPI);
+
+/** Traits d'une page scannée, cherchés dans l'image où ses mots ont été lus : remise droite, elle n'est plus celle affichée. */
+async function scanRules(words: PlacedWord[], img: Image): Promise<Rules | undefined> {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const k = RULES_DPI / 300;
+  const [width, height] = [Math.ceil(img.width * k), Math.ceil(img.height * k)];
+  const small = createCanvas(width, height).getContext("2d");
+  small.imageSmoothingQuality = "high";
+  small.drawImage(img, 0, 0, width, height);
+  const rgba = small.getImageData(0, 0, width, height).data;
+  const data = Uint8Array.from({ length: width * height }, (_, i) => rgba[i * 4 + 1]!);
+  const rules = pageRules(words, { width, height, per: 1, data }, img.width, img.height);
+  // Lignes serrées entre deux traits : un « l » les touche tous les deux et passait pour un trait vertical.
+  const tall = words.map((w) => w.y1 - w.y0).sort((a, b) => a - b)[words.length >> 1] ?? 0;
+  return rules && { ...rules, down: rules.down.filter((r) => r.to - r.from > 3 * tall) };
 }
 
 /** Le classeur relu, et ce qui reste à vérifier à l'œil. */
@@ -158,6 +168,7 @@ async function bookChecks({
   tables,
   odd,
   scanned,
+  headless,
 }: {
   lost: number;
   sheets: number;
@@ -166,6 +177,7 @@ async function bookChecks({
   tables: number;
   odd: string[];
   scanned: number;
+  headless: number;
 }): Promise<QcCheck[]> {
   const checks: QcCheck[] = [
     {
@@ -198,6 +210,12 @@ async function bookChecks({
       label: "Pages scannées",
       status: "attention",
       detail: `${pluriel(scanned, "page lue", "pages lues")} par OCR : vérifiez les chiffres avant de les utiliser.`,
+    });
+  if (headless)
+    checks.push({
+      label: "Milliers illisibles",
+      status: "attention",
+      detail: `${pluriel(headless, "montant commence", "montants commencent")} par « ? » : le chiffre des milliers n'a pas pu être lu.`,
     });
   return checks;
 }
@@ -264,24 +282,19 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
       `${scanned.length} pages scannées à lire, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois : divisez le document.`,
     );
   if (scanned.length) await assertLang(dir, "fra+eng");
-  const scale = new Map<number, { width: number; height: number }>();
+  const ruled = new Map<number, Rules>();
   const unread = new Map<number, Box[]>();
   for (const [i, n] of scanned.entries()) {
     reportStep(`Lecture de la page scannée ${i + 1} sur ${scanned.length}`);
-    const { path, turn, tilt } = await pageForOcr(dir, p, n);
+    const { path, seen } = await pageForOcr(dir, p, n);
     const { words, level } = await ocrImageFile(dir, path, "fra+eng", n);
-    // Les traits sont cherchés sur la page telle qu'affichée : ceux d'une page remise droite ne correspondraient pas.
-    const { width, height } = await loadImageSafe(await readFile(path));
-    if (!turn && !tilt && !level) scale.set(n, { width, height });
     unread.set(n, await unreadAfter(path, words));
+    const placed = seated(level ?? words);
+    pages[n - 1] = placed;
+    // Une page gondolée est lue remise à plat : les traits de son image ne tombent pas entre ses mots.
+    const rules = level ? undefined : await scanRules(placed, await loadImageSafe(await readFile(seen)));
+    if (rules) ruled.set(n, rules);
     await eraseImages(dir, `ocr-${n}`);
-    pages[n - 1] = (level ?? words).map((w) => ({
-      x0: w.box.x,
-      y0: w.box.y,
-      x1: w.box.x + w.box.w,
-      y1: w.box.y + w.box.h,
-      text: w.text,
-    }));
   }
   const blocks: Block[][] = [];
   for (let from = 1; from <= pages.length; from += 20) {
@@ -291,9 +304,8 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     for (const [i, words] of part.entries()) {
       // Les autres personnes sont servies entre deux pages (C13-198).
       await setImmediate();
-      blocks.push(
-        pageBlocks(words, rulesFor(words, seen.get(from + i), scale.get(from + i), scanned.includes(from + i))),
-      );
+      const n = from + i;
+      blocks.push(pageBlocks(words, scanned.includes(n) ? ruled.get(n) : rulesFor(words, seen.get(n))));
     }
   }
   await parMorceaux(alignPages(blocks));
@@ -336,6 +348,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     tables,
     odd,
     scanned: scanned.length,
+    headless: pages.reduce((n, words) => n + words.filter((w) => /^\?\d/.test(w.text)).length, 0),
   });
   checks.push(...unreadCheck(unread));
   return {

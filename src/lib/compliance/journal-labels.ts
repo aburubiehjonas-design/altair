@@ -573,6 +573,7 @@ const EXACT: Record<string, string> = {
   "clock.apply_planning": "Heures du planning reprises",
   "clock.apply_late": "Heures complétées après coup reprises au planning",
   "planning.clear_after_exit": "Planning libéré après un départ",
+  "planning.free_absent": "Shifts d'une personne absente rendus à pourvoir",
   "clock.auto_report": "Report automatique des heures pointées modifié",
   "clock.auto_apply_skipped": "Reprise automatique des heures non faite",
   "clock.phone_refused": "Pointage par téléphone refusé",

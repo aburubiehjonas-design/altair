@@ -314,7 +314,8 @@ export async function registerCompleteness(
         cleaning: cMissing,
         checklists: lMissing,
         details,
-        corrective: ca.length ? ca.join(" ; ") : null,
+        // Relevés et nettoyage au même point : dit une fois, pas « ouverte, à traiter ; ouverte, à traiter ».
+        corrective: ca.length ? [...new Set(ca)].join(" ; ") : null,
       });
     }
   }

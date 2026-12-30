@@ -1,9 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
   approvePost,
@@ -29,7 +29,7 @@ import { correctFacebookPost, removeFacebookPost } from "@/lib/services/marketin
 import { restorePost } from "@/lib/services/marketing/social-remettre";
 import { saveSocialAuto } from "@/lib/services/marketing/social-auto";
 import type { FormState } from "@/components/ui/action-form";
-import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
+import { finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { messageAnnulation } from "@/lib/social/en-ligne";
 import { parseHashtags, withHashtags } from "@/lib/social/rules";
@@ -42,7 +42,7 @@ const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof SocialError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[réseaux sociaux]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
@@ -62,8 +62,7 @@ type VideoStep =
   | { ok: true; id?: string; parts?: number; partBytes?: number; seconds?: number | null; advice?: string | null }
   | { ok: false; message: string };
 const videoFail = (e: unknown): VideoStep => {
-  if (e instanceof VideoError || e instanceof SocialError || e instanceof PermissionDeniedError)
-    return { ok: false, message: e.message };
+  if (e instanceof DomainError) return { ok: false, message: e.message };
   console.error("[vidéo]", e);
   return { ok: false, message: "Erreur technique : la vidéo n'est pas partie. Réessayez dans un instant." };
 };

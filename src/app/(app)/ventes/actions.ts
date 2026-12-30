@@ -7,13 +7,8 @@ import { importSalesHistory, type HistoryImportResult } from "@/lib/services/fin
 import { revalidatePath } from "next/cache";
 import { DomainError, isMalformedId } from "@/lib/errors";
 import { requirePage } from "@/lib/auth/session";
-import { SalesError, revertImport } from "@/lib/services/finance/sales";
-import {
-  autoImportSales,
-  deleteImportProfile,
-  importWithMapping,
-  ImportProfileError,
-} from "@/lib/services/finance/sales-import-profiles";
+import { revertImport } from "@/lib/services/finance/sales";
+import { autoImportSales, deleteImportProfile, importWithMapping } from "@/lib/services/finance/sales-import-profiles";
 import {
   MAPPING_TARGETS,
   VAT_RATES,
@@ -25,7 +20,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { MAX_IMPORT_BYTES, type ImportIssue } from "@/lib/imports/sales-csv";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
-import { ServerLinkError, setServerLink } from "@/lib/services/team/server-productivity";
+import { setServerLink } from "@/lib/services/team/server-productivity";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -245,7 +240,7 @@ export async function revertImportAction(_p: FormState, f: FormData): Promise<Fo
       message: `Import annulé : ${pluriel(r.removed.toLocaleString("fr-FR"), "ligne retirée")} d'ALTAIR.`,
     };
   } catch (e) {
-    if (e instanceof SalesError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[ventes] annulation", e);
     return { status: "error", message: "Erreur technique : rien n'a été annulé. Réessayez dans un instant." };
   }
@@ -262,8 +257,7 @@ export async function deleteImportProfileAction(_prev: FormState, form: FormData
       message: "Profil supprimé : le prochain fichier de ce format demandera à nouveau l'association des colonnes.",
     };
   } catch (e) {
-    if (e instanceof ImportProfileError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     if (isMalformedId(e)) return { status: "error", message: "Profil introuvable." };
     throw e;
   }
@@ -292,8 +286,7 @@ export async function setServerLinkAction(_prev: FormState, form: FormData): Pro
             : "Association enregistrée.",
     };
   } catch (e) {
-    if (e instanceof ServerLinkError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     throw e;
   }
 }

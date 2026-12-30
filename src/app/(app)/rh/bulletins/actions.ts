@@ -1,16 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SpaceError } from "@/lib/services/team/employee-commun";
-import {
-  PayslipBatchError,
-  cancelPayslipBatch,
-  createPayslipBatch,
-  distributePayslipBatch,
-} from "@/lib/services/team/payslip-batches";
+import { cancelPayslipBatch, createPayslipBatch, distributePayslipBatch } from "@/lib/services/team/payslip-batches";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
@@ -20,8 +14,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof PayslipBatchError || e instanceof SpaceError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[bulletins]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

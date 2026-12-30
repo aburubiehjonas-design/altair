@@ -12,7 +12,7 @@ describe("Marketing, tour 35 : listes lisibles au téléphone (C04-212 à C04-21
     expect(xhsWhen(new Date("2027-01-05T17:30:00Z"), now)).toMatch(/janvier 2027 à/);
   });
   it("Mes fichiers : vignette à gauche au téléphone, carte entière au-delà", () => {
-    expect(page("mes-fichiers")).toMatch(/grid h-32 w-24 shrink-0/);
+    expect(page("mes-fichiers")).toMatch(/grid min-h-32 w-24 shrink-0/);
   });
   it("Aujourd'hui : le nombre de couverts d'un groupe n'est plus coupé", () => {
     expect(page("marketing-aujourdhui")).toContain('{pluriel(g.pax, "couvert")}');

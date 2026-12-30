@@ -666,7 +666,7 @@ async function readBoxes(
   for (const file of upright) {
     if (!file) continue;
     // Page posée de travers : redressée en entier, sinon un mot sur six échappait à la lecture à 5°, quatre sur six à 15°.
-    const { path, turn, tilt } = await uprightForOcr(dir, file, true);
+    const { path, turn, tilt } = await uprightForOcr(dir, file, { added: true });
     const side = turn === 90 || turn === 270;
     const flat = tilt ? tiltedSize(width, height, tilt) : { w: width, h: height };
     const back = share(side ? flat.h : flat.w, side ? flat.w : flat.h);

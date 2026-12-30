@@ -1,4 +1,5 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { changedSettings } from "@/lib/stock/changed-settings";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
@@ -30,8 +31,7 @@ export type ProductState = { status: "idle" | "success" | "error"; message: stri
 function toError(e: unknown, scope: string): ProductState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof ProductError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
