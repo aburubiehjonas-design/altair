@@ -9,6 +9,7 @@ import { listProductTemperatures, productTempChoices } from "@/lib/services/hacc
 import { PRODUCT_TEMP_KINDS, formatTemperature, productTempKindLabel } from "@/lib/haccp/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { PagesRegistre, pageDuRegistre } from "../pages-registre";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { cancelProductTempAction } from "../actions";
@@ -43,6 +44,7 @@ export default async function ProductTempPage({
       ])
     : [[], [], []];
   const history = rows.filter((r) => r.row.status !== "en_cours" || r.row.cancelledAt);
+  const registre = pageDuRegistre(history, sp.p);
   const fin = typeof sp.fin === "string" ? rows.find((r) => r.row.id === sp.fin && r.row.endAt)?.row : undefined;
   const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`);
   return (
@@ -137,12 +139,12 @@ export default async function ProductTempPage({
               </Card>
             )}
           </div>
-          <Card className="min-w-0 xl:self-start">
+          <Card id="registre" className="min-w-0 scroll-mt-20 xl:self-start">
             <CardTitle hint="30 derniers jours">Historique</CardTitle>
             {!history.length ? (
               <EmptyState title="Aucun contrôle terminé">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <PhoneMore count={history.length} step={10}>
+              <PhoneMore count={registre.lignes.length} step={10}>
                 <div className="overflow-x-auto">
                   <table data-cartes className={tableClass}>
                     <thead>
@@ -161,7 +163,7 @@ export default async function ProductTempPage({
                     <tbody>
                       <StagedRows
                         first={30}
-                        rows={history.map(({ row: p, by, endBy }) => (
+                        rows={registre.lignes.map(({ row: p, by, endBy }) => (
                           <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
                             <td className="num whitespace-nowrap">
                               {fmtDateTime(p.startAt)}
@@ -228,6 +230,12 @@ export default async function ProductTempPage({
                 </div>
               </PhoneMore>
             )}
+            <PagesRegistre
+              chemin="/haccp/temperatures-produit"
+              etablissement={est.id}
+              page={registre.page}
+              pages={registre.pages}
+            />
           </Card>
         </div>
       )}
