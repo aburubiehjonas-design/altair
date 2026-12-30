@@ -634,6 +634,22 @@ function dateRefusee(dit: string, registre: Registre | null, jourHaccp: string):
   });
 }
 
+/** Une seule fiche demandée : un relevé passé, un lot, une chose nommée ou un produit étiqueté. */
+async function ficheDemandee(
+  d: Demande,
+  q: {
+    passe: ReturnType<typeof passeDit>;
+    numero: ReturnType<typeof lotCherche>;
+    nom: ReturnType<typeof nommeDansRegistre>;
+    article: ReturnType<typeof produitEtiquete>;
+  },
+): Promise<Bloc | null> {
+  if (q.passe) return relire(d, q.passe);
+  if (q.numero) return controle.lot(d, q.numero);
+  const nommee = q.nom ? await nommes.nomme(d, q.nom) : null;
+  return nommee ?? (q.article ? suivis.produit(d, q.article.nom, q.article.quoi) : null);
+}
+
 /** Une question sur un registre HACCP, ou `null` : elle suit alors son chemin habituel. */
 export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, today, now } = e;
@@ -767,12 +783,7 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     /^qui a (?!pas )/.test(e.ditBrut) && !personne && registre !== "personnel" && nom?.quoi !== "origine"
       ? { ...b, aSavoir: [...new Set([...(b.aSavoir ?? []), QUI])] }
       : b;
-  const fiche = passe
-    ? await relire(d, passe)
-    : numero
-      ? await controle.lot(d, numero)
-      : ((nom ? await nommes.nomme(d, nom) : null) ??
-        (article ? await suivis.produit(d, article.nom, article.quoi) : null));
+  const fiche = await ficheDemandee(d, { passe, numero, nom, article });
   if (!fiche && (!registre || e.personnes?.cites.length)) return null;
   const blocs = fiche || !registre ? [fiche!] : await REPONSES[registre]();
   if (!blocs.length) return null;
