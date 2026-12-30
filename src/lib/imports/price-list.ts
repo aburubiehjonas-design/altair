@@ -432,6 +432,12 @@ export const normalizeLabel = (s: string) =>
     .replace(/[^a-z0-9%]+/g, " ")
     .trim();
 
+/** « Prix TTC », « Prix public » sans « HT » : ce n'est pas ce que paie le restaurant hors taxes (C12-401). */
+export function notPurchasePrice(title: string | null): boolean {
+  const said = normalizeLabel(title ?? "");
+  return /(t ?t ?c|\b(vente|public|publics|conseille|pvc))\b/.test(said) && !/(\b|prix|pu|pa|tarif)h ?t\b/.test(said);
+}
+
 type Col = "ref" | "name" | "price" | "unit" | "pack" | "vat";
 function classify(header: string): { col: Col; score: number } | null {
   // « P.U. H.T. », « T.V.A. » : mêmes mots, avec des points (C03-251).
@@ -510,7 +516,8 @@ export function parseAmountCell(raw: string): string | null {
     .replace(/(\d)[.,]\s?[-–—]{1,2}(?=\D*$)/, "$1")
     .replace(/\bH\.\s?T\.?$/i, "HT")
     .replace(/[\s  €]/g, "")
-    .replace(/HT$/i, "")
+    // « 4,00 € net », « 4,00 € net HT » (C12-399).
+    .replace(/(?:HT|NET){1,2}$/i, "")
     .replace(/(EUR|EUROS?)$/i, "");
   if (!s) return null;
   if (s.includes(",") && s.includes("."))
@@ -530,19 +537,17 @@ export function parsePriceCell(raw: string): string | null {
 /**
  * « 12,50 €/kg », « 0,55 €/pièce », « 12 €/100 g » : le prix et l'unité écrits dans la même case (C03-230). Cette unité dit de
  * quoi c'est le prix : « 12,50 €/kg » à côté de « Colis 5 kg » devenait 2,50 € le kilo (C19-234). La colonne garde la main
- * quand la case ne nomme qu'un contenant qu'elle détaille (« 24 €/carton », « Carton 6 x 75 cl »).
+ * quand la case ne nomme qu'un contenant qu'elle détaille (« 24 €/carton », « Carton 6 x 75 cl »). « 0,35 € pièce » et « 1,50 € les
+ * 100 g » étaient dits illisibles (C12-399).
  */
-function priceWithUnit(raw: string, column: string | null): { price: string | null; unit: string | null } {
-  const m =
-    raw.length <= 60
-      ? /^(.*\d.*?)\s*(?:\/|par\b|\b(?:le|la)\b)\s*((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})\.?(?:\s(?:net|ht))?$/i.exec(
-          raw.trim(),
-        )
-      : null;
+const PRICE_AND_UNIT =
+  /^(.*\d.*?)(?:\s*(?:\/|par\b|\b(?:les?|la)\b)\s*|\s?(?:€|eur|euros?)\s+)((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})\.?(?:\s(?:net|ht))?$/i;
+function priceWithUnit(raw: string, column: string | null) {
+  const m = raw.length <= 60 ? PRICE_AND_UNIT.exec(raw.trim()) : null;
   const own = m && readFileUnit(m[2]!);
-  if (!m || !own) return { price: parsePriceCell(raw), unit: column };
+  if (!m || !own) return { price: parsePriceCell(raw), unit: column, own: false };
   const detail = isMeasureUnit(own.unit) || own.unit === "pièce" ? null : readFileUnit(column);
-  return { price: parsePriceCell(m[1]!), unit: detail?.count || detail?.each ? column : m[2]! };
+  return { price: parsePriceCell(m[1]!), unit: detail?.count || detail?.each ? column : m[2]!, own: true };
 }
 
 /** « Sac 25 kg » d'une colonne « Conditionnement » : seulement un poids ou un volume, jamais un nombre seul (« 6 »). */
@@ -590,10 +595,16 @@ const PIECE_UNIT = /^(?:u|un|unit[eé]s?|pi[eè]ces?|pces?|pcs?)$/i;
  * texte, et elle était lue un gramme et demi. Un logiciel qui écrit tout à trois décimales (« 150.000 ») n'a pas d'entier nu dans
  * sa colonne : il est lu comme avant, de même qu'un kilo, un litre ou un nombre calculé (« 1.234 »).
  */
-export function dotThousands(column: readonly string[], pieces = false): (raw: string, unit: string | null) => string {
+export function dotThousands(
+  column: readonly string[],
+  pieces = false,
+  /** Contenance d'un produit vendu : « 1.500 g » y vaut mille cinq cents même sans autre repère, sauf à côté de « 150.000 g ». */
+  packs = false,
+): (raw: string, unit: string | null) => string {
   const plain = column.some((c) => /^\s*\d{1,3}(?:\s*[a-zà-ÿ]+\.?)?\s*$/i.test(c));
+  const written = packs && !column.some((c) => /^\s*\d{3,}\.\d{3}(?!\d)/.test(c));
   return (raw, unit) => {
-    const m = plain ? /^\s*([1-9]\d{0,2})\.(\d\d0)\s*([a-zà-ÿ]*)\.?\s*$/i.exec(raw) : null;
+    const m = plain || written ? /^\s*([1-9]\d{0,2})\.(\d\d0)\s*([a-zà-ÿ]*)\.?\s*$/i.exec(raw) : null;
     const u = (m?.[3] || unit || "").trim();
     return m && (TINY_UNIT.test(u) || (pieces && PIECE_UNIT.test(u))) ? `${m[1]}${m[2]} ${m[3]}`.trim() : raw;
   };
@@ -601,7 +612,8 @@ export function dotThousands(column: readonly string[], pieces = false): (raw: s
 
 /** « Total », « Sous-total HT » en bas de tableau : une addition, pas un produit (C03-250). */
 export const isTotalRow = (r: Pick<PriceListRow, "ref" | "name">) =>
-  !r.ref && /^(sous )?total( (general|ht|ttc|tva|page|rayon))*$/.test(normalizeLabel(r.name ?? ""));
+  !(r.ref && r.name) &&
+  /^(sous )?total( (general|ht|ttc|tva|page|rayon))*$/.test(normalizeLabel(r.name ?? r.ref ?? ""));
 
 const MONTHS = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split(" ");
 /**
@@ -748,7 +760,16 @@ function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans
       const at = (row: string[], k: Col) => (found[k] ? (row[from + found[k]!.idx] ?? "").trim() || null : null);
       const label = (k: Col) => (found[k] ? (cells[found[k]!.idx] ?? "").trim() : null);
       columns ??= { ref: label("ref"), name: label("name"), price: label("price")!, unit: label("unit") };
-      let mine: (PriceListRow & { at: number })[] = [];
+      let mine: (PriceListRow & { at: number; own: boolean })[] = [];
+      // « 1.500 g » au milieu de « 250 g » : mille cinq cents grammes, pas un gramme et demi (C12-400).
+      const written = (k: Col) =>
+        dotThousands(
+          table.slice(i + 1).map((row) => at(row, k) ?? ""),
+          false,
+          true,
+        );
+      const [unitText, packText] = [written("unit"), written("pack")];
+      const spelled = (raw: string | null, read: typeof unitText) => (raw === null ? null : read(raw, null));
       for (let j = i + (joined ? 2 : 1); j < table.length; j++) {
         const row = table[j] ?? [];
         const ref = at(row, "ref"),
@@ -757,13 +778,13 @@ function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans
         if (!ref && !name) continue;
         // Titres répétés en haut de chaque page imprimée.
         if (rawPrice && rawPrice === at(top, "price") && name === at(top, "name")) continue;
-        const unit = at(row, "unit") ?? packContent(at(row, "pack"));
+        const unit = spelled(at(row, "unit"), unitText) ?? packContent(spelled(at(row, "pack"), packText));
         const content = ours && unit ? (row[from + ours.content] ?? "").trim() : "";
         // « 1 kg » s'écrit « kg » : l'aperçu montre l'unité seule.
         const read = priceWithUnit(rawPrice, content && content !== "1" ? `${content} ${unit}` : unit);
         const place = parts.length > 1 ? { place: `tableau ${part + 1}, ligne ${j + 1}` } : {};
         const line = part * table.length + j + 1;
-        mine.push({ line, ...place, ref, name, unit: read.unit, price: read.price, rawPrice, at: j });
+        mine.push({ line, ...place, ref, name, unit: read.unit, price: read.price, rawPrice, at: j, own: read.own });
         if (rows.length + mine.length > MAX_PRICE_LIST_ROWS)
           throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
       }
@@ -772,7 +793,7 @@ function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans
       // Une unité écrite dans la case du prix (« 12 €/pièce ») reste plus précise que le titre.
       const box = ours ? null : headerContainer(cells[found.price!.idx] ?? "");
       for (const r of mine) {
-        if (/\/|\b(par|le|la)\b/i.test(r.rawPrice)) continue;
+        if (r.own || /\/|\b(par|le|la)\b/i.test(r.rawPrice)) continue;
         if (said) r.unit = said;
         else if (box && isPlainUnit(r.unit)) r.unit = box;
       }
@@ -780,7 +801,7 @@ function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans
         const rates = fileVatColumn(mine.map((r) => at(table[r.at]!, "vat")));
         mine.forEach((r, k) => (r.vat = rates[k]!));
       }
-      rows.push(...mine.map(({ at: _, ...r }) => r));
+      rows.push(...mine.map(({ at: _, own: __, ...r }) => r));
     });
     return rows.length ? { rows, headerLine: i + 1, columns: columns! } : "vide";
   }

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { notifyStored, useStored } from "@/lib/react/use-stored";
-import { flushReadings, personOnScreen, protegerStockage, useRepriseEnvoi } from "./offline-sync";
+import { flushReadings, isOffline, personOnScreen, protegerStockage, useRepriseEnvoi } from "./offline-sync";
 import { OFFLINE_KEY, pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
 import { pluriel } from "@/lib/format/pluriel";
 import { suiteNonConforme } from "@/lib/haccp/ton-reponse";
@@ -59,7 +59,9 @@ export function useOfflineRounds(establishmentId: string) {
     protegerStockage();
     setNotice({
       tone: "warning",
-      text: `Envoi impossible pour le moment : ${pluriel(b.entries.length, "relevé gardé")} sur l'appareil avec l'heure de saisie. Envoi automatique dès que le serveur répond.`,
+      text: isOffline()
+        ? `Pas de réseau : ${pluriel(b.entries.length, "relevé gardé")} sur l'appareil avec l'heure de saisie. Envoi automatique au retour du réseau.`
+        : `Envoi impossible pour le moment : ${pluriel(b.entries.length, "relevé gardé")} sur l'appareil avec l'heure de saisie. Envoi automatique dès que le serveur répond.`,
     });
     return true;
   };

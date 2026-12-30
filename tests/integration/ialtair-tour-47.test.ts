@@ -93,13 +93,16 @@ describe("une personne blessée ou un danger, jamais un chiffre (CA15-76, CA15-7
     ["Zoé a la main coincée sous le frigo", "Une personne écrasée ou coincée sous un objet"],
     ["La vitrine est tombée sur un client", "Une personne écrasée ou coincée sous un objet"],
   ])("%s", async (q, titre) => expect((await dire(q)).titre).toBe(titre));
-  it.each([
-    "Mon serveur a le poignet qui gonfle",
-    "Une cliente ne peut plus se relever",
-    "Le plongeur s'est fait une entorse",
-  ])("%s : la consigne générale", async (q) =>
-    expect((await dire(q)).titre).toBe("Une personne blessée ou qui va mal"),
+  it.each(["Mon serveur a le poignet qui gonfle", "Une cliente ne peut plus se relever"])(
+    "%s : la consigne générale",
+    async (q) => expect((await dire(q)).titre).toBe("Une personne blessée ou qui va mal"),
   );
+  it("Le plongeur s'est fait une entorse : sa consigne, avec les secours et la déclaration (C01-623)", async () => {
+    const b = await dire("Le plongeur s'est fait une entorse");
+    expect(b.titre).toBe("Une entorse");
+    expect(b.texte).toContain("15 ou le 112");
+    expect(b.texte).toContain("accident du travail dans les 48 heures");
+  });
   it.each([
     "Le coût de la main d'oeuvre hier",
     "Mise à pied d'un serveur",
