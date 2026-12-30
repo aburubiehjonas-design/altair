@@ -13,6 +13,7 @@ import { DomainError } from "@/lib/errors";
 import { formatTemperature } from "@/lib/haccp/rules";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { normalizeLabel } from "./price-list";
+import { jourEnChiffres } from "@/lib/format/jour-en-lettres";
 import { valeurDe } from "@/lib/format/dictionnaire";
 import { LIGNES_PAR_ETAPE, dUnTrait, type Etapes } from "./par-etapes";
 
@@ -203,7 +204,7 @@ const p2 = (n: number) => String(n).padStart(2, "0");
  * Paris). `timeCell` : colonne « Heure » séparée. null : illisible. Jamais d'interprétation à l'américaine (mois/jour).
  */
 export function parseMoment(raw: string, timeCell: string | null): { day: string; time: string | null } | null {
-  const v = raw.replace(/[\s  ]+/g, " ").trim();
+  const v = jourEnChiffres(raw.replace(/[\s  ]+/g, " ").trim());
   if (/\b(am|pm)\b/i.test(v)) return null;
   const jour = "(?:(?:lun|mar|mer|jeu|ven|sam|dim)[a-z.]*,? )?";
   const heure = "(?:(?:T| ?à ?| ?- ?| )(\\d{1,2})[:hH](\\d{2})(?::\\d{2})?(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?)?";
@@ -282,14 +283,17 @@ export function parseConform(raw: string): boolean | null {
   if (/^[✓✔✅☑]/u.test(v)) return true;
   if (/^[✗✘❌✕×☒]/u.test(v)) return false;
   const n = normalizeLabel(v);
+  // « Oui / Non », « C / NC » : le choix imprimé du formulaire, que personne n'a coché (C12-415).
+  if (/^(oui non|non oui|c nc|conforme non conforme|ok ko|ok nok)$/.test(n)) return null;
   // « Non renseigné » n'est pas un écart : personne n'a répondu.
   if (/^non (evalue|renseigne|applicable|controle|verifie|concerne|mesure|precise|indique|communique)/.test(n))
     return null;
   // Un chiffre ou une lettre ne vaut réponse que seul dans sa case : « 1 Oui 1 Non » n'est pas « oui ».
   if (/^(0|nc)$/.test(n)) return false;
   if (/^(1|c|v)$/.test(n)) return true;
-  if (/^(non|no|nok|ko|false|faux|refuse|refusee|rejete|hors plage)\b|\b(non|pas) conforme\b/.test(n)) return false;
-  if (/^(oui|yes|ok|true|vrai|([a-z0-9] )?conforme|accepte|acceptee|valide)\b/.test(n)) return true;
+  if (/^(non|no|nok|ko|false|faux|refuse|refusee|rejete|insatisfaisante?|hors plage)\b|\b(non|pas) conforme\b/.test(n))
+    return false;
+  if (/^(oui|yes|ok|true|vrai|([a-z0-9] )?conforme|accepte|acceptee|valide|satisfaisante?)\b/.test(n)) return true;
   return null;
 }
 

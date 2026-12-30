@@ -7,6 +7,7 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import { normalizeLabelKey } from "@/lib/finance/sales-metrics-commun";
 import { readTable } from "./price-list";
+import { jourEnChiffres } from "@/lib/format/jour-en-lettres";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const MAX_SETUP_ROWS = 1000;
@@ -158,14 +159,14 @@ export function parseSetupFile(fileName: string, bytes: Uint8Array, fields: Fiel
   );
 }
 
-/** Date JJ/MM/AAAA, JJ-MM-AAAA, AAAA-MM-JJ ou numéro de série Excel → AAAA-MM-JJ ; vide → null ; illisible → undefined. */
+/** Date JJ/MM/AAAA (suivie d'une heure ou non), « 1er février 2026 », JJ-MM-AAAA, AAAA-MM-JJ ou numéro de série Excel → AAAA-MM-JJ ; vide → null ; illisible → undefined. */
 export function parseFrDate(raw: string): string | null | undefined {
-  const v = raw.trim();
+  const v = jourEnChiffres(raw.trim());
   if (!v) return null;
   let y: number, m: number, d: number;
   let r: RegExpMatchArray | null;
   if ((r = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) [y, m, d] = [Number(r[1]), Number(r[2]), Number(r[3])];
-  else if ((r = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/)))
+  else if ((r = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?: \d{1,2}:\d{2}(?::\d{2})?)?$/)))
     [y, m, d] = [Number(r[3]), Number(r[2]), Number(r[1])];
   else if (/^\d{4,5}$/.test(v)) {
     // Numéro de série Excel (jours depuis le 30/12/1899), calcul en entiers.
@@ -187,18 +188,33 @@ export const restorePostalZero = (raw: string) => (/^[1-9]\d{3}$/.test(raw.trim(
 /** Sexe ou civilité → F, M ou null. */
 export function parseGender(raw: string): "F" | "M" | null {
   const v = norm(raw);
-  if (/^(f|femme|feminin|mme|madame|mlle|mademoiselle)$/.test(v)) return "F";
+  if (/^(f|femme|feminin|mme|madame|mlle|mademoiselle|mrs|ms|miss)$/.test(v)) return "F";
   if (/^(m|h|homme|masculin|mr|m r|monsieur)$/.test(v)) return "M";
   return null;
 }
 
 /** Type de contrat écrit librement (« CDI », « C.D.D. », « Extra »…) → code ALTAIR ; vide → null ; inconnu → undefined. */
 export function parseContractKind(raw: string): string | null | undefined {
-  const v = norm(raw).replace(/ /g, "");
+  // « CDI temps plein » est un CDI ; « CDI temps partiel » reste à préciser : sans ses heures, il passerait pour un plein temps.
+  const v = norm(raw)
+    .replace(/(?!^)\b(a )?temps (plein|complet)$/, "")
+    .replace(/ /g, "");
   if (!v) return null;
   const map: Record<string, string> = {
     cdi: "cdi",
     cdd: "cdd",
+    contratadureeindeterminee: "cdi",
+    dureeindeterminee: "cdi",
+    contratadureedeterminee: "cdd",
+    dureedeterminee: "cdd",
+    cddu: "extra",
+    cddusage: "extra",
+    cddextra: "extra",
+    cddsaisonnier: "saisonnier",
+    contratsaisonnier: "saisonnier",
+    contratdapprentissage: "apprentissage",
+    contratapprentissage: "apprentissage",
+    contratdeprofessionnalisation: "professionnalisation",
     extra: "extra",
     extras: "extra",
     cdddusage: "extra",
@@ -231,7 +247,7 @@ export function parseCddReason(raw: string): string | null | undefined {
 
 /** Nombre écrit à la française (« 35 », « 11,88 € », « 39 h ») → chaîne décimale « 11.88 » ; vide → null ; illisible → undefined. */
 export function parseFrDecimal(raw: string): string | null | undefined {
-  const v = euroCents(raw)
+  const v = euroCents(raw.replace(/(\/|\bpar)\s*(h|heures?|sem|semaines?)\.?\s*$/i, ""))
     .replace(/\s|€|eur|h$|heures?$/gi, "")
     .replace(",", ".")
     .trim();
