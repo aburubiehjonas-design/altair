@@ -34,6 +34,7 @@ import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { getMailSettings, platformMail } from "@/lib/services/core/mail";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane-connexion";
 import { getCashpadSettings } from "@/lib/services/finance/cashpad";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
 import { CONNECTIONS_PATH, NetworkConnection } from "@/components/social/network-views";
 import { lireMessage } from "@/lib/web/message-signe";
@@ -195,7 +196,7 @@ function ComptesARelier({
           state={googleState}
           open={!!(flash("relie") || flash("erreur"))}
         >
-          <GoogleConnectionView s={s} back={CONNECTIONS_PATH} />
+          <LuDehors chez="Google" partie={() => GoogleConnectionView({ s, back: CONNECTIONS_PATH })} />
         </Row>
       )}
       {meta && (

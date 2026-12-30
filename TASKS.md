@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.3486.0 : Marketing, tours 181 à 183, limites qui bloquaient un usage normal (C04-439 à C04-444).
+- [x] v0.3492.0 (30/12/2026) : aide, tours 248 à 250 : une vingtaine de réponses à des questions de tous les jours, guides « absents d'un mois » et « report du matin ».
 - [x] v0.3479.0 : Marketing, tours 178 à 180, newsletter à une grande liste et suite pour ceux qui ne l'ont pas reçue (C04-435 à C04-438).
 - [x] v0.3487.0 (audit 360°, chantier 11, tours 163 à 165) : appareil trop ancien, un message dit quoi mettre à jour (C11-201) ; contraste élevé, choix annoncés, bouton de panne stable (C11-202 à C11-204).
 - [x] v0.3472.0 : Marketing, tours 175 à 177, avis en attente annoncés et publication annulée à remettre (C04-432 à C04-434).
@@ -40,7 +41,7 @@
 - [x] v0.3440.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
 - [x] v0.3382.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
 - [x] v0.3387.0 : aide, tour 225 (audit 360°, chantier 17) : fumée, chute, produit avalé et personne qui ne bouge plus reconnus en sept autres langues, centre antipoison à toucher.
-- [x] v0.25000.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
+- [x] v0.3493.0 : aide, tours 222 à 224 (audit 360°, chantier 17) : étiquettes courantes expliquées, secours jamais cachés par un mot de papier, recherche rapide alignée sur l'aide, droit manquant dit sous la réponse.
 - [x] v0.24700.0 : l'aide répond par oui ou non avant un geste (qui le voit, est-ce que ça part, est-ce que je perds quelque chose), audit 360°, chantier 17, tours 219 à 221.
 - [x] v0.3360.0 (29/12/2026) : appli Pointeuse, tour 17. Nuits finies après 5 h et ouvertures entre 3 h et 5 h rangées sur la bonne journée.
 - [x] v0.3367.0 : l'aide explique les notifications et les e-mails d'ALTAIR recopiés dans la recherche, audit 360°, chantier 17, tours 216 à 218.
@@ -59,6 +60,7 @@
 - [x] Aide, tours 185 à 187 : questions mal écrites relues par le son, questions de l'équipe posées par le gérant (v0.3280).
 - [x] Aide, tours 182 à 184 : réponses en plein service, arnaque au téléphone, dates et relevés (v0.3270).
 - [x] v0.3320.0 (audit 360°, chantier 20, tours 111 à 116) : AltairPDF, filigranes et pages écrites de biais bien lus (texte, Excel, Word, PowerPoint, facture, comparaison), ajout qui ne s'affiche pas signalé (CA20-256 à CA20-262)
+- [x] v0.3489.0 (audit 360°, chantier 20, tour 127) : AltairPDF, « Supprimer des pages » garde une page annotée dans la marge ; « PDF en Excel » sépare les textes et les titres qui se touchent (CA20-292 à CA20-295)
 - [x] v0.3467.0 (audit 360°, chantier 20, tour 126) : AltairPDF, « PDF en Excel » et « PDF en Word » gardent les colonnes d'un relevé d'une page à l'autre et les lignes d'un tableau serré (CA20-287 à CA20-291)
 - [x] v0.3433.0 (audit 360°, chantier 20, tour 125) : AltairPDF, « Modifier » déplace une image sans rien cacher et propose celles écrites dans la page ; « Caviarder » masque un nom à la main très mal lu (CA20-282 à CA20-286)
 - [x] v0.3407.0 (audit 360°, chantier 20, tour 124) : AltairPDF, « Excel en PDF » refait les totaux d'un modèle rempli par un autre logiciel, ou dit qu'ils datent (CA20-280, CA20-281)

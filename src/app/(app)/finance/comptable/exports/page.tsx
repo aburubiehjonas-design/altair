@@ -1,11 +1,12 @@
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { EXPORT_PERMISSION, exportStatus, type ExportKind } from "@/lib/services/finance/accounting-ledger";
 import { fiscalYearToDate } from "@/lib/finance";
 import { fiscalYearEnd } from "@/lib/services/finance/pre-bilan";
@@ -52,8 +53,6 @@ export default async function ExportsPage({
   const to = ISO.test(one(sp.au)) ? one(sp.au) : today;
   const kind: ExportKind = one(sp.k) === "gl" ? "gl" : "fec";
   const id = /^\d+$/.test(one(sp.id)) ? one(sp.id) : "";
-  // C19-070 : un suivi illisible est dit, jamais affiché « En préparation » pour toujours.
-  const st = id ? await exportStatus(s.ctx, est, kind, id).catch(logged("comptable/exports", null)) : null;
   const plKey = ownKey(PL, sp.pl);
   const pl = plKey ? PL[plKey] : null;
   const self = `/finance/comptable/exports?${new URLSearchParams({ e: est, du: from, au: to, k: kind, id })}`;
@@ -78,34 +77,11 @@ export default async function ExportsPage({
         </div>
       )}
       {id && (
-        <Card className="mb-4 max-w-xl" data-export={st?.status ?? "inconnu"}>
-          <p className="text-sm font-semibold text-fg">{NAMES[kind]}</p>
-          {st?.status === "ready" ? (
-            <a
-              href={`/finance/comptable/exports/telecharger?${new URLSearchParams({ e: est, k: kind, id })}`}
-              className="mt-3 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white"
-            >
-              Télécharger
-            </a>
-          ) : st?.status === "error" ? (
-            <p className="mt-1 text-sm text-warning">Pennylane n'a pas pu préparer l'export.</p>
-          ) : !st ? (
-            <p className="mt-1 text-sm text-warning" role="status">
-              Pennylane n&apos;a pas donné l&apos;état de cet export.{" "}
-              <Link href={self} className="text-accent hover:underline">
-                Réessayer
-              </Link>{" "}
-              ou préparez-le à nouveau ci-dessous.
-            </p>
-          ) : (
-            <p className="mt-1 text-sm text-muted">
-              En préparation…{" "}
-              <Link href={self} className="text-accent hover:underline">
-                Actualiser
-              </Link>
-            </p>
-          )}
-        </Card>
+        <LuDehors
+          chez="Pennylane"
+          cle={`${est}:${kind}:${id}`}
+          partie={() => Suivi({ ctx: s.ctx, est, kind, id, self })}
+        />
       )}
       <Card className="max-w-xl">
         <form action={exportAction} className="space-y-3">
@@ -140,5 +116,53 @@ export default async function ExportsPage({
         </form>
       </Card>
     </>
+  );
+}
+
+/** État d'un export demandé, lu en direct chez Pennylane. */
+async function Suivi({
+  ctx,
+  est,
+  kind,
+  id,
+  self,
+}: {
+  ctx: AccessContext;
+  est: string;
+  kind: ExportKind;
+  id: string;
+  self: string;
+}) {
+  // C19-070 : un suivi illisible est dit, jamais affiché « En préparation » pour toujours.
+  const st = await exportStatus(ctx, est, kind, id).catch(logged("comptable/exports", null));
+  return (
+    <Card className="mb-4 max-w-xl" data-export={st?.status ?? "inconnu"}>
+      <p className="text-sm font-semibold text-fg">{NAMES[kind]}</p>
+      {st?.status === "ready" ? (
+        <a
+          href={`/finance/comptable/exports/telecharger?${new URLSearchParams({ e: est, k: kind, id })}`}
+          className="mt-3 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white"
+        >
+          Télécharger
+        </a>
+      ) : st?.status === "error" ? (
+        <p className="mt-1 text-sm text-warning">Pennylane n'a pas pu préparer l'export.</p>
+      ) : !st ? (
+        <p className="mt-1 text-sm text-warning" role="status">
+          Pennylane n&apos;a pas donné l&apos;état de cet export.{" "}
+          <Link href={self} className="text-accent hover:underline">
+            Réessayer
+          </Link>{" "}
+          ou préparez-le à nouveau ci-dessous.
+        </p>
+      ) : (
+        <p className="mt-1 text-sm text-muted">
+          En préparation…{" "}
+          <Link href={self} className="text-accent hover:underline">
+            Actualiser
+          </Link>
+        </p>
+      )}
+    </Card>
   );
 }

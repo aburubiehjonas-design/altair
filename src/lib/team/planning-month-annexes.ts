@@ -1,28 +1,57 @@
 /** Dernières pages du planning du mois en PDF : signatures des salariés et règles de paie. */
+import type { PDFPage } from "pdf-lib";
 import { souffleur } from "@/lib/web/souffleur";
 import { enTete, GRID, H, hex, M, MUTED, NAVY, type Plume, W, wrap } from "./planning-month-dessin";
 import { fmtCount, SIGNATURE_TONE } from "./planning-month-grille";
 import type { Grille } from "./planning-month-mesures";
 
+/** Remarque en bas à gauche ; la date et le numéro de page s'écrivent à droite, une fois toutes les pages posées. */
+const remarque = ({ put }: Plume, pg: PDFPage, texte: string) =>
+  put(pg, texte, M, M, { size: 6.5, color: MUTED, width: W - 2 * M - 150 });
+
+/** « ALTAIR · édité le … · 3/17 » sur chaque page, le total compté sur les pages vraiment posées (C02-319). */
+export function numeroterLesPages({ doc, p, put }: Plume) {
+  const pages = doc.getPages();
+  pages.forEach((pg, i) =>
+    put(pg, `ALTAIR · ${p.generatedAt} · ${i + 1}/${pages.length}`, pg.getWidth() - M - 150, M, {
+      size: 6.5,
+      color: MUTED,
+      width: 150,
+      align: "right",
+    }),
+  );
+}
+
 /** Page « Signatures des salariés » (v0.323) : preuve des présences signées (contrôle URSSAF). */
 export async function pagesDesSignatures(d: Plume, g: Grille) {
-  const { p, doc, bold, put } = d;
+  const { doc, bold, put } = d;
   const { allRows, sigImages } = g;
   const souffler = souffleur();
-  let sp = doc.addPage([W, H]);
-  enTete(d, sp, "Signatures des salariés");
   const nW = 170,
     stW = 120,
     imgW = 120,
     perX = M + nW + stW,
     perW = W - M - imgW - perX - 10;
-  let sy = H - M - 62;
-  put(sp, "Salarié", M, sy, { size: 7.5, font: bold, color: MUTED });
-  put(sp, "Horaires du mois", M + nW, sy, { size: 7.5, font: bold, color: MUTED });
-  put(sp, "Périodes signées (date et heure de la signature)", perX, sy, { size: 7.5, font: bold, color: MUTED });
-  put(sp, "Signature", W - M - imgW, sy, { size: 7.5, font: bold, color: MUTED, width: imgW, align: "center" });
-  sy -= 6;
-  sp.drawLine({ start: { x: M, y: sy }, end: { x: W - M, y: sy }, thickness: 1, color: NAVY });
+  let sy = 0;
+  // Titres de colonnes et remarque sur chaque page : seules la première et la dernière en avaient (C02-319).
+  const page = (titre: string) => {
+    const pg = doc.addPage([W, H]);
+    enTete(d, pg, titre);
+    sy = H - M - 62;
+    put(pg, "Salarié", M, sy, { size: 7.5, font: bold, color: MUTED });
+    put(pg, "Horaires du mois", M + nW, sy, { size: 7.5, font: bold, color: MUTED });
+    put(pg, "Périodes signées (date et heure de la signature)", perX, sy, { size: 7.5, font: bold, color: MUTED });
+    put(pg, "Signature", W - M - imgW, sy, { size: 7.5, font: bold, color: MUTED, width: imgW, align: "center" });
+    sy -= 6;
+    pg.drawLine({ start: { x: M, y: sy }, end: { x: W - M, y: sy }, thickness: 1, color: NAVY });
+    remarque(
+      d,
+      pg,
+      "Signature tracée par le salarié dans Mon planning. Preuve complète (compte, date, IP, appareil, empreinte des horaires) dans ALTAIR. Planning modifié : à re-signer.",
+    );
+    return pg;
+  };
+  let sp = page("Signatures des salariés");
   for (const r of allRows) {
     await souffler();
     const sg = r.signature;
@@ -30,9 +59,7 @@ export async function pagesDesSignatures(d: Plume, g: Grille) {
     const per = (sg.periods ?? []).map((x) => `${x.label} : ${x.signedAt}`);
     const h = Math.max(34, per.length * 10 + 10);
     if (sy - h < M + 30) {
-      sp = doc.addPage([W, H]);
-      enTete(d, sp, "Signatures des salariés (suite)");
-      sy = H - M - 62;
+      sp = page("Signatures des salariés (suite)");
     }
     put(sp, r.name, M, sy - 13, { size: 8.5, font: bold, width: nW - 8 });
     const full = {
@@ -59,41 +86,41 @@ export async function pagesDesSignatures(d: Plume, g: Grille) {
     sy -= h;
     sp.drawLine({ start: { x: M, y: sy }, end: { x: W - M, y: sy }, thickness: 0.4, color: GRID });
   }
-  put(
-    sp,
-    "Signature tracée par le salarié dans Mon planning. Preuve complète (compte, date, IP, appareil, empreinte des horaires) dans ALTAIR. Planning modifié : à re-signer.",
-    M,
-    M,
-    { size: 6.5, color: MUTED, width: W - 2 * M - 150 },
-  );
-  put(sp, `ALTAIR · ${p.generatedAt}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
 }
 
 /** Dernière page : règles de paie des codes présents dans le mois (v0.264). */
 export function pagesDesRegles(d: Plume, g: Grille) {
-  const { p, doc, reg, bold, clean, put } = d;
+  const { doc, reg, bold, clean, put } = d;
   const { rules } = g;
-  let pg = doc.addPage([W, H]);
-  enTete(d, pg, "Règles de paie des absences du mois");
   const codeW = 34,
     labelW = 150,
     daysColW = 40,
     textX = M + codeW + labelW + daysColW + 12,
     textW = W - M - textX;
-  let ry = H - M - 62;
-  put(pg, "Code", M, ry, { size: 7.5, font: bold, color: MUTED });
-  put(pg, "Type", M + codeW + 6, ry, { size: 7.5, font: bold, color: MUTED });
-  put(pg, "Jours", M + codeW + labelW, ry, { size: 7.5, font: bold, color: MUTED, width: daysColW, align: "center" });
-  put(pg, "Règle à appliquer en paie", textX, ry, { size: 7.5, font: bold, color: MUTED });
-  ry -= 6;
-  pg.drawLine({ start: { x: M, y: ry }, end: { x: W - M, y: ry }, thickness: 1, color: NAVY });
+  let ry = 0;
+  const page = (titre: string) => {
+    const pg = doc.addPage([W, H]);
+    enTete(d, pg, titre);
+    ry = H - M - 62;
+    put(pg, "Code", M, ry, { size: 7.5, font: bold, color: MUTED });
+    put(pg, "Type", M + codeW + 6, ry, { size: 7.5, font: bold, color: MUTED });
+    put(pg, "Jours", M + codeW + labelW, ry, { size: 7.5, font: bold, color: MUTED, width: daysColW, align: "center" });
+    put(pg, "Règle à appliquer en paie", textX, ry, { size: 7.5, font: bold, color: MUTED });
+    ry -= 6;
+    pg.drawLine({ start: { x: M, y: ry }, end: { x: W - M, y: ry }, thickness: 1, color: NAVY });
+    remarque(
+      d,
+      pg,
+      "Repères du droit du travail et de la CCN HCR (vérifiés le 08/12/2026) : le gestionnaire de paie confirme le traitement exact selon l'ancienneté, la prévoyance et les accords de l'entreprise.",
+    );
+    return pg;
+  };
+  let pg = page("Règles de paie des absences du mois");
   for (const l of rules) {
     const lines = wrap(clean(l.rule), reg, 8, textW);
     const h = Math.max(16, lines.length * 10.5 + 6);
     if (ry - h < M + 30) {
-      pg = doc.addPage([W, H]);
-      enTete(d, pg, "Règles de paie (suite)");
-      ry = H - M - 62;
+      pg = page("Règles de paie (suite)");
     }
     pg.drawRectangle({
       x: M,
@@ -117,12 +144,4 @@ export function pagesDesRegles(d: Plume, g: Grille) {
     ry -= h;
     pg.drawLine({ start: { x: M, y: ry }, end: { x: W - M, y: ry }, thickness: 0.4, color: GRID });
   }
-  put(
-    pg,
-    "Repères du droit du travail et de la CCN HCR (vérifiés le 08/12/2026) : le gestionnaire de paie confirme le traitement exact selon l'ancienneté, la prévoyance et les accords de l'entreprise.",
-    M,
-    M,
-    { size: 6.5, color: MUTED, width: W - 2 * M - 150 },
-  );
-  put(pg, `ALTAIR · ${p.generatedAt}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
 }
