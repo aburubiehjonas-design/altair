@@ -558,7 +558,7 @@ describe("Demandes d'absence", () => {
     await expect(requestAbsence(cookCtx, { kind: "conge_paye", startDate: "2020-01-01" })).rejects.toThrow(/passée/);
     await expect(
       requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(5), endDate: future(3) }),
-    ).rejects.toThrow(/précède/);
+    ).rejects.toThrow(/avant le premier/);
     const r1 = await requestAbsence(cookCtx, {
       kind: "conge_paye",
       startDate: future(10),
@@ -698,8 +698,8 @@ describe("Demandes d'absence", () => {
   it("un congé sans solde de plusieurs mois se demande et s'accepte en une fois (C02-279)", async () => {
     const ask = (kind: string, days: number) =>
       requestAbsence(cookCtx, { kind, startDate: future(200), endDate: future(200 + days - 1) });
-    await expect(ask("conge_paye", 100)).rejects.toThrow("62 jours au maximum par demande.");
-    await expect(ask("sans_solde", 367)).rejects.toThrow("Un an au maximum par demande.");
+    await expect(ask("conge_paye", 100)).rejects.toThrow("C'est trop long : demandez 62 jours au maximum.");
+    await expect(ask("sans_solde", 367)).rejects.toThrow("C'est trop long : demandez un an au maximum.");
     await decideAbsenceRequest(A.ctx, await ask("sans_solde", 100), true);
     const P = schema.planningAbsences;
     const posted = await db

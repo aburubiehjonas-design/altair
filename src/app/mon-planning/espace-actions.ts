@@ -36,7 +36,10 @@ async function run(fn: () => Promise<unknown>, ok: string, path: string): Promis
       };
     if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[mon espace]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
+    return {
+      status: "error",
+      message: "ALTAIR a eu un problème : rien n'a été enregistré. Réessayez dans un instant.",
+    };
   }
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");

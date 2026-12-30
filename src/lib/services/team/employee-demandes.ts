@@ -155,7 +155,7 @@ export async function requestAbsence(
   if (me.archivedAt) throw new SpaceError("Votre fiche n'est plus active : adressez-vous à votre responsable.");
   const v = absenceRequestSchema.parse(input);
   const end = v.endDate ? isoDate.parse(v.endDate) : v.startDate;
-  if (end < v.startDate) throw new SpaceError("La fin précède le début.");
+  if (end < v.startDate) throw new SpaceError("Le dernier jour est avant le premier : changez les dates.");
   const today = todayParis();
   if (v.startDate < today)
     throw new SpaceError("La date de début est passée. Pour des jours déjà pris, voyez avec votre responsable.");
@@ -166,8 +166,13 @@ export async function requestAbsence(
   // Même durée que la pose par le responsable : un congé sans solde peut durer plus de deux mois (C02-279).
   const max = maxAbsenceDays(v.kind);
   if (days > max)
-    throw new SpaceError(max > 62 ? "Un an au maximum par demande." : `${max} jours au maximum par demande.`);
-  if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");
+    throw new SpaceError(
+      max > 62 ? "C'est trop long : demandez un an au maximum." : `C'est trop long : demandez ${max} jours au maximum.`,
+    );
+  if (v.part !== "journee" && end !== v.startDate)
+    throw new SpaceError(
+      "Une demi-journée, c'est un seul jour : mettez la même date deux fois, ou choisissez « Toute la journée ».",
+    );
   // Après la fin du contrat, le planning refuse déjà les shifts : la demande n'avait plus de sens et restait à trier.
   const ended = contractEndedBefore(await contractDates(ctx.organizationId, me.id, dbx), end);
   if (ended)
