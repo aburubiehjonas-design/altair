@@ -78,6 +78,14 @@ describe("IA.LTAIR, tours 196 et 197", () => {
       ["Combien je paie d'électricité", "Ça augmente", "Comment je fais pour en consommer moins"],
       "Baisser la note d'énergie",
     ],
+    [["La serveuse est tombée dans la réserve"], "Une personne blessée ou qui va mal"],
+    [["Ma serveuse est tombée dans la cave"], "Une personne blessée ou qui va mal"],
+    [["Le serveur est tombé dans la cuisine"], "Accident au travail"],
+    [["Le serveur est tombé amoureux"], "Je n'ai pas compris"],
+    [["Il est tombé d'accord avec moi"], "Je n'ai pas compris"],
+    [["Deux serveurs se disputent", "Ça va"], "Un conflit dans l'équipe"],
+    [["J'ai commandé trop de viande", "Je peux la congeler", "Et la vendre fraîche"], "Servir un produit surgelé"],
+    [["J'ai fait combien aujourd'hui", "Ça m'a fait perdre combien"], "Je n'ai pas compris"],
   ])("« %j » ouvre « %s »", async (questions, titre) => {
     expect((await suite(...questions))[0]?.titre).toBe(titre);
   });

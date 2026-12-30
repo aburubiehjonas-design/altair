@@ -10695,7 +10695,7 @@ const APRES_UNE_REGLE: readonly {
   // Tour 196. « Deux salariés se disputent », puis « et si ça va plus loin ? » : jamais une prévision de ventes.
   {
     mots: seule(
-      "(?:et )?(?:si )?(?:ca |ils )(?:va|vont|degenere\w*|en viennent aux mains|se battent|tourne mal)(?: plus loin| mal)?",
+      "(?:et )?(?:si )?(?:ca |ils )(?:(?:va|vont) (?:plus loin|trop loin|mal finir|se battre)|degenere\\w*|(?:en )?viennent aux mains|se battent|tourne mal)",
     ),
     dite: /(?<= |^)(?:disput\w+|conflit|engueul\w+|s entendent (?:pas|plus))(?= |$)/,
     question: "deux salaries se sont battus",
@@ -10820,7 +10820,7 @@ const APRES_UNE_REGLE: readonly {
   // Tour 197. « Je peux le congeler ? », puis « et le vendre comme frais ? » : une tromperie, et non les charges.
   {
     mots: seule(
-      "(?:et )?(?:je peux |on peut )?(?:le |la |les )?(?:vendre|servir|ecrire|mettre) (?:comme |en )?(?:du )?frais",
+      "(?:et )?(?:je peux |on peut )?(?:le |la |les )?(?:vendre|servir|ecrire|mettre) (?:comme |en )?(?:du |des |de la )?(?:produits? )?(?:frais|fraiches?)",
     ),
     dite: /(?<= |^)(?:de|re)?(?:congel\w+|surgel\w+)(?= |$)/,
     question: "je peux servir du surgele",
