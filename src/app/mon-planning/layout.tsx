@@ -91,7 +91,10 @@ async function EspacePrincipal({
         <ClosedAccount key={`${s.user.id}:${ctx.organizationId}`} owner={`${s.user.id}:${ctx.organizationId}`} />
       )}
       {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
-      <OfflinePlanning savedAt={savedAt} />
+      <OfflinePlanning
+        savedAt={savedAt}
+        proprietaire={ctx && s && !s.assistance ? `${s.user.id}:${ctx.organizationId}` : null}
+      />
       {ctx && s && <CompanySwitch key={ctx.organizationId} orgs={s.orgs} current={ctx.organizationId} />}
       {ctx && self && s && !s.assistance && <KeptPunches userId={s.user.id} orgId={ctx.organizationId} />}
       {storeApp && <StoreAppUpdate />}

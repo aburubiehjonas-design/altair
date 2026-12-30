@@ -5,6 +5,7 @@ import { and, eq, gte, lte, asc, sql, inArray, not } from "drizzle-orm";
 import { type DB, schema } from "@/lib/db/pool";
 import { shiftAfterLeaving, absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { mondayOf, addDays } from "@/lib/team/planning";
+import { deMois } from "@/lib/home/dates";
 import { frDate } from "@/lib/team/documents";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -26,7 +27,7 @@ export function periodBounds(period: SignPeriod, anyDate: string): { start: stri
   return { start: `${anyDate.slice(0, 7)}-01`, end: `${anyDate.slice(0, 7)}-${String(last).padStart(2, "0")}` };
 }
 export function periodLabel(period: SignPeriod, start: string, end: string) {
-  if (period === "mois") return `mois de ${frDate(start).replace(/^1er /, "")}`;
+  if (period === "mois") return `mois ${deMois(frDate(start).replace(/^1er /, ""))}`;
   // « semaine du 1er février 2027 au 7 février 2027 » : la fin était coupée sur un téléphone. Mois et année une seule fois.
   const [debut, fin] = [frDate(start), frDate(end)];
   const commun = start.slice(0, 7) === end.slice(0, 7) ? 2 : start.slice(0, 4) === end.slice(0, 4) ? 1 : 0;

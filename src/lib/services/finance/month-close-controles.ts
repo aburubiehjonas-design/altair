@@ -1,10 +1,11 @@
 /** Fin de mois : contrôles avant l'envoi, d'après les lignes et les données lues. */
 
 import { declaredHire, isEmployment } from "@/lib/team/embauches";
+import { addDays, mondayOf } from "@/lib/team/planning";
 import { exitLeftText } from "@/lib/team/exit-left";
 import { balancesOnExit } from "@/lib/services/team/leave";
 import { groupBy } from "@/lib/cache/memo";
-import { and, asc, eq, gte, lt, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { shiftAfterLeaving } from "@/lib/services/team/expected-shifts";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -87,6 +88,30 @@ function oversights(people: readonly EmployeeMonth[], first: string, last: strin
   };
 }
 
+/** Une semaine vide s'explique dès qu'une absence (congé, arrêt, repos) y est posée : elle n'est alors plus signalée. */
+async function sansAbsence(ctx: AccessContext, people: { id: string; name: string; days: string[] }[], dbx: DB) {
+  const vides = people.filter((x) => x.days.length);
+  const lundis = vides.flatMap((x) => x.days).sort();
+  if (!lundis.length) return [];
+  const A = schema.planningAbsences;
+  const rows = await dbx
+    .select({ id: A.employeeId, date: A.date })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        inArray(
+          A.employeeId,
+          vides.map((x) => x.id),
+        ),
+        gte(A.date, lundis[0]!),
+        lte(A.date, addDays(lundis.at(-1)!, 6)),
+      ),
+    );
+  const posees = new Set(rows.map((a) => `${a.id}|${mondayOf(a.date)}`));
+  return vides.map((x) => ({ name: x.name, days: x.days.filter((d) => !posees.has(`${x.id}|${d}`)) }));
+}
+
 export async function closeChecks(
   ctx: AccessContext,
   establishmentId: string,
@@ -163,6 +188,11 @@ export async function closeChecks(
     incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
     absentClocked: p.rows.map((r) => ({ name: r.employee.name, days: r.absentClocked })),
     pendingAcross: p.rows.map((r) => ({ name: r.employee.name, days: r.pendingAcrossWeeks })),
+    emptyWeeks: await sansAbsence(
+      ctx,
+      p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name, days: r.emptyWeeks })),
+      dbx,
+    ),
     mixedWeeks: p.rows.map((r) => ({ name: r.employee.name, days: r.mixedWeeks })),
     doubled: p.rows.map((r) => ({ name: r.employee.name, days: r.doubledDays })),
     legalOvers: p.rows.map((r) => ({

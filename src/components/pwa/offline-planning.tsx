@@ -1,5 +1,6 @@
 "use client";
 import { effacerCopies } from "@/lib/pwa/effacer-copies";
+import { copiesDuCompte } from "@/lib/pwa/copies-du-compte";
 import { oublierOnglet } from "@/lib/web/cle-saisie";
 import { useEffect, useRef, useState } from "react";
 import { showToast } from "@/components/ui/toast";
@@ -31,8 +32,9 @@ function onOfflineSubmit(e: SubmitEvent) {
  * Mon planning sans réseau (audit RH R-16) : enregistre le service worker (qui garde les pages de /mon-planning) et
  * signale quand la page affichée est la dernière copie gardée sur le téléphone. `savedAt` : heure à laquelle le serveur a
  * préparé la page, écrite dans la copie (« 23/12 à 18:40 »), pour savoir si le planning lu est récent.
+ * `proprietaire` : « compte:société », null pendant une assistance ALTAIR (rien n'est gardé sur l'ordinateur de l'équipe).
  */
-export function OfflinePlanning({ savedAt }: { savedAt: string }) {
+export function OfflinePlanning({ savedAt, proprietaire }: { savedAt: string; proprietaire: string | null }) {
   const [offline, setOffline] = useState(false);
   // Page relue depuis (retour dans l'appli) : ce n'est plus la copie gardée sur le téléphone.
   const fromCopy = usePageGardee(savedAt);
@@ -40,19 +42,26 @@ export function OfflinePlanning({ savedAt }: { savedAt: string }) {
   useEffect(() => {
     if (dernier.current === savedAt) return;
     dernier.current = savedAt;
-    void garderPlanning(RELU_MS);
-  }, [savedAt]);
+    if (proprietaire) void garderPlanning(RELU_MS);
+  }, [savedAt, proprietaire]);
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    let pret = false;
     const update = () => {
       setOffline(!navigator.onLine);
       // Copie commencée juste avant la coupure : reprise dès le retour du réseau (tour 173).
-      if (navigator.onLine) void garderPlanning(RELU_MS);
+      if (pret && navigator.onLine) void garderPlanning(RELU_MS);
     };
     const visible = () => {
-      if (document.visibilityState === "visible") void garderPlanning();
+      if (pret && document.visibilityState === "visible") void garderPlanning();
     };
     update();
+    // Les copies d'un autre compte partent avant que les nouvelles soient rangées.
+    void copiesDuCompte(proprietaire).then((autre) => {
+      if (!proprietaire) return;
+      pret = true;
+      void garderPlanning(autre ? 0 : RELU_MS);
+    });
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
@@ -66,7 +75,7 @@ export function OfflinePlanning({ savedAt }: { savedAt: string }) {
       window.removeEventListener("click", onOfflineClick, true);
       window.removeEventListener("submit", onOfflineSubmit, true);
     };
-  }, []);
+  }, [proprietaire]);
   if (!offline && !fromCopy) return null;
   return (
     <p

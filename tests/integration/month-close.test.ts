@@ -193,6 +193,7 @@ describe("RH › Fin de mois", () => {
     expect(v.checks.map((c) => c.key)).toEqual([
       "planning",
       "sans-activite",
+      "semaines-vides",
       "acomptes-non-verses",
       "dpae",
       "arrets",
@@ -220,6 +221,7 @@ describe("RH › Fin de mois", () => {
     expect(v1.openChecks).toEqual([
       "Heures non confirmées",
       "Sous contrat, sans heure ni absence",
+      "Semaine sans heure ni absence",
       "Acomptes accordés, versement non noté",
       "Entrée sans DPAE enregistrée",
     ]);

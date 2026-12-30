@@ -69,6 +69,27 @@ export function reprendreAncienne(userId: string): void {
   if (readStored(LEGACY) !== null) writeStored(LEGACY, null);
 }
 
+/** Même durée que les signatures de pointage sur le serveur. */
+const GARDE_MS = 31 * 86_400_000;
+/**
+ * Téléphone prêté, compte supprimé (tour 257) : le pointage jamais envoyé d'une autre personne restait sans fin sur le
+ * téléphone, avec sa signature et sa position. Passé 31 jours, il s'efface (ALTAIR le refuse au bout de 24 heures).
+ */
+export function oublierAnciens(userId: string, now = Date.now()): void {
+  let keys: string[];
+  try {
+    keys = Object.keys(localStorage);
+  } catch {
+    return; // stockage refusé : rien n'y est gardé
+  }
+  for (const key of keys) {
+    if (!key.startsWith(`${LEGACY}.`) || key.endsWith(":refus") || key === keptKey(userId)) continue;
+    const all = liste<Kept>(key);
+    const recent = all.filter((x) => now - Date.parse(x.at) <= GARDE_MS);
+    if (recent.length < all.length) writeStored(key, recent.length ? JSON.stringify(recent) : null);
+  }
+}
+
 export type Envoi = { envoyes: number; refuses: number; deconnecte: boolean };
 const RIEN: Envoi = { envoyes: 0, refuses: 0, deconnecte: false };
 let enCours: Promise<Envoi> | null = null;

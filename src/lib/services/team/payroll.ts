@@ -95,6 +95,8 @@ export type PayrollRow = {
   halfAbsentDays: string[];
   /** Lundis des semaines à deux durées de contrat (avenant en milieu de semaine) avec des heures complémentaires (C02-182). */
   mixedWeeks: string[];
+  /** Lundis des semaines finies, sous contrat, sans une heure ici ni ailleurs : planning ou pointages oubliés (tour 255). */
+  emptyWeeks: string[];
   /**
    * Lundis des semaines où les heures au-delà du contrat d'ici changeraient avec les heures passées d'un autre restaurant de la société, prévues
    * mais ni pointées ni validées : tant qu'elles attendent, les heures majorées de l'export sont provisoires (tour 247).
