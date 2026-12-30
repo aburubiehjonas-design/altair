@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { EmptyState, buttonClass } from "@/components/ui/primitives";
 import { deLieu } from "@/lib/format/lieu";
 import { frDate } from "@/lib/team/documents";
@@ -31,9 +32,9 @@ export function SansContrat({ liste }: { liste: HorsPlanning["sansContrat"] }) {
         </Link>
       ))}
       {liste.length > NOMS_MAX && (
-        <Link href="/equipe" className="inline-flex min-h-6 items-center underline pointer-coarse:min-h-11">
+        <LienIci href="/equipe" className="inline-flex min-h-6 items-center underline pointer-coarse:min-h-11">
           et {pluriel(liste.length - NOMS_MAX, "autre")}
-        </Link>
+        </LienIci>
       )}
     </div>
   );
