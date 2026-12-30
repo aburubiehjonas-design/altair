@@ -690,7 +690,7 @@
 - [x] Audit 360° chantier 07, tours 165-168 (v0.3452.0) : réglages changés sans toucher au passé, 2e restaurant réglé en un geste, notifications par rôle (C07-268 à C07-275).
 - [x] Audit 360° chantier 07, tours 169-170 (v0.3469.0) : droits poussés à bout, ancienne valeur d'un réglage lisible et remise depuis le journal (C07-276 à C07-278).
 - [x] Audit 360° chantier 07, tours 171-172 (v0.3481.0) : Pennylane et Cashpad rebranchés sans perte, suppressions et archive relues (C07-279 à C07-281).
-- [x] Audit 360°, chantier 07, Réglages, tours 173 et 174 (v0.30400.0) : réglages trouvés avec les mots d'un gérant pressé (C07-285, C07-286, C07-288), Excel prêts à imprimer (C07-282), inventaire Excel complet (C07-284), PDF (C07-283), fichiers de paie au nom du restaurant (C07-287).
+- [x] Audit 360°, chantier 07, Réglages, tours 173 et 174 (v0.3494.0) : réglages trouvés avec les mots d'un gérant pressé (C07-285, C07-286, C07-288), Excel prêts à imprimer (C07-282), inventaire Excel complet (C07-284), PDF (C07-283), fichiers de paie au nom du restaurant (C07-287).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
