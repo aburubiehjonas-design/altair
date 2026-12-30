@@ -1,11 +1,12 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { pennylaneSuppliers } from "@/lib/services/finance/pennylane-lists";
-import { operationDetail } from "@/lib/services/finance/bank-operations";
+import { pennylaneSuppliers, pennylaneRelie } from "@/lib/services/finance/pennylane-lists";
+import { operationRecord } from "@/lib/services/finance/bank-operations";
 import { Money } from "@/lib/finance";
 import { Alert, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
@@ -46,29 +47,29 @@ export default async function DepositPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0] ?? null;
-  const suppliers = est ? await pennylaneSuppliers(s.ctx, est).catch(logged("factures/deposer", null)) : null;
+  // Pennylane muet : le formulaire reste, seule la liste manque (C10-186). « Pas relié » s'affichait à tort.
+  const relie = est ? await pennylaneRelie(s.ctx, est).catch(logged("factures/deposer", false)) : false;
+  const suppliers = est && relie ? pennylaneSuppliers(s.ctx, est).catch(logged("factures/deposer", null)) : null;
   const plKey = ownKey(PL, sp.pl);
   const pl = plKey ? PL[plKey] : null;
   const today = todayParis();
   // Justificatif d'une opération bancaire (lot 3) : montant et date repris de l'opération, puis rapprochement.
   const op =
     typeof sp.tx === "string" && /^[0-9a-f-]{36}$/i.test(sp.tx)
-      ? await operationDetail(s.ctx, sp.tx).catch(logged("factures/deposer", null))
+      ? await operationRecord(s.ctx, sp.tx).catch(logged("factures/deposer", null))
       : null;
-  const opAmount = op?.record.amount ? Money.of(op.record.amount) : null;
+  const opAmount = op?.amount ? Money.of(op.amount) : null;
   const prefillAmount = opAmount
     ? (opAmount.isNegative() ? opAmount.negate() : opAmount).toFixed().replace(".", ",")
     : "";
-  const prefillDate = op?.record.date ?? today;
+  const prefillDate = op?.date ?? today;
 
   return (
     <>
       <PageHeader
         eyebrow="Finance › Factures"
         title="Déposer une facture"
-        description={
-          op ? `Justificatif de « ${op.record.label ?? "l'opération"} ».` : "Le fichier part dans Pennylane."
-        }
+        description={op ? `Justificatif de « ${op.label ?? "l'opération"} ».` : "Le fichier part dans Pennylane."}
       />
       {pl && (
         <div className="mb-4" aria-live="polite">
@@ -90,7 +91,7 @@ export default async function DepositPage({
             </button>
           </form>
         )}
-        {!est || suppliers === null ? (
+        {!est || !suppliers ? (
           <p className="text-sm text-muted">
             Pennylane n'est pas relié pour ce restaurant.{" "}
             <LienIci href="/banque/pennylane" className="text-accent hover:underline">
@@ -101,7 +102,7 @@ export default async function DepositPage({
           <form action={depositAction} className="space-y-4" data-form="deposit">
             <FormPending />
             <input type="hidden" name="e" value={est} />
-            {op && <input type="hidden" name="tx" value={op.record.id} />}
+            {op && <input type="hidden" name="tx" value={op.id} />}
             <div>
               <Label htmlFor="d-file">Facture (PDF ou photo)</Label>
               <input
@@ -115,17 +116,12 @@ export default async function DepositPage({
             </div>
             <div>
               <Label htmlFor="d-supplier">Fournisseur</Label>
-              <select id="d-supplier" name="supplier" required defaultValue="" className={field}>
-                <option value="" disabled>
-                  Choisir…
-                </option>
-                {suppliers.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-                <option value="nouveau">Nouveau fournisseur…</option>
-              </select>
+              <LuDehors
+                chez="Pennylane"
+                cle={est}
+                attente={<FournisseurChoix liste={[]} attente />}
+                partie={() => FournisseurLus({ liste: suppliers })}
+              />
               <Input
                 name="newSupplier"
                 placeholder="Nom du nouveau fournisseur"
@@ -187,6 +183,37 @@ export default async function DepositPage({
           </form>
         )}
       </Card>
+    </>
+  );
+}
+
+/** Pendant la lecture, le choix vide et obligatoire retient l'envoi sans effacer la saisie. */
+function FournisseurChoix({ liste, attente = false }: { liste: { id: string; name: string }[]; attente?: boolean }) {
+  return (
+    <select id="d-supplier" name="supplier" required defaultValue="" className={field}>
+      <option value="" disabled>
+        {attente ? "Lecture chez Pennylane…" : "Choisir…"}
+      </option>
+      {liste.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+      {!attente && <option value="nouveau">Nouveau fournisseur…</option>}
+    </select>
+  );
+}
+
+async function FournisseurLus({ liste }: { liste: Promise<{ id: string; name: string }[] | null> }) {
+  const lue = await liste;
+  return (
+    <>
+      <FournisseurChoix liste={lue ?? []} />
+      {lue === null && (
+        <p role="status" className="mt-1 text-sm text-warning">
+          Pennylane n&apos;a pas répondu : votre liste n&apos;est pas affichée. Rechargez la page dans un instant.
+        </p>
+      )}
     </>
   );
 }

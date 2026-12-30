@@ -98,12 +98,14 @@ describe("page « Signatures des salariés »", () => {
     expect(f.mots.filter((m) => m.texte === "Signatures des salariés (suite)")).toHaveLength(2);
     const corps = f.mots.filter((m) => m.y > GAUCHE + 1);
     expect(Math.min(...corps.map((m) => m.y))).toBeGreaterThan(GAUCHE + 30);
-    expect(f.mots.filter((m) => m.texte.startsWith("Signature tracée par")).map((m) => m.page)).toEqual([f.nums[2]]);
-    const pied = trouve(
-      f.mots.filter((m) => m.page === f.nums[2]),
-      "ALTAIR · 01/12/2026 à 10:00",
+    expect(f.mots.filter((m) => m.texte.startsWith("Signature tracée par")).map((m) => m.page)).toEqual(f.nums);
+    // Chaque page a ses titres de colonnes et son numéro, sur le vrai nombre de pages (C02-319).
+    expect(f.mots.filter((m) => m.texte === "Horaires du mois").map((m) => m.page)).toEqual(f.nums);
+    const pieds = f.mots.filter((m) => m.texte.startsWith("ALTAIR ·"));
+    expect(pieds.map((m) => m.texte)).toEqual(
+      f.nums.map((n) => `ALTAIR · 01/12/2026 à 10:00 · ${n}/${f.pages.length}`),
     );
-    expect(Math.abs(pied.fin - (f.pages[0]!.l - GAUCHE))).toBeLessThan(2);
+    for (const pied of pieds) expect(Math.abs(pied.fin - (f.pages[0]!.l - GAUCHE))).toBeLessThan(2);
     expect(chevauchements(f.mots)).toEqual([]);
     expect(horsMarges(f, GAUCHE)).toEqual([]);
   });
@@ -135,6 +137,20 @@ describe("page « Signatures des salariés »", () => {
     expect(ligne - (large.y + large.h)).toBeCloseTo(4, 1);
     expect(large.y - (ligne - 34)).toBeCloseTo(4, 1);
   });
+});
+
+it("grande équipe : la ligne TOTAL écrit le nombre de repos en entier (C02-319)", async () => {
+  const repos = (n: number): MonthGridRow => ({
+    ...salarie(n),
+    cells: JOURS.map(() => ({ text: "R", style: "repos_hebdo" })),
+  });
+  const lu = await lirePlaces(
+    await renderMonthPlanningPdf(planning(Array.from({ length: 50 }, (_, i) => repos(i + 1)))),
+  );
+  const total = lu.mots.find((m) => m.texte === "TOTAL")!;
+  const ligne = lu.mots.filter((m) => m.page === total.page && Math.abs(m.y - total.y) < 0.6).map((m) => m.texte);
+  expect(ligne).toContain("1500");
+  expect(ligne.join(" ")).not.toContain("..");
 });
 
 describe("page « Règles de paie »", () => {

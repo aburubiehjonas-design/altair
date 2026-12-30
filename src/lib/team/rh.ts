@@ -14,9 +14,7 @@ import { addDays, fmtHours } from "./planning";
 import { STUDENT_WARN_HOURS, STUDENT_YEAR_HOURS } from "./student-hours";
 import {
   computeCp,
-  cpAccrual,
   cpDayValue,
-  maxPerPeriod,
   periodEndOf,
   periodStartOf,
   type LeaveAbsence,
@@ -94,16 +92,6 @@ const MONTHS_SHORT = [
 ];
 export const monthShort = (month: string) => MONTHS_SHORT[Number(month.slice(5, 7)) - 1]!;
 
-/** Congés à acquérir du mois de `today` à `untilMonth` inclus. */
-function projectedAcquisition(
-  input: { contracts: readonly LeaveContract[]; absences: readonly LeaveAbsence[]; unit: LeaveUnit; today: string },
-  untilMonth: string,
-) {
-  const months: string[] = [];
-  for (let m = input.today.slice(0, 7); m <= untilMonth; m = nextMonth(m)) months.push(m);
-  return cpAccrual(input, months);
-}
-
 export function cpMonthRow(input: {
   contracts: readonly LeaveContract[];
   absences: readonly LeaveAbsence[];
@@ -120,59 +108,61 @@ export function cpMonthRow(input: {
     absences
       .filter((a) => a.kind === "conge_paye" && a.date >= from && a.date <= to)
       .reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
-  const now = computeCp({ contracts, absences, adjustments, unit, today });
-  // Projection au 31/05 de la période en cours : acquis restant (plafonné) et CP déjà posés jusqu'à cette date.
-  const pEnd = periodEndOf(periodStartOf(today));
-  const restAcq = projectedAcquisition(input, pEnd.slice(0, 7));
-  const acqEnd = D.min(
-    new D(now.acquiredCur).plus(restAcq),
-    maxPerPeriod(unit).plus(D.max(new D(now.acquiredCur).minus(maxPerPeriod(unit)), ZERO)),
-  );
-  const projected = new D(now.balancePrev)
-    .plus(acqEnd)
-    .minus(now.takenCur)
-    .minus(cpIn(addDays(today, 1), pEnd));
-  if (month < curMonth) {
-    const next = addDays(last, 1);
-    const c = computeCp({
+  /**
+   * Compteurs le lendemain du dernier jour d'un mois, avec ce qui est déjà connu : le même calcul que ce jour-là, donc la
+   * projection tombe juste (C02-321). Une reprise datée plus tard n'est pas encore comptée.
+   */
+  const after = (end: string, corrections: string) =>
+    computeCp({
       contracts,
-      absences: absences.filter((a) => a.date <= last),
-      adjustments: adjustments.filter((a) => a.date <= last),
+      absences: absences.filter((a) => a.date <= end),
+      adjustments: adjustments.filter((a) => a.date <= corrections),
       unit,
-      today: next,
+      today: addDays(end, 1),
     });
+  const now = computeCp({ contracts, absences, adjustments, unit, today });
+  // Projection au 31/05 de la période en cours : acquis restant (plafonné, arrondi) et CP déjà posés jusqu'à cette date.
+  const pEnd = periodEndOf(periodStartOf(today));
+  const projected = after(pEnd, today).total;
+  if (month < curMonth) {
+    const c = after(last, last);
+    // Mai fini : le compteur du 1er juin a déjà tout reporté en N-1, on lit la période qui vient de se fermer (C02-322).
+    const ended = last === periodEndOf(periodStartOf(last)) ? c.periods.at(-2) : undefined;
     return {
       when: "past",
       eligible: c.eligible,
-      balancePrev: c.balancePrev,
-      acquired: c.acquiredCur,
+      balancePrev: ended ? fix(new D(ended.availablePrev).minus(ended.takenFromPrev)) : c.balancePrev,
+      acquired: ended?.acquired ?? c.acquiredCur,
       takenInMonth: fix(cpIn(first, last)),
       upcoming: null,
       upcomingMonths: [],
       total: c.total,
-      projectedPeriodEnd: fix(projected),
+      projectedPeriodEnd: projected,
       toConfirm: c.toConfirm,
       periodEnd: pEnd,
     };
   }
-  const extra = projectedAcquisition(input, month);
-  const acquired = D.min(new D(now.acquiredCur).plus(extra), D.max(maxPerPeriod(unit), new D(now.acquiredCur)));
+  const then = after(last, today);
+  // Fin mai : l'année de congés se ferme ce jour-là, son acquis est celui de la période qui s'achève.
+  const acquired = new D(last === pEnd ? (then.periods.at(-2)?.acquired ?? "0") : then.acquiredCur);
   const upcomingDays = absences.filter((a) => a.kind === "conge_paye" && a.date > today && a.date <= last);
   const upcoming = upcomingDays.reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
   const months = [...new Set(upcomingDays.filter((a) => !cpDayValue(a, unit).isZero()).map((a) => a.date.slice(0, 7)))]
     .sort()
     .map(monthShort);
-  const total = new D(now.balancePrev).plus(acquired).minus(now.takenCur).minus(upcoming);
+  // Après le 31/05, ce qui reste de l'année finie devient le solde N-1 ; de même après un départ suivi d'une réembauche.
+  const turned = last > pEnd || then.settledOn !== now.settledOn;
+  const balancePrev = turned ? fix(new D(then.total).plus(upcoming).minus(acquired)) : now.balancePrev;
   return {
     when: month === curMonth ? "current" : "future",
     eligible: now.eligible,
-    balancePrev: now.balancePrev,
+    balancePrev,
     acquired: fix(acquired),
     takenInMonth: fix(cpIn(first, last)),
     upcoming: fix(upcoming),
     upcomingMonths: months,
-    total: fix(total),
-    projectedPeriodEnd: fix(projected),
+    total: then.total,
+    projectedPeriodEnd: projected,
     toConfirm: now.toConfirm,
     periodEnd: pEnd,
   };

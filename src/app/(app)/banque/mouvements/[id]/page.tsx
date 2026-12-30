@@ -2,14 +2,15 @@ import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import { ownKey } from "@/lib/web/params";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
-import { operationDetail } from "@/lib/services/finance/bank-operations";
+import { operationDetail, operationRecord } from "@/lib/services/finance/bank-operations";
 import { pennylaneAllCategories } from "@/lib/services/finance/pennylane-lists";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { categoryAction, matchAction, unmatchAction } from "./actions";
@@ -45,21 +46,11 @@ export default async function OperationPage({
   const s = await requirePage("bank.view");
   const { id } = await params;
   const sp = await searchParams;
-  const d = await operationDetail(s.ctx, id);
-  if (!d) notFound();
-  const t = d.record;
-  const write = hasPermission(s.ctx, "pennylane.write");
+  const t = await operationRecord(s.ctx, id);
+  if (!t) notFound();
   const plKey = ownKey(PL, sp.pl);
   const pl = plKey ? PL[plKey]! : null;
-  const want = d.out ? "out" : "in";
-  const cats = write
-    ? (await pennylaneAllCategories(s.ctx, t.establishmentId).catch(logged("mouvements/[id]", null)))?.filter(
-        (c) => c.direction === null || c.direction === want,
-      )
-    : null;
-  const hidden = <input type="hidden" name="id" value={t.id} />;
   const amount = t.amount ? Money.of(t.amount) : null;
-  const deposit = `/finance/factures/deposer?${new URLSearchParams({ e: t.establishmentId, tx: t.id })}`;
 
   return (
     <>
@@ -80,6 +71,28 @@ export default async function OperationPage({
           <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
         </div>
       )}
+      <LuDehors chez="Pennylane" cle={t.id} partie={() => Cartes({ ctx: s.ctx, id: t.id })} />
+    </>
+  );
+}
+
+/** Factures reliées ou possibles, et catégorie : lues en direct chez Pennylane. */
+async function Cartes({ ctx, id }: { ctx: AccessContext; id: string }) {
+  const write = hasPermission(ctx, "pennylane.write");
+  const fiche = await operationRecord(ctx, id);
+  if (!fiche) return null;
+  const [d, toutes] = await Promise.all([
+    operationDetail(ctx, id),
+    write ? pennylaneAllCategories(ctx, fiche.establishmentId).catch(logged("mouvements/[id]", null)) : null,
+  ]);
+  if (!d) return null;
+  const t = d.record;
+  const want = d.out ? "out" : "in";
+  const cats = toutes?.filter((c) => c.direction === null || c.direction === want);
+  const hidden = <input type="hidden" name="id" value={t.id} />;
+  const deposit = `/finance/factures/deposer?${new URLSearchParams({ e: t.establishmentId, tx: t.id })}`;
+  return (
+    <>
       <div className="grid max-w-4xl gap-4 md:grid-cols-2">
         <Card data-section="operation-invoices">
           <CardTitle>{d.out ? "Facture fournisseur" : "Facture client"}</CardTitle>

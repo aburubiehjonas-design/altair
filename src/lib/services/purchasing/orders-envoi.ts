@@ -16,7 +16,7 @@ import { teamMailConfig, mailLimitReached, enqueueMailId, mailQuotaLeft } from "
 import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { type OrderPdfData, renderOrderPdf } from "@/lib/purchasing/order-pdf";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
-import { OrderError } from "@/lib/services/purchasing/orders-commun";
+import { OrderError, lockOrder } from "@/lib/services/purchasing/orders-commun";
 import { orderCustomerRef } from "@/lib/services/purchasing/orders";
 
 /** Texte du bon pour un e-mail prérempli (mailto) : l'utilisateur l'envoie depuis sa messagerie. */
@@ -91,6 +91,14 @@ export async function emailOrderToSupplier(
     return null;
   });
   return dbx.transaction(async (tx) => {
+    // Annulée ou repoussée par un collègue pendant la préparation du PDF : l'ancien bon ne part pas (C12-380).
+    await lockOrder(tx, ctx, id, ["sent", "confirmed"]);
+    const [now] = await tx
+      .select({ expectedDate: schema.purchaseOrders.expectedDate })
+      .from(schema.purchaseOrders)
+      .where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+    if (now?.expectedDate !== data.order.expectedDate)
+      throw new OrderError("La date de livraison vient d'être modifiée : rechargez la page, puis renvoyez le bon.");
     const [att] = pdf
       ? await tx
           .insert(schema.emailAttachments)

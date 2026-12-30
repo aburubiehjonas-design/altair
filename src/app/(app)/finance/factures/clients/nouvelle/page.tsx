@@ -1,10 +1,11 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
+import { pennylaneCustomers, pennylaneRelie } from "@/lib/services/finance/pennylane-lists";
 import { Alert, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../../scope-data";
 import { newSaleAction } from "../actions";
@@ -71,7 +72,9 @@ export default async function NewSalePage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0] ?? null;
-  const customers = est ? await pennylaneCustomers(s.ctx, est).catch(logged("clients/nouvelle", null)) : null;
+  // Pennylane muet : le formulaire reste, seule la liste manque (C10-186). « Pas relié » s'affichait à tort.
+  const relie = est ? await pennylaneRelie(s.ctx, est).catch(logged("clients/nouvelle", false)) : false;
+  const customers = est && relie ? pennylaneCustomers(s.ctx, est).catch(logged("clients/nouvelle", null)) : null;
   const plKey = ownKey(PL, sp.pl);
   const pl = plKey ? PL[plKey] : null;
   const today = todayParis();
@@ -98,7 +101,7 @@ export default async function NewSalePage({
             </button>
           </form>
         )}
-        {!est || customers === null ? (
+        {!est || !customers ? (
           <p className="text-sm text-muted">
             Pennylane n'est pas relié pour ce restaurant.{" "}
             <LienIci href="/banque/pennylane" className="text-accent hover:underline">
@@ -111,17 +114,12 @@ export default async function NewSalePage({
             <input type="hidden" name="e" value={est} />
             <div>
               <Label htmlFor="s-customer">Client</Label>
-              <select id="s-customer" name="customer" required defaultValue="" className={field}>
-                <option value="" disabled>
-                  Choisir…
-                </option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-                <option value="nouveau">Nouveau client…</option>
-              </select>
+              <LuDehors
+                chez="Pennylane"
+                cle={est}
+                attente={<ClientChoix liste={[]} attente />}
+                partie={() => ClientLus({ liste: customers })}
+              />
               <details className="mt-2 rounded-lg border border-border p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-fg">Nouveau client</summary>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -186,6 +184,37 @@ export default async function NewSalePage({
           </form>
         )}
       </Card>
+    </>
+  );
+}
+
+/** Pendant la lecture, le choix vide et obligatoire retient l'envoi sans effacer la saisie. */
+function ClientChoix({ liste, attente = false }: { liste: { id: string; name: string }[]; attente?: boolean }) {
+  return (
+    <select id="s-customer" name="customer" required defaultValue="" className={field}>
+      <option value="" disabled>
+        {attente ? "Lecture chez Pennylane…" : "Choisir…"}
+      </option>
+      {liste.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+      {!attente && <option value="nouveau">Nouveau client…</option>}
+    </select>
+  );
+}
+
+async function ClientLus({ liste }: { liste: Promise<{ id: string; name: string }[] | null> }) {
+  const lue = await liste;
+  return (
+    <>
+      <ClientChoix liste={lue ?? []} />
+      {lue === null && (
+        <p role="status" className="mt-1 text-sm text-warning">
+          Pennylane n&apos;a pas répondu : votre liste n&apos;est pas affichée. Rechargez la page dans un instant.
+        </p>
+      )}
     </>
   );
 }

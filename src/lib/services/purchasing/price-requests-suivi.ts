@@ -222,6 +222,16 @@ export async function awardPriceRequest(
     const [locked] = await tx.select({ status: R.status }).from(R).where(eq(R.id, id)).for("update");
     if (locked?.status !== "envoyee" || items.some((i) => units.get(i.id) !== i.unit))
       throw new PriceRequestError("Cette demande vient de changer : rechargez la page.");
+    // Le fournisseur peut corriger ses prix jusqu'à l'attribution : jamais un bon à un prix qu'il vient de changer (C12-382).
+    const current = await tx
+      .select({ supplierId: RS.supplierId, lineId: RO.lineId, price: RO.unitPriceHt })
+      .from(RO)
+      .innerJoin(RS, eq(RS.id, RO.requestSupplierId))
+      .where(eq(RS.requestId, id));
+    const sameRead = (supplierId: string, lineId: string, now: string | null) =>
+      new D(data.prices.get(supplierId)?.get(lineId) ?? 0).eq(new D(now ?? 0));
+    if (current.some((o) => !sameRead(o.supplierId, o.lineId, o.price)))
+      throw new PriceRequestError("Un fournisseur vient de changer ses prix : rechargez la page.");
     const created: string[] = [];
     for (const [supplierId, lineIds] of bySupplier) {
       const s = supById.get(supplierId)!;
