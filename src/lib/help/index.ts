@@ -2420,7 +2420,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: [],
     when: (asked) => /\bconge\b.*\b(perdu|perdue|perd|perdre)\b|\b(perdre|perd)\b.*\bconge\b/.test(asked),
-    text: "Les congés se comptent du 1er juin au 31 mai, pas de janvier à décembre. Dans Absences, « Solde N-1 » montre ceux à prendre d'abord. Demandez-les avant fin mai. Vous étiez malade ou on vous les a refusés ? Parlez-en à votre responsable.",
+    text: "Les congés se comptent du 1er juin au 31 mai, pas de janvier à décembre. Dans Absences, « Reste de l'an dernier (N-1) » montre ceux à prendre d'abord. Demandez-les avant fin mai. Vous étiez malade ou on vous les a refusés ? Parlez-en à votre responsable.",
     guide: "demander-une-absence",
   },
   {
@@ -2878,6 +2878,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "j'ai pas les clés",
       "je n'ai pas les clés",
       "restaurant est fermé",
+      "enfermé dehors",
+      "enfermée dehors",
       "personne pour ouvrir",
       "porte est fermée",
     ],

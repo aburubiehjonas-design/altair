@@ -308,6 +308,52 @@ export const QUOTIDIENNES: readonly Answer[] = [
     guide: "prevoir-la-tva",
   },
   {
+    when: (asked) =>
+      / (?:e mail|mail|email|sm|message|appel|telephone|whatsapp) /.test(asked) &&
+      / (?:demande|donner|envoyer) (?:\w+ ){0,4}?mot de passe /.test(asked),
+    words: [],
+    unless: ["oublié", "changer", "wifi", "nouveau"],
+    text: "C'est sûrement une arnaque : ALTAIR ne demande jamais votre mot de passe par e-mail, message ou téléphone. Ne répondez pas et ne touchez aucun lien. Déjà donné ? Changez-le tout de suite et prévenez votre responsable.",
+    guide: "changer-mon-mot-de-passe",
+  },
+  {
+    when: (asked) => / tablette (?:\w+ ){0,3}?demande (?:\w+ ){0,3}?(?:mot de passe|code) /.test(asked),
+    words: [],
+    text: "La tablette de cuisine ne demande jamais votre mot de passe à vous. Elle se relie avec un code créé dans ALTAIR par un responsable. Un code à l'allumage ? C'est celui de l'appareil lui-même.",
+    guide: "relier-une-tablette",
+  },
+  {
+    // « Le wifi demande… » a sa réponse ; ici, c'est ALTAIR qui le demande, ou quelqu'un qui se fait passer pour lui (tour 260).
+    when: (asked) =>
+      / (?:altair|appli|application|site) (?:\w+ ){0,3}?(?:re)?demande (?:\w+ ){0,3}?mot de passe /.test(asked),
+    words: [],
+    text: "Sur la page de connexion d'ALTAIR, c'est normal : tapez-le là, et nulle part ailleurs. Oublié ? Touchez « Mot de passe oublié ». Par e-mail, message ou téléphone, ALTAIR ne le demande jamais : ce serait une arnaque.",
+    guide: "changer-mon-mot-de-passe",
+  },
+  {
+    words: [
+      "enfermé dans le restaurant",
+      "enfermé dans le resto",
+      "enfermée dans le restaurant",
+      "enfermée dans le resto",
+      "enfermé au restaurant",
+      "enfermé au resto",
+      "enfermée au restaurant",
+      "enfermée au resto",
+    ],
+    text: "Allez à l'issue de secours : elle doit s'ouvrir de l'intérieur, sans clé. Elle résiste ? Appelez votre responsable, puis un collègue qui a les clés. De la fumée, un malaise, personne ne répond : appelez le 18 ou le 112.",
+  },
+  {
+    // Arrêté du 28/12/2025 (aida.ineris.fr, Localtis) : l'échéance de 2026 passe à 2030, 8 % au plus depuis 2024. Relu le 30/12/2026.
+    when: (asked) =>
+      / gobelet /.test(asked) &&
+      / (?:plastique|interdit|interdite|autorise|autorisee|droit|legal|loi|permi|encore|jetable) /.test(asked),
+    words: [],
+    unless: ["commander", "stock", "commande", "fournisseur", "prix"],
+    gerant: true,
+    text: "Un gobelet jetable tout en plastique est interdit. En carton avec un peu de plastique, 8 % au plus, il reste permis jusqu'au 1er janvier 2030. Demandez à votre fournisseur ce pourcentage par écrit, ou prenez du réutilisable.",
+  },
+  {
     // economie.gouv.fr, plastique à usage unique, relu le 30/12/2026.
     words: ["paille", "pailles", "couverts en plastique", "touillette", "touillettes"],
     unless: ["avalé", "avalée", "avaler", "étouffe", "commander", "stock", "allergène", "commande"],
@@ -358,6 +404,65 @@ export const QUOTIDIENNES: readonly Answer[] = [
     gerant: true,
     text: "Archivez-le : il quitte vos listes de commande, et ses factures et ses prix restent gardés. Regardez d'abord si un contrat ou une commande en cours vous engage encore, et réglez ce qui reste dû.",
     guide: "archiver-un-fournisseur",
+  },
+  // Tour 263 : nouveautés 0.3528 à 0.3538.
+  {
+    when: (asked) =>
+      / pret(?:e|ee)? /.test(asked) &&
+      / (?:planning|tableau du moi|case|feuille du moi) /.test(asked) &&
+      / (?:c est quoi|veut dire|signifie|(?:ecrit|marque|affiche) pret) /.test(asked),
+    words: [],
+    gerant: true,
+    text: "« Prêt » veut dire que la personne travaille ce jour-là dans un autre de vos restaurants. Ce n'est ni un repos ni une absence. La case du planning dit lequel, et à quelles heures.",
+    guide: "preter-un-salarie",
+  },
+  {
+    // Une photo à publier, jamais celle d'un papier, d'un relevé ou d'une personne (contre-audit de la 3108).
+    when: (asked) =>
+      / photo (?:\w+ ){0,3}?(?:incomplete|coupee|illisible|abimee|moitie grise) /.test(asked) &&
+      !/ photo (?:de|du|d|des) /.test(asked) &&
+      (/^ (?:pourquoi )?(?:ma |me |mes |la |une |cette )?photo (?:est |sont )?(?:incomplete|coupee|illisible|abimee|a moitie grise) (?:pendant l envoi )?$/.test(
+        asked,
+      ) ||
+        / (?:instagram|facebook|google|publier|publication|reseau|marketing) /.test(asked)),
+    words: [],
+    unless: ["fiche", "plat", "étiquette", "facture"],
+    gerant: true,
+    text: "La photo n'est pas arrivée en entier, souvent à cause du réseau. ALTAIR ne la publie jamais. Ajoutez-la de nouveau avec une bonne connexion, puis supprimez l'ancienne.",
+    guide: "publier-une-photo-deja-la",
+  },
+  {
+    when: (asked) =>
+      / (?:c est quoi|veut dire|signifie|(?:ecrit|marque|affiche)) (?:\w+ ){0,2}?(?:prevue|publiee) le /.test(asked) &&
+      / photo /.test(asked),
+    words: [],
+    gerant: true,
+    text: "« Prévue le » : la photo attend dans une publication programmée. « Publiée le » : elle a vraiment paru. Si l'envoi a échoué, elle redevient « jamais publiée ».",
+  },
+  {
+    when: (asked) =>
+      / (?:que|seulement|limite a) 50 (?:nettoyage|releve|refroidissement|temperature|huile|controle) /.test(asked) ||
+      (/ (?:que|seulement|limite a) 50 ligne /.test(asked) &&
+        / (?:registre|haccp|nettoyage|releve|temperature) /.test(asked)),
+    words: [],
+    gerant: true,
+    text: "Rien n'est perdu : les registres s'affichent par pages de 50 lignes. Touchez « Suivant » en bas de la liste pour lire les plus anciennes.",
+    guide: "retrouver-danciens-releves",
+  },
+  {
+    words: ["part mutuelle", "part de la mutuelle", "part employeur sous la moitié", "payer de mutuelle"],
+    gerant: true,
+    text: "Le restaurant paie au moins la moitié de la cotisation. Si la part notée est plus basse, une alerte s'affiche dans la fiche du salarié : vérifiez le montant avec votre comptable.",
+    guide: "ajouter-une-mutuelle",
+  },
+  {
+    when: (asked) =>
+      / (?:deja prevu|travaille deja|deu restaurant en meme temp|chevauche)\w* /.test(asked) &&
+      / (?:autre|deu) (?:restaurant|resto|etablissement) /.test(asked),
+    words: [],
+    gerant: true,
+    text: "Le planning vous le dit : la case du jour nomme l'autre restaurant et ses heures. Un chevauchement, moins de 11 h de repos ou un trajet trop court s'affichent avant d'enregistrer.",
+    guide: "preter-un-salarie",
   },
 ];
 
@@ -600,6 +705,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   },
   {
     words: ["veut mon mot de passe", "demande mon mot de passe", "donner mon mot de passe", "donné mon mot de passe"],
+    unless: ["wifi", "tablette", "application", "appli", "altair", "site", "ordinateur"],
     text: "Ne le donnez à personne, même à votre responsable : il n'en a pas besoin, il a son propre accès. Votre mot de passe ouvre vos papiers et signe vos heures. Déjà donné ? Changez-le tout de suite.",
     guide: "changer-mon-mot-de-passe",
   },
@@ -637,5 +743,14 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     words: ["froid dans la chambre froide", "froid dans la chambre négative", "froid dans le congélateur"],
     unless: ["pas assez", "plus", "produit"],
     text: "Votre employeur doit fournir gratuitement une veste chaude et des gants : demandez-les. Restez peu de temps à l'intérieur, et sortez vous réchauffer. Dites toujours à quelqu'un que vous y entrez, et vérifiez que la porte s'ouvre de l'intérieur.",
+  },
+  {
+    when: (asked) =>
+      / (?:comptable|cabinet) /.test(asked) &&
+      (/ (?:heure|absence|ferie|paie|paye) (?:\w+ ){0,3}?(?:envoye|transmi|partie|parti)\w* /.test(asked) ||
+        / (?:envoye|transmi)\w* (?:\w+ ){0,2}?(?:heure|absence|ferie|paie|paye|quoi) /.test(asked)),
+    words: [],
+    text: "Ouvrez « Mes heures » et descendez à « Ma paie » : vos heures, vos jours fériés travaillés et vos absences envoyés au cabinet y sont, avec leurs dates. Une erreur ? Dites-le à votre responsable avant la paie.",
+    guide: "voir-mes-heures",
   },
 ];

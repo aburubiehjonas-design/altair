@@ -333,7 +333,7 @@ describe("Navigo et transports", () => {
     // Prix et dates corrigés par le responsable : le salarié l'apprend, sans montant dans l'alerte (tour 82).
     await reviewPass(A.ctx, second.id, { accept: true, changes: { amount: "88,80", coverEnd: "2027-12-30" } });
     expect(await told()).toEqual([expect.stringMatching(/a corrigé le prix et les dates\. Vérifiez/)]);
-    await expect(withdrawMyPass(linaCtx, second.id)).rejects.toThrow(/en vérification/);
+    await expect(withdrawMyPass(linaCtx, second.id)).rejects.toThrow(/déjà vérifié/);
   });
 
   it("envoi du salarié supprimé par un responsable : il l'apprend et la demande redevient ouverte, sauf doublon (C16-261)", async () => {

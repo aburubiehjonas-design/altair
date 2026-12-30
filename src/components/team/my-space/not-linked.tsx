@@ -5,7 +5,7 @@ export function NotLinked({ title }: { title: string }) {
   return (
     <>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">{title}</h1>
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
+      <EmptyState title="ALTAIR ne trouve pas votre fiche salarié">
         Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche (Équipe › fiche › Accès).
       </EmptyState>
     </>

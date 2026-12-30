@@ -109,8 +109,10 @@ export type ReviewDue = {
 
 /**
  * Prochaines échéances d'un salarié à partir de sa date d'embauche et des entretiens déjà réalisés ou prévus.
- * - professionnel : 12 mois après l'embauche si aucun n'a eu lieu, sinon 4 ans après le dernier réalisé ;
- * - état des lieux : à chaque tranche de 8 ans d'ancienneté non encore couverte par un état des lieux réalisé ;
+ * - professionnel : 12 mois après l'embauche si aucun n'a eu lieu, sinon 4 ans après le dernier réalisé. L'état des lieux est cet
+ *   entretien-là, fait tous les 8 ans (L6315-1, II, relu le 30/12/2026) : il compte aussi, sinon ALTAIR en réclamait un second (C02-335) ;
+ * - état des lieux : 8 ans après l'embauche, puis 8 ans après le dernier. Compté par tranche d'ancienneté, un premier état des lieux
+ *   fait à 17 ans d'ancienneté en réclamait un autre aussitôt ;
  * - annuel : seulement si `withAnnual` (choix de l'organisation), 12 mois après le dernier ou l'embauche.
  * Un entretien d'un emploi précédent (avant `hiredOn`, début de l'emploi sans interruption) ne compte pas (C02-061).
  * Un entretien prévu (non réalisé) de même nature est rattaché à l'échéance (« planifié »).
@@ -134,7 +136,7 @@ export function reviewsDue(
     return p ? { id: p.id, scheduledOn: p.scheduledOn! } : null;
   };
   const out: ReviewDue[] = [];
-  const pro = done("professionnel").at(-1);
+  const pro = [...done("professionnel"), ...done("etat_des_lieux")].sort().at(-1);
   const proDue = pro
     ? addMonths(pro, REVIEW_RULES.professionalEveryMonths)
     : addMonths(hiredOn, REVIEW_RULES.firstProfessionalMonths);
@@ -145,14 +147,14 @@ export function reviewsDue(
     late: proDue < today,
     planned: planned("professionnel"),
   });
-  const summaries = done("etat_des_lieux").length;
-  const sumDue = addMonths(hiredOn, REVIEW_RULES.summaryEveryMonths * (summaries + 1));
+  const summary = done("etat_des_lieux").at(-1);
+  const sumDue = addMonths(summary ?? hiredOn, REVIEW_RULES.summaryEveryMonths);
   // Proposé seulement quand l'échéance approche (moins d'un an) : inutile d'afficher une date à 8 ans pour un nouvel arrivant.
   if (daysBetween(today, sumDue) <= 365)
     out.push({
       kind: "etat_des_lieux",
       dueOn: sumDue,
-      basis: `${8 * (summaries + 1)} ans d'ancienneté`,
+      basis: summary ? `8 ans après le dernier (${frDate(summary)})` : "8 ans d'ancienneté",
       late: sumDue < today,
       planned: planned("etat_des_lieux"),
     });

@@ -23,7 +23,16 @@ import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finan
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
 import { dayHalves, onDayRate } from "@/lib/team/day-rate";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
-import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosition } from "@/lib/team/hr";
+import { assertSameVersions, returnToFollow } from "@/lib/services/team/avenant-temporaire";
+import {
+  CATEGORIES,
+  HCR_LEVELS,
+  HCR_STEPS,
+  MEAL_BENEFITS,
+  CDD_REASONS,
+  hcrPosition,
+  returnedTerms,
+} from "@/lib/team/hr";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
@@ -381,7 +390,8 @@ export async function saveMyAvailability(
   assertNotAssistance((m) => new EmployeeFileError(m));
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
-  if (!me || me.archivedAt) throw new EmployeeFileError("Votre compte n'est relié à aucune fiche salarié.");
+  if (!me || me.archivedAt)
+    throw new EmployeeFileError("ALTAIR ne trouve pas votre fiche salarié. Demandez à votre responsable.");
   await writeAvailability(ctx, me, days, "employee.availability_self", dbx, shown, async (tx, what) => {
     // Un planning déjà fait ne se relit pas tout seul : le responsable apprend le jour qui change.
     const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);
@@ -547,10 +557,14 @@ export async function rectifyContract(
       (m) => new EmployeeFileError(m),
     );
   const { reason, ...fields } = d;
+  // Le retour d'un avenant temporaire reprend ce contrat : il suit sa rectification.
+  const all = await dbx.select().from(C).where(eq(C.employeeId, c.employeeId));
+  const follows = returnToFollow(c, all);
   return dbx
     .transaction(async (tx) => {
       // Même ordre que la correction et la suppression d'un contrat : salarié, demandes de signature, contrat (C12-365).
       await tenirSalarie(tx, ctx.organizationId, e.id);
+      await assertSameVersions(tx, e.id, all, c.id);
       // Le document parti à la signature porte encore l'ancien poste ou l'ancien motif : il ne se signe plus (C02-101).
       const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       const [row] = await tx
@@ -563,6 +577,11 @@ export async function rectifyContract(
         })
         .where(eq(C.id, c.id))
         .returning();
+      if (follows)
+        await tx
+          .update(C)
+          .set({ ...returnedTerms(row!), updatedAt: new Date() })
+          .where(eq(C.id, follows.id));
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -651,7 +670,7 @@ export async function listCoverages(ctx: AccessContext, employeeId: string, dbx:
     .select()
     .from(H)
     .where(and(eq(H.organizationId, ctx.organizationId), eq(H.employeeId, e.id)))
-    .orderBy(desc(H.startDate));
+    .orderBy(desc(H.startDate), desc(H.createdAt), desc(H.id));
   // Motif de dispense : vie privée (couverture du conjoint, aide sociale), réservé à la gestion des dossiers (C13-011).
   return seesCivilStatus(ctx)
     ? rows

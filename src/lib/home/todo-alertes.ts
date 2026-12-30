@@ -134,6 +134,15 @@ export const RULES: Readonly<Record<string, Rule>> = {
     action: "Voir",
     minutes: 5,
   },
+  cle_a_renouveler: {
+    module: "administratif",
+    right: "connect.manage",
+    level: "temps",
+    words: { one: "Clé Pennylane", many: "Clés Pennylane", end: " à renouveler" },
+    detail: "elle peut s'arrêter dans le mois",
+    action: "Remplacer",
+    minutes: 5,
+  },
   dossier_non_remis: {
     module: "administratif",
     right: "compliance.view",

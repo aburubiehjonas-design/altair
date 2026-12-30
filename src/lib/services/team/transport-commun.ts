@@ -93,9 +93,10 @@ export async function storeFile(
   title: string,
 ) {
   if (!file.bytes.length) throw new TransportError("Fichier vide.");
-  if (file.bytes.length > MAX_FILE_BYTES) throw new TransportError("Fichier trop lourd : 5 Mo au maximum.");
+  if (file.bytes.length > MAX_FILE_BYTES)
+    throw new TransportError("Fichier trop lourd (5 Mo au maximum). Prenez plutôt une photo.");
   const mime = sniffMime(file.bytes);
-  if (!mime) throw new TransportError("Format accepté : PDF ou photo (JPEG, PNG, WebP).");
+  if (!mime) throw new TransportError("Ce fichier ne convient pas : prenez une photo ou choisissez un PDF.");
   const sha256 = createHash("sha256").update(file.bytes).digest("hex");
   const F = schema.employeeFiles;
   const [dup] = await tx

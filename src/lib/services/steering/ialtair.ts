@@ -301,6 +301,9 @@ const danger = (e: Echange) =>
 const DANGER_OU_AUTRE =
   "Si cette personne est en danger, appelez le 15, le 18 ou le 112 maintenant. Sinon, dites-moi ce qui se passe avec d'autres mots : je préfère ne pas vous donner un chiffre au hasard.";
 
+/** Les chiffres donnés quand rien d'autre n'est reconnu : « ça m'a fait perdre combien ? » n'est pas « le CA ». */
+const PAR_DEFAUT: ReadonlySet<string> = new Set(["ca", "personnel", "tresorerie", "compte_rendu"]);
+
 /** « Je peux dire non ? » après une réponse : jamais le solde de la banque ni un guide sans rapport. */
 async function jamaisAuHasard(e: Echange, c: Cloture, r: Reponse, now: Date): Promise<Reponse> {
   const [b, ...reste] = r.blocs;
@@ -321,8 +324,20 @@ async function jamaisAuHasard(e: Echange, c: Cloture, r: Reponse, now: Date): Pr
         suiteEgaree(ecrit, b))
   )
     return (await redireLaRegle(e, now, true)) ?? r;
-  if (!e.avant?.derniere || e.suiteLue || !b || reste.length) return r;
-  const egaree = !e.avant.sujets.length && suiteEgaree(ecrit, b);
+  if (!e.avant?.derniere || e.suiteLue || !b) return r;
+  const { sujets } = e.avant;
+  // « Pourquoi c'était moins bien ? », jamais compris, donnait le compte rendu de toute la semaine (tour 196).
+  if (reste.length)
+    return b.sujet === "compte_rendu" &&
+      sujets.length &&
+      !sujets.includes("compte_rendu") &&
+      /^(?:(?:et|mais|alors|donc) )*pourquoi (?=c |ca )/.test(ecrit) &&
+      !DEMANDE_LE_POINT.test(ecrit)
+      ? c.fin([PAS_COMPRIS], c.propose())
+      : r;
+  // Après un chiffre, seuls les sujets pris par défaut sont écartés : « il est là demain ? » reste une vraie réponse.
+  const parDefaut = PAR_DEFAUT.has(b.sujet) && b.certitude === "sure" && !sujets.some((x) => x === b.sujet);
+  const egaree = (!sujets.length || parDefaut) && suiteEgaree(ecrit, b);
   if (!egaree && !reponseAuHasard(ecrit, b)) return r;
   return (await redireLaRegle(e, now, true)) ?? c.fin([PAS_COMPRIS], c.propose());
 }

@@ -93,7 +93,7 @@ export default async function MyAdvance() {
               </div>
             </ActionForm>
             <p className="mt-2 text-xs text-muted">
-              L&apos;acompte correspond à un salaire déjà travaillé ; votre responsable accepte ou refuse la demande.
+              Un acompte est une partie du salaire que vous avez déjà gagné. Votre responsable dit oui ou non.
             </p>
           </>
         ) : (

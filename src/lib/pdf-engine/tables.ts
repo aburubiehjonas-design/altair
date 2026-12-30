@@ -511,7 +511,7 @@ export function frenchDate(text: string, order: DateOrder): string | null {
 
 /** Unités reconnues, dans l'écriture gardée à l'écran. Une liste fermée : « 12 A » ou « 3 bis » ne sont pas des mesures. */
 const UNITS =
-  /^(.*\d)\s?(°C|°F|kg|mg|g|L|l|cL|cl|mL|ml|hL|hl|km|cm|mm|m|m²|m2|m³|m3|kWh|min|pers\.?|pcs|(?:€|EUR)\/(?:kg|g|L|l|h|pièce|unité|pers\.?))$/;
+  /^(.*\d)\s?(°C|°F|kg|mg|g|L|l|cL|cl|mL|ml|hL|hl|km|cm|mm|m|m²|m2|m³|m3|kWh|min|pers\.?|pcs|pces?|u|(?:€|EUR)\/(?:kg|g|L|l|h|pièce|unité|pers\.?))$/;
 
 /** Mesure (« 1,4 °C », « 0,250 kg », « 12,50 €/kg ») : un nombre, son unité affichée. null si ce n'en est pas une. Règle pure. */
 export function readMeasure(text: string, style?: NumberStyle): { number: string; unit: string } | null {

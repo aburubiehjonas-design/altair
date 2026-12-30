@@ -34,6 +34,14 @@ describe("mutuelle du mois pour le comptable", () => {
     // Deux lignes du même jour : la dernière, comme avant.
     expect(may(line({}), off({}))).toBe(OFF);
   });
+  it("dispense finie devant une adhésion jamais arrêtée : l'adhésion reprend, dans le mois comme les suivants", () => {
+    const paused = off({ startDate: "2026-04-10", endDate: "2026-05-10" });
+    expect(may(line({}), paused)).toBe(`${OFF} jusqu'au 10/05 · Adhésion à partir du 11/05`);
+    expect(may(line({}), { ...paused, endDate: "2026-04-30" })).toBe("Adhésion");
+    expect(may(line({}), { ...paused, startDate: "2026-05-05" })).toBe(
+      `Adhésion jusqu'au 04/05 · ${OFF} à partir du 05/05 jusqu'au 10/05 · Adhésion à partir du 11/05`,
+    );
+  });
   it("arrêtée dans le mois sans suite", () => {
     expect(may(line({ endDate: "2026-05-10" }))).toBe("Adhésion jusqu'au 10/05");
     expect(may(line({ endDate: "2026-05-31" }))).toBe("Adhésion");
