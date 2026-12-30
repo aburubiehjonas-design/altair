@@ -121,7 +121,7 @@ describe("absences", () => {
     await shift(from);
     await shift(from, { startTime: "18:00", endTime: "23:00" });
     await setAbsence(A.ctx, { employeeId: tom, date: to, kind: "conge_paye", part: "matin" });
-    expect(await duplicateWeek(A.ctx, est, from, to)).toEqual({ copied: 1, skipped: 1 });
+    expect(await duplicateWeek(A.ctx, est, from, to)).toMatchObject({ copied: 1, skipped: 1 });
     const rows = await db
       .select()
       .from(schema.shifts)

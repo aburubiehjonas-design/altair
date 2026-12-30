@@ -66,6 +66,22 @@ export const leaveDaysText = (half: number): string =>
 /** Demande d'absence envoyée par le salarié : durée maximale, la même que celle vérifiée à l'envoi. */
 export const MAX_REQUEST_DAYS = 62;
 
+const MOIS = "janvier,février,mars,avril,mai,juin,juillet,août,septembre,octobre,novembre,décembre".split(",");
+/** « début août », « début janvier 2028 » quand ce n'est pas l'année du jour. */
+export const debutDe = (month: string, today: string): string =>
+  `début ${MOIS[Number(month.slice(5, 7)) - 1]}${month.slice(0, 4) === today.slice(0, 4) ? "" : ` ${month.slice(0, 4)}`}`;
+
+export type SoldeAuDepart = { half: number; text: string; waiting?: number; quand?: string };
+/** Solde à comparer à une demande : celui du mois où elle commence, celui du jour sinon (tour 238). */
+export function soldeAuDepart(
+  startDate: string,
+  now: { half: number; text: string; waiting?: number } | null,
+  forecast: readonly { month: string; half: number; text: string; quand: string }[],
+): SoldeAuDepart | null {
+  const f = now && forecast.find((x) => x.month === startDate.slice(0, 7));
+  return f ? { half: f.half, text: f.text, waiting: now.waiting, quand: f.quand } : now;
+}
+
 /**
  * À lire avant d'envoyer une demande de congés payés : trop longue, sans aucun jour décompté (un dimanche), ou au-delà du
  * solde du jour. `left` : solde après les congés déjà posés, en demi-journées, null s'il n'est pas sûr ; `waiting` : demandes de
@@ -74,16 +90,17 @@ export const MAX_REQUEST_DAYS = 62;
 export function leaveRequestAdvice(
   r: { part: string; startDate: string; endDate: string },
   unit: "ouvrables" | "ouvres",
-  left: { half: number; text: string; waiting?: number } | null,
+  left: SoldeAuDepart | null,
 ): string | null {
+  const solde = left?.quand ? `solde prévu ${left.quand}` : "solde d'aujourd'hui";
   const days = Math.round((Date.parse(r.endDate) - Date.parse(r.startDate)) / 86_400_000) + 1;
   if (days > MAX_REQUEST_DAYS) return `${MAX_REQUEST_DAYS} jours au maximum par demande : raccourcissez les dates.`;
   const half = leaveHalfDays(r, unit);
   if (!half)
     return "Ces dates ne prennent aucun jour de congé. Pour ne pas travailler ce jour-là, choisissez « Repos hebdomadaire » ou « Indisponibilité ».";
   if (left?.waiting && half <= left.half && half + left.waiting > left.half)
-    return `Avec vos demandes en attente (${leaveDaysText(left.waiting)}), c'est plus que votre solde d'aujourd'hui (${left.text}). Vous pouvez envoyer la demande : votre responsable décide.`;
+    return `Avec vos demandes en attente (${leaveDaysText(left.waiting)}), c'est plus que votre ${solde} (${left.text}). Vous pouvez envoyer la demande : votre responsable décide.`;
   if (left && half > left.half)
-    return `C'est plus que votre solde d'aujourd'hui, congés déjà posés déduits (${left.text}). Vous pouvez envoyer la demande : votre responsable décide.`;
+    return `C'est plus que votre ${solde}, congés déjà posés déduits (${left.text}). Vous pouvez envoyer la demande : votre responsable décide.`;
   return null;
 }

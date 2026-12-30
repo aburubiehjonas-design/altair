@@ -20,6 +20,7 @@ import {
   CP_NOT_ACCRUING,
   computeCp,
   computeRc,
+  cpForecast,
   fmtDays,
   payslipBalanceGap,
   periodStartOf,
@@ -86,6 +87,8 @@ export interface LeaveRow {
   sickReturn: SickReturn | null;
   /** Jours de fractionnement à vérifier (C02-225) : signalés, jamais ajoutés au solde. */
   splitLeave: SplitLeave | null;
+  /** Solde de congés prévu au début des mois à venir, pour juger une demande faite longtemps avant (tour 238). */
+  forecast: ReturnType<typeof cpForecast>;
 }
 
 async function settingsFor(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
@@ -233,6 +236,8 @@ async function computeFor(
   dbx: DB,
   /** Départ prévu, salarié encore dans les effectifs : les absences posées après ce jour ne comptent pas (C02-285). */
   leaving?: string,
+  /** Solde des mois à venir : seulement pour les écrans qui parlent d'une demande. */
+  prevoir = false,
 ): Promise<LeaveRow[]> {
   if (!people.length) return [];
   const ids = people.map((p) => p.id);
@@ -350,6 +355,7 @@ async function computeFor(
       current,
       settings: st,
       ...KEPT_COUNTERS.lire(inputs, "", () => countersOf(inputs)),
+      forecast: prevoir ? cpForecast({ contracts: own, absences: abs, adjustments: adj, unit: st.cpUnit, today }) : [],
     });
   }
   return out;
@@ -490,7 +496,7 @@ export async function myLeaveBalance(ctx: AccessContext, opts: { today?: string 
   const me = await myEmployee(ctx, dbx);
   if (!me) return null;
   const [[row], [est]] = await Promise.all([
-    computeFor(ctx, [me], opts.today ?? todayParis(), dbx),
+    computeFor(ctx, [me], opts.today ?? todayParis(), dbx, undefined, true),
     dbx
       .select({ postalCode: schema.establishments.postalCode })
       .from(schema.establishments)
@@ -507,6 +513,7 @@ export async function myLeaveBalance(ctx: AccessContext, opts: { today?: string 
         rc: row.rc,
         settings: row.settings,
         sickReturn: row.sickReturn,
+        forecast: row.forecast,
         // Fériés d'Alsace-Moselle, pour le décompte montré avant une demande de congés.
         department: departmentOf(est?.postalCode ?? null),
       }
@@ -534,7 +541,7 @@ export async function leaveBalancesFor(ctx: AccessContext, employeeIds: string[]
       .from(schema.employees)
       .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids)))
   ).filter((p) => canAccessEstablishment(ctx, p.establishmentId));
-  const rows = await computeFor(ctx, people, todayParis(), dbx);
+  const rows = await computeFor(ctx, people, todayParis(), dbx, undefined, true);
   return new Map(rows.map((r) => [r.employee.id, r]));
 }
 

@@ -1,6 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { holidaysInLeave, leaveDaysText, leaveHalfDays, leaveRequestAdvice } from "@/lib/team/leave-holidays";
+import {
+  holidaysInLeave,
+  leaveDaysText,
+  leaveHalfDays,
+  leaveRequestAdvice,
+  soldeAuDepart,
+} from "@/lib/team/leave-holidays";
 import { plannedText, shiftsDuring, type PlannedShift } from "@/lib/team/absence-overlap";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -12,12 +18,15 @@ export function LeaveCount({
   unit,
   department,
   left,
+  forecast = [],
   planned,
 }: {
   /** Null : pas de congés payés à compter (stagiaire, dirigeant), le reste s'affiche quand même. */
   unit: "ouvrables" | "ouvres" | null;
   department: string | null;
   left: { half: number; text: string; waiting?: number } | null;
+  /** Solde prévu au début des mois à venir : une demande pour l'été ne se compare pas au solde de janvier. */
+  forecast?: readonly { month: string; half: number; text: string; quand: string }[];
   /** Ses services publiés à venir. */
   planned: readonly PlannedShift[];
 }) {
@@ -51,7 +60,10 @@ export function LeaveCount({
   const dated = v && ISO.test(v.startDate) && ISO.test(v.endDate) && v.endDate >= v.startDate;
   const ready = dated && unit && v.kind === "conge_paye";
   const half = v && v.part !== "journee" && v.endDate !== v.startDate;
-  const advice = ready && !half ? leaveRequestAdvice(v, unit, left) : null;
+  const solde = ready ? soldeAuDepart(v.startDate, left, forecast) : null;
+  const advice = ready && !half ? leaveRequestAdvice(v, unit, solde) : null;
+  /** Pas assez aujourd'hui, assez le moment venu : rassure au lieu d'avertir. */
+  const later = ready && !half && !advice && left && solde?.quand && leaveHalfDays(v, unit) > left.half ? solde : null;
   const busy = dated && !half ? shiftsDuring(v, planned) : [];
   const holidays = ready ? holidaysInLeave(v, unit, department) : [];
   return (
@@ -69,6 +81,11 @@ export function LeaveCount({
           {advice && (
             <p className="mt-1 font-medium text-warning" data-leave-advice>
               {advice}
+            </p>
+          )}
+          {later && (
+            <p className="mt-1" data-leave-later>
+              Vous avez {left!.text} aujourd&apos;hui, et environ {later.text} {later.quand} si rien ne change.
             </p>
           )}
           {holidays.length > 0 && (

@@ -10,6 +10,8 @@ export default async function parcours({ browser, step, shot, owner, state }) {
   await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, registre du personnel", async () => {
     const p = owner.page;
     first = `E2E${Date.now().toString().slice(-6)}`;
+    // Lancé seul, ce parcours suit de près l'envoi de la connexion : partir avant sa réponse la perdait.
+    if (new URL(p.url()).pathname === "/login") await p.waitForURL((u) => u.pathname !== "/login");
     // Audit RH R-13 : embauche en 8 champs par défaut, fiche complète en un lien.
     await p.goto(BASE + "/equipe/nouveau");
     await p.waitForSelector("[data-quick-hire]");
@@ -200,7 +202,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       const p = owner.page;
       await p.goto(BASE + "/planning?semaine=2026-11-23");
       await p.waitForLoadState("networkidle");
-      await p.locator("[data-more-menu] summary").click();
+      await p.locator("[data-more-menu] > summary").click();
       await p.getByRole("link", { name: "Horaires types" }).click();
       await p.waitForURL(/\/planning\/modeles/);
       await p.waitForLoadState("networkidle");

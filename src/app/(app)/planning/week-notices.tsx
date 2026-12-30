@@ -8,6 +8,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { LatinNamesNotice } from "@/components/team/latin-names-notice";
 import { hm } from "./format";
 import type { PlanningView } from "./view-data";
+import { FreeAbsentShifts } from "./shifts-absents";
 import { avantDePublier } from "@/lib/team/avant-publier";
 
 /** Grande équipe : quelques noms suffisent, « Relancer » mène à la liste entière. */
@@ -49,6 +50,15 @@ export function WeekNotices({ v }: { v: PlanningView }) {
       {
         <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" data-week-status>
           {statusBadge}
+          {v.annonce && (
+            <span className="text-muted" data-annonce={v.annonce.state}>
+              {v.annonce.state === "attend"
+                ? "Les personnes concernées seront prévenues d'ici quelques minutes."
+                : v.annonce.state === "dit"
+                  ? `Personnes concernées prévenues le ${v.annonce.at!.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(/,? /, " à ")}.`
+                  : "Aucun horaire déjà reçu n'a changé."}
+            </span>
+          )}
           {w.unassigned.length > 0 && (
             <span className="text-warning">
               {pluriel(w.unassigned.length, "shift non assigné", "shifts non assignés")}
@@ -80,6 +90,15 @@ export function WeekNotices({ v }: { v: PlanningView }) {
             })()}
         </p>
       }
+      {v.absents.slice(0, NOMS_MAX).map((x) => (
+        <FreeAbsentShifts
+          key={x.employeeId}
+          est={est.id}
+          from={monday}
+          name={noms.get(x.employeeId) ?? "Un salarié"}
+          x={x}
+        />
+      ))}
       <AvantDePublier v={v} noms={noms} />
       {canManage && (
         <LatinNamesNotice
