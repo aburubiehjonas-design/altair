@@ -1,5 +1,6 @@
 "use server";
 import { DomainError } from "@/lib/errors";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
@@ -222,65 +223,67 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
 export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise<ApplyState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  const supplierId = String(f.get("supplierId") ?? "");
-  try {
-    const lines = JSON.parse(String(f.get("lines") ?? "[]")) as {
-      itemId: string;
-      priceHt: string;
-      ref: string | null;
-      unit?: string | null;
-      packSize?: string | null;
-      offerPriceHt?: string | null;
-      offerPackSize?: string | null;
-      vatRate?: string | null;
-    }[];
-    const basis = f.get("basis") === "pack" ? "pack" : "unit";
-    // Produits absents d'ALTAIR cochés à l'aperçu : créés d'abord, puis leurs prix appliqués avec les autres (v0.206).
-    const toCreate = JSON.parse(String(f.get("create") ?? "[]")) as {
-      name: string;
-      unit: string;
-      ref: string | null;
-      priceHt: string;
-      vatRate?: string | null;
-    }[];
-    const baseId = String(f.get("baseSupplierId") ?? "");
-    if (baseId) {
-      if (!BASE_ACHATS_ACTIVE || !isCentralPurchasing(s.user))
-        return { status: "error", message: "Réservé à l'administration ALTAIR." };
-      const r = await applyCatalogPriceList(
-        s.user.id,
-        baseId,
-        {
-          fileName: String(f.get("fileName") ?? ""),
-          effectiveDate: String(f.get("effectiveDate") ?? ""),
-          basis,
-          lines,
-          create: toCreate as never,
-          organizationIds: accountsOf(f),
-        },
-        { ip: (await requestMeta()).ip },
-      );
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<ApplyState> => {
+    const supplierId = String(f.get("supplierId") ?? "");
+    try {
+      const lines = JSON.parse(String(f.get("lines") ?? "[]")) as {
+        itemId: string;
+        priceHt: string;
+        ref: string | null;
+        unit?: string | null;
+        packSize?: string | null;
+        offerPriceHt?: string | null;
+        offerPackSize?: string | null;
+        vatRate?: string | null;
+      }[];
+      const basis = f.get("basis") === "pack" ? "pack" : "unit";
+      // Produits absents d'ALTAIR cochés à l'aperçu : créés d'abord, puis leurs prix appliqués avec les autres (v0.206).
+      const toCreate = JSON.parse(String(f.get("create") ?? "[]")) as {
+        name: string;
+        unit: string;
+        ref: string | null;
+        priceHt: string;
+        vatRate?: string | null;
+      }[];
+      const baseId = String(f.get("baseSupplierId") ?? "");
+      if (baseId) {
+        if (!BASE_ACHATS_ACTIVE || !isCentralPurchasing(s.user))
+          return { status: "error", message: "Réservé à l'administration ALTAIR." };
+        const r = await applyCatalogPriceList(
+          s.user.id,
+          baseId,
+          {
+            fileName: String(f.get("fileName") ?? ""),
+            effectiveDate: String(f.get("effectiveDate") ?? ""),
+            basis,
+            lines,
+            create: toCreate as never,
+            organizationIds: accountsOf(f),
+          },
+          { ip: (await requestMeta()).ip },
+        );
+        revalidatePath("/", "layout");
+        const n = (v: number, one: string, many: string) => `${v} ${v > 1 ? many : one}`;
+        const who = accountsOf(f).length
+          ? ` (${accountsOf(f).length} établissement${accountsOf(f).length > 1 ? "s" : ""} coché${accountsOf(f).length > 1 ? "s" : ""} seulement)`
+          : "";
+        return {
+          status: "success",
+          message: `Base Achats à jour${who} : ${n(r.updated, "prix modifié", "prix modifiés")}, ${n(r.unchanged, "inchangé", "inchangés")}, ${n(r.pricesCreated, "nouveau prix", "nouveaux prix")}${r.productsCreated ? `, ${n(r.productsCreated, "produit créé", "produits créés")}` : ""}. Restaurants : ${r.restaurantsUpdated} prix mis à jour, ${pluriel(r.restaurantsAdded, "ajout")}. Aucun doublon : même référence ou même désignation = même produit.`,
+        };
+      }
+      const r = await importPriceList(s.ctx, supplierId, {
+        fileName: String(f.get("fileName") ?? ""),
+        effectiveDate: String(f.get("effectiveDate") ?? ""),
+        basis,
+        lines,
+        create: toCreate,
+      });
+      const threshold = fmtThreshold(await priceListThreshold(s.ctx));
       revalidatePath("/", "layout");
-      const n = (v: number, one: string, many: string) => `${v} ${v > 1 ? many : one}`;
-      const who = accountsOf(f).length
-        ? ` (${accountsOf(f).length} établissement${accountsOf(f).length > 1 ? "s" : ""} coché${accountsOf(f).length > 1 ? "s" : ""} seulement)`
-        : "";
-      return {
-        status: "success",
-        message: `Base Achats à jour${who} : ${n(r.updated, "prix modifié", "prix modifiés")}, ${n(r.unchanged, "inchangé", "inchangés")}, ${n(r.pricesCreated, "nouveau prix", "nouveaux prix")}${r.productsCreated ? `, ${n(r.productsCreated, "produit créé", "produits créés")}` : ""}. Restaurants : ${r.restaurantsUpdated} prix mis à jour, ${pluriel(r.restaurantsAdded, "ajout")}. Aucun doublon : même référence ou même désignation = même produit.`,
-      };
+      return { status: "success", message: priceImportMessage(r, threshold) };
+    } catch (e) {
+      return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e, "tarifs") };
     }
-    const r = await importPriceList(s.ctx, supplierId, {
-      fileName: String(f.get("fileName") ?? ""),
-      effectiveDate: String(f.get("effectiveDate") ?? ""),
-      basis,
-      lines,
-      create: toCreate,
-    });
-    const threshold = fmtThreshold(await priceListThreshold(s.ctx));
-    revalidatePath("/", "layout");
-    return { status: "success", message: priceImportMessage(r, threshold) };
-  } catch (e) {
-    return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e, "tarifs") };
-  }
+  });
 }

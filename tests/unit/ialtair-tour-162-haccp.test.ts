@@ -10,7 +10,7 @@ describe("IA.LTAIR et le HACCP, tour 162", () => {
     ["les lots de la semaine derniere", "la tracabilite la semaine derniere"],
     ["nos controles officiels", "quel est notre niveau alim confiance"],
     ["combien de personnes ont signe les regles", "qui n a pas signe les regles d hygiene"],
-    ["combien de rappels en decembre", "les produits rappeles"],
+    ["combien de rappels en decembre", "combien d ecarts de rappel en decembre"],
   ])("« %s »", (question, clair) => {
     expect(enClair(question, true)).toBe(clair);
     expect(enClair(clair, true)).toBeNull();

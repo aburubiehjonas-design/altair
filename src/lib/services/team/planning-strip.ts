@@ -50,6 +50,7 @@ import {
   type CaseObjectif,
   type ChampObjectif,
 } from "@/lib/finance/planning-objectives";
+import { heuresAilleurs } from "@/lib/services/team/planning-strip-ailleurs";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -127,7 +128,7 @@ async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDat
     minutes: workedMinutes(x),
   }));
   return {
-    ...(await finish(b, shifts, budgets, dbx)),
+    ...(await finish(b, shifts, budgets, null, dbx)),
     weekSalesInput: week?.salesForecastHt ? new D(week.salesForecastHt).toFixed(2) : null,
     dayInputs: Object.fromEntries(dayRows.map((r) => [r.date, new D(r.salesHt).toFixed(2)])),
   };
@@ -226,10 +227,10 @@ async function fullRealStrip(
     overCostPct: false,
   };
   if (!past.length) {
-    const base = await finish(b, [], new Map(), dbx); // semaine sans aucun réel : seulement les objectifs
+    const base = await finish(b, [], new Map(), opts.today, dbx); // semaine sans aucun réel : seulement les objectifs
     return { ...base, week: { ...empty }, days: days.map((d) => ({ ...empty, date: d, future: d > opts.today })) };
   }
-  const r = await finish({ ...b, days: past }, shifts, budgets, dbx);
+  const r = await finish({ ...b, days: past }, shifts, budgets, opts.today, dbx);
   return {
     ...r,
     days: days.map((d) => ({ ...(r.days.find((x) => x.date === d) ?? { ...empty, date: d }), future: d > opts.today })),
@@ -324,6 +325,7 @@ async function finish(
   b: Awaited<ReturnType<typeof loadStripBase>>,
   shifts: { id: string; employeeId: string; date: string; startTime: string; minutes: number }[],
   budgets: Map<string, DayBudget>,
+  realUntil: string | null,
   dbx: DB,
 ) {
   const { ctx, establishmentId, org, sunday, params, days, monday } = b;
@@ -377,7 +379,9 @@ async function finish(
   const period: "semaine" | "mois" =
     params.find((v) => v.objectivePeriod !== null)?.objectivePeriod === "mois" ? "mois" : "semaine";
   const maxPct = (await laborAlertThresholds(ctx, [establishmentId], sunday, dbx)).get(establishmentId)?.pct ?? null;
+  const elsewhere = await heuresAilleurs(ctx, establishmentId, monday, ids, realUntil, dbx);
   const strip = computeShiftCostStrip({
+    elsewhere,
     days,
     establishmentId,
     budgets,

@@ -430,9 +430,14 @@ function reposQuotidien({
   employed,
   nextMonday,
   own,
+  opts,
   restMinutes,
 }: SemaineControlee): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
+  const lieux = (a: PlannedShift, b: PlannedShift) => {
+    const [x, y] = [a, b].map((s) => (s.establishmentId ? opts.places?.get(s.establishmentId) : undefined));
+    return x && y && x !== y ? ` (${x}, puis ${y})` : "";
+  };
   for (let i = 1; i < own.length; i++) {
     const prev = own[i - 1]!,
       cur = own[i]!;
@@ -444,7 +449,7 @@ function reposQuotidien({
         employeeId,
         date: cur.s.date,
         level: "danger",
-        message: `Deux shifts se chevauchent le ${shortDate(cur.s.date)}`,
+        message: `Deux shifts se chevauchent le ${shortDate(cur.s.date)}${lieux(prev.s, cur.s)}`,
       });
       continue;
     }
@@ -456,7 +461,7 @@ function reposQuotidien({
         employeeId,
         date: cur.s.date,
         level: "danger",
-        message: `Repos de ${fmtHours(restMinutes(prev.end, cur.start))} avant le ${shortDate(cur.s.date)} : ${rest / 60} h minimum${young ? ` pour un mineur (C. trav. L3164-1)` : ""}`,
+        message: `Repos de ${fmtHours(restMinutes(prev.end, cur.start))} avant le ${shortDate(cur.s.date)}${lieux(prev.s, cur.s)} : ${rest / 60} h minimum${young ? ` pour un mineur (C. trav. L3164-1)` : ""}`,
         ...(young ? {} : { rule: "repos_quotidien" as const }),
       });
   }
@@ -778,6 +783,8 @@ export interface WeekCheckOptions {
    * heures de travail. Ils n'entrent ni dans les durées maximales, ni dans les repos.
    */
   idle?: ReadonlySet<string>;
+  /** Nom des autres restaurants où il est prévu (tour 244) : une alerte à cheval sur deux lieux les nomme. */
+  places?: ReadonlyMap<string, string>;
   /** Dirigeant non salarié ou forfait en jours : pas les mêmes limites (C02-211) ; absent = salarié aux heures. */
   regime?: "heures" | "jours" | "dirigeant" | "stage";
   /** Date de naissance du salarié (fiche) : contrôles des moins de 18 ans. */

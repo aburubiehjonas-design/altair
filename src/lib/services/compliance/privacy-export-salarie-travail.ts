@@ -9,6 +9,7 @@ import { sansFichiers } from "@/lib/db/sans-fichiers";
 import type { ZipEntry } from "@/lib/files/zip";
 import { markOf } from "@/lib/administratif/sales-steps";
 import { csvEntry, iso, json, type SalarieExporte } from "@/lib/services/compliance/privacy-export-commun";
+import { mot } from "@/lib/services/compliance/privacy-export-mots";
 
 /** Contrats, en entier et en tableau. */
 export async function contratsExportes({ dbx, mine }: SalarieExporte): Promise<ZipEntry[]> {
@@ -40,18 +41,18 @@ export async function contratsExportes({ dbx, mine }: SalarieExporte): Promise<Z
       contracts.map((c) => [
         c.startDate,
         c.endDate,
-        c.kind,
+        mot("contrat", c.kind),
         c.position,
         c.level,
         c.step,
-        c.category,
-        c.timeMeasure,
+        mot("categorie", c.category),
+        mot("temps", c.timeMeasure),
         c.weeklyHours,
         c.hourlyRateGross,
         c.monthlyGross,
         c.trialEndDate,
         c.endReason,
-        c.dpaeStatus,
+        mot("dpae", c.dpaeStatus),
         c.dpaeDeclaredOn,
         c.dpaeReference,
       ]),
@@ -108,14 +109,24 @@ export async function tempsExporte({ dbx, mine }: SalarieExporte): Promise<ZipEn
       "absences.csv",
       ["Origine", "Du", "Au", "Type", "Partie", "Statut", "Commentaire du salarié", "Réponse", "Créée le"],
       [
-        ...abs.map((a) => ["planning", a.date, a.date, a.kind, a.part, "", "", "", iso(a.createdAt)]),
+        ...abs.map((a) => [
+          "planning",
+          a.date,
+          a.date,
+          mot("absence", a.kind),
+          mot("partie", a.part),
+          "",
+          "",
+          "",
+          iso(a.createdAt),
+        ]),
         ...reqs.map((r) => [
           "demande",
           r.startDate,
           r.endDate,
-          r.kind,
-          r.part,
-          r.status,
+          mot("absence", r.kind),
+          mot("partie", r.part),
+          mot("demande", r.status),
           r.comment,
           r.decisionNote,
           iso(r.createdAt),
@@ -130,7 +141,7 @@ export async function tempsExporte({ dbx, mine }: SalarieExporte): Promise<ZipEn
     csvEntry(
       "conges_reprises.csv",
       ["Compteur", "Date", "Nombre", "Motif", "Créée le"],
-      adj.map((a) => [a.counter, a.effectiveDate, a.amount, a.reason, iso(a.createdAt)]),
+      adj.map((a) => [mot("compteur", a.counter), a.effectiveDate, a.amount, a.reason, iso(a.createdAt)]),
     ),
   );
 
@@ -154,9 +165,9 @@ export async function tempsExporte({ dbx, mine }: SalarieExporte): Promise<ZipEn
       clocks.map((k) => [
         k.day,
         iso(k.at),
-        k.kind,
-        k.source,
-        k.status,
+        mot("pointage", k.kind),
+        mot("origine", k.source),
+        mot("etatPointage", k.status),
         k.reason,
         k.cancelReason,
         k.mealTaken === null ? null : k.mealTaken ? "oui" : "non",
@@ -225,11 +236,11 @@ export async function paieExportee({ dbx, mine }: SalarieExporte): Promise<ZipEn
         "Versé le",
       ],
       deds.map((d) => [
-        d.kind,
+        mot("retenue", d.kind),
         d.monthFrom,
         d.monthTo,
         d.amount,
-        d.status,
+        mot("etatRetenue", d.status),
         d.creditor,
         d.note,
         d.requestedByEmployee ? "oui" : "non",
@@ -246,7 +257,14 @@ export async function paieExportee({ dbx, mine }: SalarieExporte): Promise<ZipEn
     csvEntry(
       "bande_heures_corrections.csv",
       ["Type", "Année", "Date", "Minutes", "Motif", "Créée le"],
-      bank.map((b) => [b.kind, String(b.year), b.effectiveDate, String(b.minutes), b.reason, iso(b.createdAt)]),
+      bank.map((b) => [
+        mot("bandeHeures", b.kind),
+        String(b.year),
+        b.effectiveDate,
+        String(b.minutes),
+        b.reason,
+        iso(b.createdAt),
+      ]),
     ),
   );
   return entries;
@@ -273,7 +291,15 @@ export async function signaturesPlanningExportees({ dbx, mine }: SalarieExporte)
           k.ip,
           "",
         ]),
-        ...weekSigs.map((x) => [x.period, x.weekStart, x.periodEnd, x.contentHash, iso(x.signedAt), x.ip, x.userAgent]),
+        ...weekSigs.map((x) => [
+          mot("periode", x.period),
+          x.weekStart,
+          x.periodEnd,
+          x.contentHash,
+          iso(x.signedAt),
+          x.ip,
+          x.userAgent,
+        ]),
       ],
     ),
   );
@@ -283,7 +309,14 @@ export async function signaturesPlanningExportees({ dbx, mine }: SalarieExporte)
     csvEntry(
       "signatures_planning_envois.csv",
       ["Période", "Du", "Au", "Premier envoi", "Dernier envoi", "Envois"],
-      sent.map((x) => [x.period, x.periodStart, x.periodEnd, iso(x.firstSentAt), iso(x.sentAt), x.sends]),
+      sent.map((x) => [
+        mot("periode", x.period),
+        x.periodStart,
+        x.periodEnd,
+        iso(x.firstSentAt),
+        iso(x.sentAt),
+        x.sends,
+      ]),
     ),
   );
   const HR = schema.hygieneRuleSignatures;
@@ -328,7 +361,7 @@ export async function registresExportes({ org, dbx, mine }: SalarieExporte): Pro
         "Rendu le",
       ],
       regs.map((x) => [
-        x.kind,
+        mot("registre", x.kind),
         x.title,
         x.performedOn,
         x.nextDueOn,

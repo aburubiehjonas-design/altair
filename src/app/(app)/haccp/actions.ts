@@ -520,7 +520,7 @@ export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<
 }
 export async function saveZoneAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.manage", async (ctx) => {
+  return runUneFois(f, "haccp.manage", async (ctx) => {
     if (!str(f, "id"))
       await refuserHomonyme(ctx, { quoi: "zone", establishmentId: str(f, "establishmentId"), name: str(f, "name") });
     const z = await saveZone(ctx, str(f, "id") || null, {
@@ -532,7 +532,7 @@ export async function saveZoneAction(_p: FormState, f: FormData): Promise<FormSt
 }
 export async function saveCleaningTaskAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.manage", async (ctx) => {
+  return runUneFois(f, "haccp.manage", async (ctx) => {
     if (!str(f, "id") && str(f, "zoneId"))
       await refuserHomonyme(ctx, {
         quoi: "poste",
@@ -671,32 +671,35 @@ export async function cancelChecklistAction(_p: FormState, f: FormData): Promise
 export async function saveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  const autre = await changedByOther(
-    s.ctx,
-    { entityType: "checklist_template", entityId: str(f, "id"), action: "checklist_template.update" },
-    f,
-  );
-  if (autre) return { status: "error", message: autre };
-  const id = str(f, "id") || null;
-  const est = str(f, "establishmentId");
-  // Un point qui se termine par « [photo] » exige une photo de preuve (v0.127).
-  const points = lirePoints(str(f, "items"));
-  const photoItems = points.flatMap((p, i) => (p.photo ? [i] : []));
-  const items = points.map((p) => p.label);
-  try {
-    if (!id) await refuserHomonyme(s.ctx, { quoi: "liste", establishmentId: est, name: str(f, "name") });
-    await saveChecklistTemplate(s.ctx, id, {
-      establishmentId: est,
-      name: str(f, "name"),
-      items,
-      dueBy: str(f, "dueBy"),
-      photoItems,
-    });
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  redirect(`/haccp/checklists?e=${est}&fait=1`, RedirectType.replace);
+  // Coupure après l'enregistrement : le second envoi rend la première réponse, pas « existe déjà » (C01-612).
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    const autre = await changedByOther(
+      s.ctx,
+      { entityType: "checklist_template", entityId: str(f, "id"), action: "checklist_template.update" },
+      f,
+    );
+    if (autre) return { status: "error", message: autre };
+    const id = str(f, "id") || null;
+    const est = str(f, "establishmentId");
+    // Un point qui se termine par « [photo] » exige une photo de preuve (v0.127).
+    const points = lirePoints(str(f, "items"));
+    const photoItems = points.flatMap((p, i) => (p.photo ? [i] : []));
+    const items = points.map((p) => p.label);
+    try {
+      if (!id) await refuserHomonyme(s.ctx, { quoi: "liste", establishmentId: est, name: str(f, "name") });
+      await saveChecklistTemplate(s.ctx, id, {
+        establishmentId: est,
+        name: str(f, "name"),
+        items,
+        dueBy: str(f, "dueBy"),
+        photoItems,
+      });
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    redirect(`/haccp/checklists?e=${est}&fait=1`, RedirectType.replace);
+  });
 }
 export async function archiveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);

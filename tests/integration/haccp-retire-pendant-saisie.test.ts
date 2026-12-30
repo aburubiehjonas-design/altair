@@ -5,7 +5,12 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { archiveCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
-import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import {
+  countCleaningRecords,
+  listCleaningRecords,
+  recordCleaning,
+} from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -85,5 +90,42 @@ describe("retrait pendant une saisie en ligne", () => {
     expect(faits).toEqual([]);
     expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [bac, evier], dejaFaits })).toBe(1);
     expect(faits).toEqual(["Bac"]);
+  });
+
+  it("tour 243 : une très grande cuisine valide plus de 200 postes et de relevés d'un coup", async () => {
+    const org = A.ctx.organizationId,
+      createdBy = A.ctx.userId;
+    const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Grande salle" });
+    const n = Array.from({ length: 230 }, (_, i) => i + 1);
+    const postes = await db
+      .insert(schema.cleaningTasks)
+      .values(n.map((i) => ({ organizationId: org, zoneId: zone.id, name: `Table ${i}`, frequency: "jour" })))
+      .returning();
+    const frigos = await db
+      .insert(schema.equipment)
+      .values(
+        n.map((i) => ({
+          organizationId: org,
+          establishmentId: est,
+          name: `Vitrine ${i}`,
+          kind: "refrigerateur" as const,
+          tempMin: "0",
+          tempMax: "4",
+          createdBy,
+        })),
+      )
+      .returning();
+    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: postes.map((t) => t.id) })).toBe(230);
+    // Tour 245 : l'historique se lit par pages, sans ligne perdue ni répétée (toutes ont la même heure).
+    const jour = serviceDay(new Date());
+    const periode = { from: jour, to: jour };
+    const total = await countCleaningRecords(A.ctx, est, periode);
+    expect(total).toBeGreaterThanOrEqual(230);
+    const vues = new Set<string>();
+    for (let debut = 0; debut < total; debut += 50)
+      for (const l of await listCleaningRecords(A.ctx, [est], periode, undefined, 50, debut)) vues.add(l.record.id);
+    expect(vues.size).toBe(total);
+    const entries = frigos.map((q) => ({ equipmentId: q.id, temperature: "3" }));
+    expect(await recordTemperatures(A.ctx, { establishmentId: est, entries })).toMatchObject({ count: 230 });
   });
 });

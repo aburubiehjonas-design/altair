@@ -37,7 +37,7 @@ export function Saisie({
   /** Exemple grisé du champ, à l'accueil : un sujet que cette personne peut demander. */
   indice?: string;
 }) {
-  const [s, envoyer, occupe] = useActionState(sansCoupure(demanderAction), IDLE);
+  const [s, envoyer, occupe] = useActionState(sansCoupure(demanderAction, { uneFois: true }), IDLE);
   const garde = useKeptSubmit(s, envoyer);
   const [dite, setDite] = useState("");
   const posee = useRef("");

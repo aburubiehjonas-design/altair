@@ -5,7 +5,7 @@ import { nomsCourts } from "@/lib/team/noms-courts";
 import { hasPermission } from "@/lib/auth/permissions";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
-import { hm } from "./format";
+import { ailleursTexte, hm } from "./format";
 import type { PlanningView } from "./view-data";
 import { StaffStrip } from "./staff-strip";
 import { LISTE_LONGUE } from "@/lib/team/emargement-liste";
@@ -139,6 +139,14 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                         {alert && (
                           <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warning" aria-label="Alerte" />
                         )}
+                        {v
+                          .awayOf(r.employee.id)
+                          .filter((x) => x.date === jour)
+                          .map((x) => (
+                            <span key={x.id} className="block text-meta text-muted" data-ailleurs>
+                              {ailleursTexte(x)}
+                            </span>
+                          ))}
                       </span>
                       {/* Coupure : les deux services l'un sous l'autre, alignés à droite (audit 360°, C02-003). */}
                       {mine.length > 0 && (
@@ -165,7 +173,9 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                       )}
                       {!mine.length && abs && <span className="text-meta text-muted">{abs}</span>}
                       {canManage && !mine.length && abs && <Replacements v={v} team={team} noms={noms} />}
-                      {!mine.length && !abs && !canManage && <span className="text-meta text-muted">Repos</span>}
+                      {!mine.length && !abs && !canManage && !v.awayOf(r.employee.id).some((x) => x.date === jour) && (
+                        <span className="text-meta text-muted">Repos</span>
+                      )}
                       {canManage && (
                         <Link
                           prefetch={false}
@@ -212,8 +222,8 @@ export function PhoneDay({ v }: { v: PlanningView }) {
 
 /** B2 (audit UX 19/12) : qui peut remplacer ce jour-là, d'un geste vers l'ajout de son shift. */
 function Replacements({ v, team, noms }: { v: PlanningView; team: string; noms: Map<string, string> }) {
-  const { w, allShifts, jour, base, monday } = v;
-  const free = replacementCandidates(w.rows, allShifts, jour, team);
+  const { w, allShifts, ailleurs, jour, base, monday } = v;
+  const free = replacementCandidates(w.rows, [...allShifts, ...ailleurs.shifts], jour, team);
   if (!free.length) return null;
   return (
     <span className="flex w-full flex-wrap items-center gap-1.5 text-meta text-muted" data-replacements>

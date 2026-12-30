@@ -47,6 +47,7 @@ import { stillToApprove } from "@/lib/services/marketing/social-suivi";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { activeConnection, metaLinked } from "@/lib/services/marketing/social-connexion";
 import { marketingManagers } from "@/lib/services/marketing/social-envoi";
+import { photosCoupees } from "@/lib/services/marketing/photos-coupees";
 import { socialPhotoQueue, toJpeg } from "@/lib/services/marketing/social-images";
 import { automationState } from "@/lib/services/steering/automation-state";
 import {
@@ -160,12 +161,17 @@ export async function getSocialAuto(
     namesAnotherPlace(ctx.organizationId, e.id, dbx),
     approvalForced(row, dbx),
   ]);
+  const cut = await photosCoupees(
+    ctx.organizationId,
+    photos.map((p) => p.id),
+    dbx,
+  );
   return {
     ...v,
     linked,
     paused: state.paused,
     /** Au moins une photo qu'ALTAIR peut prendre seul : celles d'un autre restaurant ne comptent pas (C21-288). */
-    hasPhoto: photos.some((p) => !elsewhere(p.title)),
+    hasPhoto: photos.some((p) => !cut.has(p.id) && !elsewhere(p.title)),
     /** « Part sans validation » est coché, mais plus rien ne part seul : l'auteur des réglages n'a plus accès (C04-357). Compte non relié : dit à part. */
     approvalForced: linked && forced,
     /** Prochain créneau du rythme enregistré, ou null si rien n'est actif. */
@@ -284,9 +290,14 @@ const approvalForced = async (st: Settings | undefined, dbx: DB) =>
 /** Première photo lisible de la file (jamais publiée d'abord), ou null. `skip` : titres à laisser passer. */
 async function nextPhoto(st: Settings, dbx: DB, skip?: (title: string | null) => boolean) {
   const elsewhere = await namesAnotherPlace(st.organizationId, st.establishmentId, dbx);
-  const queue = (await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTO_LIBRARY_MAX)).filter(
-    (ph) => !elsewhere(ph.title) && !skip?.(ph.title),
+  const all = await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTO_LIBRARY_MAX);
+  // Écartées avant la limite : nombreuses en tête de file, elles arrêtaient toute la préparation (C04-470).
+  const cut = await photosCoupees(
+    st.organizationId,
+    all.map((ph) => ph.id),
+    dbx,
   );
+  const queue = all.filter((ph) => !cut.has(ph.id) && !elsewhere(ph.title) && !skip?.(ph.title));
   for (const ph of queue.slice(0, PHOTOS_ESSAYEES)) {
     const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
     if (m && (await toJpeg(m.data, m.mime))) return ph;

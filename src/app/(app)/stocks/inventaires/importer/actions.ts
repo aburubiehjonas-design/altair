@@ -1,5 +1,6 @@
 "use server";
 import { DomainError } from "@/lib/errors";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -58,12 +59,14 @@ export async function previewInventoryImportAction(_p: ImportState, f: FormData)
 export async function applyInventoryImportAction(_p: ApplyState, f: FormData): Promise<ApplyState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  let id: string;
-  try {
-    id = (await applyInventoryImport(s.ctx, JSON.parse(String(f.get("payload") ?? "{}")) as ApplyImportInput)).id;
-  } catch (e) {
-    return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e) };
-  }
-  revalidatePath("/stocks", "layout");
-  redirect(`/stocks/inventaires/${id}?import=1`);
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<ApplyState> => {
+    let id: string;
+    try {
+      id = (await applyInventoryImport(s.ctx, JSON.parse(String(f.get("payload") ?? "{}")) as ApplyImportInput)).id;
+    } catch (e) {
+      return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e) };
+    }
+    revalidatePath("/stocks", "layout");
+    redirect(`/stocks/inventaires/${id}?import=1`);
+  });
 }

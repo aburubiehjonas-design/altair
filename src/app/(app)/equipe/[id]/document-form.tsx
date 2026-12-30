@@ -300,6 +300,7 @@ export function GenerateDocumentForm({
   return (
     <ActionForm
       action={generateDocumentAction}
+      uneFois
       hidden={{ employeeId }}
       submit={
         signs ? (

@@ -34,49 +34,51 @@ const LINK_LABEL =
 export async function saveContractAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  try {
-    const id = str(f, "id");
-    const autre = id
-      ? await changedByOther(
-          s.ctx,
-          { entityType: "pest_control_contract", entityId: id, action: "pest_contract.update" },
-          f,
-        )
-      : await changedByOther(
-          s.ctx,
-          {
-            entityType: "pest_control_contract",
-            entityId: await activePestContractId(s.ctx, str(f, "establishmentId")),
-            action: "pest_contract.create",
-            label: "le contrat",
-          },
-          f,
-        );
-    if (autre) return { status: "error", message: autre };
-    const docs = await docsOf(f);
-    if (docs.length) checkPestFiles(docs);
-    const file = f.get("trapPlan");
-    // Type lu dans le fichier : un téléphone peut l'envoyer sans type, et le refus arrivait après l'enregistrement du contrat.
-    const plan =
-      file instanceof File && file.size > 0 ? checkPestFiles([{ bytes: await octetsRecus(file) }])[0]! : null;
-    const c = await saveContract(s.ctx, str(f, "id") || null, {
-      establishmentId: str(f, "establishmentId"),
-      providerName: str(f, "providerName"),
-      certibiocideNumber: str(f, "certibiocideNumber"),
-      contactPhone: str(f, "contactPhone"),
-      contactEmail: str(f, "contactEmail"),
-      startsOn: str(f, "startsOn"),
-      endsOn: str(f, "endsOn"),
-      visitsPerYear: str(f, "visitsPerYear"),
-      notes: str(f, "notes"),
-    });
-    if (plan) await setTrapPlan(s.ctx, c.id, plan);
-    if (docs.length) await addPestDocuments(s.ctx, "contrat", c.id, docs);
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp/nuisibles");
-  return { status: "success", message: "Contrat enregistré." };
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    try {
+      const id = str(f, "id");
+      const autre = id
+        ? await changedByOther(
+            s.ctx,
+            { entityType: "pest_control_contract", entityId: id, action: "pest_contract.update" },
+            f,
+          )
+        : await changedByOther(
+            s.ctx,
+            {
+              entityType: "pest_control_contract",
+              entityId: await activePestContractId(s.ctx, str(f, "establishmentId")),
+              action: "pest_contract.create",
+              label: "le contrat",
+            },
+            f,
+          );
+      if (autre) return { status: "error", message: autre };
+      const docs = await docsOf(f);
+      if (docs.length) checkPestFiles(docs);
+      const file = f.get("trapPlan");
+      // Type lu dans le fichier : un téléphone peut l'envoyer sans type, et le refus arrivait après l'enregistrement du contrat.
+      const plan =
+        file instanceof File && file.size > 0 ? checkPestFiles([{ bytes: await octetsRecus(file) }])[0]! : null;
+      const c = await saveContract(s.ctx, str(f, "id") || null, {
+        establishmentId: str(f, "establishmentId"),
+        providerName: str(f, "providerName"),
+        certibiocideNumber: str(f, "certibiocideNumber"),
+        contactPhone: str(f, "contactPhone"),
+        contactEmail: str(f, "contactEmail"),
+        startsOn: str(f, "startsOn"),
+        endsOn: str(f, "endsOn"),
+        visitsPerYear: str(f, "visitsPerYear"),
+        notes: str(f, "notes"),
+      });
+      if (plan) await setTrapPlan(s.ctx, c.id, plan);
+      if (docs.length) await addPestDocuments(s.ctx, "contrat", c.id, docs);
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp/nuisibles");
+    return { status: "success", message: "Contrat enregistré." };
+  });
 }
 
 export async function recordVisitAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -167,13 +169,15 @@ export async function addPestDocAction(_p: FormState, f: FormData): Promise<Form
   const refus = await refusPrenom(perm);
   if (refus) return { status: "error", message: refus };
   const s = await requirePage(perm);
-  try {
-    await addPestDocuments(s.ctx, kind, str(f, "targetId"), await docsOf(f));
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp/nuisibles");
-  return { status: "success", message: "Document ajouté." };
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    try {
+      await addPestDocuments(s.ctx, kind, str(f, "targetId"), await docsOf(f));
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp/nuisibles");
+    return { status: "success", message: "Document ajouté." };
+  });
 }
 
 export async function removePestDocAction(_p: FormState, f: FormData): Promise<FormState> {

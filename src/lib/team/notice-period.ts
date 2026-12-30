@@ -155,6 +155,9 @@ export function endReasonHint(reason: string, c: EndingContract, today: string):
   if (!FIXED_TERM.has(c.kind)) return null;
   if (reason === "demission") {
     const { label: length, until } = fixedTermNotice(c, today);
+    // Le préavis ne prolonge jamais le contrat : il s'arrête au terme prévu (CA02-97).
+    if (c.endDate && until >= c.endDate)
+      return `Possible seulement pour une embauche en CDI, à justifier. Préavis : ${length}, mais le contrat finit avant ou ce jour-là : dernier jour le ${fr(c.endDate)}, comme prévu.`;
     return `Possible seulement pour une embauche en CDI, à justifier. Préavis : ${length}, donc dernier jour vers le ${fr(until)} si la lettre est reçue aujourd'hui${length === "2 semaines" ? "" : " (5 jours comptés par semaine, du lundi au vendredi)"}.`;
   }
   if (reason === "fin_cdd")

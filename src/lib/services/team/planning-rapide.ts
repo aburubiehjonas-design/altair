@@ -141,6 +141,29 @@ export async function deleteShiftsById(
 }
 
 /**
+ * « Annuler la copie » : retire les shifts que la copie a créés et que personne n'a touchés depuis. Un shift corrigé, attribué ou
+ * validé après la copie est gardé (contre-audit du 30/12/2026) : l'annulation l'effaçait sans le dire.
+ */
+export async function undoCopiedShifts(ctx: AccessContext, ids: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const S = schema.shifts;
+  const list = [...new Set(ids)].filter(isUuid);
+  let retires = 0;
+  let gardes = 0;
+  for (let i = 0; i < list.length; i += 200) {
+    const rows = await dbx
+      .select({ id: S.id, updatedAt: S.updatedAt, validatedAt: S.validatedAt })
+      .from(S)
+      .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.id, list.slice(i, i + 200))));
+    // Un shift copié naît sans date de modification.
+    const intacts = rows.filter((x) => !x.updatedAt && !x.validatedAt).map((x) => x.id);
+    gardes += rows.length - intacts.length;
+    if (intacts.length) retires += (await deleteShiftsById(ctx, intacts, dbx)).deleted;
+  }
+  return { retires, gardes };
+}
+
+/**
  * Glisser-déposer : déplace (ou copie) un shift vers un autre salarié, une autre équipe, un autre jour, ou de nouveaux horaires.
  * Mêmes contrôles qu'une modification ; un shift validé bouge aussi (ses heures réelles suivent).
  */

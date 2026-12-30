@@ -178,7 +178,7 @@ export default async function CoolingPage({
               </Card>
             )}
           </div>
-          <RegistreRefroidissements history={history} q={q} />
+          <RegistreRefroidissements history={history} q={q} p={sp.p} etablissement={est.id} />
         </div>
       )}
     </>

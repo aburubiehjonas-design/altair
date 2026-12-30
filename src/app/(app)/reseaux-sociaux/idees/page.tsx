@@ -35,6 +35,8 @@ export default async function SocialIdeasPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <PageHeader title="Idées et horaires" description="Aucun établissement accessible." />;
   const { best, ideas, repeatDays } = await socialInsights(s.ctx, est.id);
+  // Rien de mesuré encore : une ligne, au lieu de sept fois le même repère et la même phrase (C04-468).
+  const sansMesure = ORDER.every((wd) => best[wd]!.method === "defaut");
   // Audit total v0.700 AX-08 (v0.702) : « Préparer » ouvre la programmation, réservée à qui peut publier.
   const canPublish = hasPermission(s.ctx, "marketing.manage");
   return (
@@ -95,12 +97,14 @@ export default async function SocialIdeasPage({
         <Card data-section="best-times">
           <CardTitle hint="À choisir dans « Programmer » pour vos publications.">Meilleurs horaires</CardTitle>
           <ul className="divide-y divide-border">
-            {ORDER.map((wd) => {
+            {(sansMesure ? ORDER.slice(0, 1) : ORDER).map((wd) => {
               const b = best[wd]!;
               return (
                 <li key={wd} className="py-2.5 text-sm" data-best-time={b.time}>
                   <p className="flex items-center gap-3">
-                    <span className="w-20 shrink-0 first-letter:uppercase">{WEEKDAYS[wd]}</span>
+                    <span className="w-28 shrink-0 first-letter:uppercase">
+                      {sansMesure ? "Tous les jours" : WEEKDAYS[wd]}
+                    </span>
                     <span className="num font-semibold">{b.time.replace(":", " h ")}</span>
                     <Badge tone={METHOD[b.method].tone} className="ml-auto">
                       {METHOD[b.method].label}

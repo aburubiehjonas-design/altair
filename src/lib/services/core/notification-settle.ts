@@ -383,7 +383,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')
       and (${N}.title not like '%Réservation en ligne à confirmer%' or exists (
         select 1 from ${schema.reservations} x where x.status = 'en_attente' and x.starts_at > now() and ${sameScope(sql`x`)}
-          and ${HREF} ~ ('[?&][dj]=' || x.day::text)))`,
+          and ${HREF} ~ ('[?&][dj]=' || x.day::text)))
+      -- C04-473 : annulée par le client, puis remise ou reprise par le restaurant.
+      and (${N}.title not like 'Réservation annulée par le client : %' or exists (
+        select 1 from ${schema.reservations} x where x.status = 'annulee' and ${sameScope(sql`x`)}
+          and ${HREF} ~ ('[?&][dj]=' || x.day::text)
+          and ${N}.title = 'Réservation annulée par le client : ' || x.name || ', ' || x.covers::text || ' pers.'))`,
   },
   {
     // C16-134 : demande de prix attribuée ou annulée, ses réponses n'attendent plus personne.

@@ -3,6 +3,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
 import { createShift } from "@/lib/services/team/planning";
 import { setAbsence } from "@/lib/services/team/planning-absences";
 import { createDeduction } from "@/lib/services/team/payroll-deductions";
@@ -80,4 +81,30 @@ it("Excel de Fin de mois : l'acompte est un montant qui s'additionne, pas un tex
     expect.stringMatching(/^altair-paie-[a-z0-9-]*[a-z][a-z0-9-]*-2026-11\.csv$/),
     "altair-variables-paie-2026-11.xlsx",
   ]);
+});
+
+it("avenant en cours de mois : la durée d'avant est écrite à côté de la date (tour 248)", async () => {
+  const [first] = await db.select().from(schema.employeeContracts);
+  const amend = (weeklyHours: string, startDate: string, amendsId: string) =>
+    addContract(A.ctx, zoe, {
+      kind: "cdi",
+      position: "Chef de rang",
+      hourlyRateGross: "13",
+      partTimeSchedule: "Du mardi au samedi, 11 h à 15 h 48",
+      weeklyHours,
+      startDate,
+      amendsId,
+      retroReason: "Durée changée (test)",
+    });
+  const second = await amend("24", "2026-11-12", first!.id);
+  await amend("24", "2026-11-23", second.id);
+  const r = await xlsx(new Request(`http://localhost/x?e=${est}&mois=2026-11`));
+  const files = unzipSync(new Uint8Array(await r.arrayBuffer()));
+  const text = Object.entries(files)
+    .filter(([k]) => k.endsWith(".xml"))
+    .map(([, v]) => strFromU8(v))
+    .join("");
+  // Le second ne change ni la durée ni le type : sa date suffit.
+  expect(text).toContain("Avenant au 12/11 (avant : CDI 35 h) · Avenant au 23/11");
+  expect(text).not.toContain("Avenant au 23/11 (");
 });

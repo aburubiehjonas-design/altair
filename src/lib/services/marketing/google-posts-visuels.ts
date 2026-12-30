@@ -10,6 +10,7 @@ import { dishStillServed, namesAnotherPlace } from "@/lib/services/marketing/pos
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadBrand } from "@/lib/services/marketing/social-images";
 import { publicPhoto } from "@/lib/images/public-photo";
+import { photosCoupees } from "@/lib/services/marketing/photos-coupees";
 import { getPostRow, P, GooglePostError, M } from "@/lib/services/marketing/google-posts-commun";
 
 export async function renderImage(
@@ -116,8 +117,9 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
         .select({
           id: P.photoMediaId,
           n: sql<number>`count(*)::int`,
-          last: sql<Date>`max(${P.scheduledFor})`,
-          published: sql<number>`count(*) FILTER (WHERE ${P.status} = 'publie')::int`,
+          last: sql<Date | null>`max(coalesce(${P.publishedAt}, ${P.scheduledFor})) FILTER (WHERE ${P.status} IN ('publie', 'retire'))`,
+          prevue: sql<Date | null>`min(${P.scheduledFor}) FILTER (WHERE ${P.status} IN ('brouillon', 'planifie', 'publishing'))`,
+          published: sql<number>`count(*) FILTER (WHERE ${P.status} IN ('publie', 'retire'))::int`,
         })
         .from(P)
         .where(
@@ -125,7 +127,8 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
             eq(P.organizationId, ctx.organizationId),
             eq(P.establishmentId, establishmentId),
             anyUuid(P.photoMediaId, ids),
-            notInArray(P.status, ["annule", "expire"]),
+            // Refusée par Google ou bloquée : rien n'a paru, elle se lisait « Utilisée 1 fois » (C04-467).
+            notInArray(P.status, ["annule", "expire", "echec", "bloque"]),
           ),
         )
         .groupBy(P.photoMediaId)
@@ -135,9 +138,10 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
   const elsewhere = await namesAnotherPlace(ctx.organizationId, establishmentId, dbx);
   const rejected = new Set<string>(),
     next: string[] = [];
+  const cut = await photosCoupees(ctx.organizationId, ids, dbx);
   for (const p of order) {
     if (next.length >= 3 || rejected.size >= 10) break;
-    if (elsewhere(p.title)) continue;
+    if (cut.has(p.id) || elsewhere(p.title)) continue;
     if (await photoUsable(ctx.organizationId, p.id, dbx)) next.push(p.id);
     else rejected.add(p.id);
   }
@@ -152,15 +156,16 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
       subject: photoSubject(p.title),
       createdAt: p.createdAt,
       rank: rank < 0 ? null : rank + 1,
-      unusable: rejected.has(p.id),
+      unusable: cut.has(p.id) || rejected.has(p.id),
       /** Le titre nomme un autre restaurant du compte : jamais prise seule (C21-288). */
       otherPlace: elsewhere(p.title),
       posts: u?.n ?? 0,
       published: u?.published ?? 0,
       lastPostAt: u?.last ? new Date(u.last) : null,
+      prevue: u?.prevue ? new Date(u.prevue) : null,
     };
   });
-  return { photos, unused: photos.filter((p) => !p.posts).length };
+  return { photos, unused: photos.filter((p) => !p.posts && !cut.has(p.id)).length };
 }
 
 /** Photos proposées pour une actualité écrite à la main, les dernières ajoutées d'abord. `wanted` : photo demandée, proposée même ancienne. */
@@ -172,10 +177,16 @@ export async function googlePostPhotos(
 ) {
   assertPermission(ctx, "reviews.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const all = await photoQueue(ctx.organizationId, establishmentId, dbx, {
+  const queue = await photoQueue(ctx.organizationId, establishmentId, dbx, {
     unusedOnly: false,
     limit: PHOTO_LIBRARY_MAX,
   });
+  const cut = await photosCoupees(
+    ctx.organizationId,
+    queue.map((p) => p.id),
+    dbx,
+  );
+  const all = queue.filter((p) => !cut.has(p.id));
   const photos = all
     .toSorted(
       (a, b) => Number(b.id === wanted) - Number(a.id === wanted) || b.createdAt.getTime() - a.createdAt.getTime(),

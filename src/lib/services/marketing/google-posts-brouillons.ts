@@ -1,3 +1,4 @@
+import { photosCoupees } from "@/lib/services/marketing/photos-coupees";
 import { chacun } from "@/lib/ops/chacun";
 import { and, eq, inArray, lt, isNull, isNotNull, gte, sql, ne, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -182,9 +183,7 @@ async function gatherFacts(
     // Une photo jamais encore publiée sur Google : son vrai titre devient le sujet ; sans vrai titre (nom de fichier), texte général.
     const elsewhere = await namesAnotherPlace(org, est, dbx);
     // Tri puis limite : 200 photos d'un autre restaurant en tête de file ne cachent plus les nôtres (C21-288).
-    const queue = (await photoQueue(org, est, dbx, { unusedOnly: true, limit: PHOTO_LIBRARY_MAX }))
-      .filter((x) => !elsewhere(x.title))
-      .slice(0, 200);
+    const queue = (await wholePhotos(org, est, dbx, true)).filter((x) => !elsewhere(x.title)).slice(0, 200);
     const again = (ph: { title: string | null }) => tellsPhoto(lately, photoSubject(ph.title));
     for (const ph of [...queue.filter((x) => !again(x)), ...queue.filter(again)]) {
       // Proposition écartée par une personne : la photo suivante est proposée.
@@ -197,6 +196,17 @@ async function gatherFacts(
     }
   }
   return out;
+}
+
+/** File des photos sans les fichiers incomplets : nombreux en tête, ils cachaient toutes les bonnes (C04-470). */
+async function wholePhotos(org: string, est: string, dbx: DB, unusedOnly: boolean) {
+  const all = await photoQueue(org, est, dbx, { unusedOnly, limit: PHOTO_LIBRARY_MAX });
+  const cut = await photosCoupees(
+    org,
+    all.map((x) => x.id),
+    dbx,
+  );
+  return all.filter((x) => !cut.has(x.id));
 }
 
 interface Suggestion {
@@ -460,12 +470,7 @@ async function imageFor(
     const queue =
       facts.source === "photo"
         ? [{ id: facts.mediaId }]
-        : (
-            await photoQueue(st.organizationId, st.establishmentId, dbx, {
-              unusedOnly: false,
-              limit: PHOTO_LIBRARY_MAX,
-            })
-          )
+        : (await wholePhotos(st.organizationId, st.establishmentId, dbx, false))
             .filter((ph) => !mentionsAlcohol(ph.title, drinks) && !elsewhere(ph.title))
             .slice(0, 60);
     for (const ph of queue) {

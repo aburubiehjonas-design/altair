@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { HintedTextarea } from "@/components/marketing/hinted-textarea";
 import { nombre } from "@/lib/format/nombre";
+import { pluriel } from "@/lib/format/pluriel";
 import { MAX_SMS_LENGTH, SEGMENTS, segmentLabel, suiteDe } from "@/lib/marketing/rules";
 import { segmentTag } from "@/lib/customers/tags";
 import { Input, Label, Select } from "@/components/ui/primitives";
@@ -15,7 +16,9 @@ type C = {
   body: string;
   smsText?: string | null;
 };
-const area = "min-h-56 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const TAGS_SHOWN = 6;
+const area =
+  "min-h-56 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm field-sizing-content";
 const EXAMPLE =
   "Bonjour {prénom},\n\nNotre nouvelle carte d'hiver arrive ce vendredi : ...\n\nRéservez votre table au 01 23 45 67 89 ou en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe";
 
@@ -59,8 +62,42 @@ export function CampaignFields({
       ? [{ code: seg, label: segmentLabel(seg), hint: "Personne ne reçoit deux fois la même newsletter." }]
       : []),
     ...SEGMENTS.map((s) => ({ code: s.code as string, label: s.label as string, hint: s.hint as string })),
-    ...tagSegs.map((code) => ({ code, label: segmentLabel(code), hint: "Étiquette posée sur la fiche client." })),
+    ...tagSegs.map((code) => ({
+      code,
+      label: `«\u00a0${segmentTag(code)}\u00a0»`,
+      hint: "Étiquette posée sur la fiche client.",
+    })),
   ];
+  // Les étiquettes les plus portées d'abord, les autres repliées ; au-delà de vingt, elles manquaient tout à fait (C04-476).
+  const rare = new Set(tagSegs.slice(TAGS_SHOWN).filter((code) => code !== seg));
+  const shownFirst = options.filter((o) => !rare.has(o.code)),
+    folded = options.filter((o) => rare.has(o.code));
+  const option = (s: (typeof options)[number]) => (
+    <label
+      key={s.code}
+      className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface-2/60 p-3 hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
+    >
+      <input
+        type="radio"
+        name="segment"
+        value={s.code}
+        defaultChecked={s.code === seg}
+        className="mt-1 h-5 w-5"
+        required
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">
+          {s.label}
+          {shown ? (
+            <span className="num ml-1 text-muted" data-segment-count={s.code}>
+              · {nombre(shown[s.code] ?? 0)}
+            </span>
+          ) : null}
+        </span>
+        <span className="block text-xs text-muted">{s.hint}</span>
+      </span>
+    </label>
+  );
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -104,34 +141,15 @@ export function CampaignFields({
             Le nombre de clients de cet établissement s&apos;affiche après l&apos;enregistrement, avant tout envoi.
           </p>
         )}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {options.map((s) => (
-            <label
-              key={s.code}
-              className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface-2/60 p-3 hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
-            >
-              <input
-                type="radio"
-                name="segment"
-                value={s.code}
-                defaultChecked={s.code === seg}
-                className="mt-1 h-5 w-5"
-                required
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">
-                  {s.label}
-                  {shown ? (
-                    <span className="num ml-1 text-muted" data-segment-count={s.code}>
-                      · {nombre(shown[s.code] ?? 0)}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="block text-xs text-muted">{s.hint}</span>
-              </span>
-            </label>
-          ))}
-        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{shownFirst.map(option)}</div>
+        {folded.length > 0 && (
+          <details className="mt-2">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-accent">
+              {pluriel(folded.length, "autre étiquette")}
+            </summary>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{folded.map(option)}</div>
+          </details>
+        )}
       </fieldset>
       <div>
         <Label htmlFor="m-subject" required>
@@ -183,7 +201,7 @@ export function CampaignFields({
           maxLength={MAX_SMS_LENGTH}
           defaultValue={c?.smsText ?? ""}
           placeholder="Ex. {prénom}, soirée jazz jeudi 20 h : on vous garde une table ? {restaurant}"
-          className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm"
+          className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm field-sizing-content"
         />
         <p className="mt-1 text-xs text-muted">
           ALTAIR n&apos;envoie pas de SMS : vous exportez les numéros des clients d&apos;accord SMS avec le message

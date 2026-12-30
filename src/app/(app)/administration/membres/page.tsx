@@ -5,8 +5,8 @@ import { grantableModuleLevelsFor, grantableRolesFor, listMembers } from "@/lib/
 import { listEstablishments } from "@/lib/services/account/structure";
 import { normalizePacks } from "@/lib/modules/packs";
 import { Alert, PageHeader } from "@/components/ui/primitives";
-import { Users } from "lucide-react";
-import { SettingsGroup, SettingsPage } from "@/components/ui/settings-list";
+import { Bell, Users } from "lucide-react";
+import { SettingsGroup, SettingsLink, SettingsPage } from "@/components/ui/settings-list";
 import { pluriel } from "@/lib/format/pluriel";
 import { MembersCard, RolesComparison } from "../members";
 
@@ -39,6 +39,13 @@ export default async function MembersPage({
           assistance={!!s.assistance}
           allowedRoles={grantableRolesFor(s.ctx)}
           allowedLevels={grantableModuleLevelsFor(s.ctx)}
+        />
+      </SettingsGroup>
+      <SettingsGroup title="Alertes" icon={Bell} tone="reglages">
+        <SettingsLink
+          href="/administration/membres/alertes"
+          label="Qui est prévenu"
+          hint="Sujet par sujet, téléphone ou e-mail."
         />
       </SettingsGroup>
       <RolesComparison packs={normalizePacks(s.org.modulePacks)} />

@@ -5483,7 +5483,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "amie?s?|copains?|copines?|famille|cousine?s?|freres?|soeurs?|femme|mari|conjointe?|parents?|benevoles?|quelqu un",
+        "amie?s?|copains?|copines?|famille|cousine?s?|freres?|soeurs?|femme|mari|conjointe?|parents?|benevoles?|quelqu un|(?:mon|ma|mes) (?:fils|filles?|enfants?|neveux?|nieces?|pere|mere)",
       ),
       mots(
         "(?:vien\\w* |peut |peuvent |veut )?(?:m |nous )?(?:aider?|aident)|coup de main|benevole\\w*|sans (?:le |la |les )?(?:contrat|declarer|etre declaree?)|depanner?",
@@ -11205,6 +11205,26 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Rassis mais sain, il se cuisine : pain perdu, croûtons, chapelure, farce. Gardez-le au sec, avec la date, et servez-vous-en vite. Une seule trace de moisi : jetez tout le pain, pas seulement le morceau. Ne resservez jamais le pain revenu d'une table. Pour en avoir moins, notez ce qui reste chaque soir et baissez la commande.",
       page: { href: "/stocks/pertes", label: "Noter une perte" },
+    },
+  },
+  {
+    // « Le HACCP est-il obligatoire ? » donnait les contrôles du jour (C01-609).
+    si: [
+      mots(
+        "haccp|pms|plan de maitrise sanitaire|(?:releves?|papiers?|controles?) (?:de temperatures?|haccp|d hygiene)",
+      ),
+      mots("obligatoires?|oblige\\w*|obligation"),
+    ],
+    sauf: mots("formation|formee?s?|affich\\w*|combien|ou|qui|signe\\w*|signature"),
+    dit: {
+      titre: "Le HACCP est-il obligatoire ?",
+      texte:
+        "Oui. Tout restaurant doit appliquer les règles d'hygiène et une méthode fondée sur le HACCP, la tenir à jour et pouvoir la montrer. Les documents s'adaptent à la taille du restaurant. En pratique, l'inspecteur demande le plan de maîtrise sanitaire et les relevés.",
+      source: {
+        label: "Règlement européen 852/2004, article 5",
+        url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
+      },
+      page: { href: "/haccp/pms", label: "Voir votre plan" },
     },
   },
   {

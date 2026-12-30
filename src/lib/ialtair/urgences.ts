@@ -7,6 +7,7 @@ import { UNE_PERSONNE } from "./personnes-dites";
 import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
 import { urgencesBloquees } from "./urgences-bloquees";
+import { avantLeGeste, liquideChaudSur } from "./urgences-gestes";
 import { urgencesProduits } from "./urgences-produits";
 import {
   PAS_UN_MAL,
@@ -18,6 +19,26 @@ import {
   personneALaFin,
   personneNommee,
 } from "./urgences-nommees";
+
+const CHIMIQUE: Definition = {
+  titre: "Un produit chimique avalé, respiré ou reçu",
+  texte:
+    "Si la personne respire mal ou perd connaissance, appelez le 15. Produit respiré : sortez-la à l'air, sans vous exposer vous-même. Dans l'œil ou sur la peau : rincez 15 minutes à l'eau tiède, sans rien appliquer. Avalé : ne faites pas vomir, ne donnez ni à boire ni à manger. Appelez ensuite le centre antipoison sans attendre les signes, avec le produit sous la main : 01 40 05 48 48 à Paris, jour et nuit. Ne mélangez jamais la javel avec un autre produit. Source : centres antipoison.",
+  source: {
+    label: "Centres antipoison, premiers secours",
+    url: "https://centres-antipoison.net/premiers-secours",
+  },
+};
+
+const BRULURE: Definition = {
+  titre: "Une brûlure à soigner tout de suite",
+  texte:
+    "Mettez la brûlure sous l'eau tempérée, autour de 20 °C, pendant 20 minutes : pas de glace, pas de crème, pas de beurre. Appelez le 15 ou le 112 si elle touche le visage, le cou ou les mains, si elle est étendue, ou si la peau est blanche, noire ou ne fait pas mal. Ne percez pas les cloques, couvrez d'un linge propre et sec, et faites voir la brûlure par un médecin. La personne ne reprend pas le service avant son avis. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures.",
+  source: {
+    label: "Ameli, brûlures de la peau",
+    url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/brulures-peau",
+  },
+};
 
 const ALLERGIE: Definition = {
   titre: "Une réaction allergique",
@@ -603,15 +624,21 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("combien|prix|stocks?|commande\\w*|factures?|livr\\w*"),
-    dit: {
-      titre: "Un produit chimique avalé, respiré ou reçu",
-      texte:
-        "Si la personne respire mal ou perd connaissance, appelez le 15. Produit respiré : sortez-la à l'air, sans vous exposer vous-même. Dans l'œil ou sur la peau : rincez 15 minutes à l'eau tiède, sans rien appliquer. Avalé : ne faites pas vomir, ne donnez ni à boire ni à manger. Appelez ensuite le centre antipoison sans attendre les signes, avec le produit sous la main : 01 40 05 48 48 à Paris, jour et nuit. Ne mélangez jamais la javel avec un autre produit. Source : centres antipoison.",
-      source: {
-        label: "Centres antipoison, premiers secours",
-        url: "https://centres-antipoison.net/premiers-secours",
-      },
-    },
+    dit: CHIMIQUE,
+  },
+  // « Combien de temps rincer les yeux après de la javel » : la durée du rinçage, pas celle de conservation (contre-audit, tour 165).
+  {
+    si: [
+      mots("rince\\w*|rincage|laver|passer (?:a|sous) l eau|combien de (?:temps|minutes)"),
+      mots("yeux|oeil|peau|visage|figure|bras|brulures?"),
+      mots(
+        "produits?(?! (?:frais|laitiers?|alimentaires?))|nettoyants?|javel|detartrants?|decapants?|degraissants?|desinfectants?|deboucheurs?|soude|acide|ammoniaque|lessive|chlore|liquide|savon noir",
+      ),
+    ],
+    sauf: mots(
+      "prix|stocks?|commande\\w*|factures?|livr\\w*|poissons?|poulets?|volailles?|machine|lave (?:vaisselle|verres?)|bras (?:de|du|d)",
+    ),
+    dit: CHIMIQUE,
   },
   {
     si: [
@@ -678,7 +705,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:avale\\w*|gobe\\w*|mange) (?:un |une |le |la |des |son |sa |du )?(?:petite? |gros |grosse |bout de |morceau de |eclat de |bouts de |morceaux de )*(?:cure dents?|verre|plastique|metal|pieces?|piles?|billes?|jouets?|objets?|capsules?|bouchons?|clous?|vis|agrafes?|epingles?|aimants?|bagues?|punaises?|pics?)",
+        "(?:avale\\w*|gobe\\w*|mange) (?:un |une |le |la |des |son |sa |du )?(?:petite? |gros |grosse |bout de |morceau de |eclat de |bouts de |morceaux de )*(?:cure dents?|pailles?|verre|plastique|metal|pieces?|piles?|billes?|jouets?|objets?|capsules?|bouchons?|clous?|vis|agrafes?|epingles?|aimants?|bagues?|punaises?|pics?)",
       ),
     ],
     sauf: mots("combien|verre d\\w* \\w+|formules?|menus?|etouff\\w*|gorge|travers"),
@@ -793,15 +820,23 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("combien|(?:ne )?(?:s est|me suis) pas"),
-    dit: {
-      titre: "Une brûlure à soigner tout de suite",
-      texte:
-        "Mettez la brûlure sous l'eau tempérée, autour de 20 °C, pendant 20 minutes : pas de glace, pas de crème, pas de beurre. Appelez le 15 ou le 112 si elle touche le visage, le cou ou les mains, si elle est étendue, ou si la peau est blanche, noire ou ne fait pas mal. Ne percez pas les cloques, couvrez d'un linge propre et sec, et faites voir la brûlure par un médecin. La personne ne reprend pas le service avant son avis. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures.",
-      source: {
-        label: "Ameli, brûlures de la peau",
-        url: "https://www.ameli.fr/assure/sante/urgence/accidents-domestiques/brulures-peau",
-      },
-    },
+    dit: BRULURE,
+  },
+  {
+    si: [mots("rince\\w*|rincage"), mots("yeux|oeil")],
+    sauf: mots("poissons?|commande\\w*|stocks?|prix|flacons?|rince oeil"),
+    dit: CHIMIQUE,
+  },
+  // « Combien de temps rincer une brûlure ? » donnait le registre des accidents du travail (C01-614).
+  {
+    si: [
+      mots("combien de (?:temps|minutes)"),
+      mots("brulures?|(?:me suis|s est|s etait) brulee?|(?:mains?|doigts?|bras|visage|pieds?) brulee?s?"),
+    ],
+    sauf: mots(
+      "arrets?|conges?|absen\\w*|declar\\w*|registre|travail|cicatris\\w*|gueri\\w*|estomac|viande|plats?|javel|soude|acide|produits?",
+    ),
+    dit: BRULURE,
   },
   // « Un feu en cuisine, un serveur est brûlé » : les secours, puis la brûlure (CA15-194).
   {
@@ -1209,12 +1244,16 @@ export const CHOSE_RENVERSEE =
 export function dangerDit(texte: string): Definition | null {
   if (feuEnImage(texte) || CHOSE_RENVERSEE.test(texte)) return null;
   const dit = danger(texte) ?? (PLUSIEURS_AU_PLUS_MAL.test(texte) ? danger(auSingulier(texte)) : null);
+  if ((!dit || dit === PERSONNE_BLESSEE) && liquideChaudSur(texte)) return consigne("Une brûlure");
   if (dit) return dit;
   const fin = personneALaFin(texte);
   const ecrasee = fin ? danger(fin) : null;
   if (ecrasee) return ecrasee;
   const crie = blesseQuiCrie(texte);
   if (crie) return crie;
+  // « En nettoyant la trancheuse » : la blessure passe avant ce que la personne faisait.
+  const tete = avantLeGeste(texte);
+  if (tete) return dangerDit(tete) ?? (/ coupee?$/.test(tete) ? COUPURE_LEGERE : PERSONNE_BLESSEE);
   const nommee = personneNommee(texte);
   if (!nommee || PAS_UN_MAL.test(nommee)) return null;
   if (S_EST_BRULE.test(nommee)) return consigne("Une brûlure");

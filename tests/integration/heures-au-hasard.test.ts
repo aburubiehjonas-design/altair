@@ -211,6 +211,7 @@ const sameEverywhere = async (moved: boolean) => {
   const contracts = await db.select().from(schema.employeeContracts).orderBy(schema.employeeContracts.startDate);
   const year = await yearCounters(A.ctx, emps, [], contracts, "2026-06-30", db);
   const seen = [];
+  const across = { same: 0, waiting: 0 };
   for (const id of emps) {
     const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, id));
     const [here, there] = pays.map((p) => p.rows.find((r) => r.employee.id === id)?.workedMin ?? 0);
@@ -254,6 +255,22 @@ const sameEverywhere = async (moved: boolean) => {
     // « Mes heures » dit les mêmes nuits et les mêmes repas pour les semaines de cette paie (tour 174).
     const paidMeals = pays.reduce((t, p) => t + (p.rows.find((r) => r.employee.id === id)?.meals ?? 0), 0);
     expect([e!.firstName, mine.pay.night, mine.pay.meals]).toEqual([e!.firstName, paidNights, paidMeals]);
+    // Heures au-delà du contrat : la somme des lignes de paie des deux restaurants, celle que lit le salarié (tour 247).
+    const lines = pays.flatMap((p) => p.rows.filter((r) => r.employee.id === id));
+    const add = (f: (r: (typeof lines)[number]) => number) => lines.reduce((t, r) => t + f(r), 0);
+    const paidBeyond = [
+      add((r) => r.split.complementary),
+      add(
+        (r) => r.split.ot10 + r.split.ot20 + r.split.ot50 - r.contractOt.ot10 - r.contractOt.ot20 - r.contractOt.ot50,
+      ),
+    ];
+    const told = [mine.beyond?.complementary ?? 0, mine.beyond?.overtime ?? 0];
+    expect([e!.firstName, mine.pay.minutes]).toEqual([e!.firstName, add((r) => r.workedMin)]);
+    // Heures seulement prévues dans l'autre restaurant : la paie les attend, et le contrôle du mois le dit.
+    if (lines.every((r) => r.pendingAcrossWeeks.length === 0)) {
+      expect([e!.firstName, told]).toEqual([e!.firstName, paidBeyond]);
+      across.same++;
+    } else across.waiting++;
     // Heures au-delà de 35 h depuis janvier (Fin de mois) : les semaines du mois, les mêmes que dans Mon espace (C02-292).
     if (!moved && Number(CONTRACTS[emps.indexOf(id) % CONTRACTS.length]) >= 35) {
       const beyond = mine.weeks.reduce((t, w) => t + Math.max(0, w.minutes - 35 * 60), 0);
@@ -276,6 +293,8 @@ const sameEverywhere = async (moved: boolean) => {
       cumul: cumul.get(id)?.minutes,
     });
   }
+  expect(across.same).toBeGreaterThan(4);
+  if (!process.env.GRAINE) expect(across.waiting).toBeGreaterThan(0);
   expect(seen.some((s) => s.paie !== "0h")).toBe(true);
   if (process.env.VOIR) console.table(seen);
   // Masse salariale : un service seulement prévu cède aux heures faites ce jour-là dans l'autre restaurant, et elle le signale

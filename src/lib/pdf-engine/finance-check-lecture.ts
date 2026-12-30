@@ -10,6 +10,7 @@ import {
   MORE,
   VAT_ALONE,
   IDENTITY,
+  isNotSold,
   PHONE,
   RATE,
   lastAmount,
@@ -166,6 +167,8 @@ function ligneFausse(lu: Lu, src: string, n: number, clean: string, nums: Return
     ),
   ].find((l) => l !== clean && matchLine(l, numbersOf(l), left));
   if (fixedLine) {
+    const other = numbersOf(fixedLine).at(-1)!.value.minus(amount.value);
+    if (!other.isZero()) lu.misread.push({ value: other, line: n });
     findings.push({
       kind: "ligne",
       status: "a_verifier",
@@ -190,6 +193,20 @@ function ligneFausse(lu: Lu, src: string, n: number, clean: string, nums: Return
   }
 }
 
+/** Un libellé et son montant : retenu à part, il ne compte que si la somme des lignes le réclame. */
+function ligneSansCalcul(lu: Lu, src: string, n: number, nums: ReturnType<typeof numbersOf>) {
+  const amount = nums.at(-1);
+  if (!amount || !/[.,]\d{2}$/.test(amount.raw) || amount.value.isZero() || IDENTITY.test(src) || isNotSold(src))
+    return;
+  // « S/tot. » mal lu : un montant égal à tout ce qui précède est sans doute un sous-total.
+  const before = lu.articleSum.plus(lu.bareSum);
+  const running = !before.isZero() && [before, lu.articleSum].some((s) => s.eq(amount.value));
+  lu.bareSum = lu.bareSum.plus(amount.value);
+  const other = nums.length === 2 ? nums[0]! : null;
+  const half = !!other && !other.value.eq(amount.value) && !/^(?:19|20)\d{2}$/.test(other.raw);
+  lu.bare.push({ value: amount.value, line: n, half, running });
+}
+
 /** Ligne d'article : quantité × prix (− remise) = montant. */
 function lireArticle(lu: Lu, src: string, n: number) {
   const { findings, lines, left } = lu;
@@ -197,7 +214,8 @@ function lireArticle(lu: Lu, src: string, n: number) {
   // Les dates sont retirées avant (« 12/12/2026 » n'est pas une quantité), les heures aussi.
   const clean = src.replace(DATE_RE, " ").replace(TIME, " ").replace(PHONE, " ");
   const nums = sansCodeDeTva(numbersOf(clean));
-  if (nums.length < 3 || !/\p{L}{3,}/u.test(clean)) return;
+  if (!/\p{L}{3,}/u.test(clean)) return;
+  if (nums.length < 3) return ligneSansCalcul(lu, src, n, nums);
   const amount = nums[nums.length - 1]!;
   const found = matchLine(clean, nums, left) ?? matchBeforeVat(clean, nums, left);
   // « 10 % » est ici la colonne de TVA, pas une remise : la ligne ne tombe juste que par erreur.
@@ -250,6 +268,9 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     articleSum: toDecimal(0),
     due: null,
     extras: [],
+    bare: [],
+    bareSum: toDecimal(0),
+    misread: [],
     vatAlone: [],
     vatTable: false,
     discounts: !/\btva\b/i.test(text) || /\brem(?:ise|\.|\s*%)|rabais|ristourne|r[ée]duc|promo|\bdisc/i.test(text),
