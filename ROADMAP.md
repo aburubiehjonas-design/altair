@@ -1,5 +1,7 @@
 # Feuille de route
 
+v0.31500.0 (30/12/2026) : aide, tours 253 et 254 : surdose, verre drogué, insuline et asthme donnent le 15 ; loyer impayé, inspection du travail, pourboires.
+
 **30/12/2026 (v0.3503.0)** : Marketing, tours 187 à 189 : textes relus un par un, une publication se recopie enfin vers un autre restaurant avec sa photo, conseils qui menaient au mauvais endroit (C04-449 à C04-451).
 v0.3508.0 (30/12/2026) : aide, tours 251 et 252 : quinze réponses de tous les jours en plus, guide « note du jour » du planning.
 
