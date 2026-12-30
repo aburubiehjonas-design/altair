@@ -1,3 +1,4 @@
+import { refuserSiCollegue } from "@/lib/services/team/planning-collegue";
 import { logged } from "@/lib/fallback";
 import { allFor } from "@/lib/db/concurrency";
 import { and, eq, gte, lte, isNull, inArray, asc } from "drizzle-orm";
@@ -21,7 +22,7 @@ import {
   stillToTell,
 } from "@/lib/services/team/planning-notices";
 import type { Ignore } from "@/lib/team/copie-semaine";
-import { changedDays } from "@/lib/team/planning-notices";
+import { beforeTexts, changedDays, versionLines } from "@/lib/team/planning-notices";
 import { mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isoDate, PlanningError, type Tx } from "@/lib/services/team/planning-commun";
@@ -194,12 +195,16 @@ export async function setWeekPublished(
   establishmentId: string,
   anyDate: string,
   published: boolean,
-  opts: { team?: string | null } = {},
+  opts: {
+    team?: string | null;
+    /** Heure de l'écran : un collègue passé depuis arrête la publication une fois. */ vuA?: string;
+  } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
+  if (published) await refuserSiCollegue(dbx, ctx, { establishmentId, monday }, opts.vuA);
   // La publication décide si les heures prévues comptent dans la masse salariale : semaine d'un mois clos figée.
   // Republier une semaine déjà publiée pour la même équipe (après un changement d'un jour ouvert) ne change rien aux jours
   // du mois clos : autorisé. Publier une nouvelle équipe ou retirer la publication change ces jours : refusé.
@@ -514,19 +519,20 @@ async function notifyWeek(
     if (cur.empty && !prev?.lines.length) return null;
     const days = changed && prev ? changedDays(prev.lines, cur.lines) : [];
     if (changed && prev && !days.length) return null;
-    const news = await replaceWeekNotice(
+    const { days: news, unread } = await replaceWeekNotice(
       tx,
       organizationId,
       e,
       { monday, place, days, before: prev?.changedDays },
       alertes,
     );
+    const avant = changed && prev ? beforeTexts(news, prev.lines, cur.lines, unread) : {};
     await saveNotice(tx, {
       organizationId,
       establishmentId,
       employeeId: e.id,
       monday,
-      lines: cur.lines,
+      lines: versionLines(cur.lines, avant),
       changedDays: news,
     });
     // Responsable qui publie aussi ses propres horaires (C16-312) : il vient de le faire, ni sonnerie ni e-mail.
@@ -537,6 +543,7 @@ async function notifyWeek(
       minutes: cur.minutes,
       changed,
       changedDays: news,
+      avant,
       cfg,
       place,
       away: cur.away,

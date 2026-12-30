@@ -43,7 +43,12 @@ const Msg = ({ s }: { s: ActionState }) => (
   </div>
 );
 
-type Ctx = { establishmentId: string; vue: string; leaveRule?: LeaveRule };
+type Ctx = {
+  establishmentId: string;
+  vue: string;
+  leaveRule?: LeaveRule;
+  /** Heure où le serveur a préparé l'écran. */ vuA?: string;
+};
 const Hidden = ({ c }: { c: Ctx }) => (
   <>
     <input type="hidden" name="establishmentId" value={c.establishmentId} />
@@ -372,6 +377,7 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
       )}
       <form action={pa} onSubmit={paSubmit}>
         <Hidden c={c} />
+        <input type="hidden" name="vuA" value={c.vuA} />
         <input type="hidden" name="week" value={week} />
         <input type="hidden" name="publish" value="1" />
         <Button type="submit" size="sm" disabled={pp} className="h-9">
@@ -524,6 +530,7 @@ export function TeamPublishButton({
       data-team-publish={team}
     >
       <Hidden c={c} />
+      <input type="hidden" name="vuA" value={c.vuA} />
       <input type="hidden" name="week" value={week} />
       <input type="hidden" name="team" value={team} />
       <input type="hidden" name="publish" value={published ? "0" : "1"} />

@@ -615,7 +615,7 @@ export const planningNotices = pgTable(
       .references(() => employees.id, { onDelete: "cascade" }),
     weekStart: date("week_start").notNull(),
     lines: jsonb("lines")
-      .$type<{ date: string; text: string }[]>()
+      .$type<{ date: string; text: string; avant?: string }[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
     changedDays: text("changed_days")

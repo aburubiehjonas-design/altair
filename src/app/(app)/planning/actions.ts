@@ -225,8 +225,13 @@ export async function publishWeekAction(_p: ActionState, f: FormData): Promise<A
   const team = str(f, "team") || null;
   let r: Awaited<ReturnType<typeof setWeekPublished>>;
   try {
-    r = await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish, { team });
+    r = await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish, {
+      team,
+      vuA: str(f, "vuA"),
+    });
   } catch (e) {
+    // Les gestes du collègue arrivent sur la page : un deuxième envoi passe, en connaissance de cause.
+    revalidatePath("/planning");
     return toError(e);
   }
   const { emailed, missed } = r;

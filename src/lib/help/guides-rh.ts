@@ -50,6 +50,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Relisez la semaine. En haut, « Avant de publier » compte les shifts à pourvoir, les heures au-delà du contrat et les jours fériés.",
       "Touchez « Publier » (« Publier la semaine » sur un ordinateur).",
       "Chaque salarié voit alors ses horaires dans Mon planning.",
+      "Un horaire changé après ? Rien à republier : la personne est prévenue seule, et le haut du planning dit quand c'est fait.",
     ],
     tip: "Tant que la semaine n'est pas publiée, les salariés ne voient rien.",
     href: "/planning",

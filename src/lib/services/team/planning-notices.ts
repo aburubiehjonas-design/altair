@@ -25,7 +25,9 @@ import {
   NOTICE_QUIET_MINUTES,
   URGENT_QUIET_MINUTES,
   changedDays,
+  beforeTexts,
   changesLabel,
+  versionLines,
   correctedHours,
   firstShiftLabel,
   keptAbsences,
@@ -197,8 +199,8 @@ export async function replaceWeekNotice(
   o: { monday: string; place?: string | null; days: string[]; before?: string[] | null },
   /** Comptes déjà alertés pour cette semaine (`dejaAlertes`) : pour les autres, rien à chercher. */
   alertes?: ReadonlySet<string>,
-): Promise<string[]> {
-  if (!e.userId || (alertes && !alertes.has(e.userId))) return o.days;
+): Promise<{ days: string[]; /** Jours annoncés mais jamais lus. */ unread: string[] }> {
+  if (!e.userId || (alertes && !alertes.has(e.userId))) return { days: o.days, unread: [] };
   let unread = 0;
   for (const state of ["publié", "modifié", "retiré"] as const)
     unread += await settleNotifications(dbx, organizationId, {
@@ -207,7 +209,8 @@ export async function replaceWeekNotice(
       href: weekHref(o.monday),
       userIds: [e.userId],
     });
-  return unread && o.days.length ? [...new Set([...(o.before ?? []), ...o.days])].sort() : o.days;
+  const missed = unread ? (o.before ?? []) : [];
+  return { days: o.days.length ? [...new Set([...missed, ...o.days])].sort() : o.days, unread: missed };
 }
 
 /**
@@ -260,6 +263,8 @@ export async function sendWeekNotice(
     minutes: number;
     changed: boolean;
     changedDays: string[];
+    /** Ce qu'il avait lu pour ces jours (`beforeTexts`). */
+    avant?: Record<string, string>;
     cfg: MailConfig | null;
     /** Restaurant qui accueille le salarié en prêt : écrit dans l'alerte, pour ne pas la confondre avec son planning habituel. */
     place?: string | null;
@@ -287,6 +292,7 @@ export async function sendWeekNotice(
       link,
       sender,
       changedDays: o.changedDays,
+      avant: o.avant,
       place: o.place,
     });
   // Seuls des jours déjà passés ont changé (heures corrigées après coup) : dit dans la cloche, sans sonnerie ni e-mail
@@ -305,7 +311,7 @@ export async function sendWeekNotice(
       bellOnly: past || o.away ? [e.userId] : [],
       title: weekTitle(o.changed ? "modifié" : "publié", o.monday, o.place),
       body: o.changedDays.length
-        ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${changesLabel(o.changedDays, o.lines)}. ${planned}${o.unsigned ? " Vous aviez signé ces horaires : relisez-les et signez à nouveau." : ""}`
+        ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${changesLabel(o.changedDays, o.lines, o.avant)}. ${planned}${o.unsigned ? " Vous aviez signé ces horaires : relisez-les et signez à nouveau." : ""}`
         : [planned, firstShiftLabel(o.lines, today, parisHHMM(new Date()))].filter(Boolean).join(" "),
       href,
       nightOk,
@@ -565,6 +571,33 @@ export async function stillToTell(
 }
 
 /**
+ * Semaine modifiée après sa publication : l'équipe l'a-t-elle appris (tour 243) ? L'alerte part seule dix minutes après le
+ * dernier geste, et le responsable republiait pour être sûr. Null : semaine finie, ou publiée sans version gardée.
+ */
+export async function changeTold(
+  organizationId: string,
+  establishmentId: string,
+  monday: string,
+  dbx: DB = defaultDb,
+): Promise<{ state: "attend" | "dit" | "rien"; at: Date | null } | null> {
+  if (weekOver(monday)) return null;
+  const [w] = await dbx
+    .select({ teams: W.publishedTeams, publishedAt: W.publishedAt })
+    .from(W)
+    .where(and(eq(W.organizationId, organizationId), eq(W.establishmentId, establishmentId), eq(W.weekStart, monday)));
+  if (!w?.publishedAt) return null;
+  const week = await loadWeek(dbx, organizationId, establishmentId, monday);
+  if (!week.notices.length) return null;
+  if (followers(week, monday, w.teams).some((p) => p.days.length > 0)) return { state: "attend", at: null };
+  const last = week.notices
+    .map((n) => n.notifiedAt)
+    .sort((a, b) => a.getTime() - b.getTime())
+    .at(-1)!;
+  // À la publication, les versions sont gardées dans la même opération : à une minute près, ce n'est pas une alerte de plus.
+  return last.getTime() - w.publishedAt.getTime() > 60_000 ? { state: "dit", at: last } : { state: "rien", at: null };
+}
+
+/**
  * Absence que le salarié vient d'apprendre par la réponse à sa demande (tour 195) : dix minutes plus tard, « Planning modifié »
  * lui répétait les mêmes jours. Ils passent dans les versions reçues ; tout autre changement garde son alerte. Un jour où il
  * reste un service (demi-journée) n'est pas rangé : ses horaires sont à relire.
@@ -734,13 +767,14 @@ async function tellWeek(tx: Tx, w: FollowedWeek, o: { today: string; soon: strin
     if (o.soon && !all.some((d) => o.soon!.includes(d))) continue;
     const days = over ? correctedHours(all, prev?.lines ?? [], cur.lines) : all;
     if (!days.length) continue;
-    const news = await replaceWeekNotice(tx, w.organizationId, e, {
+    const { days: news, unread } = await replaceWeekNotice(tx, w.organizationId, e, {
       monday: w.weekStart,
       place,
       days,
       before: prev?.changedDays,
     });
-    await saveNotice(tx, { ...version, changedDays: prev ? news : [] });
+    const avant = prev ? beforeTexts(news, prev.lines, cur.lines, unread) : {};
+    await saveNotice(tx, { ...version, lines: versionLines(cur.lines, avant), changedDays: prev ? news : [] });
     if (await changedAlone(tx, w.organizationId, e.userId, prev?.notifiedAt ?? w.publishedAt)) continue;
     // Première fois qu'il reçoit cette semaine (embauché ou ajouté après la publication) : « publié », avec son premier service ;
     // « modifié » laissait croire à une version précédente (tour 184).
@@ -750,6 +784,7 @@ async function tellWeek(tx: Tx, w: FollowedWeek, o: { today: string; soon: strin
       minutes: cur.minutes,
       changed: !!prev,
       changedDays: prev ? news : [],
+      avant,
       cfg,
       place,
       away: cur.away,
