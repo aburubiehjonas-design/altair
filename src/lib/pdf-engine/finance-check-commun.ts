@@ -88,7 +88,7 @@ export const LABEL = {
 export const LESS =
   /\b(remise|rabais|ristourne|escompte|acompte|arrhes|avoir|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|vers))/i;
 export const MORE =
-  /^\W*(?:\w*\d+\s+)?frais\b|(?:[:|]\s?|\s{2})frais\b|\b(?:autres|vos|total|nos)\s+frais\b|\bfrais\s+(?:de?\b|d['’]|port|fixes|annexes|transport|livraison|d[ée]pla)|\b(port(?![- ]salut)|livraison|transport|participation|[ée]co[- ]?(?:contribution|participation|taxe)|consignes?|emballages?|droits|accises?|vignette|s[ée]curit[ée]\s+sociale|timbre|gazole|surcharge)\b/i;
+  /^\W{0,20}(?:\w{0,20}\d\s{1,10})?frais\b|(?:[:|]\s?|\s{2})frais\b|\b(?:autres|vos|total|nos)\s+frais\b|\bfrais\s+(?:de?\b|d['’]|port|fixes|annexes|transport|livraison|d[ée]pla)|\b(port(?![- ]salut)|livraison|transport|participation|[ée]co[- ]?(?:contribution|participation|taxe)|consignes?|emballages?|droits|accises?|vignette|s[ée]curit[ée]\s+sociale|timbre|gazole|surcharge)\b/i;
 const CENTS = /[.,]\d{2}$/;
 
 /**
