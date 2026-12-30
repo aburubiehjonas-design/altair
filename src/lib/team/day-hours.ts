@@ -7,7 +7,15 @@
  *    est publiée pour la masse salariale (`"published"`) ; une semaine en brouillon n'est pas comptée (heures signalées).
  * Fonction pure : aucune lecture en base, aucun montant.
  */
-import { buildSessions, parisDate, parisHHMM, plannedMinutes, workedMinutes, type ClockKind } from "./clock";
+import {
+  buildSessions,
+  NO_ARRIVAL,
+  parisDate,
+  parisHHMM,
+  plannedMinutes,
+  workedMinutes,
+  type ClockKind,
+} from "./clock";
 import { isDstWeekendDay, realWorkedMinutes, shiftInstants, shiftMeals } from "./planning";
 
 export type HoursMethod = "validated" | "clock" | "planning";
@@ -82,13 +90,14 @@ export function chooseDayMinutes(
 /**
  * Journée pointée dont les heures ne se comptent pas (Pointeuse, tour 33) : une période sans départ, même suivie d'un service
  * complet, ou un départ sans arrivée. Seul le dernier pointage était regardé : le départ du midi oublié, puis un soir pointé en
- * entier, ne comptait aucune heure sans que la paie le dise.
+ * entier, ne comptait aucune heure sans que la paie le dise. L'inverse aussi (tour 34) : l'arrivée du soir manque, le midi compte et
+ * le soir disparaît.
  */
 export function clockUnfinished(events: readonly DayClockEvent[]): boolean {
   const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
   if (!ok.length) return false;
-  const { sessions } = buildSessions(ok);
-  return !sessions.length || workedMinutes(sessions) === null;
+  const { sessions, issues } = buildSessions(ok);
+  return workedMinutes(sessions) === null || issues.some((i) => i.endsWith(NO_ARRIVAL));
 }
 
 /**

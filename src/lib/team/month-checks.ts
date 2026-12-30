@@ -115,7 +115,9 @@ function clockChecks(i: CheckInput): MonthCheck[] {
       title: "Pointage incomplet",
       detail: `${six(incomplete)
         .map((x) => `${x.name} (${x.days.map(fr).join(", ")})`)
-        .join(", ")}${andMore(incomplete)} : arrivée ou départ non pointé, heures pointées non comptées`,
+        .join(
+          ", ",
+        )}${andMore(incomplete)} : arrivée ou départ non pointé, heures pointées non comptées ou en partie seulement`,
       href: `/pointeuse/emargement${e}&d=${incomplete.flatMap((x) => x.days).sort()[0]}`,
       action: "Émargement",
     });

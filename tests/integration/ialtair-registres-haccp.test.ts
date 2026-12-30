@@ -138,6 +138,8 @@ describe("registres remplis", () => {
     ["Quels frigos n'ont pas été relevés ce matin ?", "Aucun appareil n'est suivi"],
     ["Qui a contrôlé la livraison de Marée ?", "La dernière : Marée, le 24/12/2026 08:00, refusée."],
     ["Quels produits périment demain ?", "aucun pour demain."],
+    ["Quels produits périment après-demain ?", "aucun autre d'ici le 26/12/2026."],
+    ["Combien de livraisons contrôlées ce mois ?", "réceptions notées"],
     ["Quel produit jeter en premier ?", "1 produit à jeter"],
     ["Qui a la formation hygiène ?", "Aucun salarié n'est enregistré"],
     ["Quand expire l'attestation hygiène de Paul ?", "Aucun salarié n'est enregistré"],

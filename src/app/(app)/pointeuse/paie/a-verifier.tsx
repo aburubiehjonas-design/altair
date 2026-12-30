@@ -26,8 +26,8 @@ export function AVerifier({ rows, estId }: { rows: MoisPaie["rows"]; estId: stri
       )}
       {incomplete > 0 && (
         <>
-          {pluriel(incomplete, "journée")} où il manque une arrivée ou un départ (heures pointées non comptées) : à
-          corriger dans{" "}
+          {pluriel(incomplete, "journée")} où il manque une arrivée ou un départ (heures pointées non comptées, ou en
+          partie seulement) : à corriger dans{" "}
           <Link
             href={`/pointeuse/emargement?e=${estId}&d=${rows.flatMap((r) => r.incompleteDays).sort()[0]}`}
             className="underline"
