@@ -266,6 +266,82 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^combien de temps (?:on |je |il faut |peut on |on peut )?(?:garder?|conserver?) (?:les |des |mes |nos )?(?:videos?|enregistrements?)(?: (?:de |des |du ).+)?$/,
     () => "combien de temps on garde les images de la camera",
   ],
+  // Tour 170 (C01-626 à C01-630)
+  [/^quel fournisseur a eu le plus de refus$/, () => "quel fournisseur a ete refuse"],
+  [
+    /^combien de (?:kilos?|kg) (?:de marchandises? )?refuse?e?s?(?: a la livraison| ce mois(?: ci)?| cette semaine)?$/,
+    () => "quelles livraisons ont ete refusees",
+  ],
+  [
+    /^(?:qui (?:n a )?(?:rien|pas) (?:fait de )?releve|qui n a pas fait (?:ses|les) releves)(?: .+)?$/,
+    () => "qui fait le plus de releves",
+  ],
+  [
+    /^(?:combien de |les |des )?releves? (?:ont ete |a ete |qui ont ete )?(?:corriges?|modifies?)(?: .+)?$|^qui a (?:corrige|modifie) (?:un|le|les|des) releves?(?: .+)?$/,
+    () => "comment corriger un releve",
+  ],
+  [
+    /^(?:les |quels )?ecarts? (?:qui )?(?:reviennent|se repetent)(?: (?:souvent|toujours|le plus))?$/,
+    () => "les ecarts les plus frequents",
+  ],
+  [
+    /^(?:quel ecart|quels ecarts) (?:traine(?:nt)?|dure(?:nt)?|attend(?:ent)?) depuis (?:le plus )?longtemps$/,
+    () => "quels ecarts sont ouverts",
+  ],
+  [
+    /^on a (?:des |les )?plats temoins (?:de |d )?(?:du )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|hier)$/,
+    (m) => `combien de plats temoins ${m[1] ?? ""}`.trim(),
+  ],
+  [
+    /^(?:l )?huile (?:de la friteuse )?a quel age$|^(?:quel age a|quel est l age de) l huile(?: de la friteuse)?$/,
+    () => "quand a t on change l huile",
+  ],
+  [
+    /^quels? lots? de ([a-z]+) (?:on a|a t on|est) (?:ouverts?|entames?)$/,
+    (m) => `les etiquettes de ${m[1] ?? ""}`.trim(),
+  ],
+  [
+    /^(?:il|elle|l inspect(?:eur|rice)|le controleur|la controleuse) (?:demande|veut(?: voir)?|reclame) (?:les |mes |nos )?temperatures? (.+)$/,
+    (m) => `les temperatures ${m[1] ?? ""}`.trim(),
+  ],
+  [
+    /^(?:il|elle|l inspect(?:eur|rice)|le controleur|la controleuse) (?:demande|veut(?: voir)?|reclame) (?:les |mes |nos )?bons de livraisons?$/,
+    () => "les livraisons recues",
+  ],
+  [
+    /^(?:mes |les |nos )?(?:salaries|employes|cuisiniers|equipiers) (?:sont |sont ils )?formes? (?:a l )?(?:hygiene|haccp)$/,
+    () => "qui est forme a l hygiene",
+  ],
+  [
+    /^(?:imprimer|exporter|telecharger) (?:le |mon |notre )?plan de nettoyage$/,
+    () => "comment imprimer le plan de nettoyage",
+  ],
+  [
+    /^(?:le |mon |notre )?plan de nettoyage (?:de la semaine|du jour|d aujourd hui|de cette semaine)$/,
+    () => "quels nettoyages restent a faire",
+  ],
+  [
+    /^(?:donner?|envoyer?|creer?) (?:un |l )?(?:acces|lien) (?:a |au |pour )(?:l |le |la )?(?:inspect(?:eur|rice)|controleu(?:r|se))$/,
+    () => "comment donner un qr code au controleur",
+  ],
+  [
+    /^(?:livraison|livrer|transport|transporter)(?: de| des)?(?: repas| plats)?(?: chauds)?(?: a domicile| chez le client)? (?:quelles? |a quelles? )temperatures?$|^transporter des plats chauds$/,
+    () => "temperature de livraison des plats chauds",
+  ],
+  // Tour 169 (C01-625)
+  [
+    /^combien de temps (?:attendre |il faut attendre )?avant de servir (?:un |une |le |la )(?:client|cliente|personne) allergique$/,
+    () => "comment servir un client allergique",
+  ],
+  [
+    /^(?:les |mes |nos )?(?:dlc|ddm|dates? limites?) (?:de |du |d )?((?:la |cette )?semaine(?: prochaine)?|ce week end|(?:en )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|(?:le )?mois prochain)$/,
+    (m) =>
+      `quels produits periment ${/^(?:semaine|mois) prochain/.test(m[1]!) ? (m[1]!.startsWith("mois") ? "le " : "la ") : /^(?:en |la |le |ce |cette )/.test(m[1]!) ? "" : "en "}${m[1]}`,
+  ],
+  [
+    /^combien de temps (?:garder |laisser |on garde |il faut garder |porter )(?:un |le |son |mon )pansement$/,
+    () => "je me suis coupe le doigt",
+  ],
   // Tour 168 (C01-618 à C01-620)
   [
     /^(?:quels? sont )?(?:les |des |mes |nos |quels? )?(?:lots?|produits?|aliments?|denrees?) (?:a |qu il faut |il faut |on doit )(?:consommer|utiliser|finir|passer)(?:(?: en premier| vite| rapidement| en priorite)( (?:(?:avant|d ici) .+|pour (?:ce soir|demain|aujourd hui|ce week end)|aujourd hui|demain|apres demain|ce (?:soir|week end|mois(?: ci)?)|cette semaine|la semaine prochaine|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))?|( (?:(?:avant|d ici) .+|pour (?:ce soir|demain|aujourd hui|ce week end)|aujourd hui|demain|apres demain|ce (?:soir|week end|mois(?: ci)?)|cette semaine|la semaine prochaine|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))))$/,

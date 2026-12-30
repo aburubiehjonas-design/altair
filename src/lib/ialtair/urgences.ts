@@ -292,7 +292,62 @@ const COUPURE_GRAVE = {
   },
 };
 
+/** Tour 169 (C01-621 à C01-624) : gestes demandés par leur nom, lus chez INRS, HAS et l'Éducation nationale. */
+const GARROT: Definition = {
+  titre: "Poser un garrot",
+  texte:
+    "Appelez d'abord le 15, le 18 ou le 112, et appuyez fort sur la plaie : c'est le premier geste. Le garrot sert si cet appui ne suffit pas ou n'est pas possible, sur un bras ou une jambe. Placez-le à quelques centimètres au-dessus de la plaie, jamais sur une articulation, et serrez jusqu'à l'arrêt du saignement. Notez l'heure de pose de façon visible. Ne le desserrez pas et ne le retirez pas : c'est au médecin de le faire, il n'y a pas de durée à compter.",
+  source: {
+    label: "INRS, hémorragie externe en entreprise",
+    url: "https://inrs.fr/dam/jcr:fab8cc78-9f9f-4e89-8397-e3ed8f4442d9/tp29.pdf",
+  },
+};
+const MASSAGE_CARDIAQUE: Definition = {
+  titre: "Le massage cardiaque",
+  texte:
+    "Une personne ne réagit plus et ne respire pas : appelez le 15, le 18 ou le 112 et mettez le haut-parleur. Appuyez fort au milieu de la poitrine, 100 à 120 fois par minute, sans vous arrêter jusqu'aux secours ou au défibrillateur. Relayez-vous dès que vous fatiguez. Les secours vous guident au téléphone.",
+  source: {
+    label: "Académie de Grenoble, mémento de premiers secours",
+    url: "https://ien-haut-gresivaudan.web.ac-grenoble.fr/sites/default/files/medias-v2/media-fichiers/2020-05/13._memento_psc1_decembre_2017.pdf",
+  },
+};
+const ENTORSE: Definition = {
+  titre: "Une entorse",
+  texte:
+    "Arrêtez l'activité et ne forcez pas dessus. Appelez le 15 ou le 112 si le membre est déformé ou si la douleur est très forte. Voyez un médecin ou un kinésithérapeute, si possible dans les 24 heures, si la douleur empêche de continuer, si ça gonfle ou si la personne a du mal à marcher. Je ne donne pas de durée pour la glace : demandez-la au professionnel de santé. Pour un salarié, déclarez l'accident du travail dans les 48 heures.",
+  source: {
+    label: "HAS, entorse de la cheville",
+    url: "https://has-sante.fr/upload/docs/application/pdf/2025-05/fu_entorse_cheville_document_usager.pdf",
+  },
+};
+
 const URGENCES: readonly RegleDite[] = [
+  { si: [mots("garrots?")], sauf: mots("agneau|veau|boeuf|viandes?|achet\\w*|formation"), dit: GARROT },
+  {
+    si: [mots("massages? cardiaques?|compressions? (?:cardiaques?|thoraciques?)")],
+    sauf: mots("formation|former|sst"),
+    dit: MASSAGE_CARDIAQUE,
+  },
+  {
+    si: [
+      mots(
+        "entorses?|foulures?|cheville (?:gonfle\\w*|tordue|foulee)|(?:tordu\\w*|foule\\w*|tord\\w*) (?:la|le|une) (?:cheville|poignet|genou|pied)",
+      ),
+    ],
+    sauf: mots(
+      "arret\\w*|absen\\w*|conges?|j ai|declar\\w*|registre|remplac\\w*|paye\\w*|indemni\\w*|reprend\\w*|revien\\w*",
+    ),
+    dit: ENTORSE,
+  },
+  {
+    si: [
+      mots(
+        "(?:fait|a fait|fait faire) une (?:\\w+ )?chute|mal (?:de|au|dans le) dos (?:en|apres avoir) (?:port|soulev|lev)\\w*",
+      ),
+    ],
+    sauf: mots("combien|ca|ventes?|chiffre|marge|frequentation|couverts?"),
+    dit: PERSONNE_BLESSEE,
+  },
   {
     si: [
       mots(
@@ -836,7 +891,7 @@ const URGENCES: readonly RegleDite[] = [
     si: [
       mots("combien de (?:temps|minutes)"),
       mots("(?:reaction |choc |crise )?(?:allergi\\w*|anaphyla\\w*)"),
-      mots("apres|avant|attendre|surveiller|declar\\w*|reaction|choc|crise|dure"),
+      mots("apres|surveiller|declar\\w*|reaction|choc|crise|dure"),
     ],
     sauf: mots("carte|affich\\w*|tableau|formation|registre|gard\\w*|conserv\\w*"),
     dit: ALLERGIE,
