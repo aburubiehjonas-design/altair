@@ -249,7 +249,7 @@ export async function withdrawMyPass(ctx: AccessContext, passId: string, dbx: DB
       const [there] = await tx
         .select({ id: P.id })
         .from(P)
-        .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId)));
+        .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId), eq(P.employeeId, e.id)));
       if (!there) return;
       throw new TransportError("Votre responsable a déjà vérifié ce justificatif : il ne peut plus être retiré.");
     }
