@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.32800.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
+v0.3544.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
 
 **30/12/2026 (v0.3537.0)** : Marketing, tours 202 à 204 : photos abîmées en série, étiquettes au-delà de vingt et alertes réglées qui restaient (C04-470 à C04-476).
 

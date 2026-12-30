@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.32800.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
+- [x] v0.3544.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
 - [x] v0.3537.0 : Marketing, tours 202 à 204, photos abîmées en série, étiquettes, alertes réglées (C04-470 à C04-476).
 - [x] v0.3539.0 (30/12/2026) : aide, tours 258 et 259 : vingt-quatre réponses de plus, contre-visite en Alsace-Moselle corrigée.
 - [x] v0.3529.0 : Marketing, tours 199 à 201, photos incomplètes et dates de publication (C04-465 à C04-469).
