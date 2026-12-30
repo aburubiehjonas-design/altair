@@ -1,11 +1,12 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { closedVisitNote } from "@/lib/services/administratif/administratif-fermetures";
 import { deNom } from "@/lib/format/lieu";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { hasPermission } from "@/lib/auth/permissions";
 import { MaintenanceError } from "@/lib/services/compliance/maintenance";
 import { cancelIntervention } from "@/lib/services/compliance/maintenance-interventions";
 import { correctIssue, reportIssue } from "@/lib/services/compliance/maintenance-signalements";
@@ -28,8 +29,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof MaintenanceError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof MaintenanceError) return { status: "error", message: e.message };
   console.error("[maintenance]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

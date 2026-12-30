@@ -1,16 +1,16 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { ReviewCardError, saveCardLogo, saveReviewCard } from "@/lib/services/marketing/review-card";
-import { PlatformError, setQrMode } from "@/lib/services/marketing/review-platforms";
+import { saveCardLogo, saveReviewCard } from "@/lib/services/marketing/review-card";
+import { setQrMode } from "@/lib/services/marketing/review-platforms";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { ReviewCard } from "@/lib/reputation/review-card";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm, asText } from "@/lib/web/action-args";
 
 function fail(e: unknown): { ok: false; message: string } {
-  if (e instanceof ReviewCardError || e instanceof PermissionDeniedError) return { ok: false, message: e.message };
+  if (e instanceof DomainError) return { ok: false, message: e.message };
   console.error("[carte d'avis]", e);
   return { ok: false, message: "Erreur technique : la carte n'a pas été enregistrée. Réessayez dans un instant." };
 }
@@ -57,8 +57,7 @@ export async function qrModeAction(_p: FormState, f: FormData): Promise<FormStat
   try {
     await setQrMode(s.ctx, String(f.get("establishmentId") ?? ""), mode);
   } catch (e) {
-    if (e instanceof PlatformError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[qr avis]", e);
     return {
       status: "error",

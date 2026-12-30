@@ -106,40 +106,45 @@ function LigneMembre({
 }) {
   const name = [m.firstName, m.lastName].filter(Boolean).join(" ");
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3" data-member={name}>
-      <Link href={`/clients/${m.customerId}`} className="min-w-48 flex-1 hover:text-accent">
-        <span className="block font-medium">
-          {name}
-          {m.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}
-        </span>
-        <span className="block text-xs text-muted">
-          {memberVisits(m.visits, m.adjustments)}
-          {m.rewards ? ` · ${pluriel(m.rewards, "récompense déjà remise", "récompenses déjà remises")}` : ""}
-        </span>
-      </Link>
-      <span className="w-20 sm:w-28" aria-label={`${m.state.progress} visites sur ${p.visitsPerReward}`}>
-        <span className="block h-2 overflow-hidden rounded-full bg-surface-3">
-          <span
-            className="block h-full rounded-full bg-accent"
-            style={{ width: `${Math.round((m.state.progress * 100) / p.visitsPerReward)}%` }}
-          />
-        </span>
-        <span className="num block text-xs text-muted">
-          {m.state.progress} / {p.visitsPerReward}
-        </span>
-      </span>
-      {m.state.available > 0 ? (
-        <Badge tone="success">
-          <Gift className="mr-0.5 inline h-3.5 w-3.5" aria-hidden />
-          {m.state.available} à offrir
-        </Badge>
-      ) : (
-        <Badge tone="neutral">encore {m.state.toNext}</Badge>
-      )}
+    <li className="flex items-center gap-3 px-4 py-3" data-member={name}>
+      {/* Au téléphone, l'avancement se range sous le nom : une ligne de 88 points au lieu de 121 (C04-463). */}
+      <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+        <Link href={`/clients/${m.customerId}`} className="block min-w-0 hover:text-accent sm:flex-1">
+          <span className="block font-medium wrap-anywhere">
+            {name}
+            {m.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}
+          </span>
+          <span className="block text-xs text-muted">
+            {memberVisits(m.visits, m.adjustments)}
+            {m.rewards ? ` · ${pluriel(m.rewards, "récompense déjà remise", "récompenses déjà remises")}` : ""}
+          </span>
+        </Link>
+        <div className="mt-1 flex items-center gap-3 sm:mt-0">
+          <span className="w-20 sm:w-28" aria-label={`${m.state.progress} visites sur ${p.visitsPerReward}`}>
+            <span className="block h-2 overflow-hidden rounded-full bg-surface-3">
+              <span
+                className="block h-full rounded-full bg-accent"
+                style={{ width: `${Math.round((m.state.progress * 100) / p.visitsPerReward)}%` }}
+              />
+            </span>
+            <span className="num block text-xs text-muted">
+              {m.state.progress} / {p.visitsPerReward}
+            </span>
+          </span>
+          {m.state.available > 0 ? (
+            <Badge tone="success">
+              <Gift className="mr-0.5 inline h-3.5 w-3.5" aria-hidden />
+              {m.state.available} à offrir
+            </Badge>
+          ) : (
+            <Badge tone="neutral">encore {m.state.toNext}</Badge>
+          )}
+        </div>
+      </div>
       {manage && p.active && m.state.available > 0 && (
         <ActionForm
           action={redeemRewardAction}
-          className="ml-auto space-y-0 sm:ml-0"
+          className="max-w-[50%] space-y-0"
           hidden={{ establishmentId: establishmentId, customerId: m.customerId }}
           submit="Remettre"
           buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}

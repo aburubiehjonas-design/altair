@@ -1,10 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  CashpadError,
   disconnectCashpad,
   rereadClosure,
   saveCashpadAccess,
@@ -17,7 +16,7 @@ import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
-  if (e instanceof CashpadError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[cashpad]", e);
   return { status: "error", message: "Erreur technique : réessayez dans un instant." };
 }

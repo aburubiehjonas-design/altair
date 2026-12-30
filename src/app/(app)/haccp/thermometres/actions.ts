@@ -1,11 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { refuserHomonyme } from "@/lib/services/haccp/haccp-homonymes";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { refusPrenom, requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { HaccpError } from "@/lib/haccp/errors";
 import {
   addThermometer,
   cancelThermometerCheck,
@@ -22,7 +21,7 @@ export type ThermoCheckState = FormState & { conform?: boolean; deviation?: stri
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[thermometres]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

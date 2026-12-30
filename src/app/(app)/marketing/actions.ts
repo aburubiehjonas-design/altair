@@ -1,11 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  CampaignError,
   createCampaign,
   deleteCampaign,
   duplicateCampaign,
@@ -15,7 +14,7 @@ import {
   updateCampaign,
   type CampaignInput,
 } from "@/lib/services/marketing/marketing";
-import { ResendError, resendCampaign, stopCampaign } from "@/lib/services/marketing/newsletter-renvoi";
+import { resendCampaign, stopCampaign } from "@/lib/services/marketing/newsletter-renvoi";
 import { departNewsletter } from "@/lib/marketing/heures-envoi";
 import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -27,8 +26,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof CampaignError || e instanceof ResendError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[marketing]", e);
   return {
     status: "error",

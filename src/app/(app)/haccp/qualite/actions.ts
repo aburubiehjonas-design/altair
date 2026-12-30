@@ -1,12 +1,12 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { refusPrenom, requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
-import { HaccpError } from "@/lib/haccp/errors";
-import { QualityError, cancelDishCheck, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
+import { type Permission } from "@/lib/auth/permissions";
+import { cancelDishCheck, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { VERDICT_LABEL, deltaText } from "@/lib/quality/dish";
 import type { FormState } from "@/components/ui/action-form";
@@ -26,8 +26,7 @@ async function run(
   } catch (e) {
     if (e instanceof ZodError)
       return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-    if (e instanceof QualityError || e instanceof HaccpError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[qualite]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

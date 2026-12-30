@@ -104,7 +104,7 @@ describe("IA.LTAIR, tour 185", () => {
     ["Qu'est-ce qui périme bientôt ?", "je peux en faire un plat du jour ?", "Un produit bientôt périmé"],
     ["Qu'est-ce qui périme bientôt ?", "je le note où ?", "Déclarer une perte ou une casse"],
     ["Mon food cost est à combien ?", "je fais quoi ?", "Pistes de rentabilité"],
-    ["Comment réduire mon coût matière ?", "ça me ferait gagner combien ?", "Pistes de rentabilité"],
+    ["Comment réduire mon coût matière ?", "ça me ferait gagner combien ?", "Coût matière : 1 point de moins"],
     ["J'ai des avis à répondre ?", "le plus mauvais dit quoi ?", "Avis clients"],
     ["J'ai assez sur le compte ?", "je peux payer plus tard ?", "Payer une facture en retard"],
   ])("%s puis %s", async (avant, suite, titre) => {

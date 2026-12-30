@@ -11,7 +11,7 @@
  * restaurant lié : chiffrement, archives, purge) ne sont jamais arrêtées.
  */
 import { statfsSync } from "node:fs";
-import { DomainError } from "../errors";
+import { FichiersEnTropError } from "../errors";
 import { surFichierEcrit } from "./schema/colonnes";
 import { currentTenant } from "./tenant";
 
@@ -21,7 +21,7 @@ export const RESERVE_DISQUE = 3072 * MO;
 const JOUR = 86_400_000;
 const RELIRE_DISQUE = 30_000;
 
-export class FichiersEnTropError extends DomainError {}
+export { FichiersEnTropError };
 
 export function creerGarde(o: {
   maintenant: () => number;

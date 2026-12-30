@@ -1,16 +1,11 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  PennylanePriceError,
-  confirmInvoiceLabel,
-  createItemFromInvoiceLabel,
-} from "@/lib/services/finance/pennylane-prices";
-import { ProductError } from "@/lib/services/purchasing/products-commun";
+import { confirmInvoiceLabel, createItemFromInvoiceLabel } from "@/lib/services/finance/pennylane-prices";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 import { messageSigne } from "@/lib/web/message-signe";
@@ -24,8 +19,7 @@ const back = (userId: string, est: string, msg: string, tone: "ok" | "err") =>
 
 function message(e: unknown): string {
   if (e instanceof ZodError) return "Formulaire incomplet : choisissez un article (ou une unité et une catégorie).";
-  if (e instanceof PennylanePriceError || e instanceof ProductError || e instanceof PermissionDeniedError)
-    return e.message;
+  if (e instanceof DomainError) return e.message;
   console.error("[prix pennylane]", e);
   return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 }

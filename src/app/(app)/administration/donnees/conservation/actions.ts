@@ -1,14 +1,14 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { RetentionError, holdRecord, releaseHold } from "@/lib/services/compliance/retention";
+import { holdRecord, releaseHold } from "@/lib/services/compliance/retention";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
 const PATH = "/administration/donnees/conservation";
 function fail(e: unknown): FormState {
-  if (e instanceof RetentionError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[conservation]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

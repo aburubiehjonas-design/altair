@@ -1,9 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PennylaneError } from "@/lib/pennylane/client";
 import { syncPennylane } from "@/lib/services/finance/pennylane";
 import { disconnectPennylane, savePennylaneToken, testPennylane } from "@/lib/services/finance/pennylane-connexion";
 import { type KindSync } from "@/lib/services/finance/pennylane-commun";
@@ -17,7 +16,7 @@ import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
-  if (e instanceof PennylaneError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[pennylane]", e);
   return { status: "error", message: "Erreur technique : réessayez dans un instant." };
 }

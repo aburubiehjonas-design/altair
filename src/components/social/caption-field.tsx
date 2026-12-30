@@ -11,7 +11,8 @@ import {
   withHashtags,
 } from "@/lib/social/rules";
 
-const area = "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const area =
+  "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm field-sizing-content";
 
 /** Légende d'une publication, avec le compte des caractères et des hashtags (limites d'Instagram) pendant la saisie. */
 export function CaptionField({

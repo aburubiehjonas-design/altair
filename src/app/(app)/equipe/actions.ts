@@ -1,4 +1,6 @@
 "use server";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { DomainError } from "@/lib/errors";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -6,8 +8,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { TeamError, checkContractYear } from "@/lib/services/team/team-commun";
+import { hasPermission } from "@/lib/auth/permissions";
+import { checkContractYear } from "@/lib/services/team/team-commun";
 import {
   addContract,
   correctContract,
@@ -54,8 +56,7 @@ function toError(e: unknown): ActionState {
       fieldErrors,
     };
   }
-  if (e instanceof TeamError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message, fieldErrors: {} };
+  if (e instanceof DomainError) return { status: "error", message: e.message, fieldErrors: {} };
   console.error("[equipe]", e);
   return {
     status: "error",

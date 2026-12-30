@@ -1,10 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { ProfitError, resetCorporateTaxSettings, saveCorporateTaxSettings } from "@/lib/services/finance/profit";
+import { resetCorporateTaxSettings, saveCorporateTaxSettings } from "@/lib/services/finance/profit";
 import type { FormState } from "@/components/ui/action-form";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
@@ -14,8 +14,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof ProfitError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error("[benefice]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

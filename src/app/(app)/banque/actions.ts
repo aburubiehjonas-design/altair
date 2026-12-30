@@ -1,10 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { BankError } from "@/lib/services/finance/bank-commun";
 import { addRule, createDefaultRules, removeRule, saveAccount, setAccountArchived } from "@/lib/services/finance/bank";
 import { deleteAccount, deleteImport, importStatement } from "@/lib/services/finance/bank-releves";
 import { archivePlanItem, savePlanItem } from "@/lib/services/finance/bank-tresorerie";
@@ -12,7 +11,7 @@ import { matchInvoice, setCategory, setInvoicePaid, unmatchInvoice } from "@/lib
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
-import { CashError, saveCashSettings } from "@/lib/services/finance/cash-position";
+import { saveCashSettings } from "@/lib/services/finance/cash-position";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { Money, formatEUR } from "@/lib/finance";
@@ -23,8 +22,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof BankError || e instanceof CashError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[banque]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

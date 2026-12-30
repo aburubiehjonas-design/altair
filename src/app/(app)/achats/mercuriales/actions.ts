@@ -1,11 +1,11 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { deNom } from "@/lib/format/lieu";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
-import { SupplierOfferError } from "@/lib/services/purchasing/supplier-offers-commun";
 import { bulkOffers, type OfferBulkOp } from "@/lib/services/purchasing/supplier-offers";
 import { fillProductVat } from "@/lib/services/purchasing/product-vat-fill";
 import { vatLabel } from "@/lib/purchasing/product-vat";
@@ -57,7 +57,7 @@ export async function bulkOffersAction(
                 : `${prods} passé${r.products > 1 ? "s" : ""} en « ${label ?? r.value} ».`;
     return { ok: true, message };
   } catch (e) {
-    if (e instanceof SupplierOfferError || e instanceof PermissionDeniedError)
+    if (e instanceof DomainError)
       return {
         ok: false,
         error:

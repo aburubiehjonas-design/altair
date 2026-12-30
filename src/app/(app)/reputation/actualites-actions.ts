@@ -1,10 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
+import { type AccessContext } from "@/lib/auth/permissions";
 import {
   approveGooglePost,
   cancelGooglePost,
@@ -35,8 +35,7 @@ const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof GooglePostError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[actualités Google]", e instanceof Error ? e.name : "erreur");
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

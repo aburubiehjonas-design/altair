@@ -1,10 +1,10 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { RhInspectionError, createRhShare, revokeRhShare } from "@/lib/services/team/rh-inspection";
+import { createRhShare, revokeRhShare } from "@/lib/services/team/rh-inspection";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { asForm } from "@/lib/web/action-args";
 
@@ -17,8 +17,7 @@ export type RhShareState = {
 };
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): RhShareState {
-  if (e instanceof RhInspectionError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[rh contrôle]", e);
   return { status: "error", message: "Erreur technique : aucun lien n'a été créé. Réessayez dans un instant." };
 }

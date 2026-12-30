@@ -1,9 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { readPushDeviceCookie, requirePage, setPushDeviceCookie, takePushBack } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { NotificationError } from "@/lib/services/core/notification-commun";
 import {
   keepPushDevice,
@@ -30,8 +30,7 @@ async function guard(fn: () => Promise<string>, path: string): Promise<FormState
     revalidatePath(path);
     return { status: "success", message };
   } catch (e) {
-    if (e instanceof NotificationError || e instanceof FeedbackError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     if ((e as { name?: string }).name === "ZodError")
       return { status: "error", message: "Un champ n'a pas pu être lu : rechargez la page, puis recommencez." };
     console.error("[notifications]", e);
@@ -145,8 +144,7 @@ export async function saveNativePushAction(input: { platform: string; token: str
     await setPushDeviceCookie(id);
     return { status: "success", message: "Ce téléphone recevra les notifications." };
   } catch (e) {
-    if (e instanceof NotificationError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     if ((e as { name?: string }).name === "ZodError")
       return {
         status: "error",
