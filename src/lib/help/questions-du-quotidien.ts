@@ -57,7 +57,9 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     // code.travail.gouv.fr : les restaurants donnent le repos par roulement, sans majoration prévue pour le dimanche.
     words: [],
     when: (asked) =>
-      / dimanche /.test(asked) && / (?:force\w*|oblige\w*|refuser|droit|paye\w*|double|majore\w*) /.test(asked),
+      / dimanche /.test(asked) &&
+      / (?:force\w*|oblige\w*|refuser|droit|paye\w*|double|majore\w*) /.test(asked) &&
+      !/ (?:heure|quand|payee? pas|paie pas|pas payee?) /.test(asked),
     text: "Un restaurant a le droit d'ouvrir le dimanche : votre repos tombe alors un autre jour. La loi ne prévoit pas de paie en plus. Votre contrat promet le dimanche libre ? Montrez-le à votre responsable.",
     guide: "voir-mon-contrat",
   },
@@ -67,7 +69,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     when: (asked) =>
       / (?:boire|bois?|boi) .*(?:verre|vin|biere|alcool|coup|apero|cocktail) /.test(asked) &&
       / (?:service|travail|pause|je|on) /.test(asked),
-    unless: ["client", "clients", "eau"],
+    unless: ["client", "clients", "eau", "trop", "problème", "arrêter de"],
     text: "Demandez d'abord : beaucoup de restaurants l'interdisent pendant le service, et les alcools forts sont interdits au travail. Couteaux, feu et route deviennent dangereux, et un accident peut vous être reproché.",
   },
   {
@@ -88,7 +90,8 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:refuse\w*|veut pa|accepte pa) .*arret(?: maladie| de travail)? /.test(asked) && !/ accident /.test(asked),
+      / (?:refuse\w*|veut pa|accepte pa) .*arret(?: maladie| de travail)? /.test(asked) &&
+      !/ (?:accident|conge|vacance|payer|paye) /.test(asked),
     text: "Votre responsable ne peut pas refuser un arrêt signé par un médecin. Envoyez-le sous 48 heures, à lui et à la Sécurité sociale, puis restez chez vous. On insiste pour que vous veniez ? Gardez les messages.",
     guide: "envoyer-mon-arret-maladie",
   },
