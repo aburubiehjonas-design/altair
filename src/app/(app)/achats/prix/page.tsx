@@ -51,7 +51,8 @@ export default async function PricesPage({
             <LienIci href="/achats/reglages" className="underline">
               réglable
             </LienIci>
-            ). L&apos;impact annuel est une estimation de gestion, pas un résultat comptable.
+            ).{rises.differents && " Certains restaurants ont un autre seuil : leurs alertes le suivent."} L&apos;impact
+            annuel est une estimation de gestion, pas un résultat comptable.
           </>
         }
         actions={

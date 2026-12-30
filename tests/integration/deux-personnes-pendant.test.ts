@@ -1,17 +1,19 @@
 /**
  * Deux personnes agissent au même instant sur la même fiche : la seconde vérifiait l'état avant d'attendre, puis écrivait quand même
- * (tours 194 et 195, C12-380 à C12-389). Données fictives, aucun envoi réel.
+ * (tours 194 à 196, C12-380 à C12-392). Données fictives, aucun envoi réel.
  */
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { seal } from "@/lib/auth/secret-box";
+import { open, seal } from "@/lib/auth/secret-box";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { attachPostImage } from "@/lib/services/marketing/social-images";
 import { cancelOrder, createOrder, rescheduleOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { emailOrderToSupplier } from "@/lib/services/purchasing/orders-envoi";
 import { setAutoSync } from "@/lib/services/account/connect";
+import { disconnectCashpad, saveCashpadAccess } from "@/lib/services/finance/cashpad";
+import { acceptDpaeMandate, deleteDpaeLogin, revokeDpaeMandate, saveDpaeLogin } from "@/lib/services/team/dpae-login";
 import { setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import { createSensor } from "@/lib/services/haccp/haccp-sensors";
 import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
@@ -287,4 +289,59 @@ it("sonde ajoutée pendant l'archivage du frigo : refusée", async () => {
     () => createSensor(A.ctx, { equipmentId: frigo!.id, name: "Sonde fictive" }),
   );
   expect(r).toMatch(/non archivé/);
+});
+const connexion = async (provider: string) => {
+  const IC = schema.integrationConnections;
+  const [c] = await db
+    .select()
+    .from(IC)
+    .where(and(eq(IC.provider, provider), eq(IC.organizationId, A.org.id)));
+  return c;
+};
+it("accès DPAE retiré ou mot de passe changé pendant qu'un collègue corrige le nom : l'ancien ne revient pas", async () => {
+  const acces = { siret: "73282932000074", nom: "Resto", prenom: "Zoé", mode: "essai" };
+  await saveDpaeLogin(A.ctx, est, { ...acces, password: "ancien-fictif" });
+  const corrige = () => saveDpaeLogin(A.ctx, est, { ...acces, nom: "Corrigé" });
+  expect(
+    await pendant((tx) => saveDpaeLogin(A.ctx, est, { ...acces, password: "nouveau-fictif" }, tx), corrige),
+  ).toMatch(/vient de changer/);
+  expect(open((await connexion("urssaf_dpae"))!.secretEnc!)).toBe("nouveau-fictif");
+  expect(await pendant((tx) => deleteDpaeLogin(A.ctx, est, tx), corrige)).toMatch(/vient de changer/);
+  expect(await connexion("urssaf_dpae")).toBeUndefined();
+});
+it("autorisation DPAE redonnée pendant son retrait : la nouvelle est retirée, sa trace reste", async () => {
+  await db.update(schema.establishments).set({ siret: "73282932000074" }).where(eq(schema.establishments.id, est));
+  // Identifiants fictifs : seule leur présence est contrôlée, rien ne part.
+  const env = {
+    DPAE_URSSAF_SIRET: "73282932000074",
+    DPAE_URSSAF_NOM: "Fictif",
+    DPAE_URSSAF_PRENOM: "Test",
+    DPAE_URSSAF_MOTDEPASSE: "fictif",
+  };
+  const m = { prenom: "Zoé", mode: "essai", accepted: true };
+  await acceptDpaeMandate(A.ctx, est, { ...m, nom: "Premier" }, db, env);
+  await pendant(
+    (tx) => acceptDpaeMandate(A.ctx, est, { ...m, nom: "Second" }, tx, env),
+    () => revokeDpaeMandate(A.ctx, est),
+  );
+  const c = await connexion("urssaf_dpae_mandat");
+  expect(c).toMatchObject({ status: "disabled", publicConfig: { nom: "Second" } });
+});
+it("caisse Cashpad déconnectée pendant qu'un collègue corrige l'e-mail : sa clé ne revient pas", async () => {
+  const cashpad = (async () => new Response("[]", { headers: { "content-type": "application/json" } })) as never;
+  const acces = { baseUrl: "https://www6.cashpad.net", installationId: "INST42", email: "a@bistrot.example" };
+  await db.insert(schema.integrationConnections).values({
+    organizationId: A.org.id,
+    establishmentId: est,
+    provider: "cashpad",
+    status: "error",
+    secretEnc: seal("cle-fictive-1234"),
+    publicConfig: { ...acces, tokenHint: "1234", closures: [] },
+  });
+  const r = await pendant(
+    (tx) => disconnectCashpad(A.ctx, est, tx),
+    () => saveCashpadAccess(A.ctx, est, { ...acces, email: "b@bistrot.example", token: "" }, db, cashpad),
+  );
+  expect(r).toMatch(/vient de changer/);
+  expect(await connexion("cashpad")).toMatchObject({ status: "disabled", secretEnc: null });
 });

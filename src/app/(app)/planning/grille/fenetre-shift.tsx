@@ -1,5 +1,6 @@
 "use client";
 /** Petite fenêtre d'un shift : horaires, repas, validation, remplaçant. */
+import { ControleSaisie } from "../controle-saisie";
 import { MealStepper } from "./repas";
 import { deLieu } from "@/lib/format/lieu";
 import { useState, useTransition } from "react";
@@ -164,6 +165,9 @@ export function ShiftPopover({
         data-shift-popover
       >
         <ShiftFields v={v} set={(k, x) => setV((o) => ({ ...o, [k]: x }))} idp={`sp-${shift.id.slice(0, 8)}`} />
+        <ControleSaisie
+          v={{ employeeId: null, date: shift.date, startTime: v.startTime, endTime: v.endTime, pause: v.breakMinutes }}
+        />
         {/* v0.268 : repas pris sur place (avantage en nature), affiché 🍽️ sur le shift et compté dans l'export du mois. */}
         <div className="flex flex-wrap items-center gap-2 text-xs" data-shift-meals>
           <label className="flex cursor-pointer items-center gap-1.5 font-medium text-fg">

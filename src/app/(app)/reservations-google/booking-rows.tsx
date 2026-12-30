@@ -127,8 +127,8 @@ export function BookingRow({
         {showDay && <span className="block text-xs text-muted first-letter:uppercase">{dayTitle(r.day)}</span>}
         <span className="font-medium">{r.name}</span> · {r.covers} pers.
         {r.phone ? (
-          <span className="text-muted">
-            {" · "}
+          <span className="text-muted max-sm:block">
+            <span className="max-sm:hidden"> · </span>
             <a href={telHref(r.phone)} className="whitespace-nowrap text-accent underline underline-offset-2">
               {formatPhone(r.phone)}
             </a>
@@ -294,8 +294,8 @@ export function CancelledRow({ r, manage }: { r: Cancelled; manage: boolean }) {
         <span className="block text-xs text-muted first-letter:uppercase">{dayTitle(r.day)}</span>
         <span className="font-medium">{r.name}</span> · {r.covers} pers.
         {r.phone && (
-          <span className="text-muted">
-            {" · "}
+          <span className="text-muted max-sm:block">
+            <span className="max-sm:hidden"> · </span>
             <a href={telHref(r.phone)} className="whitespace-nowrap text-accent underline underline-offset-2">
               {formatPhone(r.phone)}
             </a>

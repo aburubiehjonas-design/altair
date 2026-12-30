@@ -60,6 +60,25 @@ export async function purchaseControlForUnchecked(
   return out;
 }
 
+/**
+ * Un seul seuil de hausse pour plusieurs restaurants lus ensemble (C07-289) : le leur quand ils ont tous le même (toujours le cas
+ * d'un compte d'un seul restaurant, dont le réglage n'avait aucun effet sur la page des prix), sinon celui du groupe.
+ * `differents` : des restaurants ont un autre seuil, la page le dit.
+ */
+export async function sharedRiseControlUnchecked(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  dbx: DB = defaultDb,
+): Promise<{ control: PurchaseControl; differents: boolean }> {
+  const controls = await purchaseControlForUnchecked(ctx, establishmentIds, dbx);
+  const [first, ...others] = establishmentIds.map((id) => controls.get(id)!);
+  if (!first) return { control: controls.org, differents: false };
+  const differents = others.some(
+    (c) => !new D(c.riseThresholdPct).eq(first.riseThresholdPct) || c.riseWindowDays !== first.riseWindowDays,
+  );
+  return { control: differents ? controls.org : first, differents };
+}
+
 /** Valeurs effectives (et leur origine) pour l'organisation (establishmentId null) ou un établissement. */
 export async function getPurchaseControl(ctx: AccessContext, establishmentId: string | null, dbx: DB = defaultDb) {
   if (!hasPermission(ctx, "purchases.view") && !hasPermission(ctx, "stock.view"))

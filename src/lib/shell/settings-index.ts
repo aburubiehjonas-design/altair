@@ -27,6 +27,9 @@ export type SettingEntry = {
   restaurant?: boolean;
 };
 
+/** Page qui rassemble les réglages de chaque module. */
+const ALL_SETTINGS = "Réglages des modules";
+
 export const SETTINGS: readonly SettingEntry[] = [
   {
     href: "/profil",
@@ -212,6 +215,20 @@ export const SETTINGS: readonly SettingEntry[] = [
     restaurant: true,
   },
   {
+    href: "/administration/comparer",
+    label: "Comparer deux restaurants",
+    where: "Mes restaurants",
+    words: [
+      "comparer les reglages",
+      "comparer mes restaurants",
+      "difference entre deux restaurants",
+      "reglages differents",
+      "memes reglages",
+    ],
+    permissions: ["structure.view"],
+    restaurant: true,
+  },
+  {
     href: "/administration/membres",
     label: "Équipe et accès",
     where: "Réglages",
@@ -346,7 +363,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   },
   {
     href: "/administration/modules",
-    label: "Réglages des modules",
+    label: ALL_SETTINGS,
     where: "Réglages",
     words: ["parametre", "module", "option", "reglage", "personnaliser", "configuration", "configurer"],
     permissions: ["structure.view"],
@@ -479,7 +496,11 @@ export function searchSettings(entries: readonly SettingEntry[], rawQuery: strin
       ? []
       : [{ item: { id: `reglage:${e.href}`, title: e.label, detail: e.where, href: e.href }, rank }];
   });
-  return found.length ? { key: "reglages", label: "Réglages", ...bestMatches(found, limit) } : null;
+  // « Configurer la caisse » : le réglage nommé suffit, sans la page qui les rassemble devant lui (C07-291).
+  const gathers = (f: (typeof found)[number]) => f.item.title === ALL_SETTINGS && !/module/.test(q);
+  const named = found.filter((f) => !gathers(f));
+  const kept = found.filter((f) => !gathers(f) || f.rank < 3 || !named.some((n) => n.rank < 4));
+  return kept.length ? { key: "reglages", label: "Réglages", ...bestMatches(kept, limit) } : null;
 }
 
 /**

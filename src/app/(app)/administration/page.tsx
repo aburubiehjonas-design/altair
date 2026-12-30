@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Building2, Plus, Store } from "lucide-react";
+import { Building2, Columns2, Plus, Store } from "lucide-react";
 import { currentBilling, requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/account/structure";
@@ -9,7 +9,7 @@ import { contractsOffered, viewOf } from "@/lib/modules/packs";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { LongList } from "@/components/ui/long-list";
-import { SettingsDisclosure, SettingsGroup, SettingsPage } from "@/components/ui/settings-list";
+import { SettingsDisclosure, SettingsGroup, SettingsLink, SettingsPage } from "@/components/ui/settings-list";
 import { CompanyForm, EstablishmentForm, HoldingForm } from "./forms";
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { companyRow } from "./company-row";
@@ -82,6 +82,16 @@ export default async function AdminPage({
             {/* Sans société, le formulaire ne pouvait rien créer : on dit par où commencer (C07-164). */}
             {canManage && !companies.length ? "Créez d'abord votre société, juste en dessous." : "Aucun établissement"}
           </p>
+        )}
+        {/* Avant la liste : avec dix restaurants, elle fait plusieurs écrans de téléphone. */}
+        {ests.length > 1 && (
+          <SettingsLink
+            href="/administration/comparer"
+            icon={Columns2}
+            tone="reglages"
+            label="Comparer deux restaurants"
+            hint="Ce qui est réglé autrement"
+          />
         )}
         <LongList
           placeholder="Chercher un restaurant"

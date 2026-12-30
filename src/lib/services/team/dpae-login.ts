@@ -62,6 +62,17 @@ export interface DpaeLoginView {
 
 const IC = schema.integrationConnections;
 
+/** Relit la ligne en la tenant jusqu'à la fin de la transaction. */
+async function tenue(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], organizationId: string, id?: string) {
+  if (!id) return null;
+  const [r] = await tx
+    .select()
+    .from(IC)
+    .where(and(eq(IC.id, id), eq(IC.organizationId, organizationId)))
+    .for("update");
+  return r ?? null;
+}
+
 async function row(dbx: DB, organizationId: string, establishmentId: string, provider = DPAE_PROVIDER) {
   const [r] = await dbx
     .select()
@@ -138,11 +149,18 @@ async function saveDpaeLoginUneFois(
   };
   const secretEnc = password ? seal(password) : existing!.secretEnc;
   await dbx.transaction(async (tx) => {
-    if (existing)
+    // Relu une fois tenu (C12-390) : un collègue a pu retirer l'accès ou changer le mot de passe, l'ancien ne revient pas.
+    const enPlace = await tenue(tx, ctx.organizationId, existing?.id);
+    if (!password && enPlace?.secretEnc !== existing!.secretEnc)
+      throw new DpaeLoginError(
+        "Quelqu'un vient de changer ou de retirer cet accès : rechargez la page, puis recommencez.",
+        { code: "conflit" },
+      );
+    if (enPlace)
       await tx
         .update(IC)
         .set({ publicConfig, secretEnc, status: "connected", lastError: null })
-        .where(and(eq(IC.id, existing.id), eq(IC.organizationId, ctx.organizationId)));
+        .where(and(eq(IC.id, enPlace.id), eq(IC.organizationId, ctx.organizationId)));
     else
       await tx.insert(IC).values({
         organizationId: ctx.organizationId,
@@ -313,10 +331,13 @@ export async function revokeDpaeMandate(ctx: AccessContext, establishmentId: str
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const existing = await row(dbx, ctx.organizationId, establishmentId, DPAE_MANDATE_PROVIDER);
-  const m = mandateOf(existing);
-  if (!existing || m.revokedAt) return;
+  if (!existing || mandateOf(existing).revokedAt) return;
   const revokedAt = new Date().toISOString();
   await dbx.transaction(async (tx) => {
+    // Autorisation redonnée par un collègue au même instant (C12-391) : c'est elle qui est retirée, sa trace reste.
+    const enPlace = await tenue(tx, ctx.organizationId, existing.id);
+    const m = mandateOf(enPlace);
+    if (!enPlace || m.revokedAt) return;
     await tx
       .update(IC)
       .set({ publicConfig: { ...m, revokedAt }, status: "disabled" })
