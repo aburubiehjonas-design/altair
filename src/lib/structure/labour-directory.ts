@@ -73,6 +73,9 @@ export function parseOffice(rec: unknown): PublicOffice | null {
 const cache = new Map<string, { at: number; value: PublicOffice | null; failed: boolean }>();
 const TTL_OK = 7 * 24 * 3600_000,
   TTL_FAIL = 3600_000;
+/** Au-delà, l'écran ou l'enregistrement n'attend plus l'annuaire : sa réponse sert à la lecture suivante (C10-189). */
+export const PATIENCE_ANNUAIRE = 2_000;
+const enCours = new Map<string, { depuis: number; reponse: Promise<PublicOffice | null> }>();
 
 const defaultFetcher: DirectoryFetcher = async (url) => {
   const r = await appelExterne(url, {
@@ -88,6 +91,21 @@ async function query(where: string, fetcher: DirectoryFetcher): Promise<PublicOf
   if (process.env.ALTAIR_PUBLIC_DIRECTORY_TRANSPORT === "mock" && fetcher === defaultFetcher) return null;
   const hit = cache.get(where);
   if (hit && Date.now() - hit.at < (hit.value && !hit.failed ? TTL_OK : TTL_FAIL)) return hit.value;
+  let lecture = enCours.get(where);
+  if (!lecture) {
+    const reponse = lire(where, fetcher, hit?.value ?? null).finally(() => enCours.delete(where));
+    lecture = { depuis: Date.now(), reponse };
+    enCours.set(where, lecture);
+  }
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
+  const connu = new Promise<PublicOffice | null>((r) => {
+    // La patience se compte depuis l'appel : l'écran suivant n'attend pas deux secondes de plus.
+    minuteur = setTimeout(() => r(hit?.value ?? null), Math.max(0, PATIENCE_ANNUAIRE - (Date.now() - lecture.depuis)));
+  });
+  return Promise.race([lecture.reponse, connu]).finally(() => clearTimeout(minuteur));
+}
+
+async function lire(where: string, fetcher: DirectoryFetcher, ancien: PublicOffice | null) {
   let value: PublicOffice | null = null,
     failed = true;
   try {
@@ -103,7 +121,7 @@ async function query(where: string, fetcher: DirectoryFetcher): Promise<PublicOf
   } catch {
     failed = true;
   }
-  if (failed) value = hit?.value ?? null;
+  if (failed) value = ancien;
   cache.set(where, { at: Date.now(), value, failed });
   return value;
 }
