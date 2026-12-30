@@ -290,9 +290,7 @@ it("un libellé de banque n'est pas rangé sur un morceau de mot (C12-411)", () 
   const out = (x: string) => categorize(x, "-10", DEFAULT_RULES);
   const inn = (x: string) => categorize(x, "10", DEFAULT_RULES);
   expect(
-    ["VIR SEPA EMPLOYER BRANDS", "VIR LOYER JANVIER", "PRLVLOYERSCI", "TAXE SUR LES SALAIRES", "VIR SALAIRE"].map(
-      out,
-    ),
+    ["VIR SEPA EMPLOYER BRANDS", "VIR LOYER JANVIER", "PRLVLOYERSCI", "TAXE SUR LES SALAIRES", "VIR SALAIRE"].map(out),
   ).toEqual([null, "loyer", "loyer", "impots_tva", "salaires"]);
   // Deux sens possibles : laissé à classer.
   expect(["PAIEMENT CB METRO", "COTISATION CFE CGC"].map(out)).toEqual([null, null]);
