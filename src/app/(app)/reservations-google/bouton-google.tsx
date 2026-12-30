@@ -41,7 +41,8 @@ export async function GoogleButtonState({
           {button.placed && !button.leadsTo ? (
             <div className="mb-3">
               <Alert tone="warning" title="Bouton posé, mais page de réservation fermée">
-                Un client qui appuie sur « Réserver » depuis Google ne peut pas réserver. Rouvrez votre page (étape 1)
+                Un client qui appuie sur «&nbsp;Réserver&nbsp;» depuis Google ne peut pas réserver. Rouvrez votre page
+                (étape 1)
                 {canPlace ? " ou retirez le bouton" : ""}.
               </Alert>
             </div>

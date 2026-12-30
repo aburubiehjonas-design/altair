@@ -5,7 +5,7 @@ import { frLongDay, parisDay, parisTime } from "@/lib/social/rules";
 import { loadScope } from "@/app/(app)/scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Alert } from "@/components/ui/primitives";
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 
 export type Session = Awaited<ReturnType<typeof requirePage>>;
 export type SP = Record<string, string | string[] | undefined>;
@@ -44,7 +44,7 @@ export function XhsNotLinked({ linked, name, manage = true }: { linked: boolean;
 
 export function XhsThumb({ mediaId }: { mediaId: string | undefined }) {
   return mediaId ? (
-    <Img
+    <PhotoOuMot
       src={`/media/${mediaId}?vignette=1`}
       alt=""
       className="h-18 w-13.5 shrink-0 rounded-lg bg-surface-3 object-cover"

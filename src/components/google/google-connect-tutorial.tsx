@@ -42,16 +42,17 @@ export function GoogleConnectTutorial({
           >
             business.google.com
           </a>{" "}
-          (nom, adresse, catégorie « Restaurant »).
+          (nom, adresse, catégorie «&nbsp;Restaurant&nbsp;»).
         </li>
         <li className={done(2)}>
-          <strong>Être propriétaire de la fiche</strong> : si Google affiche « Vous êtes le propriétaire de cet
-          établissement ? », cliquez dessus et validez (code par SMS, appel, e-mail ou courte vidéo selon ce que propose
-          Google). La validation peut prendre quelques jours.
+          <strong>Être propriétaire de la fiche</strong> : si Google affiche «&nbsp;Vous êtes le propriétaire de cet
+          établissement ?&nbsp;», cliquez dessus et validez (code par SMS, appel, e-mail ou courte vidéo selon ce que
+          propose Google). La validation peut prendre quelques jours.
         </li>
         <li className={done(3)}>
           <strong>Se connecter avec Google</strong> : cliquez sur le bouton ci-dessous, choisissez le compte Google qui
-          gère la fiche et acceptez « gérer vos fiches d&apos;établissement ». Vous revenez ici automatiquement.
+          gère la fiche et acceptez «&nbsp;gérer vos fiches d&apos;établissement&nbsp;». Vous revenez ici
+          automatiquement.
         </li>
         <li>
           <strong>Choisir la fiche</strong> de chaque établissement dans la liste qui apparaît. Vos avis arrivent alors

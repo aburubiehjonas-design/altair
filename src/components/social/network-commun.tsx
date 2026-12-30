@@ -1,5 +1,5 @@
 /** Morceaux communs aux écrans Instagram et Facebook. */
-import { Img } from "@/components/ui/img";
+import { PhotoOuMot } from "@/components/social/photo-ou-mot";
 import { facebookTexte } from "@/lib/social/en-ligne";
 import { requestNow } from "@/lib/request-now";
 import type { listPosts } from "@/lib/services/marketing/social";
@@ -40,7 +40,7 @@ export function Thumb({ p }: { p: Post }) {
       </span>
     );
   return src ? (
-    <Img src={src} alt="" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
+    <PhotoOuMot src={src} alt="" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
   ) : (
     <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-3 text-center text-xs text-muted">
       image à préparer

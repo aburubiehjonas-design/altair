@@ -165,7 +165,7 @@ function ModifierPrevue({
           aria-label="Réponse prévue"
           dir="auto"
           defaultValue={pub.text}
-          className="min-h-48 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
+          className="min-h-48 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm field-sizing-content"
         />
       </ActionForm>
       <SensReponse text={pub.text} prepared />
