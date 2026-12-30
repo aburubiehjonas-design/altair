@@ -23,7 +23,7 @@ import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finan
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
 import { dayHalves, onDayRate } from "@/lib/team/day-rate";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
-import { returnToFollow } from "@/lib/services/team/avenant-temporaire";
+import { assertSameVersions, returnToFollow } from "@/lib/services/team/avenant-temporaire";
 import {
   CATEGORIES,
   HCR_LEVELS,
@@ -563,6 +563,7 @@ export async function rectifyContract(
     .transaction(async (tx) => {
       // Même ordre que la correction et la suppression d'un contrat : salarié, demandes de signature, contrat (C12-365).
       await tenirSalarie(tx, ctx.organizationId, e.id);
+      await assertSameVersions(tx, e.id, all, c.id);
       // Le document parti à la signature porte encore l'ancien poste ou l'ancien motif : il ne se signe plus (C02-101).
       const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       const [row] = await tx

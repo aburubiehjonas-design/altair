@@ -13,7 +13,13 @@ import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { computePayrollEstimate, addDays, D } from "@/lib/finance";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { amendmentsTiedTo, returnKept, returnRow, returnToFollow } from "@/lib/services/team/avenant-temporaire";
+import {
+  assertSameVersions,
+  amendmentsTiedTo,
+  returnKept,
+  returnRow,
+  returnToFollow,
+} from "@/lib/services/team/avenant-temporaire";
 import {
   type ContractInput,
   type RetroImpact,
@@ -158,6 +164,8 @@ export async function addContract(
         .limit(1);
       if (enregistre)
         throw new TeamError("Un contrat vient d'être enregistré pour ce salarié : rouvrez sa fiche pour le voir.");
+      await tenirSalarie(tx, ctx.organizationId, employeeId);
+      await assertSameVersions(tx, employeeId, contracts);
       const [fiche] = await tx
         .select({ archivedAt: schema.employees.archivedAt })
         .from(schema.employees)
@@ -384,6 +392,7 @@ export async function correctContract(
   return dbx
     .transaction(async (tx) => {
       await tenirSalarie(tx, ctx.organizationId, emp.id);
+      await assertSameVersions(tx, emp.id, contracts, c.id);
       // Demandes en attente closes d'abord : une signature donnée au même instant est vue, et le contrat signé reste (C13-132).
       const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await assertNotSigned(tx, ctx.organizationId, c.id);
@@ -535,6 +544,7 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
     // Signé, déclaré ou suivi d'un avenant au même instant (C13-132) : revérifié contrat verrouillé, demandes en attente closes.
     await unSeulGeste(tx, `contrat:${c.employeeId}`);
     await tenirSalarie(tx, ctx.organizationId, c.employeeId);
+    await assertSameVersions(tx, c.employeeId, contracts, c.id);
     await cancelPendingSignatures(tx, ctx.organizationId, c.id);
     await assertNotSigned(tx, ctx.organizationId, c.id);
     const [vu] = await tx.select({ dpae: C.dpaeStatus }).from(C).where(eq(C.id, c.id)).for("update");

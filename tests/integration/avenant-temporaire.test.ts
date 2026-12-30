@@ -239,4 +239,21 @@ describe("avenant temporaire", () => {
     });
     expect(r.retroImpact).toMatchObject({ from: "2026-02-02", to: "2026-03-22", weeks: 7 });
   });
+
+  it("deux personnes au même instant : hausse et retour supprimé, jamais deux contrats qui se recouvrent (C02-344)", async () => {
+    for (let n = 0; n < 6; n++) {
+      const id = await hire(`Duo${n}`);
+      await addContract(A.ctx, id, { ...up, amendsId: await first(id), temporaryUntil: "2027-03-31" });
+      const [origin, temp, back] = await versions(id);
+      const raise = { ...up, hourlyRateGross: "15", startDate: "2027-03-01", amendsId: temp!.id };
+      const fix = { ...terms, startDate: "2026-01-05", hourlyRateGross: "14", reason: "mauvais taux" };
+      const done = await Promise.allSettled([
+        addContract(A.ctx, id, raise),
+        n % 2 ? correctContract(A.ctx, origin!.id, fix) : deleteContract(A.ctx, back!.id, "définitif"),
+      ]);
+      expect(done.some((r) => r.status === "fulfilled")).toBe(true);
+      const v = await versions(id);
+      v.slice(1).forEach((c, i) => expect((v[i]!.endDate ?? "9999") < c.startDate, JSON.stringify(v)).toBe(true));
+    }
+  });
 });

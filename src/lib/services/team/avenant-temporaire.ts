@@ -99,3 +99,26 @@ export async function amendmentsTiedTo(
     );
   return ids;
 }
+
+/**
+ * Versions relues une fois le salarié tenu (contre-audit de la PR 3099) : un retour supprimé ou déplacé par un collègue depuis la
+ * lecture laissait deux contrats se recouvrir. Rien n'est écrit si une date, un lien ou une condition a bougé.
+ * `self` : le contrat en cours de correction, que chacun peut corriger à son tour ; seules les versions autour de lui comptent.
+ */
+export async function assertSameVersions(
+  tx: Pick<DB, "select">,
+  employeeId: string,
+  read: readonly Row[],
+  self?: string,
+) {
+  const C = schema.employeeContracts;
+  const key = (rows: readonly Row[]) =>
+    rows
+      .filter((c) => c.id !== self)
+      .map((c) => JSON.stringify([c.id, c.startDate, c.endDate, c.endReason, c.amendsId, returnedTerms(c)]))
+      .sort()
+      .join();
+  const live = await tx.select().from(C).where(eq(C.employeeId, employeeId));
+  if (key(live) !== key(read))
+    throw new TeamError("Ce contrat vient de changer : rien n'est enregistré. Rechargez la page pour le voir.");
+}
