@@ -53,6 +53,16 @@ const CHALEUR_EN_CUISINE = {
 
 /** Un client qui dit avoir été malade, avec ses mots. */
 const SYMPTOMES = "malades?|intoxi\\w*|tiac|vomi\\w*|diarrhees?|nausees?|mal (?:au|a l) (?:ventre|estomac)|mal digere";
+/** Une arnaque possible, par message ou par téléphone. */
+const MESSAGE_SUSPECT: Definition = {
+  titre: "Un message suspect",
+  texte:
+    "Ne répondez pas, ne cliquez sur aucun lien et ne donnez ni RIB, ni code, ni mot de passe. Appelez l'organisme au numéro que vous connaissez déjà, jamais à celui du message. Vous pouvez signaler le message sur signal-spam.fr. Si vous avez déjà donné vos coordonnées bancaires, faites opposition tout de suite auprès de votre banque, gardez le message comme preuve et portez plainte si de l'argent est parti. Conseil gratuit : Info Escroqueries, 0 805 805 817.",
+  source: {
+    label: "Cybermalveillance.gouv.fr, fiche hameçonnage",
+    url: "https://www.cybermalveillance.gouv.fr/medias/2026/02/260129_FicheReflexe_Hameconnage.pdf",
+  },
+};
 const CONTROLE_HYGIENE: Definition = {
   titre: "Lors d'un contrôle d'hygiène",
   texte:
@@ -619,6 +629,21 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Je ne compte pas vos heures. Notez-les une semaine, tâche par tâche. Rayez ce qui ne sert à rien, confiez ce qu'un autre sait faire, et gardez les chiffres, l'équipe et la qualité. Bloquez ensuite un jour entier de repos au planning, comme pour un salarié.",
       page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 192. « Un salarié part vendredi », puis « et ses congés pas pris ? ».
+  {
+    si: [/^conges non pris d un salarie qui part$/],
+    dit: {
+      titre: "Les congés non pris au départ",
+      texte:
+        "Ils se paient. Si la personne n'a pas pris tous ses congés à la fin du contrat, vous lui versez une indemnité pour les jours qui restent, avec sa dernière paie. Regardez son solde dans les congés et donnez-le à votre cabinet de paie : c'est lui qui calcule la somme.",
+      source: {
+        label: "Code du travail numérique, indemnité de congés payés",
+        url: "https://code.travail.gouv.fr/fiche-service-public/indemnite-compensatrice-de-conges-payes",
+      },
+      page: { href: "/equipe/conges", label: "Voir les congés" },
       certitude: "partielle",
     },
   },
@@ -3326,15 +3351,16 @@ const USAGES: readonly RegleDite[] = [
     sauf: mots(
       "salariee?s?|fournisseurs?|proprietaire|bailleur|altair|oublie|perdu|combien|wifi|wi fi|promos?|promotion|reduction|tablette|caisse|appli|application|clients?|clientes?|reservation|porte|alarme|cadenas|postal|coffre",
     ),
-    dit: {
-      titre: "Un message suspect",
-      texte:
-        "Ne répondez pas, ne cliquez sur aucun lien et ne donnez ni RIB, ni code, ni mot de passe. Appelez l'organisme au numéro que vous connaissez déjà, jamais à celui du message. Vous pouvez signaler le message sur signal-spam.fr. Si vous avez déjà donné vos coordonnées bancaires, faites opposition tout de suite auprès de votre banque, gardez le message comme preuve et portez plainte si de l'argent est parti. Conseil gratuit : Info Escroqueries, 0 805 805 817.",
-      source: {
-        label: "Cybermalveillance.gouv.fr, fiche hameçonnage",
-        url: "https://www.cybermalveillance.gouv.fr/medias/2026/02/260129_FicheReflexe_Hameconnage.pdf",
-      },
-    },
+    dit: MESSAGE_SUSPECT,
+  },
+  {
+    // « Mail suspect de la banque », « on me demande de payer par sms, arnaque ? » (tour 191) : rien n'est demandé en toutes lettres.
+    si: [
+      mots("mails?|e mails?|messages?|sms|textos?|courriels?|appels?|appelle\\w*|coup de fil|lien"),
+      mots("bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux|faux|fausse|phishing|hameconnage|escroquerie"),
+    ],
+    sauf: mots("salariee?s?|clients?|clientes?|avis|faux numero|combien"),
+    dit: MESSAGE_SUSPECT,
   },
   {
     // « Le patron d'à côté fait des happy hours, j'ai le droit ? » (tour 190).

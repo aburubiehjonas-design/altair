@@ -2446,6 +2446,42 @@ const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septem
   " ",
 );
 const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => string)])[] = [
+  // Tour 192. « Je paie les congés à quelqu'un qui part ? ».
+  [
+    /^(?:est ce que )?(?:je (?:dois )?|on (?:doit )?|il faut |faut il )?(?:paie|payer|paye|verser) (?:les |ses )conges (?:non pris |pas pris |restants )?(?:a|d) (?:un |une )?(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|quelqu un|employee?) qui (?:part|s en va|quitte)$/,
+    "conges non pris d un salarie qui part",
+  ],
+  // Tour 192. « Je veux passer mes plats à 1 euro de plus » : une hausse de prix, et non les ventes.
+  [
+    /^(?:je veux |on veut |je voudrais |je vais |et si je )?(?:passer?|mettre|mets|monter?|augmenter?) (?:tous )?(?:mes|les|nos) (?:plats?|prix|tarifs?) (?:a |de |d )?(?:1|un) euro(?: de plus| en plus)?$/,
+    "un euro de plus sur tous les prix",
+  ],
+  // « Mes deux restos, lequel marche le mieux ? ».
+  [
+    /^(?:(?:de |entre |sur )?(?:mes|nos|les) (?:2|deux|trois|3) (?:restos?|restaurants?|etablissements?) )(?:c est )?(?:lequel|qui|quel est celui qui) (?:marche|vend|tourne|fait) le (mieux|plus|moins bien|moins)$/,
+    (m) => `quel etablissement marche le ${m[1]}`,
+  ],
+  // « Y a un salarié qui part vendredi » : ce qu'il faut préparer, et non les ventes du vendredi.
+  [
+    /^(?:j ai |il y a |y a |ya )?(?:un |une |mon |ma )(?:salariee?|serveu(?:r|se)|cuisini(?:er|ere)|employee?|commis|plongeur|chef) (?:qui |me |nous )?(?:part|s en va|quitte|quitte le resto|quitte l equipe)(?: definitivement)?(?: (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|bientot|a la fin du mois|la semaine prochaine|le mois prochain))?$/,
+    "quels papiers donner a un salarie qui part",
+  ],
+  // « La livraison de ce matin était pas complète ».
+  [
+    /^(?:la |ma |une )livraison(?: (?:de ce matin|d hier|du jour|d aujourd hui))? (?:etait|est|n etait|n est) (?:pas complete|incomplete)$/,
+    "la livraison etait incomplete",
+  ],
+  // Tour 191. « Ma TVA c'est pour quand ? » : sa date.
+  [/^(?:la |ma )tva (?:c est |est )?(?:pour |a payer )?quand$/, "quand payer la tva"],
+  [
+    /^(?:la |ma )(?:banque|carte bancaire) (?:m |nous )?(?:a )?(?:appelle|telephone|ecrit) (?:pour|et (?:me |nous )?demande) (?:un |le |mon |mes |des )codes?$/,
+    "un appel suspect me demande mes codes",
+  ],
+  // « La masse salariale est bonne ce mois-ci ? » : oui ou non d'abord.
+  [
+    /^(?:est ce que )?(?:la |ma |notre )masse salariale (?:est |elle est )(?:bonne|correcte|normale|ok|raisonnable)( .+)?$/,
+    (m) => `ma masse salariale est dans les clous${m[1] ?? ""}`,
+  ],
   // Tour 190. « On en est où niveau chiffre ? ».
   [
     /^(?:on|j) en (?:est|suis) ou (?:niveau|cote|sur le|au niveau du) (?:chiffres?|ca|ventes?)(?: la)?$/,

@@ -214,6 +214,81 @@ const UN_SEUL_JOUR = new RegExp(
 const PERIME = /(?<= |^)(?:perim\w*|dlc|dates? limites?|dates? courtes?)(?= |$)/;
 
 const SUITES: readonly Suite[] = [
+  // Tour 192. « Mon plus gros problème ? », puis « je règle ça comment ? » : la suite des points à regarder.
+  {
+    mots: seule("(?:et )?(?:comment )?(?:je |on )?(?:regle|corrige|resous|arrange) (?:ca|cela)(?: comment)?"),
+    apres: ["anomalies"],
+    question: () => "que faire en premier",
+  },
+  // « Qui est malade ? », puis « faut que je le remplace ? ».
+  {
+    mots: seule("(?:et )?(?:il )?(?:faut|je dois|on doit)(?: que)? (?:je |on )?(?:le |la |les )(?:remplace|remplacer)"),
+    apres: ["absences"],
+    question: () => "un salarie est absent comment faire",
+  },
+  // « Combien d'annulations ? », puis « ça m'a coûté combien ? » : les mêmes annulations, et non les ventes.
+  {
+    mots: seule("(?:et )?(?:ca |cela )(?:m |nous )?(?:a )?coute combien"),
+    apres: ["caisse"],
+    dite: /(?<= |^)annul\w*(?= |$)/,
+    question: (a) => `annulations en caisse ${a.quand}`.trim(),
+  },
+  // « Combien de couverts dimanche ? », « et le dimanche d'avant ? », puis « c'est mieux ou pas ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:du coup )?(?:c est |c etait )(?:mieux|moins bien|bien|en hausse|en baisse) ou (?:pas|non|pire|moins bien|mieux)",
+    ),
+    apres: ["couverts"],
+    question: (a) => (a.quand ? `les couverts ${a.quand} par rapport a la semaine d avant` : null),
+  },
+  // Tour 191. « Niveau personnel hier ? », puis « on était trop » : le coût face au repère, et non les couverts.
+  {
+    mots: seule(
+      "(?:je crois qu |du coup )?(?:on |j )(?:etait|est|etaient|avait|a) trop(?: nombreux| de monde| de personnel)?",
+    ),
+    apres: ["personnel"],
+    question: (a) => `ma masse salariale est trop haute ${a.quand}`.trim(),
+  },
+  // « Combien de réservations ce week-end ? », puis « tu penses qu'on sera plein ? », « je rappelle les gens ? ».
+  {
+    mots: seule(
+      "(?:tu penses |tu crois |a ton avis |vous pensez )(?:qu )?(?:on |ce )(?:sera|va etre) (?:complet|plein|blinde)",
+    ),
+    apres: ["reservations"],
+    question: (a) => (a.quand ? `on est complet ${a.quand}` : null),
+  },
+  {
+    mots: seule(
+      "(?:il )?(?:faut|je dois|on doit)(?: que)? (?:je |on )?(?:les )?(?:rappelle|rappeler|confirmer?|appelle|appeler)(?: (?:les gens|les clients|tout le monde|avant))*",
+    ),
+    apres: ["reservations"],
+    question: () => "comment eviter les no show",
+  },
+  // « Qui est en congé la semaine prochaine ? », puis « il reste qui ? » : la même période, et non aujourd'hui.
+  {
+    mots: seule("(?:il |du coup il )?reste qui(?: (?:en |au |a la )(salle|cuisine|bar|plonge))?"),
+    apres: ["absences"],
+    question: (a, m) =>
+      a.quand
+        ? `qui travaille ${m[1] && UN_SEUL_JOUR.test(a.quand) ? `${m[1] === "bar" ? "au" : m[1] === "plonge" ? "a la" : "en"} ${m[1]} ` : ""}${a.quand}`
+        : null,
+  },
+  // « Ma TVA, c'est pour quand ? », puis « j'ai assez de côté ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:j |on )(?:ai |a )(?:assez|de quoi|ce qu il faut)(?: (?:de cote|pour payer|pour la payer))?",
+    ),
+    apres: ["tva", "echeances"],
+    question: () => "on a assez pour payer la tva",
+  },
+  // « Mon coût matière ? », « comment je le baisse ? », puis « ça me ferait gagner combien ? ».
+  {
+    mots: seule("(?:et )?(?:ca |cela )(?:me |nous )?(?:ferait|fera|fait) (?:gagner|economiser) combien"),
+    apres: ["matiere", "rentabilite"],
+    ecrite: true,
+    dite: /(?<= |^)(?:matieres?|food cost|marchandises?|baisse[rz]?)(?= |$)/,
+    question: () => "combien je gagne si je baisse mon cout matiere d un point",
+  },
   // Tour 190. « Combien de couverts à midi ? », puis « et hier midi ? » : les couverts, et non les ventes.
   {
     mots: seule(
@@ -4262,6 +4337,109 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:huiles?|friture|friteuse)(?= |$)/,
     question: "comment savoir si l huile est usee",
   },
+  // Tour 192. « Passer mes plats à 1 euro de plus », puis « ça rapporte combien ? », « les clients vont râler ».
+  {
+    mots: seule(
+      "(?:et )?(?:ca |cela )(?:me |nous )?(?:rapporte|rapporterait|rapportera|fait|ferait) combien(?: en plus| de plus| par mois| au total)*",
+    ),
+    dite: /^un euro de plus sur tous les prix$/,
+    question: "si le ticket moyen augmente de 1 euro",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:les |mes )clients (?:vont|risquent de|vont pas) (?:raler|se plaindre|partir|le prendre mal|apprecier)",
+    ),
+    dite: /^un euro de plus sur tous les prix$/,
+    question: "les clients trouvent que c est cher",
+  },
+  // « Un salarié part vendredi », puis « je lui donne quoi comme papiers ? », « et ses congés pas pris ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:lui )?(?:donne|dois donner|fais|prepare|remets) (?:quoi comme|quels?) (?:papiers?|documents?)",
+    ),
+    dite: /(?<= |^)salarie qui part$/,
+    question: "quels papiers donner a un salarie qui part",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?(?:ses|les) (?:conges?|cp)(?: (?:payes|restants))?(?: (?:pas|non|qu il n a pas|qu elle n a pas) pris)?",
+    ),
+    dite: /(?<= |^)salarie qui part$/,
+    question: "conges non pris d un salarie qui part",
+  },
+  // « La livraison était incomplète », puis « je fais une réclamation comment ? ».
+  {
+    mots: seule("(?:et )?(?:comment )?(?:je |on )?(?:fais|fait|faire|depose) une (?:reclamation|plainte)(?: comment)?"),
+    dite: /(?<= |^)(?:livraisons?|livreur|fournisseurs?|facture|ce qui est arrive)(?= |$)/,
+    question: "la livraison etait incomplete",
+  },
+  // « Mes ventes à emporter ? », puis « et la part dans le total ? ».
+  {
+    mots: seule("(?:et )?(?:c est )?(?:la |quelle |sa )?part (?:dans le|du|sur le) (?:total|chiffre|ca)"),
+    dite: /(?<= |^)a emporter(?= |$)/,
+    question: "part des ventes a emporter",
+  },
+  // « Combien de pourboires ? », puis « faut les déclarer ? ».
+  {
+    mots: seule("(?:et )?(?:il )?(?:faut|je dois|on doit)(?: il)? (?:les |que je les )?(?:declarer?)"),
+    dite: /(?<= |^)pourboires?(?= |$)/,
+    question: "faut il declarer les pourboires",
+  },
+  // Tour 191. « Lequel augmente le plus ? », puis « je peux négocier comment ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:comment )?(?:je |on )?(?:peux |peut |dois )?(?:negocie|negocier)(?: comment| avec lui| avec eux| ca| le prix| les prix)*",
+    ),
+    dite: /(?<= |^)(?:fournisseurs?|achats?|prix|hausses?|augment\w*)(?= |$)/,
+    question: "comment negocier avec un fournisseur",
+  },
+  // « Je veux embaucher un serveur », puis « faut combien de ventes en plus ? », « quels papiers ? », « et pour un extra ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:il )?(?:me |nous )?(?:faut|faudrait) combien de (?:ventes?|ca|chiffre)(?: en plus| de plus)?(?: pour (?:ca|le payer|la payer))?",
+    ),
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*|coute\w* (?:un |une )?(?:salarie|serveur|cuisinier|commis|plongeur)\w*|ventes pour payer un salarie)(?= |$)/,
+    question: "combien de ventes pour payer un salarie",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:fais|fait|dois faire|prepare) |il faut |faut |c est )?quels? (?:papiers?|documents?|demarches?)(?: (?:il )?(?:faut|a faire))?",
+    ),
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*|coute\w* (?:un |une )?(?:salarie|serveur|cuisinier|commis|plongeur)\w*|ventes pour payer un salarie)(?= |$)/,
+    question: "quels papiers pour embaucher",
+  },
+  {
+    mots: seule("(?:et )?pour un extra"),
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*|papiers?)(?= |$)/,
+    question: "papiers pour embaucher un extra",
+  },
+  // « Quelle température pour la viande ? », puis « et si c'est au-dessus ? », « combien de temps max ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:si )?(?:c est |elle est |il est |ca passe |ca monte )?au dessus(?: (?:je |on )(?:fais|fait) quoi)?",
+    ),
+    dite: /(?<= |^)temperatures?(?= |$)/,
+    question: "la chambre froide est trop chaude",
+  },
+  {
+    mots: seule("(?:et )?(?:pendant )?combien de temps(?: (?:max(?:imum)?|au max(?:imum)?|au plus))?"),
+    dite: /(?<= |^)(?:temperatures?|froide est trop chaude|hors du (?:frigo|froid))(?= |$)/,
+    question: "combien de temps la viande peut rester hors du frigo",
+  },
+  // « Je dois la payer pendant son arrêt ? », puis « et si ça dure un mois ? » : la même réponse.
+  {
+    mots: seule(
+      "(?:et )?si (?:ca |il |elle |l arret )(?:dure|continue|se prolonge|est prolongee?)(?: (?:longtemps|(?:plus d |pendant )?(?:un|une|deux|trois|\\d+) (?:mois|semaines?)))?",
+    ),
+    dite: /(?<= |^)(?:arret|malade|maladie)(?= |$)|(?<= |^)pay\w* .*absen/,
+    question: (_, derniere) => derniere,
+  },
+  // « Je dois lui payer des heures sup ? », puis « à combien ? ».
+  {
+    mots: seule("(?:et )?(?:a combien|combien de plus|c est paye combien|majorees? (?:a |de )?combien)"),
+    dite: /(?<= |^)(?:payer|paye|dois).* heures? sup\w*(?= |$)/,
+    question: (_, derniere) => derniere,
+  },
   // Tour 190. « Un client a été malade », puis « je lui réponds quoi ? ».
   {
     mots: seule(
@@ -6843,7 +7021,7 @@ const APRES_UNE_REGLE: readonly {
     mots: seule(
       "(?:est ce que )?(?:c est |ce serait )?(?:possible|faisable|raisonnable|rentable)(?: avec mes chiffres| pour moi)?|(?:j |je |on )(?:peux|peut|ai les moyens|a les moyens)(?: me le permettre| se le permettre)?",
     ),
-    dite: /(?<= |^)(?:embauch\w*|recrut\w*)(?= |$)/,
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*|coute\w* (?:un |une )?(?:salarie|serveur|cuisinier|commis|plongeur)\w*|ventes pour payer un salarie)(?= |$)/,
     question: "si j embauche",
   },
   // « Je peux embaucher mon fils ? », puis « il a 15 ans » : l'âge change la réponse.
@@ -8304,7 +8482,7 @@ const APRES_UNE_REGLE: readonly {
     mots: seule(
       "(?:et )?(?:ca |il |elle )(?:va )?(?:me |nous )?(?:coutera|coute|couterait|coutera|couter|coutera t il) combien(?: (?:par mois|par an|en tout))?",
     ),
-    dite: /(?<= |^)(?:embauch\w*|recrut\w*)(?= |$)/,
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*|coute\w* (?:un |une )?(?:salarie|serveur|cuisinier|commis|plongeur)\w*|ventes pour payer un salarie)(?= |$)/,
     question: "combien me coute un salarie en plus",
   },
   {
@@ -10140,6 +10318,21 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:congelateurs?|congelos?)(?: [a-z]+){0,2} (?:en panne|(?:ne )?(?:marche|fonctionne) (?:plus|pas)|casse|hs|arrete|lache|mort)/,
     question: "des surgeles ont commence a fondre",
+  },
+  // « Quel plat est le moins rentable ? », puis « par quoi le remplacer ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:par quoi (?:je |on )?(?:le |la |les )?(?:remplacer?|remplace)|(?:je |on )(?:le |la |les )(?:remplace|remplacerais) par quoi|(?:je |on )mets quoi a la place)",
+    ),
+    dite: /(?<= |^)(?:plats?|desserts?|entrees?|carte|rentables?|vire|retir\w*)(?= |$)/,
+    question: "remplacer un plat de la carte par quoi",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:du coup )?(?:je |on )(?:le |la |les )(?:vire|enleve|retire|garde|supprime)(?: ou pas| de la carte)?",
+    ),
+    dite: /(?<= |^)(?:plats?|desserts?|entrees?)(?= |$).*(?<= |^)(?:moins|pire|rentables?)(?= |$)/,
+    question: "retirer un plat qui se vend mal",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
