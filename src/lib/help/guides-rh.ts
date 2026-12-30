@@ -433,8 +433,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez la case du salarié, au premier jour d'absence. Au téléphone, touchez le « + » à côté de son nom.",
       "Touchez « Nouvelle absence » (au téléphone, « Poser un repos ou une absence »), puis choisissez le type.",
-      "Pour plusieurs jours, indiquez le dernier dans « Jusqu'au (inclus) ».",
-      "Touchez « Ajouter ».",
+      "Pour plusieurs jours, indiquez le dernier dans « Jusqu'au (inclus) » (« Au (inclus) » au téléphone).",
+      "Touchez « Ajouter ». Au téléphone, touchez « Poser pour », suivi du prénom.",
     ],
     tip: "En fin de mois, ALTAIR rappelle de joindre les arrêts de travail à l'envoi pour la comptable.",
     href: "/planning",
