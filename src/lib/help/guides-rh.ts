@@ -432,7 +432,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Noter un arrêt maladie ou un congé",
     steps: [
       "Touchez la case du salarié, au premier jour d'absence. Au téléphone, touchez le « + » à côté de son nom.",
-      "Touchez « Nouvelle absence », puis choisissez le type d'absence.",
+      "Touchez « Nouvelle absence » (au téléphone, « Poser un repos ou une absence »), puis choisissez le type.",
       "Pour plusieurs jours, indiquez le dernier dans « Jusqu'au (inclus) ».",
       "Touchez « Ajouter ».",
     ],
