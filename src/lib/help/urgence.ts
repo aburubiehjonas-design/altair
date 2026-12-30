@@ -6,6 +6,8 @@
 import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { autreLangue } from "@/lib/search/autre-langue";
 import { searchKey } from "@/lib/search/pages";
+import { normaliser } from "@/lib/ialtair/texte";
+import { CHOSE_RENVERSEE } from "@/lib/ialtair/urgences";
 import { aLOreille } from "./oreille";
 import { isWord } from "./sense";
 import { enToutesLettres } from "./sms";
@@ -62,6 +64,7 @@ const AFTERWARDS: readonly string[] = [
 export function helpEmergency(q: string): Emergency | null {
   // « Fire in the kitchen », « 厨房着火了 » : lu avant les raccourcis français, qui le déformeraient (tour 204).
   if (autreLangue(q)?.danger) return emergencyFor(q);
+  if (CHOSE_RENVERSEE.test(normaliser(q).trim())) return null;
   // « jsui coupé », « ya le feu » : une urgence s'écrit vite et mal (tour 168).
   const spelled = enToutesLettres(q);
   const said = consigne(q) ?? (spelled === q ? null : consigne(spelled));

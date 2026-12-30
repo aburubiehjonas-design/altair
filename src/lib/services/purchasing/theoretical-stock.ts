@@ -111,7 +111,7 @@ async function daysWithoutSales(ctx: AccessContext, establishmentId: string, per
             lte(S.businessDate, yesterday),
           ),
         ),
-    () => enteredClosuresUnchecked(ctx, [establishmentId], { from: period.from, to }, dbx),
+    () => enteredClosuresUnchecked(ctx, [establishmentId], { from: period.from, to }, dbx, true),
   ]);
   return emptyOpenDays(
     sold.map((r) => String(r.day)),

@@ -12,7 +12,7 @@ import { Badge, PageHeader } from "@/components/ui/primitives";
 import { lieux } from "@/lib/format/lieux";
 import { devicesAddedBy } from "@/lib/services/account/tablets";
 import { ReserveAuRestaurant } from "@/components/admin/reserve-au-restaurant";
-import { InviteBadge } from "../../members";
+import { FicheBadge, InviteBadge } from "../../members";
 import { AccessCard } from "./access-card";
 import { DangerCard } from "./danger-card";
 import { FineAccess } from "./fine-access";
@@ -62,6 +62,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
           <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
         )}
         {!m.hidden && !m.lastLoginAt && <InviteBadge until={m.inviteUntil} shared={m.shared} />}
+        <FicheBadge lieu={m.ficheAilleurs} />
       </div>
 
       <ReserveAuRestaurant assistance={!!s.assistance}>

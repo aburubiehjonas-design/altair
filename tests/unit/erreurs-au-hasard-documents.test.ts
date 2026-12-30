@@ -70,9 +70,9 @@ describe("contrats", () => {
   });
   it("CDD rompu pour un CDI : un jour par semaine entière du contrat", () => {
     const cdd = { ...cdi("2026-11-02"), kind: "cdd", endDate: "2026-12-20" };
-    // Du 2 novembre au 20 décembre : 48 jours, soit 6 semaines entières.
+    // Du 2 novembre au 20 décembre : 49 jours, soit 7 semaines entières.
     expect(endReasonHint("demission", cdd, "2026-12-01")).toContain(
-      "Préavis : 6 jours, donc dernier jour le 07/12/2026",
+      "Préavis : 7 jours ouvrés, donc dernier jour vers le 10/12/2026",
     );
   });
   it("nature écrite sur la déclaration d'embauche", () => {

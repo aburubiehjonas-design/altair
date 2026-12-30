@@ -30,6 +30,7 @@ import {
   HURT_GUIDES,
   NO_RETURN,
   PLAIN_SUBJECT,
+  SOCIAL_ONLY,
   atHome,
   erasesAccount,
   lostText,
@@ -165,7 +166,7 @@ const EMPTY = new Set(
 /** Quand, et non quoi : « il part à la fin du mois » ne parle pas de la fin de mois de la paie. Dit seul, on le garde. */
 // « Copier la semaine dernière » : la semaine est ce qu'on copie, pas une date.
 const WHEN =
-  /(?<=\S)(?<!copier|copie|reprendre|dupliquer|refaire) (?:(?:a|avant|d ici|pour|vers?) (?:la )?fin (?:du|de la|de l) (?:moi|semaine|annee)|(?:la semaine|le moi|l annee) (?:derniere?|dernier|prochaine?|passee?)|ce soir|hier soir|cette (?:semaine|annee)|ce moi)(?= |$)/g;
+  /(?<=\S)(?<!copier|copie|reprendre|dupliquer|refaire|\d ?h|\d heure) (?:(?:a|avant|d ici|pour|vers?) (?:la )?fin (?:du|de la|de l) (?:moi|semaine|annee)|(?:la semaine|le moi|l annee) (?:derniere?|dernier|prochaine?|passee?)|ce soir|hier soir|cette (?:semaine|annee)|ce moi)(?= |$)/g;
 
 const ASKING = ["combien", "pourquoi"];
 
@@ -839,7 +840,10 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "me payer ce mois",
       "me verser un salaire",
       "combien je peux me payer",
+      "peux me payer",
+      "puis-je me payer",
     ],
+    unless: ["restaurant", "resto", "deuxième", "four", "matériel", "salarié", "employé"],
     text: "ALTAIR montre l'argent disponible et ce qui reste à payer, mais ne décide pas pour vous. Gardez de côté la TVA, les salaires, les charges et le loyer du mois prochain. Salaire ou dividendes : c'est une question pour votre comptable.",
     guide: "savoir-si-je-gagne-de-largent",
     gerant: true,
@@ -1392,7 +1396,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       / (?:sent l alcool|a (?:trop )?bu(?! (?:\w+ ){0,3}(?:cafe|eau|the|coca|jus|soda|sirop|chocolat) )|(?:est|arrive|arrivee|venu|venue) (?:ivre|bourre|bourree|saoul|soul|drogue|droguee|defonce|alcoolise)|boit (?:pendant|au|en|sur)|se drogue\w*|fume (?:du|de la) (?:shit|cannabi\w*|joint)|prend de la (?:drogue|cocaine|coke)) /.test(
         asked,
       ) &&
-      / (?:salarie|salariee|serveur|serveuse|cuisinier|commi|plongeur|employe|employee|chef|second|barman|apprenti) /.test(
+      / (?:salarie|salariee|serveur|serveuse|cuisinier|commi|plongeur|employe|employee|chef|second|barman|apprenti|collegue) /.test(
         asked,
       ),
     gerant: true,
@@ -1676,6 +1680,14 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: ["sms", "texto"],
     unless: [
+      "démission",
+      "démissionné",
+      "démissionne",
+      "démissionner",
+      "licencier",
+      "licencié",
+      "virer",
+      "viré",
       "arrêt de travail",
       "malade",
       "m'a envoyé",
@@ -1809,6 +1821,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "dans la caisse",
       "déposer les espèce",
       "dépôt d'espèces",
+      "espèces à la banque",
+      "liquide à la banque",
       "tiroir caisse",
     ],
     unless: ["ventes", "relier", "chiffre"],
@@ -3915,6 +3929,10 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "repas gratuit",
       "manger au travail",
       "manger gratuit",
+      "repas est gratuit",
+      "repas est-il gratuit",
+      "repas sont gratuits",
+      "repas offert",
       "manger gratuitement",
       "manger au restaurant",
       "payer mon repas",
@@ -4863,7 +4881,7 @@ export function searchTerms(raw: string): GlossaryTerm[] {
 }
 
 /** « Effacer définitivement » : tant que l'on ne dit pas quoi, un guide sans retour ne vient pas en premier. */
-const FIRST_ONLY_IF: Readonly<Record<string, RegExp | undefined>> = { ...NO_RETURN, ...ALTAIR_BILLING };
+const FIRST_ONLY_IF: Readonly<Record<string, RegExp | undefined>> = { ...NO_RETURN, ...ALTAIR_BILLING, ...SOCIAL_ONLY };
 function saferFirst(asked: string, found: readonly HelpGuide[]): readonly HelpGuide[] {
   const vague = (g: HelpGuide) => FIRST_ONLY_IF[g.slug]?.test(asked) === false;
   const plain = found.find((g) => PLAIN_SUBJECT[g.slug]?.test(asked));

@@ -205,6 +205,27 @@ export interface VatPeriod {
   dueDate: string;
 }
 
+export type VatSetting = { vatRegime: VatRegime | null; vatDueDay: number | null };
+/**
+ * Déclaration de TVA d'un restaurant au sein de sa société (C07-294) : une société n'en dépose qu'une, alors que le réglage est
+ * gardé par restaurant. Non renseignée ici, celle des autres restaurants sert si elle est la même pour tous ; `differs` dit
+ * qu'un autre restaurant de la société en a une différente.
+ */
+export function vatInCompany(
+  own: VatSetting,
+  others: readonly VatSetting[],
+): VatSetting & { shared: boolean; differs: boolean } {
+  const key = (v: VatSetting) => (v.vatRegime && v.vatDueDay ? `${v.vatRegime}|${v.vatDueDay}` : null);
+  const known = new Map(others.flatMap((v) => (key(v) ? [[key(v)!, v] as const] : [])));
+  const mine = key(own);
+  const { vatRegime, vatDueDay } = own;
+  if (mine) return { vatRegime, vatDueDay, shared: false, differs: [...known.keys()].some((k) => k !== mine) };
+  const [only] = known.size === 1 ? known.values() : [];
+  return only
+    ? { vatRegime: only.vatRegime, vatDueDay: only.vatDueDay, shared: true, differs: false }
+    : { vatRegime, vatDueDay, shared: false, differs: known.size > 1 };
+}
+
 /**
  * Périodes de TVA dont l'échéance tombe entre `from` et `to` (inclus), d'après le régime et le jour d'échéance renseignés
  * (le jour exact dépend du dossier : à confirmer avec l'expert-comptable ; ALTAIR ne l'invente pas).

@@ -167,6 +167,24 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
         .where(inArray(schema.membershipEstablishments.membershipId, ids))
     : [];
   const userIds = rows.map((r) => r.userId);
+  const F = schema.employees;
+  const fiches = userIds.length
+    ? await dbx
+        .select({ userId: F.userId, id: F.establishmentId, name: schema.establishments.name })
+        .from(F)
+        .innerJoin(schema.establishments, eq(schema.establishments.id, F.establishmentId))
+        .where(and(eq(F.organizationId, ctx.organizationId), inArray(F.userId, userIds), isNull(F.archivedAt)))
+    : [];
+  /**
+   * Restaurant de la fiche salarié quand l'accès ne le couvre pas : après une mutation, l'accès d'un responsable ne suit
+   * pas, et cela n'était dit qu'une fois, à l'enregistrement (C07-295). Son nom reste tu à qui ne gère pas ce restaurant.
+   */
+  const ficheAilleurs = (userId: string, all: boolean, ests: { id: string }[]) => {
+    const siennes = fiches.filter((f) => f.userId === userId);
+    if (all || !siennes.length || siennes.some((f) => ests.some((e) => e.id === f.id))) return null;
+    const vue = siennes.find((f) => ctx.establishmentIds === null || ctx.establishmentIds.includes(f.id));
+    return vue?.name ?? "un autre restaurant";
+  };
   // Invitation jamais ouverte, encore valable ou non : l'écran dit « expirée, à renvoyer » (C07-064).
   const invites = userIds.length
     ? await dbx
@@ -205,6 +223,7 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
       ...r,
       role: r.role as Role,
       establishments,
+      ficheAilleurs: ficheAilleurs(r.userId, r.all, establishments),
       lastLoginAt: hidden ? null : r.lastLoginAt,
       disabledAt: hidden ? null : r.disabledAt,
       mfaAt: hidden ? null : r.mfaAt,

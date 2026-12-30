@@ -50,6 +50,7 @@ export type Member = {
   hidden: boolean;
   moduleRoles: ModuleRoles | null;
   viaGroup: boolean;
+  ficheAilleurs: string | null;
 };
 
 /** Écart avec le rôle, ou avec les modules choisis, et droits sensibles ajoutés (C12-271 : aussi pour les accès par module). */
@@ -75,6 +76,16 @@ function FineBadges({ member: m }: { member: Member }) {
 const jour = (d: Date) =>
   d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "2-digit" });
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+
+/** Accès qui ne couvre pas le restaurant de la fiche salarié (C07-295). */
+export function FicheBadge({ lieu }: { lieu: string | null }) {
+  if (!lieu) return null;
+  return (
+    <Badge tone="warning" className="max-sm:whitespace-normal" data-fiche-ailleurs>
+      fiche salarié : {lieu}, hors de cet accès
+    </Badge>
+  );
+}
 
 /** Personne jamais connectée : invitation en cours avec sa date de fin, ou expirée et à renvoyer (C07-064). */
 export function InviteBadge({ until, shared }: { until: Date | null; shared: boolean }) {
@@ -412,6 +423,7 @@ export function MembersCard({
                     n&apos;ouvre aucun module affiché
                   </Badge>
                 )}
+                <FicheBadge lieu={m.ficheAilleurs} />
                 {m.viaGroup && (
                   <Badge tone="info" data-via-group>
                     gérant du groupe, réglé par l&apos;équipe ALTAIR
