@@ -434,6 +434,20 @@ export async function siretOtherCompany(
   return c?.siren && siretHorsSiren(e.siret, c.siren) ? { legalName: c.legalName, siren: c.siren } : null;
 }
 
+/** Restaurants de la société dont le SIRET n'est pas de son SIREN (C07-297) : après un changement de SIREN, à corriger. */
+export async function restaurantsHorsSiren(
+  ctx: AccessContext,
+  c: { id: string; siren: string | null },
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "structure.manage");
+  const { siren } = c;
+  if (!siren) return [];
+  return (await listEstablishments(ctx, dbx))
+    .filter(({ e }) => e.companyId === c.id && e.siret && siretHorsSiren(e.siret, siren))
+    .map(({ e }) => e.name);
+}
+
 export const establishmentUpdateSchema = establishmentSchema.omit({ companyId: true });
 
 /** Fiche de l'établissement : nom, type, adresse, SIRET (clé de Luhn), APE (NN.NNL) et convention collective. */

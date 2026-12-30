@@ -21,7 +21,7 @@ import { settleNotifications } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
 import { addDaysIso } from "@/lib/reports/period";
 import { percentFigure } from "@/lib/reports/closing";
-import { alertSummary, isCopyField, presenceReport, type CopyField } from "@/lib/seo/presence";
+import { alertSummary, isCopyField, presenceReport, type CopyField, type PresenceIssue } from "@/lib/seo/presence";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { getVisibility } from "./visibility";
 import { getFacebookPage, getMetaStatus } from "./social-connexion";
@@ -30,6 +30,25 @@ import { SeoError } from "./seo";
 
 const META_PROVIDER = "meta";
 const safe = (e: unknown) => (e instanceof Error && e.message ? e.message.slice(0, 200) : "Lecture impossible.");
+
+/**
+ * Tout est juste à la relecture : l'alerte du lundi s'efface tout de suite, elle restait jusqu'au lundi d'après (C04-474).
+ * Google ou Facebook muet ne prouve rien.
+ */
+export async function presenceCorrigee(
+  ctx: AccessContext,
+  establishmentId: string,
+  issues: readonly PresenceIssue[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (alertSummary(issues) || issues.some((x) => x.code.endsWith(".lecture"))) return 0;
+  return settleNotifications(dbx, ctx.organizationId, {
+    kinds: ["presence_a_corriger"],
+    href: `/referencement/presence?e=${establishmentId}`,
+  });
+}
 
 /** Rapport de présence d'un établissement (Google et Facebook lus en direct). */
 export async function getPresence(

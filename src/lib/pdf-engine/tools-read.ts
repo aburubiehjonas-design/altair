@@ -23,6 +23,7 @@ import {
   eraseImages,
   type Opts,
   uprightCanvas,
+  readyForOcr,
   type UprightImage,
   pageImage,
   parseTesseractTsv,
@@ -44,6 +45,7 @@ import { logged } from "@/lib/fallback";
 import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { type Box, unreadAfter, unreadCheck } from "./ocr-unread";
 import { type Bend, flattenFile } from "./flatten";
+import { footOf, seated } from "./scan-words";
 import { inkOf } from "./tools-shared";
 import { asideNote, readAside, textsAside } from "./aside";
 import { straightNote, straightTexts } from "./tilt";
@@ -132,7 +134,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     const unread = new Map<number, Box[]>();
     for (const [i, m] of images.entries()) {
       if (images.length > 1) reportStep(`Lecture de la page ${i + 1} sur ${images.length}`);
-      const { path } = await uprightForOcr(dir, await imageForOcr(dir, m, i));
+      const { path } = await readyForOcr(dir, await imageForOcr(dir, m, i), 0);
       const r = await ocrImageFile(dir, path, lang, i + 1);
       unread.set(i + 1, await unreadAfter(path, r.words));
       read.push(r);
@@ -355,19 +357,22 @@ export async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise
   };
 }
 
-/** Lignes et totaux compris dans une facture : de deux lectures, la plus complète est gardée. */
-const understood = ({ lines, totals }: FinanceReport) =>
-  lines.length + [totals.ht, totals.tva, totals.ttc].filter(Boolean).length;
+/**
+ * Lignes et totaux compris dans une facture : de deux lectures du même document, la plus complète est gardée ; à égalité, celle
+ * dont tous les calculs tombent juste, ce qui n'arrive pas par hasard.
+ */
+const understood = ({ lines, totals, verdict }: FinanceReport) =>
+  lines.length + [totals.ht, totals.tva, totals.ttc].filter(Boolean).length + (verdict === "ok" ? 0.5 : 0);
 
 /** Pente d'un scan posé un peu de travers, d'après les lignes de texte (hauteur gagnée par point avancé). Règle pure. */
 function tiltOf(words: OcrWord[]): number {
   const lines = new Map<number, OcrWord[]>();
   for (const w of words) pushTo(lines, w.line, w);
   const slopes = [...lines.values()].flatMap((l) => {
-    const [a, b] = [l[0]!.box, l.at(-1)!.box];
-    const far = b.x - a.x;
-    // Bas des mots : « g » et « A » n'ont pas le même milieu. Trop court, un mot de travers fausserait tout.
-    return far > 12 * a.h ? [(b.y + b.h - a.y - a.h) / far] : [];
+    const [a, b] = [l[0]!, l.at(-1)!];
+    const far = b.box.x - a.box.x;
+    // Trop court, un mot de travers fausserait tout.
+    return far > 12 * a.box.h ? [(footOf(b) - footOf(a)) / far] : [];
   });
   slopes.sort((a, b) => a - b);
   const mid = slopes[slopes.length >> 1] ?? 0;
@@ -383,12 +388,9 @@ async function textByRows(dir: string, r: ReadResult): Promise<string> {
     // Un trait de tableau se lit souvent « | ».
     const words = r.words.filter((w) => w.page === page && !/^[|[\]_—]+$/.test(w.text));
     const tilt = tiltOf(words);
-    return toRows(
-      words.map(({ text, box: b }) => {
-        const y0 = b.y - tilt * (b.x + b.w / 2);
-        return { text, x0: b.x, y0, x1: b.x + b.w, y1: y0 + b.h };
-      }),
-    )
+    const level = words.map((w) => ({ ...w, box: { ...w.box, y: w.box.y - tilt * (w.box.x + w.box.w / 2) } }));
+    // Même lecture que « PDF en Excel » : un mot sans jambage reste sur sa ligne, « 1 » et « 590,94 » font un nombre.
+    return toRows(seated(level))
       .map((row) => row.cells.map((c) => c.text).join("   "))
       .join("\n");
   };
