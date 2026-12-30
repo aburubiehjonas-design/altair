@@ -2446,6 +2446,83 @@ const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septem
   " ",
 );
 const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => string)])[] = [
+  // Tour 190. « On en est où niveau chiffre ? ».
+  [
+    /^(?:on|j) en (?:est|suis) ou (?:niveau|cote|sur le|au niveau du) (?:chiffres?|ca|ventes?)(?: la)?$/,
+    "le ca du mois",
+  ],
+  // « C'est quoi qui part le mieux en ce moment comme dessert ? » : le mois, et non la seule journée en cours.
+  [
+    /^(?:c est quoi |quel est (?:le )?|qu est ce )?(?:qui|ce qui) (?:part|marche|se vend|sort) le (mieux|plus|moins bien|moins)(?: en ce moment)?(?: comme ([a-z]+))?(?: en ce moment)?$/,
+    (m) =>
+      `quels ${m[2] ? `${m[2].replace(/s$/, "")}s` : "produits"} se vendent le ${/^moins/.test(m[1]!) ? "moins" : "plus"} ce mois ci`,
+  ],
+  // « Combien il me coûte Lou par mois en vrai ? »
+  [
+    /^combien (?:il |elle )?(?:me |nous )?coute ([a-z]+)( par mois| a l annee| par an)?(?: en vrai| reellement| au total| tout compris)?$/,
+    (m) => `combien coute ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Le vin rouge, ça se vend ou pas ? »
+  [
+    /^(?:le |la |les |l |mon |ma |mes )(?!plats?(?: |$))([a-z]+(?: [a-z]+){0,2}?) (?:ca )?(?:se vend(?:ent)?|part(?:ent)?)(?: bien| encore| vraiment)?(?: ou (?:pas|non)| ou bien)?$/,
+    (m) => `ventes de ${m[1]}`,
+  ],
+  // « Mon apéro il est pas rentable je crois » : ce produit, et non le résultat du restaurant.
+  [
+    /^(?:le |la |les |l |mon |ma |mes )((?!(?:restaurant|resto|affaire|boite|etablissement|cafe|bar|brasserie|midi|soir|service|terrasse|livraison|semaine|mois|journee|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|equipe|personnel)(?: |$))[a-z]+(?: [a-z]+)?) (?:n )?(?:est|sont) (?:pas |peu )(?:tres )?rentables?(?: je (?:crois|pense))?$/,
+    (m) => `marge ${/^[aeiouh]/.test(m[1]!) ? "de l " : "du "}${m[1]}`,
+  ],
+  // « J'ai pas compris la marge » : ce que le mot veut dire.
+  [
+    /^(?:je |j ?)(?:n )?(?:ai |y )?(?:pas |rien )?(?:compris?|comprends?|capte)(?: pas| rien)?(?: a)?(?: c est quoi)? (la marge(?: brute)?|la masse salariale|le ticket moyen|le seuil de rentabilite|le ratio matiere|l ebe|le coefficient)$/,
+    (m) => `c est quoi ${m[1] === "la marge" ? "la marge brute" : m[1]}`,
+  ],
+  [/^c est quoi la marge$/, "c est quoi la marge brute"],
+  // « Faut que je paie quoi cette semaine ? » : ce qui est dû, et non la masse salariale.
+  [
+    /^(?:il )?(?:faut|faudrait) (?:que (?:je|on) (?:paie|paye|regle)|payer|regler) quoi(?: (cette semaine|ce mois(?: ci)?|aujourd hui|demain|la semaine prochaine|le mois prochain))?$/,
+    (m) => `qu est ce que je dois payer${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  // « J'ai cassé la machine à café » : un appareil en panne, et non de la marchandise perdue.
+  [
+    /^(?:j ai|on a|quelqu un a|il a|elle a) (?:casse|pete|bousille|flingue) (?:la |le |l |notre |mon |ma )(machine a (?:cafe|glacons|laver)|four|friteuse|plancha|lave vaisselle|lave verres|frigo|congelateur|hotte|percolateur|moulin(?: a cafe)?|trancheuse|robot|mixeur|micro ondes|caisse|imprimante|tpe)(?: .*)?$/,
+    (m) => `ma ${m[1]} est en panne`,
+  ],
+  // « Le mec du gaz, il vient quand ? » : le contrôle noté, et non la facture d'énergie.
+  [
+    /^(?:le |la )?(?:mec|gars|type|monsieur|technicien|controleur) (?:du |de la |des |de l )(gaz|hotte|extincteurs?|electricite|clim) (?:il )?(?:vient|passe|revient|repasse|arrive) quand$/,
+    (m) => `quand est le prochain controle ${m[1]}`,
+  ],
+  // « Y'a des trucs à signer en ce moment ? »
+  [
+    /^(?:est ce qu )?(?:il )?(?:y )?(?:a|ai|j ai)(?: t il)? (?:des |un |quelque )?(?:trucs?|choses?|documents?|papiers?|contrats?) (?:a|en attente de) sign(?:er|ature)s?(?: en ce moment| la)?$/,
+    "contrats a signer",
+  ],
+  [
+    /^(?:on|j|je) (?:a |ai )?(?:fait|fais|fait on) un (?:bon|mauvais) mois(?: ou (?:pas|non)(?: trop)?| la)?$/,
+    "c est un bon mois",
+  ],
+  // « Trouve-moi un truc pour gagner plus sans virer personne » : des pistes, et non un licenciement.
+  [
+    /^(?:trouve|donne|dis)(?: moi)? (?:un truc|une idee|des idees|une solution|un moyen) pour (?:gagner plus|gagner plus d argent|etre plus rentable|depenser moins)(?: sans .+)?$/,
+    "comment gagner plus d argent",
+  ],
+  // « Vendredi on était combien en salle ? » : l'équipe, et non les clients.
+  [
+    /^(?:(hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (soir|midi))? )?(?:on|nous) (?:etait|etions) combien en (salle|cuisine)(?: (hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (soir|midi))?)?$/,
+    (m) => `qui travaillait en ${m[3]} ${m[1] ?? m[4] ?? "hier"}${(m[2] ?? m[5]) ? ` ${m[2] ?? m[5]}` : ""}`,
+  ],
+  // « Le café il me coûte combien la tasse ? » : ce qu'il coûte à faire.
+  [
+    /^(?:le |la |mon |ma )(cafe|the|biere|vin|verre de vin) (?:il |elle )?(?:me |nous )?(?:coute|revient)(?: a)? combien (?:la |le |l )(tasse|verre|unite|pinte|demi)$/,
+    "cout d une portion d un produit",
+  ],
+  [
+    /^(?:on |je )?(?:peut |peux )(?:reserver|prendre une reservation|prendre) pour combien(?: de personnes)?(?: max(?:imum)?| au max(?:imum)?)?$/,
+    "combien de places dans le restaurant",
+  ],
+  [/^(?:le |la |mon |quel est mon )?fournisseur (?:qui est )?le plus cher$/, "quels fournisseurs sont les plus chers"],
+  [/^(?:quels? |quelles? )(?:sont |est )?(?:mes |ma )?meilleure?s? ventes?$/, "meilleures ventes"],
   // Tour 189, à l'oral. « On a bien bossé hier ou pas ? » : la journée face à d'habitude.
   [
     /^(?:est ce qu )?on a (?:bien|pas mal) (?:bosse|travaille|marche|tourne) (hier|samedi|dimanche|vendredi)(?: soir| midi)?(?: ou (?:pas|non))?$/,

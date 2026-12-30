@@ -214,6 +214,23 @@ const UN_SEUL_JOUR = new RegExp(
 const PERIME = /(?<= |^)(?:perim\w*|dlc|dates? limites?|dates? courtes?)(?= |$)/;
 
 const SUITES: readonly Suite[] = [
+  // Tour 190. « Combien de couverts à midi ? », puis « et hier midi ? » : les couverts, et non les ventes.
+  {
+    mots: seule(
+      "(?:et )?(?:celui de |ceux de )?((?:avant )?hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: dernier)? (?:a |le |au )?(midi|soir)",
+    ),
+    apres: ["couverts"],
+    dite: /^(?!.*(?:ticket|panier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|moyenne)).*(?<= |^)(?:couverts?|clients?|monde)(?= |$)/,
+    question: (_, m) => `combien de couverts ${m[1]} ${m[2]}`,
+  },
+  // « Combien il reste sur le compte ? », puis « ça suffit pour payer tout le monde ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:ca |c est )(?:suffit|assez|suffisant|passe) pour (?:payer )?(?:tout le monde|l equipe|les gars|les employes)",
+    ),
+    apres: ["tresorerie"],
+    question: () => "on a assez pour payer les salaires",
+  },
   // « Combien j'ai vendu de cafés hier ? », puis « ça rapporte combien ? » : ce produit.
   {
     mots: seule(
@@ -4221,6 +4238,50 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // Tour 190. « J'ai embauché quelqu'un, rien déclaré », puis « je risque combien ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?risque (?:combien|quoi|gros)|(?:c est |il y a )?(?:quoi |une |combien l )amende|qu est ce que (?:je |on )risque",
+    ),
+    dite: /(?<= |^)(?:declare\w*|dpae|au noir|embauche\w* .*(?:rien|pas))(?= |$)/,
+    question: "que risque un employeur pour un salarie non declare",
+  },
+  // « Je veux passer mon CDD en CDI », puis « faut faire quoi comme papier ? ».
+  {
+    mots: seule(
+      "(?:il )?(?:faut|je dois|on doit) (?:faire )?quoi(?: comme)?(?: papiers?| document)?|quels? (?:papiers?|documents?)|(?:il )?faut quels? (?:papiers?|documents?)",
+    ),
+    dite: /(?<= |^)cdd .*cdi(?= |$)/,
+    question: "comment ecrire un avenant cdd en cdi",
+  },
+  // « Combien de fois changer l'huile ? », puis « comment je sais si elle est morte ? ».
+  {
+    mots: seule(
+      "(?:et )?comment (?:je |on )?(?:sais|sait|savoir|vois|voit|voir) (?:si|quand|qu) (?:elle |il |l huile )?(?:est )?(?:morte|usee|finie|bonne|foutue|a changer|encore bonne)",
+    ),
+    dite: /(?<= |^)(?:huiles?|friture|friteuse)(?= |$)/,
+    question: "comment savoir si l huile est usee",
+  },
+  // Tour 190. « Un client a été malade », puis « je lui réponds quoi ? ».
+  {
+    mots: seule(
+      "(?:je |on )(?:lui |leur )?(?:reponds?|dis|dit) quoi|(?:que |quoi )(?:lui |leur )?(?:repondre|dire)|qu est ce que (?:je |on )(?:lui |leur )?(?:reponds?|dis|dit)",
+    ),
+    dite: /(?<= |^)(?:malades?|intoxi\w*|vomi\w*)(?= |$)/,
+    question: "que repondre a un client malade apres un repas",
+  },
+  // « Les titres resto, on est obligé ? », puis « et le dimanche ? ».
+  {
+    mots: seule("(?:et )?(?:le |les )?(dimanches?|jours? feries?|week end)"),
+    dite: /(?<= |^)(?:titres?|tickets?) resto?(?:aurant)?s?(?= |$)/,
+    question: "les titres restaurant le dimanche",
+  },
+  // « Un salarié n'a pas pointé hier », puis « c'est qui ? ».
+  {
+    mots: seule("(?:c est |c etait )?qui(?: ca| c est)?|lequel|laquelle|son nom"),
+    dite: /(?<= |^)point(?:e|er|ages?)(?= |$)/,
+    question: (_, derniere) => derniere,
+  },
   // Tour 186. « Je réponds quoi à un mauvais avis ? », puis « ça a monté depuis l'an dernier ? » : la note, pas les ventes.
   {
     mots: seule("(?:ca|elle|la note) a (?:monte|baisse|augmente|change|progresse|bouge)( depuis .+)?"),

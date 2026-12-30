@@ -3301,6 +3301,38 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    // « J'ai reçu un mail bizarre qui demande mon RIB » (tour 190) : une arnaque possible, et non les anomalies de caisse.
+    si: [
+      mots("mails?|e mails?|messages?|sms|courriel|appels?|coup de fil|lien"),
+      mots("ribs?|iban|coordonnees bancaires|carte bancaire|numero de carte|codes?|mots? de passe|identifiants?"),
+      mots("demand\\w*|reclam\\w*|veu(?:t|lent)|bizarres?|suspects?|louches?|arnaques?|etranges?|frauduleux"),
+    ],
+    sauf: mots("salariee?s?|fournisseurs?|proprietaire|bailleur|altair|oublie|perdu|combien"),
+    dit: {
+      titre: "Un message suspect",
+      texte:
+        "Ne répondez pas, ne cliquez sur aucun lien et ne donnez ni RIB, ni code, ni mot de passe. Appelez l'organisme au numéro que vous connaissez déjà, jamais à celui du message. Vous pouvez signaler le message sur signal-spam.fr. Si vous avez déjà donné vos coordonnées bancaires, faites opposition tout de suite auprès de votre banque, gardez le message comme preuve et portez plainte si de l'argent est parti. Conseil gratuit : Info Escroqueries, 0 805 805 817.",
+      source: {
+        label: "Cybermalveillance.gouv.fr, fiche hameçonnage",
+        url: "https://www.cybermalveillance.gouv.fr/medias/2026/02/260129_FicheReflexe_Hameconnage.pdf",
+      },
+    },
+  },
+  {
+    // « Le patron d'à côté fait des happy hours, j'ai le droit ? » (tour 190).
+    si: [mots("happy hours?"), mots("droit|legal|autorise\\w*|interdit\\w*|obligatoire|regles?|peux|peut")],
+    dit: {
+      titre: "Faire un happy hour",
+      texte:
+        "Oui, c'est possible, avec une règle : la publicité sur les prix doit être la même pour les boissons avec et sans alcool. Le plus simple est donc de baisser aussi le prix de boissons sans alcool aux mêmes heures. Il vous faut la licence qui convient, et l'affichage de vos prix pendant ces heures. Choisissez un moment calme, et vérifiez la marge de chaque verre avant de fixer le prix.",
+      source: {
+        label: "Justice.fr, réglementation dans un bar ou un restaurant",
+        url: "https://www.justice.fr/fiche/reglementation-bar-restaurant-alcool-aliment-hygiene-securite",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
     si: [
       mots("ribs?|iban|coordonnees bancaires|compte bancaire"),
       mots("fournisseurs?|grossiste|faux|arnaque|fraude|escroquerie|proprietaire|bailleur"),
@@ -4423,9 +4455,11 @@ const USAGES: readonly RegleDite[] = [
   // Tour 120. « Le contrôle est annoncé à l'avance ? » : non, et non la liste des papiers.
   {
     si: [
-      mots("controles?|inspections?|inspecteurs?"),
       mots(
-        "(?:est|sont|sera) (?:\\w+ )?(?:prevue?s?|annoncee?s?)|a l avance|previennent|prevenus?|quand (?:\\w+ ){0,3}(?:controle|inspecteur)",
+        "controles?|inspections?|inspecteurs?|(?:mec|gars|type|monsieur|dame|gens|service) (?:de |d )?(?:l )?hygiene",
+      ),
+      mots(
+        "(?:est|sont|sera) (?:\\w+ )?(?:prevue?s?|annoncee?s?)|a l avance|previennent|prevenus?|quand (?:\\w+ ){0,3}(?:controle|inspecteur)|(?:passe|vient|a lieu|arrive|debarque) (?:quand|a quel moment)|tous les combien|frequence",
       ),
       mots("sanitaires?|hygiene|haccp|ddpp|veterinaires?"),
     ],
@@ -7127,8 +7161,30 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    // « Un client a été malade », puis « je lui réponds quoi ? » (tour 190).
+    si: [
+      mots("clients?|clientes?|tables?"),
+      mots(SYMPTOMES),
+      mots(
+        "(?:que |quoi )(?:lui |leur )?(?:repondre|dire|ecrire)|(?:reponds?|dis) quoi|comment (?:lui |leur )?repondre",
+      ),
+    ],
+    dit: {
+      titre: "Répondre à un client malade",
+      texte:
+        "Répondez vite et sans promettre ni nier : « Bonjour, merci de nous avoir prévenus, nous sommes désolés que vous ayez été malade. Quel jour êtes-vous venu, qu'avez-vous mangé, et quand les signes ont-ils commencé ? D'autres personnes à table sont-elles malades ? Nous vérifions de notre côté. » Conseillez-lui de voir un médecin si cela dure. Ne reconnaissez pas une faute avant d'avoir vérifié, et prévenez votre assurance. C'est un usage du métier, pas une règle.",
+      page: { href: "/haccp/historique", label: "Voir l'historique HACCP" },
+      certitude: "partielle",
+    },
+  },
+  {
     // Sans exiger « que faire ? » : la phrase seule suffit (CA15-57).
-    si: [mots("clients?|clientes?|personnes?|tables?|intoxi\\w*|tiac"), mots(SYMPTOMES)],
+    si: [
+      mots(
+        "clients?|clientes?|personnes?|tables?|dames?|monsieur|messieurs|couple|famille|groupe|gens|intoxi\\w*|tiac",
+      ),
+      mots(SYMPTOMES),
+    ],
     sauf: mots("equipe|salarie\\w*|serveu\\w*|cuisini\\w*|arrets?|combien|quels?|maladie|qui"),
     dit: {
       titre: "Un client a été malade",
@@ -7218,7 +7274,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("expert comptable|comptable|cabinet(?: comptable)?"),
       mots(
-        "besoin de quoi|a besoin de|quoi (?:lui )?(?:envoyer|donner|transmettre|preparer)|(?:envoyer|donner|transmettre|preparer) quoi|quels? documents?",
+        "besoin de quoi|a besoin de|quoi (?:lui )?(?:envoyer|donner|transmettre|preparer)|(?:envoyer|donner|transmettre|preparer) quoi|quels? documents?|(?:il |elle )?(?:veut|demande|attend|reclame) quoi|qu est ce qu (?:il|elle) (?:veut|demande|attend)|que preparer",
       ),
     ],
     sauf: mots("combien|cout\\w*|coute|paye\\w*|chang\\w*"),
@@ -7270,9 +7326,9 @@ const USAGES: readonly RegleDite[] = [
       mots(
         "salariee?s?|employee?s?|serveu\\w*|cuisinier\\w*|plongeu\\w*|commis|chefs?|barm\\w*|apprentie?s?|extras?|runners?",
       ),
-      mots("en retard|retards?|absente?s?|absences?"),
+      mots("en retard|retards?|absente?s?|absences?|(?:jamais|pas)(?: \\w+)? a l heure"),
       mots(
-        "tous les (?:jours|matins|soirs)|tout le temps|toujours|souvent|sans arret|encore et encore|chaque (?:jour|matin|soir)|a repetition|repetes?|chaque fois|regulierement",
+        "jamais|tous les (?:jours|matins|soirs)|tout le temps|toujours|souvent|sans arret|encore et encore|chaque (?:jour|matin|soir)|a repetition|repetes?|chaque fois|regulierement",
       ),
     ],
     sauf: mots("combien|qui|quels?|liste|livraison\\w*|fournisseurs?"),
