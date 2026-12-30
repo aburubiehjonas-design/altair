@@ -233,8 +233,12 @@ function memeQuestion(texte: string, avant: string, registreLu: boolean): string
   )?.[1];
   if (compare && /(?<= |^)bilan (?:haccp|hygiene)(?= |$)/.test(avant) && dateSeule(`et ${compare}`))
     return `le bilan haccp de ${compare}`;
-  if (/^(?:et )?(?:pour )?apres demain$/.test(texte) && registreDemande(avant) === "entames")
-    return "quels produits periment apres demain";
+  // Un produit périme dans les jours à venir : « et samedi ? », « et avant le 5 janvier ? » (C01-618).
+  const echeance =
+    /^(?:et )?(?:pour )?(apres demain|(?:avant|d ici) .+|le mois prochain|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain| \d.+)?|le \d.+)$/.exec(
+      texte,
+    )?.[1];
+  if (echeance && registreDemande(avant) === "entames") return `quels produits periment ${echeance}`;
   if (/(?<= |^)huile(?= |$)/.test(avant) && /^et (?:celui d )?avant$/.test(texte))
     return "les controles d huile des 30 derniers jours";
   const poste = nettoye ? /^et (?:le |la |les |l )([a-z]{3,}(?: [a-z]+){0,2})$/.exec(texte)?.[1] : null;
@@ -338,7 +342,7 @@ function registreALaDate(
   // Le classement des frigos et les produits à jeter gardent leur question, à l'autre date (C01-443).
   if (registre === "releves" && /(?<= )le plus(?= )/.test(avant))
     return `quel frigo a eu le plus de releves hors limites ${date}`;
-  if (registre === "entames" && /^(?:cette semaine|ce week end|(?:la )?semaine prochaine)$/.test(date))
+  if (registre === "entames" && /^(?:cette semaine|ce week end|(?:la )?semaine prochaine|en [a-z]+)$/.test(date))
     return `quels produits periment ${date}`;
   if (registre === "oublis") {
     const quoi = /oublie (?:les |des )?([a-z]+)/.exec(avant)?.[1];
@@ -437,7 +441,7 @@ function detailDuRegistre(
   if (lesquels) return lesquels;
   if (registre === "nettoyage" && /^(?:et )?(?:pour )?(?:demain|apres demain)$/.test(texte)) return avant;
   if (registre === "entames" && /^(?:et )?(?:pour )?apres demain$/.test(texte))
-    return "quels produits periment cette semaine";
+    return "quels produits periment apres demain";
   if (registre === "analyses" && /^(?:et )?(?:c est |c etait )?quoi le (?:probleme|souci)$/.test(texte))
     return "que faire apres un resultat non conforme";
   const hote = /^nettoyes?$|^nettoyage$/.test(registre)

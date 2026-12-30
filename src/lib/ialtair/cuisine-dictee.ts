@@ -266,6 +266,40 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^combien de temps (?:on |je |il faut |peut on |on peut )?(?:garder?|conserver?) (?:les |des |mes |nos )?(?:videos?|enregistrements?)(?: (?:de |des |du ).+)?$/,
     () => "combien de temps on garde les images de la camera",
   ],
+  // Tour 168 (C01-618 à C01-620)
+  [
+    /^(?:quels? sont )?(?:les |des |mes |nos |quels? )?(?:lots?|produits?|aliments?|denrees?) (?:a |qu il faut |il faut |on doit )(?:consommer|utiliser|finir|passer)(?:(?: en premier| vite| rapidement| en priorite)( (?:(?:avant|d ici) .+|pour (?:ce soir|demain|aujourd hui|ce week end)|aujourd hui|demain|apres demain|ce (?:soir|week end|mois(?: ci)?)|cette semaine|la semaine prochaine|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))?|( (?:(?:avant|d ici) .+|pour (?:ce soir|demain|aujourd hui|ce week end)|aujourd hui|demain|apres demain|ce (?:soir|week end|mois(?: ci)?)|cette semaine|la semaine prochaine|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))))$/,
+    (m) => `quels produits periment${m[1] ?? m[2] ?? ""}`,
+  ],
+  [
+    /^(?:les |des |mes |nos |quels? )?(?:(?:lots?|denrees?) a (?:consommer|utiliser|finir)|(?:produits?|aliments?) a (?:consommer|finir))$/,
+    () => "quels produits periment",
+  ],
+  [
+    /^(?:les |mes |nos |montre (?:moi )?les )?releves (?:de |du )?((?:debut|fin|mi|milieu) (?:du mois|(?:de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?: 20\d\d)?)$/,
+    (m) => `les temperatures de ${m[1]}`,
+  ],
+  // Tour 167 (C01-615 à C01-617)
+  [
+    /^combien de temps (?:on |je |il faut |doit on )?(?:garder?|conserver?) (?:les |mes |nos )?(?:fiches?|tableaux?|informations?) (?:des |d )?allergenes?$/,
+    () => "combien de temps garder les releves de temperature",
+  ],
+  [
+    /^(?:le |quel est le )?temps de (?:pose|action) (?:du |d un |des |de la )(?:desinfectants?|javel|produits? desinfectants?)$/,
+    () => "combien de temps laisser agir le desinfectant",
+  ],
+  [
+    /^combien de temps (?:avant (?:que |d etre )|apres avoir mange )(?:.* )?(?:intoxication\b.*|malades?)$/,
+    () => "un client malade apres avoir mange chez nous",
+  ],
+  [
+    /^combien de temps (?:garder |renvoyer )?(?:un |une |mon |ma )(?:salariee?|employee?|cuisiniere?|serveu(?:r|se)|commis|chef) (?:malade|qui (?:a |est )(?:la gastro|vomi|malade|de la fievre|la diarrhee))(?: .*)?$|^(?:un |une |mon |ma )(?:salariee?|employee?|cuisiniere?|commis|chef) malade (?:revient|peut revenir|reprend) quand$/,
+    () => "quand un salarie malade peut revenir en cuisine",
+  ],
+  [
+    /^(?:combien de temps garder )?(?:un |les )?pansements? en cuisine$|^(?:un )?gants? sur une coupure(?: combien de temps)?$/,
+    () => "je me suis coupe le doigt",
+  ],
   // Tour 165 (C01-607 à C01-610)
   [
     /^(?:il )?reste quoi (?:comme|en|au) (?:menage|nettoyage)$|^(?:il y a |y a )?quoi a faire (?:en|comme|au) (?:menage|nettoyage)(?: .*)?$/,
@@ -1249,10 +1283,6 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
       `^(?:combien de |est ce qu |les )?(?:(?:on a|a t on) (?:fait|note|controle) (?:la |les |des )?)?receptions? ${QUAND}$`,
     ),
     (m) => `combien de receptions controlees ${m[1] === "ce midi" ? "ce matin" : m[1]}`,
-  ],
-  [
-    /^(?:quels? |les )?produits? a (?:consommer|utiliser|finir|passer)(?: (?:pour|d ici|avant))? (?:demain|rapidement|vite)$/,
-    () => "quels produits expirent demain",
   ],
   [
     /^(?:a )?quelle temperature (?:pour |de |doit avoir |faut il pour )?(?:la |le |les |une )?(?:soupes?|veloutes?|potages?|sauces? chaudes?|purees?) (?:au|en|pendant le|pour le) service$/,
