@@ -239,7 +239,7 @@ it("range chaque nom d'après ce que c'est, pas d'après un mot (C12-405)", () =
     Array(3).fill("Épicerie"),
   );
   // Ce qui était juste le reste.
-  expect(["Cabillaud sauce vierge", "Côte de boeuf", "Pommes à compote", "Moules de bouchot"].map(family)).toEqual([
+  expect(["Cabillaud sauce vierge", "Côte de boeuf", "Pommes à cidre", "Moules de bouchot"].map(family)).toEqual([
     "Poissons et fruits de mer",
     "Viandes et volailles",
     "Fruits et légumes",
@@ -265,6 +265,9 @@ it("la date du bon n'est ni celle de la commande ni celle prévue (C12-407)", ()
       supplierName: null,
     },
   );
+  for (const name of ["Les 3 Fermes", "Boucherie 2 Rives"])
+    expect(note(`${name}\nBON DE LIVRAISON 0012345\nBeurre 2 colis`).supplierName).toBe(name);
+  expect(note("BON DE LIVRAISON 0012345\nTomates 12\nCave Exemple").supplierName).toBe("Cave Exemple");
   expect(note("Commande du 28/12/2026\nBeurre 2 colis").date).toBe("2026-12-28");
   expect(["BL 45 du 1er février 2027", "BL 45 du 9 août 2027", "BL 45 du 3 mai 2027"].map((t) => note(t).date)).toEqual(
     ["2027-02-01", "2027-08-09", "2027-05-03"],
@@ -277,5 +280,16 @@ it("un montant n'est jamais le nom de l'entreprise (C12-408)", () => {
     "Froid Exemple",
   );
   expect(seller("Facture n° 12\nNet à payer 62,75")).toBe(null);
+  for (const name of ["Net Express", "Net Propreté SARL", "Base Froid Services", "Reste au Chaud", "TVA Conseil SARL"])
+    expect(seller(`${name}\nClient Exemple\nTotal TTC 10,00`)).toBe(name);
+  for (const line of [
+    "Net HT 10,00",
+    "Base imposable 10,00",
+    "Reste dû 5,00",
+    "Acompte versé 5,00",
+    "Net : 10,00",
+    "Base TVA",
+  ])
+    expect(seller(`${line}\nFroid Exemple`)).toBe("Froid Exemple");
   expect(seller("Nettoyage Exemple\nTotal TTC 10,00")).toBe("Nettoyage Exemple");
 });

@@ -358,6 +358,8 @@ it("un millésime n'est jamais une quantité (C12-402)", () => {
   };
   expect(free("6 bouteilles Bordeaux 2019")).toEqual(["Bordeaux 2019", "6", "bouteilles"]);
   expect(free("Bordeaux 2019 12 bouteilles")).toEqual(["Bordeaux 2019", "12", "bouteilles"]);
+  expect(free("6 Chablis 2021")).toEqual(["Chablis 2021", "6", null]);
+  expect(I.extractFreeLines("28 décembre 2026\n1er août 2026\nSel 3 kg").rows).toHaveLength(1);
   expect(free("Bordeaux 2019")).toEqual(["Bordeaux 2019", null, null]);
   expect(free("Serviettes : 2000")).toEqual(["Serviettes", "2000", null]);
   expect(free("Serviettes x 2000")).toEqual(["Serviettes", "2000", null]);
@@ -368,8 +370,16 @@ it("un millésime n'est jamais une quantité (C12-402)", () => {
 it("l'heure limite est celle qui suit « avant » (C12-403)", () => {
   const cutoff = (rule: string) => S.parseOrderRule(rule).orderCutoff;
   expect(
-    ["24h avant 10 h", "48h avant 9h30", "A/B · 24 h", "21 h (avant la fermeture)", "avant midi"].map(cutoff),
-  ).toEqual(["10:00", "09:30", "23:59", "21:00", null]);
+    [
+      "24h avant 10 h",
+      "48h avant 9h30",
+      "A/B · 24 h",
+      "21 h (avant la fermeture)",
+      "avant midi",
+      "24 h avant",
+      "48 heures avant la livraison",
+    ].map(cutoff),
+  ).toEqual(["10:00", "09:30", "23:59", "21:00", null, null, null]);
 });
 
 it("un total écrit dans la première colonne n'est pas un produit (C12-404)", () => {

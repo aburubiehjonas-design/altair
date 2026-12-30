@@ -899,7 +899,8 @@ export function parseOrderRule(raw: string): { leadTimeDays: number | null; orde
   const t = raw.trim();
   const m = /\b([A-Z])\s*\/\s*([A-Z])\b/i.exec(t);
   const lead = m ? m[2]!.toUpperCase().charCodeAt(0) - m[1]!.toUpperCase().charCodeAt(0) : null;
-  const rest = m ? t.slice(m.index + m[0].length) : t;
+  // « 24 h avant » : un délai, pas une heure (C12-403).
+  const rest = (m ? t.slice(m.index + m[0].length) : t).replace(/\d{1,3}\s*h(?:eures?)?\s+avant\b/i, " avant");
   // « 24 h avant 10 h » : l'heure limite est celle qui suit « avant », pas le délai (C12-403).
   const hour = /(\d{1,2})\s*(?:h|:)\s*(\d{2})?/i;
   const h = hour.exec(rest.replace(/^.*\bavant\b/i, "")) ?? hour.exec(rest);

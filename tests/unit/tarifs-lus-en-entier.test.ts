@@ -114,6 +114,9 @@ it("« 1.500 g » d'une colonne en milliers vaut un kilo et demi, « 1.500 kg »
     read(`Produit;${title};Prix HT\n${cells.map((c, i) => `P${i};${c};3,00`).join("\n")}`).rows.map((r) => r.unit);
   expect(units("Conditionnement", ["250 g", "1.500 g"])).toEqual(["250 g", "1500 g"]);
   expect(units("Unité", ["250 g", "1.500 g"])).toEqual(["250 g", "1500 g"]);
+  // Toute la colonne en milliers ; un logiciel qui écrit « 150.000 g » donne, lui, des grammes à trois décimales.
+  expect(units("Conditionnement", ["1.500 g", "2.500 g"])).toEqual(["1500 g", "2500 g"]);
+  expect(units("Conditionnement", ["1.500 g", "150.000 g"])).toEqual(["1.500 g", "150.000 g"]);
   expect(units("Conditionnement", ["1.500 kg", "2.5 kg"])).toEqual(["1.500 kg", "2.5 kg"]);
 });
 

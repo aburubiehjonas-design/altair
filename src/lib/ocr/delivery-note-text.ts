@@ -527,8 +527,9 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
     .map((l) => l.trim())
     .filter(Boolean);
   let number: string | null = null;
+  let numberAt = rows.length;
   const dates: string[] = [];
-  for (const row of rows.slice(0, 40)) {
+  for (const [at, row] of rows.slice(0, 40).entries()) {
     const r = row.replace(/\s+/g, " ");
     const n = normalizeLabel(r);
     if (!number) {
@@ -536,7 +537,7 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
         r.match(
           /\b(?:BL|B\.L\.|bon de livraison|livraison) ?(?:n[°o]|num(?:[ée]ro)?)? ?[:.#]? ?([A-Z0-9][A-Z0-9/-]{2,24})/i,
         ) ?? r.match(/\bn[°o] ?(?:de )?(?:bl|bon)? ?[:.#]? ?([A-Z0-9][A-Z0-9/-]{2,24})/i);
-      if (m && /\d/.test(m[1]!)) number = m[1]!;
+      if (m && /\d/.test(m[1]!)) [number, numberAt] = [m[1]!, at];
     }
     const day = isoDate(r);
     if (!day) continue;
@@ -545,17 +546,21 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
     dates[other ? 2 : /\b(date|livre|livraison|bl|le|du)\b/.test(n) ? 0 : 1] ??= day;
   }
   const date = dates.find(Boolean) ?? null;
+  // « Beurre 2 colis » est un produit du bon, pas son fournisseur ; « Les 3 Fermes », avant le numéro, reste un nom (C12-407).
+  const isProduct = (r: string, at: number) => {
+    const p = parseProductLine(r);
+    return !!p && (at > numberAt || p.unit !== null || p.unitPriceHt !== null);
+  };
   const supplierName =
     rows
       .slice(0, 40)
       .find(
-        (r) =>
+        (r, at) =>
           /[a-z]{3}/i.test(r) &&
           !/\d{3}|%|€/.test(r) &&
           r.length <= 60 &&
           !/livraison|facture|date|client|\bBL\b/i.test(r) &&
-          // « Beurre 2 colis » est un produit du bon, pas son fournisseur (C12-407).
-          !parseProductLine(r) &&
+          !isProduct(r, at) &&
           !SKIP.test(normalizeLabel(r)),
       )
       ?.slice(0, 150) ?? null;

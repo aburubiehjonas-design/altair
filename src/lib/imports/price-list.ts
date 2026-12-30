@@ -595,10 +595,16 @@ const PIECE_UNIT = /^(?:u|un|unit[eé]s?|pi[eè]ces?|pces?|pcs?)$/i;
  * texte, et elle était lue un gramme et demi. Un logiciel qui écrit tout à trois décimales (« 150.000 ») n'a pas d'entier nu dans
  * sa colonne : il est lu comme avant, de même qu'un kilo, un litre ou un nombre calculé (« 1.234 »).
  */
-export function dotThousands(column: readonly string[], pieces = false): (raw: string, unit: string | null) => string {
+export function dotThousands(
+  column: readonly string[],
+  pieces = false,
+  /** Contenance d'un produit vendu : « 1.500 g » y vaut mille cinq cents même sans autre repère, sauf à côté de « 150.000 g ». */
+  packs = false,
+): (raw: string, unit: string | null) => string {
   const plain = column.some((c) => /^\s*\d{1,3}(?:\s*[a-zà-ÿ]+\.?)?\s*$/i.test(c));
+  const written = packs && !column.some((c) => /^\s*\d{3,}\.\d{3}(?!\d)/.test(c));
   return (raw, unit) => {
-    const m = plain ? /^\s*([1-9]\d{0,2})\.(\d\d0)\s*([a-zà-ÿ]*)\.?\s*$/i.exec(raw) : null;
+    const m = plain || written ? /^\s*([1-9]\d{0,2})\.(\d\d0)\s*([a-zà-ÿ]*)\.?\s*$/i.exec(raw) : null;
     const u = (m?.[3] || unit || "").trim();
     return m && (TINY_UNIT.test(u) || (pieces && PIECE_UNIT.test(u))) ? `${m[1]}${m[2]} ${m[3]}`.trim() : raw;
   };
@@ -756,7 +762,12 @@ function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans
       columns ??= { ref: label("ref"), name: label("name"), price: label("price")!, unit: label("unit") };
       let mine: (PriceListRow & { at: number; own: boolean })[] = [];
       // « 1.500 g » au milieu de « 250 g » : mille cinq cents grammes, pas un gramme et demi (C12-400).
-      const written = (k: Col) => dotThousands(table.slice(i + 1).map((row) => at(row, k) ?? ""));
+      const written = (k: Col) =>
+        dotThousands(
+          table.slice(i + 1).map((row) => at(row, k) ?? ""),
+          false,
+          true,
+        );
       const [unitText, packText] = [written("unit"), written("pack")];
       const spelled = (raw: string | null, read: typeof unitText) => (raw === null ? null : read(raw, null));
       for (let j = i + (joined ? 2 : 1); j < table.length; j++) {

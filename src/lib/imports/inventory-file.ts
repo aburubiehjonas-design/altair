@@ -246,7 +246,7 @@ export function extractFreeLines(text: string): InventoryFile {
     const l = halves(raw.slice(0, 301).replace(/\s+/g, " ").trim());
     if (raw.length > 300) return;
     // « 28 décembre 2026 » : la date de l'inventaire.
-    if (/^\d{1,2}(?:er)? [a-zéû]{3,9} 20\d{2}$/i.test(l)) return;
+    if (/^\d{1,2}(?:er)? [a-zéû]{3,9} 20\d{2}$/i.test(l) && NOT_A_PRODUCT.test(l.replace(/^\d+(?:er)? /, ""))) return;
     // Ces lignes disparaissaient sans un mot (C03-392).
     const first = quantityFirst(l);
     const m = first ? null : FREE_LINE.exec(l);

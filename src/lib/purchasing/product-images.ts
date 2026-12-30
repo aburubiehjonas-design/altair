@@ -515,7 +515,7 @@ function sheetFamily(name: string, byIcon: string | null): string | undefined {
   // « Pommes à compote », « Tomates à sauce » : ce qu'on en fait, pas ce que c'est.
   const plain = normalizeProductName(name)
     .replace(/-/g, " ")
-    .replace(/ (?:a|pour) (?:compote|tarte|sauce|soupe|confiture)s?(?![a-z0-9])/g, "");
+    .replace(/ (?:a|pour) (?:compote|tarte|sauce|soupe|confiture|cidre)s?(?![a-z0-9])/g, "");
   for (const [re, family] of SHEET_FIRST) {
     const m = re.exec(plain);
     if (m && !(family === "Épicerie" && m.index > 0 && WITH_SAUCE.has(byIcon ?? ""))) return family;
