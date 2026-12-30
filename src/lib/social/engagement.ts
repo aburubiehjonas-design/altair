@@ -21,7 +21,9 @@ export type Place = { name: string; place: string | null };
  * pas touché : seul « #NomExact » l'est). Rien d'autre n'est modifié : le texte reste à valider par la cible.
  */
 export function adaptCaption(caption: string, from: Place, to: Place): string {
-  let out = caption;
+  // Un lien, une adresse e-mail ou un « @compte » ne se traduit pas : mis de côté d'abord, remis tel quel à la fin.
+  const intact: string[] = [];
+  let out = caption.replace(MORCEAU, (m) => (LIEN_OU_ADRESSE.test(m) ? `\u0001${intact.push(m) - 1}\u0001` : m));
   // Un mot remplacé est mis de côté jusqu'à la fin : « Brasserie de Lyon », nom de la cible, n'est pas relu comme la ville.
   const done: string[] = [];
   const keep = (v: string) => `\u0000${done.push(v) - 1}\u0000`;
@@ -45,8 +47,8 @@ export function adaptCaption(caption: string, from: Place, to: Place): string {
     out = out.replace(wordRe(a.trim()), (found: string, pre: string, at: number, all: string) => {
       const word = found.slice(pre.length);
       // « #lyon » : le mot-dièse prend la ville seule, en un mot (« #Paris », pas « #Paris 11e »).
-      if (pre === "#")
-        return `#${keep(
+      if (/#[\p{L}\p{N}_\u0000]*$/u.test(all.slice(0, at + pre.length)))
+        return `${pre}${keep(
           b
             .trim()
             .replace(DISTRICT, "")
@@ -74,6 +76,9 @@ export function adaptCaption(caption: string, from: Place, to: Place): string {
     DISH_OF.test(before) ||
     STATION.test(before) ||
     /^\s+gare\s/iu.test(after);
+  // « Lyon 2e arrondissement » vers une ville sans arrondissement : le mot part avec le numéro.
+  if (from.place && to.place && DISTRICT.test(from.place.trim()) && !DISTRICT.test(to.place.trim()))
+    out = out.replace(new RegExp(`(${escape(from.place.trim())})\\s+arrondissement(?![\\p{L}\\p{N}])`, "giu"), "$1");
   swap(from.place, to.place, fixed);
   // Fiche à « Paris 11e », texte qui dit « Paris » : la ville change aussi, sans garder l'arrondissement de l'ancienne.
   const city = (p: string | null) => p?.trim().replace(DISTRICT, "") || null;
@@ -81,10 +86,7 @@ export function adaptCaption(caption: string, from: Place, to: Place): string {
     b = city(to.place);
   if (a && b && a.toLowerCase() !== b.toLowerCase()) {
     out = out.replace(
-      new RegExp(
-        `(^|[^\\p{L}\\p{N}])(${escape(a)})${DISTRICT.source.slice(0, -1)}(?:\\s+arrondissement)?(?![\\p{L}\\p{N}])`,
-        "giu",
-      ),
+      new RegExp(`(^|[^\\p{L}\\p{N}])(${escape(a)})${DISTRICT.source.slice(0, -1)}(?![\\p{L}\\p{N}])`, "giu"),
       "$1$2",
     );
     swap(a, to.place, fixed);
@@ -92,12 +94,18 @@ export function adaptCaption(caption: string, from: Place, to: Place): string {
   // « d'Allard », « qu'Allard » : l'élision suit le nouveau nom.
   out = out.replace(/(^|[^\p{L}\p{N}])(d|qu)['’](?=\u0000)/giu, "$1$2e ");
   for (const [i, v] of done.entries()) out = placerNom(out, `\u0000${i}\u0000`, v);
-  return out;
+  return out.replace(/\u0001(\d+)\u0001/g, (m, i: string) => intact[Number(i)] ?? m);
 }
+
+/** Morceaux d'un texte où chercher un lien ou une adresse : un lien entier, sinon ce qui est entre deux séparateurs. */
+const MORCEAU = /https?:\/\/\S+|www\.\S+|[^\s,;:()«»"<>]+/giu;
+/** « https://… », « www.… », « contact@lyon.fr », « @compte », « chezpaul-lyon.fr/menu ». */
+const LIEN_OU_ADRESSE =
+  /:\/\/|^www\.|@|[\p{L}\p{N}]\.(?:(?:fr|com|net|org|eu|io|co|be|ch|lu|me|ly|gl|gle|bio|app|link|shop|info|paris|bzh|restaurant|menu)(?![\p{L}\p{N}])|(?:FR|COM|NET|ORG|EU)(?![\p{L}\p{N}])|\p{L}{2,12}\/)/u;
 
 const ARTICLE = /^(?:(?:les?|la)\s+|l['’]\s*)/iu;
 /** Arrondissement après la ville : « 11e », « 1er ». */
-const DISTRICT = /\s+\d{1,2}\s?(?:er|e|ème)$/iu;
+const DISTRICT = /\s+\d{1,2}\s?(?:er|e|ème)(?:\s+arrondissement)?$/iu;
 /** « métro Paris Gare de Lyon », « gare de Lyon », « rue de Paris ». */
 const STATION =
   /(?:^|[^\p{L}])(?:gare|m[eé]tro|rer|porte|rue|avenue|boulevard|cours|quai|route|faubourg)\s+(?:de\s+|d['’])?$/iu;

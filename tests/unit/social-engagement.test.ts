@@ -71,6 +71,33 @@ describe("recopie : contre-audit (C04-482)", () => {
     );
     expect(go("À Paris 1er arrondissement", "Aa Bb", "Paris 11e", "Cc", "Lyon")).toBe("À Lyon");
   });
+  it("un lien, une adresse ou un compte n'est jamais réécrit (C04-491)", () => {
+    const vers = (t: string) => go(t, "Paul", "Lyon", "Le Patio", "Paris 11e");
+    for (const t of [
+      "https://exemple.fr/lyon",
+      "https://exemple.fr/a,lyon?ville=lyon&nom=paul",
+      "contact@lyon.fr",
+      "www.lyon.fr/paul",
+      "paul-lyon.fr",
+      "lyon.exemple.com/carte",
+      "PAUL-LYON.FR",
+      "@paul.lyon",
+      "bit.ly/lyon",
+    ])
+      expect(vers(t)).toBe(t);
+    expect(vers("Lyon : réservez sur https://exemple.fr/lyon, ou à contact@lyon.fr. Paul, Lyon.")).toBe(
+      "Paris 11e : réservez sur https://exemple.fr/lyon, ou à contact@lyon.fr. Le Patio, Paris 11e.",
+    );
+    expect(vers("Le menu de exemple.fr/lyon à Lyon.Venez")).toBe("Le menu de exemple.fr/lyon à Paris 11e.Venez");
+    expect(vers("lyon#lyon")).toBe("Paris 11e#Paris");
+    expect(vers("#lyon#paul")).toBe("#Paris#LePatio");
+    expect(vers("#paul_lyon, #top_lyon")).toBe("#LePatio_Paris, #top_Paris");
+  });
+  it("« arrondissement » part avec le numéro", () => {
+    expect(go("À Lyon 2e arrondissement", "Aa Bb", "Lyon 2e", "Cc", "Aix-en-Provence")).toBe("À Aix-en-Provence");
+    expect(go("À Lyon 2e arrondissement", "Aa Bb", "Lyon 2e", "Cc", "Paris 11e")).toBe("À Paris 11e arrondissement");
+    expect(go("À Lyon 3e", "Aa Bb", "Lyon 2e arrondissement", "Cc", "Nantes")).toBe("À Nantes");
+  });
   it("la ville sans arrondissement change aussi, sauf dans la même ville", () => {
     expect(go("Le meilleur de Paris, à Paris 11e", "Aa Bb", "Paris 11e", "Cc", "Lyon")).toBe(
       "Le meilleur de Lyon, à Lyon",
