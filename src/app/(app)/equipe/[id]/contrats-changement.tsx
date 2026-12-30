@@ -2,7 +2,7 @@
 
 import { OpenedSince } from "@/components/ui/opened-since";
 import { RectifyPositionFields } from "../contract-fields";
-import { CDD_REASONS, MEAL_BENEFITS } from "@/lib/team/hr";
+import { CDD_REASONS, MEAL_BENEFITS, temporary } from "@/lib/team/hr";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { AddContractForm } from "../contract-forms";
@@ -173,7 +173,7 @@ function Rectifier({ v, current }: { v: DonneesContrats; current: Contract }) {
 
 /** La fenêtre « Déclarer un changement », étape par étape. */
 export function FenetreChangement({ v }: { v: DonneesContrats }) {
-  const { e, current, sp, base, editable, win } = v;
+  const { e, current, contracts, sp, base, editable, win } = v;
   return (
     <>
       {win === "changement" &&
@@ -183,7 +183,15 @@ export function FenetreChangement({ v }: { v: DonneesContrats }) {
           <ChoisirChangement v={v} />
         ) : sp.choix === "avenant" ? (
           <Modal title="Créer un avenant" closeHref={base} wide>
-            <AddContractForm employeeId={e.id} amends={{ id: current.id, values: current }} />
+            <AddContractForm
+              employeeId={e.id}
+              amends={{
+                id: current.id,
+                values: current,
+                leavesOn: current.endReason && current.endReason !== "avenant" ? current.endDate : null,
+                returnsOn: temporary(current, contracts)?.back.startDate ?? null,
+              }}
+            />
           </Modal>
         ) : (
           <Rectifier v={v} current={current} />

@@ -31,7 +31,8 @@ export function AddContractForm({
   rouvrir,
 }: {
   employeeId: string;
-  amends?: { id: string; values: ContractValues };
+  /** `leavesOn` : départ déjà saisi sur ce contrat, gardé par l'avenant sauf avis contraire. `returnsOn` : retour d'un avenant temporaire en cours. */
+  amends?: { id: string; values: ContractValues; leavesOn?: string | null; returnsOn?: string | null };
   /** Réembauche d'une personne qui avait un accès : proposé d'un même geste (tour 232, extras rappelés chaque semaine). */
   rouvrir?: boolean;
 }) {
@@ -52,6 +53,30 @@ export function AddContractForm({
         errors={s.fieldErrors}
         initial={amends ? { ...amends.values, startDate: "", trialEndDate: "" } : undefined}
       />
+      {amends?.leavesOn && (
+        <label className="flex min-h-11 items-center gap-3 text-sm" data-cancel-exit>
+          <input type="checkbox" name="cancelExit" className="h-5 w-5 shrink-0 accent-[var(--accent)]" />
+          Le salarié reste finalement : annuler son départ prévu le {amends.leavesOn.split("-").reverse().join("/")}
+        </label>
+      )}
+      {amends?.returnsOn && (
+        <p className="text-sm text-muted" data-returns-on>
+          Un avenant temporaire est en cours. Ce changement s&apos;arrête avec lui : dès le{" "}
+          {amends.returnsOn.split("-").reverse().join("/")}, le contrat reprend ses conditions d&apos;avant. Pour garder
+          ce changement ensuite, corrigez aussi ce retour dans « Tous les contrats et avenants ».
+        </p>
+      )}
+      {amends && !amends.returnsOn && (
+        <div>
+          <Label htmlFor={`jusqu-${amends.id}`}>Avenant temporaire : dernier jour (facultatif)</Label>
+          <Input id={`jusqu-${amends.id}`} name="temporaryUntil" type="date" className="sm:max-w-xs" />
+          <p className="mt-1 text-xs text-muted">
+            Le lendemain, le contrat reprend seul ses conditions d&apos;avant. L&apos;avenant à signer le dit. Laissez
+            vide si le changement est définitif. Temps partiel : une hausse d&apos;heures provisoire reste sous 35 h et
+            demande un accord de branche, à vérifier avec votre comptable.
+          </p>
+        </div>
+      )}
       {amends && (
         <div>
           <Label htmlFor={`retro-${amends.id}`}>Motif, si la date d&apos;effet est passée</Label>

@@ -102,6 +102,7 @@ export function companyRow({
             </p>
             <Link
               href={`/administration/societes/${c.id}/supprimer`}
+              aria-label={`Supprimer cette société… : ${c.legalName}`}
               className="inline-flex items-center text-meta font-semibold text-danger hover:underline pointer-coarse:min-h-11"
               data-delete-company={c.legalName}
             >

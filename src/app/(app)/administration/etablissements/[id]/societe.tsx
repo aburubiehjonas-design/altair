@@ -21,8 +21,8 @@ export function Societe({
       <CardTitle hint={`« ${name} » est dans ${actuelle}.`}>Changer de société</CardTitle>
       {choix.empeche.length ? (
         <p className="text-sm text-muted">
-          Impossible ici : {choix.empeche.join(", ")} au nom de {actuelle}. Vente ou reprise : ajoutez le restaurant
-          dans l&apos;autre société, puis transférez les salariés depuis leur fiche.
+          Impossible ici : {choix.empeche.join(", ")}. Tout cela dépend de {actuelle}. Vente ou reprise : ajoutez le
+          restaurant dans l&apos;autre société, puis transférez les salariés depuis leur fiche.
         </p>
       ) : (
         <ActionForm

@@ -31,8 +31,9 @@ const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
  * Mutuelle du mois `[first, last]`, en texte. Changée en cours de mois, chaque période est écrite avec ses dates : seule la dernière
- * partait au comptable, comme si elle couvrait tout le mois (C02-330). Une ligne jamais arrêtée finit la veille de la suivante.
- * Vide si aucune ligne ne touche le mois.
+ * partait au comptable, comme si elle couvrait tout le mois (C02-330). Chaque jour, la ligne commencée le plus tard l'emporte ; une
+ * adhésion jamais arrêtée reprend donc après une dispense finie, comme sur la fiche du salarié, dans le mois et les suivants
+ * (C02-333). À date de début égale, la dernière de la liste. Vide si aucune ligne ne touche le mois.
  */
 export function coverageText(
   lines: readonly Coverage[],
@@ -40,22 +41,22 @@ export function coverageText(
   last: string,
   money: (v: string) => string,
 ): string {
-  const sorted = [...lines].sort((a, b) => a.startDate.localeCompare(b.startDate));
-  return sorted
-    .map((c, i) => {
-      const next = sorted[i + 1];
-      const eve = next && addDays(next.startDate, -1);
-      return { ...c, endDate: eve && (!c.endDate || c.endDate > eve) ? eve : c.endDate };
-    })
-    .filter((c) => c.startDate <= last && (!c.endDate || (c.endDate >= first && c.endDate >= c.startDate)))
-    .map((c) => {
+  const latestFirst = [...lines].sort((a, b) => a.startDate.localeCompare(b.startDate)).reverse();
+  const periods: { line: Coverage; from: string; to: string }[] = [];
+  let before: Coverage | undefined;
+  for (let day = first; day <= last; day = addDays(day, 1)) {
+    const line = latestFirst.find((c) => c.startDate <= day && (!c.endDate || c.endDate >= day));
+    if (line && line === before) periods.at(-1)!.to = day;
+    else if (line) periods.push({ line, from: day, to: day });
+    before = line;
+  }
+  return periods
+    .map(({ line: c, from, to }) => {
       const what =
         c.kind === "dispense"
           ? `Dispense${c.dispenseReason ? ` : ${reasonLabel(c.dispenseReason)}` : ""}`
           : `Adhésion${c.employeeShare ? `, part salarié ${money(c.employeeShare)}` : ""}`;
-      const from = c.startDate > first ? ` à partir du ${fr(c.startDate)}` : "",
-        to = c.endDate && c.endDate < last ? ` jusqu'au ${fr(c.endDate)}` : "";
-      return `${what}${from}${to}`;
+      return `${what}${from > first ? ` à partir du ${fr(from)}` : ""}${to < last ? ` jusqu'au ${fr(to)}` : ""}`;
     })
     .join(" · ");
 }

@@ -281,6 +281,20 @@ export const SETTINGS: readonly SettingEntry[] = [
     permissions: ["members.manage"],
   },
   {
+    href: "/administration/membres/alertes",
+    label: "Qui est prévenu",
+    where: "Équipe et accès",
+    words: [
+      "qui recoit les alertes",
+      "qui recoit les notifications",
+      "destinataires des alertes",
+      "alertes de l'equipe",
+      "personne ne recoit",
+    ],
+    permissions: ["members.manage"],
+    restaurant: true,
+  },
+  {
     href: "/administration/connexions",
     label: "Connexions",
     where: "Réglages",

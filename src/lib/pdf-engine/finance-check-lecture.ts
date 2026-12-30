@@ -25,6 +25,13 @@ import {
   VAT_RATES,
   type TriesLeft,
   matchLine,
+  matchPlainDiscount,
+  unglued,
+  rateAsQuantity,
+  rateColumns,
+  writtenDiscount,
+  type Matched,
+  type Num,
   type Lu,
 } from "./finance-check-commun";
 
@@ -169,20 +176,19 @@ function ligneFausse(lu: Lu, src: string, n: number, clean: string, nums: Return
   if (fixedLine) {
     const other = numbersOf(fixedLine).at(-1)!.value.minus(amount.value);
     if (!other.isZero()) lu.misread.push({ value: other, line: n });
-    findings.push({
-      kind: "ligne",
-      status: "a_verifier",
-      line: n,
-      source: src,
-      message: `Cohérente seulement si la ligne se lit « ${fixedLine.trim().replace(/\s+/g, " ")} »`,
-      suggestion: fixedLine.trim().replace(/\s+/g, " "),
-    });
+    signalerRelecture(lu, src, n, fixedLine);
     return;
   }
   const before = nums.slice(0, -1);
   if (before.length >= 2) {
     const q = before[before.length - 2]!.value,
       pu = before[before.length - 1]!.value;
+    // « 171625 » là où tout montant a ses centimes : la virgule manque, et un chiffre est mal lu.
+    const priced = before.findLastIndex((x) => /[.,]\d{2}$/.test(x.raw));
+    if (/^\d{4,7}$/.test(amount.raw) && priced > 0) {
+      const due = before[priced - 1]!.value.times(before[priced]!.value).toDecimalPlaces(2);
+      lu.misread.push({ value: due.minus(amount.value), line: n });
+    }
     findings.push({
       kind: "ligne",
       status: "a_verifier",
@@ -191,6 +197,23 @@ function ligneFausse(lu: Lu, src: string, n: number, clean: string, nums: Return
       message: `Aucune combinaison quantité × prix ne donne ${fr(amount.value)} (ex. ${String(q).replace(".", ",")} × ${fr(pu)} = ${fr(q.times(pu).toDecimalPlaces(2))})`,
     });
   }
+}
+
+/** « 32:07 » au bout d'une ligne d'article n'est pas une heure si 32,07 la rend juste : virgule lue deux-points, à relire. */
+function deuxPoints(lu: Lu, src: string, n: number): boolean {
+  const fixed = unglued(src).replace(/(\d{1,3}):(\d{2})(?=\s*€?\s*$)/, "$1,$2");
+  const found = fixed !== unglued(src) && matchLine(fixed, numbersOf(fixed), lu.left);
+  if (!found) return false;
+  lu.articles++;
+  lu.articleSum = lu.articleSum.plus(found.amount);
+  signalerRelecture(lu, src, n, fixed);
+  return true;
+}
+
+function signalerRelecture(lu: Lu, src: string, n: number, line: string) {
+  const suggestion = line.trim().replace(/\s+/g, " ");
+  const message = `Cohérente seulement si la ligne se lit « ${suggestion} »`;
+  lu.findings.push({ kind: "ligne", status: "a_verifier", line: n, source: src, message, suggestion });
 }
 
 /** Un libellé et son montant : retenu à part, il ne compte que si la somme des lignes le réclame. */
@@ -207,20 +230,40 @@ function ligneSansCalcul(lu: Lu, src: string, n: number, nums: ReturnType<typeof
   lu.bare.push({ value: amount.value, line: n, half, running });
 }
 
+/** La remise écrite dans sa colonne doit être celle qui rend la ligne juste ; `forgotten` : elle n'est pas déduite. */
+function avecRemise(lu: Lu, line: string, nums: Num[], found: Matched | null) {
+  const wrong = found && rateAsQuantity(line, nums, found, lu.rateColumns);
+  if (wrong) {
+    const others = nums.filter((x) => x !== wrong);
+    return { matched: matchLine(line, others, lu.left, [wrong.value]), forgotten: null };
+  }
+  const written = found && writtenDiscount(line, nums, found, lu.rateColumns);
+  if (!written || found.discount?.eq(written.value.abs())) return { matched: found, forgotten: null };
+  const rate = written.value.abs();
+  const others = nums.filter((x) => x !== written);
+  const matched = matchLine(line, others, lu.left, [rate]) ?? (found.discount ? null : found);
+  return { matched, forgotten: matched === found ? rate : null };
+}
+
 /** Ligne d'article : quantité × prix (− remise) = montant. */
 function lireArticle(lu: Lu, src: string, n: number) {
   const { findings, lines, left } = lu;
   // Ligne d'article : du texte puis au moins trois nombres ; on cherche quantité × prix (− remise) = montant.
   // Les dates sont retirées avant (« 12/12/2026 » n'est pas une quantité), les heures aussi.
-  const clean = src.replace(DATE_RE, " ").replace(TIME, " ").replace(PHONE, " ");
+  const written = src.replace(DATE_RE, " ").replace(TIME, " ").replace(PHONE, " ");
+  const clean = unglued(written);
   const nums = sansCodeDeTva(numbersOf(clean));
   if (!/\p{L}{3,}/u.test(clean)) return;
+  if (deuxPoints(lu, src, n)) return;
   if (nums.length < 3) return ligneSansCalcul(lu, src, n, nums);
   const amount = nums[nums.length - 1]!;
-  const found = matchLine(clean, nums, left) ?? matchBeforeVat(clean, nums, left);
+  const found =
+    matchLine(clean, nums, left) ??
+    matchBeforeVat(clean, nums, left) ??
+    (lu.rateColumns ? matchPlainDiscount(clean, nums, left) : null);
   // « 10 % » est ici la colonne de TVA, pas une remise : la ligne ne tombe juste que par erreur.
   const vatRate = !lu.discounts && VAT_RATES.some((v) => found?.discount?.eq(v));
-  const matched = vatRate ? null : found;
+  const { matched, forgotten } = avecRemise(lu, clean, nums, vatRate ? null : found);
   // Numéro de SIRET, de GLN ou code-barres : ni une quantité, ni un prix. Sans montant au bout, ce n'est pas un article.
   const long = nums.slice(-3).some((x) => /^\d{8,}$/.test(x.raw));
   const noAmount = amount.value.isZero() || (long && !/[.,]\d{2}$/.test(amount.raw));
@@ -235,6 +278,12 @@ function lireArticle(lu: Lu, src: string, n: number) {
       amount: matched.amount.toFixed(2),
       discountPct: matched.discount ? matched.discount.toString() : null,
     });
+    if (forgotten) {
+      const due = matched.amount.times(toDecimal(100).minus(forgotten)).dividedBy(100).toDecimalPlaces(2);
+      const message = `Remise de ${String(forgotten).replace(".", ",")} % écrite mais pas déduite : ${fr(due)} attendu au lieu de ${fr(matched.amount)}`;
+      findings.push({ kind: "ligne", status: "a_verifier", line: n, source: src, message });
+      return;
+    }
     findings.push({ kind: "ligne", status: "ok", line: n, source: src, message: "Quantité × prix = montant" });
     return;
   }
@@ -273,8 +322,10 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     misread: [],
     vatAlone: [],
     vatTable: false,
+    rateColumns: null,
     discounts: !/\btva\b/i.test(text) || /\brem(?:ise|\.|\s*%)|rabais|ristourne|r[ée]duc|promo|\bdisc/i.test(text),
   };
+  for (const row of rows) if ((lu.rateColumns = rateColumns(row))) break;
   const taken = new Set<number>();
   const pair = (name: string, amount: string, at: number) =>
     lireLigne(lu, `${LABEL.tva.test(name) && !RATE.test(name) ? "Total TVA" : name} ${amount}`, at + 1);

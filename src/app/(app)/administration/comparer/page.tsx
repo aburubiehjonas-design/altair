@@ -42,13 +42,14 @@ export default async function ComparerPage({
   const lignes = memes ? [] : await comparerReglages(s.ctx, { a: a.id, b: b.id }, viewOf(s.org).packs);
   const autres = lignes.filter((l) => !l.pareil),
     pareils = lignes.filter((l) => l.pareil);
-  const valeur = (nom: string, v: LigneComparee["a"]) => (
+  const valeur = (nom: string, v: LigneComparee["a"], reglage: string) => (
     <div className="min-w-0">
       <dt className="text-xs text-muted wrap-anywhere">{nom}</dt>
       <dd className="text-sm wrap-anywhere">
         {v.href ? (
           <Link
             href={v.href}
+            aria-label={`${v.texte}, ${reglage}, ${nom}`}
             className="inline-block min-h-6 underline decoration-muted/60 underline-offset-2 hover:text-accent pointer-coarse:min-h-11"
           >
             {v.texte}
@@ -63,8 +64,8 @@ export default async function ComparerPage({
     <li key={l.code} className="border-t border-border py-3 first:border-0" data-reglage-compare={l.code}>
       <p className="mb-1 text-sm font-semibold">{l.label}</p>
       <dl className="grid grid-cols-2 gap-4">
-        {valeur(a.name, l.a)}
-        {valeur(b.name, l.b)}
+        {valeur(a.name, l.a, l.label)}
+        {valeur(b.name, l.b, l.label)}
       </dl>
       {l.ecarts.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs text-muted">

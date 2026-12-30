@@ -134,7 +134,8 @@ jobs:
     # Même système et mêmes versions de qpdf, Poppler, Ghostscript et Tesseract que l'image du serveur (Dockerfile, étape app) :
     # le runner Ubuntu porte d'autres versions (qpdf 12) que la production (Debian bookworm, qpdf 11).
     container: node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
-    timeout-minutes: 15
+    # 25 min : le premier morceau dure 13 à 14 min, une machine lente l'arrêtait à la dernière seconde, tests finis (v0.3544).
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
