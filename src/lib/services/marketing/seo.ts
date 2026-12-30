@@ -389,6 +389,7 @@ export async function getSeo(
     reviewUrl: d.reviewUrl,
     recentReviews: d.recentReviews,
     repliedRecentReviews: d.repliedRecentReviews,
+    googleLinked: !!(d.google?.publicConfig as { locationName?: string | null } | null)?.locationName,
     google: d.insights?.info
       ? {
           phone: d.insights.info.phone,

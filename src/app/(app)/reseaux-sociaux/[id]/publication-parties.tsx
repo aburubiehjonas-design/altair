@@ -358,7 +358,8 @@ export function Recopie({ id, targets }: { id: string; targets: Awaited<ReturnTy
       <ActionForm action={copyPostAction} hidden={{ postId: id }} submit="Recopier" pending="Copie…">
         <fieldset className="grid gap-2">
           <legend className="mb-1.5 text-sm text-muted">
-            Le nom et le quartier sont remplacés par ceux de chaque établissement. Photos partagées seulement.
+            Le nom et le quartier sont remplacés par ceux de chaque établissement. Les photos rejoignent « Mes photos »
+            de tous vos restaurants.
           </legend>
           {targets.map((t) => (
             <label key={t.id} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-0">

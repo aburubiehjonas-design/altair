@@ -56,7 +56,9 @@ const SANS_CONTROLE: { raison: string; fonctions: Record<string, string> }[] = [
       "mail-after.ts": "deliverAfterResponse",
       "mail-retours.ts": "runBounces",
       "notification-envois.ts": "pushKeys schedulePushFlush scheduleMailFlush",
-      "cartes-after.ts": "refreshCardsAfterResponse refreshProgramAfterResponse",
+      "logos-after.ts": "logosApresReponse",
+      "cartes-after.ts":
+        "refreshCardsAfterResponse refreshProgramAfterResponse refreshCardAfterResponse closeCardsAfterResponse",
       "loyalty-cards.ts": "refreshApple",
       "price-list-inbox-traitement.ts": "mailsToRead processPriceListMail runPriceListInbox",
       "clock-preuves.ts": "purgeExpiredPunchProofs",
