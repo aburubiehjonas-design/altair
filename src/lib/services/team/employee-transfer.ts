@@ -195,7 +195,7 @@ async function transferEmployeeUnscoped(
         eq(C.organizationId, ctx.organizationId),
         eq(C.employeeId, e.id),
         lte(C.startDate, eve),
-        or(isNull(C.endDate), gte(C.endDate, date)),
+        or(isNull(C.endDate), gte(C.endDate, eve)),
       ),
     )
     .orderBy(desc(C.startDate))
@@ -217,17 +217,19 @@ async function transferEmployeeUnscoped(
     throw new TeamError(
       `Le transfert de ce salarié est déjà fait, au ${addDays(already.endDate, 1).split("-").reverse().join("/")}. Pour changer la date, corrigez ses contrats des deux côtés.`,
     );
-  if (!contract)
-    throw new TeamError(
-      "Aucun contrat ne court jusqu'à cette date : choisissez une date pendant son contrat (au plus tôt le lendemain de son début).",
-    );
   // Avenants déjà prévus, retour d'un avenant temporaire compris : ils suivent chez le nouvel employeur (C02-346).
-  const planned: (typeof contract)[] = [];
+  const planned: (typeof C.$inferSelect)[] = [];
   for (const own = await dbx.select().from(C).where(eq(C.employeeId, e.id)); planned.length < 100;) {
-    const next = own.find((x) => x.amendsId === (planned.at(-1) ?? contract).id);
+    const next = own.find((x) => x.amendsId === (planned.at(-1) ?? contract)?.id);
     if (!next) break;
     planned.push(next);
   }
+  // Contrat fini la veille : seul l'avenant qui prend la suite ce jour-là continue ailleurs.
+  const copied = contract?.endDate === eve ? planned : contract ? [contract, ...planned] : [];
+  if (!contract || !copied.length)
+    throw new TeamError(
+      "Aucun contrat ne court jusqu'à cette date : choisissez une date pendant son contrat (au plus tôt le lendemain de son début).",
+    );
   await assertEmployeePeriodOpen(
     dbx,
     ctx.organizationId,
@@ -298,7 +300,7 @@ async function transferEmployeeUnscoped(
       .returning({ id: schema.employees.id });
     let nc: { id: string } | undefined;
     let previous: { id: string } | undefined;
-    for (const [n, version] of [contract, ...planned].entries()) {
+    for (const [n, version] of copied.entries()) {
       const {
         id: _cid,
         organizationId: _co,
@@ -325,7 +327,7 @@ async function transferEmployeeUnscoped(
           employeeId: copy!.id,
           startDate: n ? startDate : date,
           amendsId: previous?.id ?? null,
-          endReason: n < planned.length ? "avenant" : null,
+          endReason: n < copied.length - 1 ? "avenant" : null,
           createdBy: ctx.userId!,
         })
         .returning({ id: C.id });
