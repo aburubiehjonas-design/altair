@@ -290,9 +290,17 @@ async function computeFor(
     souffler = souffleur();
   for (const p of people) {
     await souffler();
+    // Repris après ce départ : la nouvelle embauche, qui soldait tout à zéro, reste à part (C02-323).
+    const rehired =
+      leaving &&
+      contracts
+        .filter((c) => c.employeeId === p.id && c.startDate > leaving)
+        .map((c) => c.startDate)
+        .sort()[0];
+    const upTo = (day: string) => !rehired || day < rehired;
     const st = settings.get(p.establishmentId) ?? DEFAULT_LEAVE_SETTINGS;
     const own = contracts
-      .filter((c) => c.employeeId === p.id)
+      .filter((c) => c.employeeId === p.id && upTo(c.startDate))
       .map((c) => ({
         kind: c.kind,
         startDate: c.startDate,
@@ -304,12 +312,13 @@ async function computeFor(
       .filter((a) => a.employeeId === p.id)
       .map((a) => ({ date: a.date, kind: a.kind, part: a.part }));
     const adj = adjustments
-      .filter((a) => a.employeeId === p.id)
+      .filter((a) => a.employeeId === p.id && upTo(a.effectiveDate))
       .map((a) => ({ id: a.id, date: a.effectiveDate, counter: a.counter, amount: a.amount, reason: a.reason }));
     const weeks: RcWeek[] = [];
     if (mayCredit(p)) {
       const byWeek = new Map<string, RcWeek & { workedDates: string[] }>();
       for (const [day, minutes] of worked.get(p.id) ?? []) {
+        if (!upTo(day)) continue;
         const monday = mondayOf(day);
         const week = byWeek.get(monday) ?? { monday, workedMin: 0, workedDates: [] };
         week.workedMin += minutes;

@@ -207,9 +207,9 @@ function legende(d: Plume, g: Grille, pg: PDFPage) {
   }
 }
 
-/** Bas de page : d'où viennent les heures, date et numéro de page. */
-function piedDePage(d: Plume, g: Grille, pg: PDFPage, numero: number, total: number) {
-  const { p, put } = d;
+/** Bas de page : d'où viennent les heures, la date et le numéro de page suivent (`numeroterLesPages`). */
+function piedDePage(d: Plume, g: Grille, pg: PDFPage) {
+  const { put } = d;
   const { W, hasBank } = g;
   put(
     pg,
@@ -218,18 +218,12 @@ function piedDePage(d: Plume, g: Grille, pg: PDFPage, numero: number, total: num
     M,
     { size: 6.5, color: MUTED, width: W - 2 * M - 150 },
   );
-  put(pg, `ALTAIR · ${p.generatedAt} · ${numero}/${total}`, W - M - 150, M, {
-    size: 6.5,
-    color: MUTED,
-    width: 150,
-    align: "right",
-  });
 }
 
 /** Toutes les pages du tableau : autant de lignes que la page en accepte, légende comprise. */
 export async function pagesDuTableau(d: Plume, g: Grille) {
   const { p, doc } = d;
-  const { W, H, sigPages, legendH, rowH, headH } = g;
+  const { W, H, legendH, rowH, headH } = g;
   type Line = { band: string } | { row: MonthGridRow } | { total: true };
   const lines: Line[] = [
     ...p.groups.flatMap((g) => [{ band: g.name }, ...g.rows.map((row) => ({ row }))]),
@@ -240,9 +234,8 @@ export async function pagesDuTableau(d: Plume, g: Grille) {
   const chunks: Line[][] = [];
   for (let i = 0; i < lines.length; i += perPage) chunks.push(lines.slice(i, i + perPage));
 
-  const total = chunks.length + 1 + sigPages;
   const souffler = souffleur();
-  for (const [pi, chunk] of chunks.entries()) {
+  for (const chunk of chunks) {
     const pg = doc.addPage([W, H]);
     titre(d, g, pg);
     colonnes(d, g, pg, top);
@@ -257,6 +250,6 @@ export async function pagesDuTableau(d: Plume, g: Grille) {
     }
     quadrillage(d, g, pg, top, y);
     legende(d, g, pg);
-    piedDePage(d, g, pg, pi + 1, total);
+    piedDePage(d, g, pg);
   }
 }
