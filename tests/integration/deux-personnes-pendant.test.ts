@@ -1,6 +1,6 @@
 /**
  * Deux personnes agissent au même instant sur la même fiche : la seconde vérifiait l'état avant d'attendre, puis écrivait quand même
- * (tour 194, C12-380 à C12-386). Données fictives, aucun envoi réel.
+ * (tours 194 et 195, C12-380 à C12-389). Données fictives, aucun envoi réel.
  */
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -12,11 +12,18 @@ import { attachPostImage } from "@/lib/services/marketing/social-images";
 import { cancelOrder, createOrder, rescheduleOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { emailOrderToSupplier } from "@/lib/services/purchasing/orders-envoi";
 import { setAutoSync } from "@/lib/services/account/connect";
+import { setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
+import { createSensor } from "@/lib/services/haccp/haccp-sensors";
+import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
 import { readTrapPlan, saveContract, setTrapPlan } from "@/lib/services/haccp/pest-control";
-import { createPriceRequest, sendPriceRequest } from "@/lib/services/purchasing/price-requests";
+import {
+  addPriceRequestSupplier,
+  createPriceRequest,
+  sendPriceRequest,
+} from "@/lib/services/purchasing/price-requests";
 import { answerPriceRequest, recordPriceAnswer } from "@/lib/services/purchasing/price-requests-reponses";
 import { awardPriceRequest, cancelPriceRequest, getPriceRequest } from "@/lib/services/purchasing/price-requests-suivi";
-import { createProduct } from "@/lib/services/purchasing/products";
+import { createProduct, setProductArchived } from "@/lib/services/purchasing/products";
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { deleteSuppliers } from "@/lib/services/purchasing/supplier-deletion";
@@ -234,4 +241,50 @@ it("lecture automatique activée pendant la déconnexion du service : elle reste
   expect(r).toMatch(/Connectez d'abord/);
   const [lu] = await db.select({ auto: IC.autoSync }).from(IC).where(eq(IC.id, c!.id));
   expect(lu!.auto).toBe(false);
+});
+it("fournisseur ajouté pendant l'annulation de la demande de prix : refusé", async () => {
+  const d = await demande();
+  const autre = (await createSupplier(A.ctx, { name: "Second fictif" })).id;
+  const r = await pendant(
+    (tx) => cancelPriceRequest(A.ctx, d.id, tx),
+    () => addPriceRequestSupplier(A.ctx, d.id, autre),
+  );
+  expect(r).toMatch(/close/);
+  expect((await getPriceRequest(A.ctx, d.id)).suppliers).toHaveLength(1);
+});
+it("lot à date limite saisi pendant l'archivage du produit : refusé", async () => {
+  const p = (await createProduct(A.ctx, { name: "Crème", unit: "kg", category: "food" } as never)).id;
+  const r = await pendant(
+    (tx) => setProductArchived(A.ctx, p, true, tx),
+    () =>
+      addExpiryLot(A.ctx, {
+        establishmentId: est,
+        itemId: p,
+        kind: "dlc",
+        expiresOn: addDays(jour, 3),
+        receivedOn: jour,
+        quantity: "1",
+        lotNumber: "",
+      } as never),
+  );
+  expect(r).toMatch(/archivé/);
+  expect(await db.$count(schema.stockExpiryLots, eq(schema.stockExpiryLots.itemId, p))).toBe(0);
+});
+it("sonde ajoutée pendant l'archivage du frigo : refusée", async () => {
+  const [frigo] = await db
+    .insert(schema.equipment)
+    .values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      name: "Frigo fictif",
+      kind: "refrigerateur",
+      tempTracked: true,
+      createdBy: A.ctx.userId,
+    } as never)
+    .returning({ id: schema.equipment.id });
+  const r = await pendant(
+    (tx) => setEquipmentArchived(A.ctx, frigo!.id, true, tx),
+    () => createSensor(A.ctx, { equipmentId: frigo!.id, name: "Sonde fictive" }),
+  );
+  expect(r).toMatch(/non archivé/);
 });
