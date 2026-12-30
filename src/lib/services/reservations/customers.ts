@@ -317,6 +317,19 @@ export async function getCustomer(
   const ids = history.map((h) => h.r.id);
   // Visites faites sans réserver, carte tamponnée ; une réservation tamponnée ne compte qu'une fois.
   const sp = stampVisits(dbx, ctx.organizationId, ctx.establishmentIds);
+  // Comptés dans la base : au-delà de 200 réservations, l'historique est coupé et les chiffres du client l'étaient aussi (C04-443).
+  const venue = sql`${r.status} in ('arrivee', 'terminee')`;
+  const [total] = await dbx
+    .select({
+      bookings: sql<number>`count(*)::int`,
+      covers: sql<number>`coalesce(sum(${r.covers}) filter (where ${venue}), 0)::int`,
+      noShows: sql<number>`count(*) filter (where ${r.status} = 'no_show')::int`,
+      cancelled: sql<number>`count(*) filter (where ${r.status} = 'annulee')::int`,
+      first: sql<string | null>`(min(${r.day}) filter (where ${venue}))::text`,
+      last: sql<string | null>`(max(${r.day}) filter (where ${venue}))::text`,
+    })
+    .from(r)
+    .where(and(eq(r.organizationId, ctx.organizationId), eq(r.customerId, id), scope));
   const [stamps] = await dbx.select({ n: sp.n, first: sp.first, last: sp.last }).from(sp).where(eq(sp.customerId, id));
   const reserved = await dbx.$count(
     r,
@@ -353,14 +366,14 @@ export async function getCustomer(
     customer,
     history: history.map((h) => ({ ...h.r, establishment: h.establishment, tables: labelsOf(h.r.id) })),
     stats: {
-      bookings: history.length,
+      bookings: total!.bookings,
       visits: reserved + (stamps?.n ?? 0),
-      covers: done.reduce((a, h) => a + h.r.covers, 0),
-      noShows: history.filter((h) => h.r.status === "no_show").length,
-      cancelled: history.filter((h) => h.r.status === "annulee").length,
-      firstVisit: [done.at(-1)?.r.day, stamps?.first].flatMap((d) => d ?? []).sort()[0] ?? null,
+      covers: total!.covers,
+      noShows: total!.noShows,
+      cancelled: total!.cancelled,
+      firstVisit: [total!.first, stamps?.first].flatMap((d) => d ?? []).sort()[0] ?? null,
       lastVisit:
-        [done[0]?.r.day, stamps?.last]
+        [total!.last, stamps?.last]
           .flatMap((d) => d ?? [])
           .sort()
           .at(-1) ?? null,

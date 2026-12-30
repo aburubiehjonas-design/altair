@@ -39,8 +39,11 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /** Pas deux tampons sur la même carte en moins de 2 heures (double scan). */
 export const STAMP_GAP_MINUTES = 120;
-/** Inscriptions par connexion : au plus 5 en 10 minutes. */
-const SIGNUP_IP_LIMIT = 5;
+/**
+ * Inscriptions par connexion, sur 10 minutes. Le Wi-Fi du restaurant est une seule connexion pour toute la salle : à 5, la
+ * sixième personne d'une grande table était refusée (C04-442). Aucun e-mail ne part vers une adresse inconnue du restaurant.
+ */
+const SIGNUP_IP_LIMIT = 20;
 const SIGNUP_WINDOW_MINUTES = 10;
 /** Même inscription renvoyée après une coupure de réseau : la carte toute neuve est rendue pendant ce délai (C04-054). */
 const RESEND_MINUTES = 15;
