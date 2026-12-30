@@ -1,5 +1,7 @@
 # Feuille de route
 
+**30/12/2026 (v0.32300.0)** : Marketing, tours 199 à 201 : une photo incomplète n'est plus proposée à la publication, « Publiée le » seulement pour ce qui a paru (C04-465 à C04-469).
+
 **30/12/2026 (v0.3523.0)** : Marketing, tours 196 à 198 : photo illisible dite en clair, textes préparés montrés en entier, liste de fidélité plus courte au téléphone (C04-461 à C04-464).
 
 **30/12/2026 (v0.3516.0)** : Marketing, tours 193 à 195 : 34 pages relues à l'œil ; « Mes photos » deux fois et demie plus courte au téléphone, ponctuation qui ne passe plus seule à la ligne (C04-456 à C04-460).
