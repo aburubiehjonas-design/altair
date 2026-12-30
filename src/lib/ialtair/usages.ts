@@ -10089,7 +10089,9 @@ const USAGES: readonly RegleDite[] = [
       mots(
         "\\d+ ?(?:euros?|€)(?: net| brut)? (?:de |en )?plus|\\d+ ?(?:euros?|€) d augmentation|augmentation de \\d+ ?(?:euros?|€)",
       ),
-      mots("par mois|mensuels?|sur (?:son |le )?salaire|d augmentation|augmentation|(?:€|euros?) (?:net|brut)"),
+      mots(
+        "par mois|mensuels?|sur (?:son |le )?salaire|d augmentation|augmentation|(?:€|euros?) (?:net|brut)|(?:chefs?|second|cuisiniere?s?|cuistots?|commis|serveurs?|serveuses?|barmans?|barmaids?|plongeurs?|employee?s?|salariee?s?) (?:il |elle )?(?:me )?(?:veut|demande|voudrait|reclame)",
+      ),
     ],
     sauf: mots("loyer|proprietaire|fournisseurs?|clients?|heure|smic"),
     dit: {
