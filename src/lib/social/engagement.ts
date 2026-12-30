@@ -53,23 +53,47 @@ export function adaptCaption(caption: string, from: Place, to: Place): string {
     if (tagA.length > 1 && tagB.length > 1) out = out.replace(wordRe(tagA), (_m, pre: string) => `${pre}${keep(tagB)}`);
   };
   // « la table est prête » n'est pas le restaurant « La Table » : un nom d'un seul mot se reconnaît à sa majuscule.
-  const core = from.name.trim().replace(/^(?:(?:les?|la)\s+|l['’]\s*)/iu, "");
-  swap(from.name, to.name, (_b, found) => !/\s/.test(core) && /^\p{Lu}/u.test(core) && /^\P{Lu}*$/u.test(found));
-  // « Paris-Brest », « jambon de Paris » : un plat garde son nom dans l'autre ville.
+  const core = from.name.trim().replace(ARTICLE, "");
   swap(
-    from.place,
-    to.place,
-    (before, _f, after) => /[\p{L}\p{N}]-$/u.test(before) || /^-\p{L}/u.test(after) || DISH_OF.test(before),
+    from.name,
+    to.name,
+    (_b, found) => !/\s/.test(core) && /^\p{Lu}/u.test(core) && /^\P{Lu}*$/u.test(found.replace(ARTICLE, "")),
   );
+  // « Paris-Brest », « jambon de Paris », « Gare de Lyon » : un plat ou une station garde son nom dans l'autre ville.
+  const fixed = (before: string, _f: string, after: string) =>
+    /[\p{L}\p{N}]-$/u.test(before) ||
+    /^-\p{L}/u.test(after) ||
+    DISH_OF.test(before) ||
+    STATION.test(before) ||
+    /^\s+gare\s/iu.test(after);
+  swap(from.place, to.place, fixed);
+  // Fiche à « Paris 11e », texte qui dit « Paris » : la ville change aussi, sans garder l'arrondissement de l'ancienne.
+  const city = (p: string | null) => p?.trim().replace(DISTRICT, "") || null;
+  const a = city(from.place),
+    b = city(to.place);
+  if (a && b && a.toLowerCase() !== b.toLowerCase()) {
+    out = out.replace(
+      new RegExp(`(^|[^\\p{L}\\p{N}])(${escape(a)})${DISTRICT.source.slice(0, -1)}(?![\\p{L}\\p{N}])`, "giu"),
+      "$1$2",
+    );
+    swap(a, to.place, fixed);
+  }
   // « d'Allard », « qu'Allard » : l'élision suit le nouveau nom.
   out = out.replace(/(^|[^\p{L}\p{N}])(d|qu)['’](?=\u0000)/giu, "$1$2e ");
   for (const [i, v] of done.entries()) out = placerNom(out, `\u0000${i}\u0000`, v);
   return out;
 }
 
+const ARTICLE = /^(?:(?:les?|la)\s+|l['’]\s*)/iu;
+/** Arrondissement après la ville : « 11e », « 1er ». */
+const DISTRICT = /\s+\d{1,2}\s?(?:er|e|ème)$/iu;
+/** « métro Paris Gare de Lyon », « gare de Lyon », « rue de Paris ». */
+const STATION =
+  /(?:^|[^\p{L}])(?:gare|m[eé]tro|rer|porte|rue|avenue|boulevard|cours|quai|route|faubourg)\s+(?:de\s+|d['’])?$/iu;
+
 /** Spécialités qui portent le nom d'une ville. */
 const DISH_OF =
-  /(?:jambons?|champignons?|saucissons?|saucisses?|cervelas|rosettes?|quenelles?|moutardes?|nougats?|macarons?|b[eê]tises?|savons?|andouilles?|andouillettes?|tripes|rillettes|pralines?|calissons?|g[aâ]teaux?|haricots?|choux?|noix|brie|brioches?|canards?|volailles?|poulets?|[eé]chalotes?|ail|piments?|bouillabaisse)(?:\s+\p{L}+)?\s+d(?:e\s+|['’])$/iu;
+  /(?:pains? d['’][eé]pices?|bergamotes?|socca|hu[iî]tres?|jambons?|champignons?|saucissons?|saucisses?|cervelas|rosettes?|quenelles?|moutardes?|nougats?|macarons?|b[eê]tises?|savons?|andouilles?|andouillettes?|tripes|rillettes|pralines?|calissons?|g[aâ]teaux?|haricots?|choux?|noix|brie|brioches?|canards?|volailles?|poulets?|[eé]chalotes?|ail|piments?|bouillabaisse)(?:\s+\p{L}+)?\s+d(?:e\s+|['’])$/iu;
 
 export type AccountStats = {
   username: string;

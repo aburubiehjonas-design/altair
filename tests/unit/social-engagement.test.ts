@@ -50,6 +50,29 @@ describe("recopie : petits mots et plats (C04-481)", () => {
   });
 });
 
+describe("recopie : contre-audit (C04-482)", () => {
+  const go = (t: string, a: string, pa: string | null, b: string, pb: string | null) =>
+    adaptCaption(t, { name: a, place: pa }, { name: b, place: pb });
+  it("un mot courant en début de phrase n'est pas le nom du restaurant", () => {
+    expect(go("La table est prête à La Table", "La Table", null, "Chez Ana", null)).toBe("La table est prête chez Ana");
+  });
+  it("spécialités, stations et rues gardent leur ville", () => {
+    expect(go("Pain d'épices de Dijon, à Dijon", "Aa Bb", "Dijon", "Cc", "Nancy")).toBe(
+      "Pain d'épices de Dijon, à Nancy",
+    );
+    expect(go("Paris 11e, métro Paris Gare de Lyon", "Aa Bb", "Paris 11e", "Cc", "Lyon")).toBe(
+      "Lyon, métro Paris Gare de Lyon",
+    );
+    expect(go("Près de la gare de Lyon", "Aa Bb", "Lyon", "Cc", "Paris")).toBe("Près de la gare de Lyon");
+  });
+  it("la ville sans arrondissement change aussi, sauf dans la même ville", () => {
+    expect(go("Le meilleur de Paris, à Paris 11e", "Aa Bb", "Paris 11e", "Cc", "Lyon")).toBe(
+      "Le meilleur de Lyon, à Lyon",
+    );
+    expect(go("Le meilleur de Paris", "Aa Bb", "Paris 11e", "Cc", "Paris 3e")).toBe("Le meilleur de Paris");
+  });
+});
+
 describe("accountStats / compareAccounts", () => {
   const acc = (username: string, followers: number | null, step: number, likes: number) => ({
     username,

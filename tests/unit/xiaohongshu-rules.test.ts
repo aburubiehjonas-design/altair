@@ -179,7 +179,7 @@ describe("réponses aux commentaires", () => {
     expect(a.french).toContain("fermé du 1er janvier au 14 janvier.");
   });
   it("plaintes, prix et compliments courants ; la carte en chinois seulement quand on la demande (C04-478)", () => {
-    for (const c of ["被宰了", "有苍蝇", "味道一般般", "等了一个小时", "贵死了"])
+    for (const c of ["被宰了", "有苍蝇", "味道一般般", "等了一个小时", "排队两小时", "贵死了"])
       expect(head(c)!.head, c).toContain("mécontent");
     for (const c of ["Combien coûte le menu ?", "贵不贵", "C'est cher ?", "How much is the menu?"])
       expect(head(c)!.head, c).toBe("Question sur les prix");
