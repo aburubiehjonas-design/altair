@@ -55,6 +55,34 @@ describe("Tour 129 : un chiffre mal lu dans un scan se voit au calcul de sa lign
     ];
     expect(await look([1, 2, 3, 4, 5, 6].flatMap(day))).toEqual([]);
   });
+  it("compte la remise et la TVA écrites sur la ligne", async () => {
+    const sold: string[][] = [
+      ["Article", "Qté", "PU", "Rem %", "TVA", "Total"],
+      ["Farine", "18", "57,25", "10", "", "927,45"],
+      ["Sucre", "10", "1,20", "", "", "12,00"],
+      ["Beurre", "4", "7,35", "", "", "29,40"],
+      ["Lait", "12", "0,95", "5 %", "", "10,83"],
+      ["Sel", "2", "0,60", "", "", "1,20"],
+      ["Riz", "10", "2,00", "", "5,5 %", "21,10"],
+      ["Huile", "10", "8,00", "10", "20 %", "86,40"],
+    ];
+    expect(await look(sold)).toEqual([]);
+    expect((await look(change(sold, 1, 5, "921,45"))).map((o) => o.row)).toEqual([1]);
+  });
+  it("suit un solde écrit une ligne sur trois", async () => {
+    const rows = Array.from({ length: 21 }, (_, i) => [
+      `${i + 1}/03`,
+      "Achat",
+      "10,00",
+      i % 3 === 2 ? `${1000 - 10 * i},00` : "",
+    ]);
+    expect(await look(rows)).toEqual([]);
+    expect(await look(change(rows, 11, 3, "390,00"))).toEqual([{ row: 11, why: "solde 390, 890 attendu" }]);
+  });
+  it("ne prend pas des petits nombres qui se suivent pour un relevé", async () => {
+    const flags = [0, 1, 1, 0, 1, 1, 2, 1, 2, 2, 0, 1].map((n, i) => ["Modèle", String(i % 2), String(n)]);
+    expect(await look(flags)).toEqual([]);
+  });
   it("se tait sans calcul établi, et hors des pages scannées", async () => {
     expect(await look(INVOICE.map(([a, b, , d]) => [a!, b!, "9,99", d!]))).toEqual([]);
     expect(await look(change(INVOICE, 4, 3, "24,40"), () => false)).toEqual([]);
