@@ -75,3 +75,21 @@ describe("recherche fabriquée très longue (C13-213)", () => {
     expect(trouveMots(nom, "vide sous main tranché Écosse fumé saumon filet")).toBe(true);
   });
 });
+
+describe("noms lus une seule fois (C10-181)", () => {
+  it("même réponse à la relecture, et un nom n'emprunte pas celle d'un autre", () => {
+    for (let i = 0; i < 2; i++) {
+      expect(searchRank("Tomates cerises", "Fruits et légumes", "tomate")).toBe(0);
+      expect(searchRank("Tomates cerises", "Fruits et légumes", "legume")).toBe(1);
+      expect(searchRank("Tomates cerises", null, "legume")).toBeNull();
+      expect(searchRank("constructor", "__proto__", "const")).toBe(0);
+      expect(searchRank("Saint-Jacques", null, "st jac")).toBe(1);
+    }
+  });
+  it("garde ses réponses quand il passe plus de noms qu'il n'en retient", () => {
+    expect(searchRank("Beurre doux", null, "beu")).toBe(0);
+    for (let i = 0; i < 21_000; i++) searchRank(`Article ${i}`, null, "beu");
+    expect(searchRank("Beurre doux", null, "beu")).toBe(0);
+    expect(searchRank("Article 5", null, "beu")).toBeNull();
+  });
+});

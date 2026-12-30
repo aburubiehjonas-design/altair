@@ -106,6 +106,16 @@ function periodePrecedente(
       : null;
 }
 
+/** « Combien on a fait samedi ? », puis « combien de clients ? » : encore samedi, et la réponse le dit. */
+function direMemeMoment(lus: Bloc[]) {
+  const [b] = lus;
+  if (!b) return;
+  lus[0] = {
+    ...b,
+    aSavoir: [...(b.aSavoir ?? []), "J'ai gardé la période de votre question d'avant. Pour une autre, dites-la."],
+  };
+}
+
 /** Range les réponses, propose la suite et garde le contexte de la prochaine question. */
 export function conclure(
   e: Echange,
@@ -142,6 +152,7 @@ export function conclure(
       texte: `Je ne compare pas toute une période à une seule journée. ${lus[0].texte}`,
       certitude: lus[0].certitude === "sure" ? "partielle" : lus[0].certitude,
     };
+  if (p.memeMoment) direMemeMoment(lus);
   // « Mon fournisseur de viande… », puis « de combien ? » : la question entière est reposée, la viande reste à signaler.
   const reposee = gardes[0] === "hausses" && e.suiteLue && e.suiteLue === avant?.derniere ? e.suiteLue : motsEcrits;
   return fin(signalerOublis(reposee, direAncienPrevu(motsEcrits, lus), noms), suites, {

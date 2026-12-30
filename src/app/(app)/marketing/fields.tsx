@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { HintedTextarea } from "@/components/marketing/hinted-textarea";
 import { nombre } from "@/lib/format/nombre";
-import { MAX_SMS_LENGTH, SEGMENTS, segmentLabel } from "@/lib/marketing/rules";
+import { MAX_SMS_LENGTH, SEGMENTS, segmentLabel, suiteDe } from "@/lib/marketing/rules";
 import { segmentTag } from "@/lib/customers/tags";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
@@ -54,6 +54,10 @@ export function CampaignFields({
     ]),
   ];
   const options = [
+    // Suite d'une newsletter : la modifier gardait ses destinataires hors de la liste, et enregistrait « tous » (C04-435).
+    ...(suiteDe(seg)
+      ? [{ code: seg, label: segmentLabel(seg), hint: "Personne ne reçoit deux fois la même newsletter." }]
+      : []),
     ...SEGMENTS.map((s) => ({ code: s.code as string, label: s.label as string, hint: s.hint as string })),
     ...tagSegs.map((code) => ({ code, label: segmentLabel(code), hint: "Étiquette posée sur la fiche client." })),
   ];

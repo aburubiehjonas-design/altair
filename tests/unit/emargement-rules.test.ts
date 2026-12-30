@@ -140,6 +140,9 @@ describe("Émargement : règles", () => {
     expect(emargementStatus({ ...base, pending: true, now: t("16:00") })).toBe("pointage_a_valider");
     expect(emargementStatus({ ...base, pending: true, validated: true, now: t("16:00") })).toBe("valide");
     expect(emargementStatus({ ...base, shift: null, now: t("16:00") })).toBe("sans_shift");
+    // Pointé par erreur puis annulé : plus d'alerte rouge ; avec un shift, la journée reste à traiter (tour 32).
+    expect(emargementStatus({ ...base, shift: null, cancelled: true, now: t("16:00") })).toBe("annule");
+    expect(emargementStatus({ ...base, cancelled: true, now: t("16:00") })).toBe("a_traiter");
     expect(initials("Léa", "martin")).toBe("LM");
   });
 });

@@ -37,21 +37,35 @@ function aVenir(jour: number, today: string): PeriodeLue | null {
   return null;
 }
 
+/** « La fermeture du 1er janvier », écrite fin décembre : le plus proche, donc celui qui arrive, et non celui d'il y a un an. */
+function laPlusProche(d: Demande): PeriodeLue | null {
+  const p = d.periode;
+  if (!p || p.entiere.from !== p.entiere.to || p.entiere.from >= d.today) return p;
+  const suivante = lirePeriode(d.texte, d.today, true);
+  if (!suivante || suivante.entiere.from !== suivante.entiere.to || suivante.entiere.from <= d.today) return p;
+  const ecart = (de: string, a: string) => nbJours({ from: de, to: a });
+  return ecart(d.today, suivante.entiere.from) < ecart(p.entiere.from, d.today) ? suivante : p;
+}
+
+/** Les jours fériés d'une année, et les dimanches de Pâques et de la Pentecôte, que la loi ne compte pas. */
+const feriesDe = (annee: number) =>
+  publicHolidays(annee).flatMap((x) =>
+    /^Lundi de /.test(x.label) ? [{ date: addDaysIso(x.date, -1), label: x.label.replace(/^Lundi de /, "") }, x] : [x],
+  );
+const ferieDu = (date: string) => feriesDe(Number(date.slice(0, 4))).find((x) => x.date === date);
+
 /** Les jours lus à la place de ceux qui ne sont pas finis : le même férié, la même date, ou les mêmes jours un an avant. */
 function joursDeRepere(from: string, to: string, today: string) {
   // Des jours pas encore finis n'ont pas toutes leurs ventes : les mêmes, un an avant, servent de repère.
   const avant = to >= today;
-  // Un jour férié se compare au même férié : Noël à Noël, et non au vendredi d'après.
-  const ferie = from === to && publicHolidays(Number(from.slice(0, 4))).find((x) => x.date === from);
-  const memeFerie = ferie && publicHolidays(Number(from.slice(0, 4)) - 1).find((x) => x.label === ferie.label)?.date;
+  // Un jour férié se compare au même férié : Noël à Noël, et non au vendredi d'après. « 3 jours à Noël » aussi.
+  const ferie = ferieDu(from);
+  const memeFerie = ferie && feriesDe(Number(from.slice(0, 4)) - 1).find((x) => x.label === ferie.label)?.date;
   // Les réveillons aussi : le 24 décembre se compare au 24, et non au jour de Noël.
-  const reveillon = from === to && /-12-(?:24|31)$/.test(from);
+  const reveillon = /-12-(?:24|31)$/.test(from);
   const memeDate = memeFerie ?? (reveillon ? `${Number(from.slice(0, 4)) - 1}${from.slice(4)}` : undefined);
-  const lu: Period = !avant
-    ? { from, to }
-    : memeDate
-      ? { from: memeDate, to: memeDate }
-      : { from: addDaysIso(from, -UN_AN), to: addDaysIso(to, -UN_AN) };
+  const debut = memeDate ?? addDaysIso(from, -UN_AN);
+  const lu: Period = avant ? { from: debut, to: addDaysIso(debut, nbJours({ from, to }) - 1) } : { from, to };
   return { avant, lu, ferie: memeFerie ? ferie : undefined, reveillon };
 }
 
@@ -151,7 +165,7 @@ export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>
     });
   // Aucune date : les quatre dernières semaines donnent la vente moyenne d'un jour.
   const dite =
-    (c.quantieme ? aVenir(c.quantieme, d.today) : d.periode) ?? lirePeriode("4 dernieres semaines", d.today)!;
+    (c.quantieme ? aVenir(c.quantieme, d.today) : laPlusProche(d)) ?? lirePeriode("4 dernieres semaines", d.today)!;
   const from = dite.entiere.from;
   // « 3 jours à Noël », « 8 jours à partir du 2 janvier » : la durée écrite passe avant la date, qui n'est que le début.
   const allonge = !!c.jours && c.jours > nbJours(dite.entiere) && !(c.jours === 30 && nbJours(dite.entiere) >= 28);

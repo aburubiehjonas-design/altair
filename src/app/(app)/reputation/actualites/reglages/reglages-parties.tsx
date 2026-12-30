@@ -58,12 +58,13 @@ function Rythme({ st, est }: { st: Reglages; est: Etablissement }) {
             type="radio"
             name="scheduleMode"
             value="weekdays"
+            data-choix="weekdays"
             defaultChecked={st.scheduleMode === "weekdays"}
             className="h-5 w-5"
           />{" "}
           Des jours précis
         </label>
-        <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 pl-7 group-has-[[value=weekdays]:not(:checked)]/quand:hidden">
+        <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 pl-7 group-has-[[data-choix=weekdays]:not(:checked)]/quand:hidden">
           {DAYS.map((d, i) => (
             <label key={d} className={check}>
               <input
@@ -87,7 +88,7 @@ function Rythme({ st, est }: { st: Reglages; est: Etablissement }) {
           />{" "}
           Un nombre par semaine (jours répartis par ALTAIR)
         </label>
-        <div className="min-w-0 pl-7 group-has-[[value=weekdays]:checked]/quand:hidden">
+        <div className="min-w-0 pl-7 group-has-[[data-choix=weekdays]:checked]/quand:hidden">
           <Select
             name="perWeek"
             defaultValue={String(st.perWeek)}
@@ -179,14 +180,14 @@ export function BoutonEtLangue({ st }: { st: Reglages }) {
                 Aucun
               </option>,
               ...CTA_TYPES.map((c) => (
-                <option key={c} value={c}>
+                <option key={c} value={c} data-choix={c}>
                   {CTA_LABELS[c]}
                 </option>
               )),
             ]}
           </Select>
         </div>
-        <div className="group-has-[option[value=CALL]:checked]/bouton:hidden">
+        <div className="group-has-[option[data-choix=CALL]:checked]/bouton:hidden">
           <Label htmlFor="defaultCtaUrl">Adresse du bouton (https://…)</Label>
           <Input
             id="defaultCtaUrl"

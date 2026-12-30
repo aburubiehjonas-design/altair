@@ -434,6 +434,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
           noShow: !!s?.noShow,
           sessions: list,
           pending: evs.some((e) => e.status === "a_valider"),
+          cancelled: evs.length > 0 && !valid.length,
           day: d,
           today,
           now,

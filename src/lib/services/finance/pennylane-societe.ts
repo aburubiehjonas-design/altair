@@ -10,7 +10,8 @@ export interface TraceDeconnexion {
   /** Biens du registre inscrits depuis une facture Pennylane : bien et identifiant de la facture chez Pennylane. */
   assets?: { id: string; externalId: string }[];
 }
-const deconnexions = (organizationId: string, establishmentId: string) => {
+/** Déconnexions de Pennylane de ce restaurant, au journal. */
+export const deconnexions = (organizationId: string, establishmentId: string) => {
   const A = schema.auditLog;
   return and(
     eq(A.organizationId, organizationId),

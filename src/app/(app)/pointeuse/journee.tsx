@@ -23,6 +23,8 @@ const STATE_TONE = { absent: "neutral", present: "success", pause: "warning", pa
 /** Présent, en pause, parti ; en retard si l'heure de début est dépassée. */
 function Etat({ r, day, today }: { r: Ligne; day: string; today: string }) {
   if (r.forgotOut) return <Badge tone="warning">{MISSING_OUT}</Badge>;
+  // Pointé par erreur puis annulé, sans shift : il n'était pas attendu, « Pas pointé » le disait absent (tour 32).
+  if (r.state === "absent" && !r.shifts.length && r.events.length) return <Badge tone="neutral">Pointage annulé</Badge>;
   // Un jour passé, personne n'est « pas encore arrivé ».
   const stateLabel = (st: keyof typeof CLOCK_STATE_LABEL) =>
     st === "absent" && day < today ? "Pas pointé" : CLOCK_STATE_LABEL[st];

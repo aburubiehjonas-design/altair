@@ -127,7 +127,15 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
   const calcul = calculette(ditBrut) ?? (e.suiteLue ? calculette(e.suiteLue) : null) ?? calculer(l.texte);
   if (calcul)
     return fin(
-      [bloc({ sujet: "calcul", titre: calcul.titre, texte: calcul.texte, points: calcul.detail, certitude: "sure" })],
+      [
+        bloc({
+          sujet: "calcul",
+          titre: calcul.titre,
+          texte: calcul.texte,
+          points: calcul.detail,
+          certitude: calcul.exemple ? "partielle" : "sure",
+        }),
+      ],
       [],
       /^(?:Prix de vente|Marge d'un plat|Du (?:HT|TTC)|Nombre de portions)/.test(calcul.titre) ||
         /^\d+(?:,\d+)? fois \d/.test(l.texte)

@@ -2,6 +2,7 @@
  * Règles demandées en mots de tous les jours (audit 360°, tour 36) : « je dois payer les pauses ? », « un temps
  * plein, c'est combien d'heures ? », « le planning s'affiche combien de temps avant ? ». La règle, jamais un chiffre du restaurant.
  */
+import { REGLES_SALARIE } from "./salarie";
 import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
@@ -135,13 +136,107 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 188.
+  {
+    si: [/^economiser un poste$/],
+    dit: {
+      titre: "Se passer d'un poste",
+      texte:
+        "Vous économisez son coût complet : le salaire brut, les cotisations et les repas. Demandez-moi « Combien coûte un salarié à 2 000 € brut ? » pour avoir le montant. Mais comptez ce que vous perdez : un service plus lent, moins de clients servis, des heures sup pour les autres. Un poste ne se supprime pas librement : en CDI, il faut un motif et une procédure. Demandez conseil avant. Le plus simple est souvent de ne pas remplacer un départ, ou de revoir les horaires des jours calmes.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^les numeros de ma societe$/],
+    dit: {
+      titre: "Le SIRET et l'adresse",
+      texte:
+        "Ils sont sur la fiche de la société et sur celle de chaque restaurant, dans l'administration. Le SIREN a 9 chiffres et désigne la société ; le SIRET en a 14 et désigne une adresse : chaque restaurant a le sien. Vous les trouvez aussi sur votre Kbis, vos factures et vos fiches de paie.",
+      page: { href: "/administration", label: "Ouvrir l'administration" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^femmes et hommes dans l equipe$/],
+    dit: {
+      titre: "Femmes et hommes dans l'équipe",
+      texte:
+        "Je ne compte pas l'équipe par sexe. Cette information est dans la fiche de chaque personne et dans le registre du personnel. Pour les clients, la caisse ne la connaît pas.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^le plat du jour a choisir$/],
+    dit: {
+      titre: "Le plat du jour",
+      texte:
+        "ALTAIR ne connaît pas votre plat du jour : il se décide en cuisine. Pour le choisir, partez de ce qui doit partir vite : demandez-moi « Quels produits périment bientôt ? ». Pour son prix, demandez « Prix de vente d'un plat qui coûte 4 € ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^ma marge sur un verre$/],
+    dit: {
+      titre: "La marge sur un verre",
+      texte:
+        "Il me faut deux nombres : le prix de vente et ce que le verre vous coûte. Pour le coût, divisez le prix du fût ou de la bouteille par le nombre de verres : demandez-moi « Combien de demis dans un fût de 30 litres ? ». Puis écrivez « Je vends ma bière 5 €, elle me coûte 1,20 € » : je calcule la marge, TVA comprise.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 186.
+  {
+    si: [/^mon employeur me pousse a demissionner$/],
+    dit: {
+      titre: "On vous demande de démissionner",
+      texte:
+        "Personne ne peut vous y obliger : une démission doit être votre choix, clair et sans contrainte. Ne signez rien sur le moment, même une lettre déjà écrite. Notez les dates, les mots et les témoins, et gardez les messages. Si vous avez déjà signé sous la pression, demandez par écrit à revenir dessus ; en cas de refus, le conseil de prud'hommes peut trancher. Un syndicat ou l'inspection du travail peuvent vous conseiller. Source : Service-Public.",
+      source: {
+        label: "Service-Public, revenir sur sa démission",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F131",
+      },
+      certitude: "sure",
+    },
+  },
+  {
+    si: [/^je veux demissionner de mon emploi$/],
+    dit: {
+      titre: "Quitter votre emploi",
+      texte:
+        "Dites-le clairement, de préférence par une lettre datée et signée, et gardez-en une copie. Il y a souvent un préavis : sa durée dépend de votre poste et de votre ancienneté, elle est dans la convention collective. Demandez à votre responsable votre dernier jour par écrit. À la fin, il doit vous remettre vos papiers et votre solde. Avant d'écrire, renseignez-vous sur le chômage : une démission n'y donne pas toujours droit.",
+      source: {
+        label: "Service-Public, démission d'un salarié",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2883",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^allergies notees dans les reservations$/],
+    dit: {
+      titre: "Les allergies des tables réservées",
+      texte:
+        "Je ne lis pas encore les demandes écrites dans les réservations : je ne peux donc pas vous dire s'il y a une allergie. Ouvrez chaque réservation et lisez la demande du client. À l'arrivée, posez la question à toute la table, puis vérifiez chaque ingrédient avec la cuisine. En cas de doute, ne servez pas le plat.",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^changer le prix d un plat sans dire lequel$/],
+    dit: {
+      titre: "Changer le prix d'un plat",
+      texte:
+        "Dites-moi le nom du plat, écrit comme dans votre caisse, avec son nouveau prix. Par exemple : « Si je passe le burger à 19 €, ça change quoi ? ». Je pars alors de ses ventes des quatre dernières semaines. Si ce plat n'a pas de nom dans vos ventes, je ne peux pas faire ce calcul.",
+      page: { href: "/ventes", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
   // Tour 184.
   {
     si: [/^la mention fait maison$/],
     dit: {
       titre: "La mention « fait maison »",
       texte:
-        "Oui pour un plat cuisiné dans votre restaurant à partir de produits bruts, c'est-à-dire reçus sans avoir été modifiés. Certains produits achetés sont acceptés, comme le pain, les pâtes, les fromages ou la crème. Pour une pâte à tarte ou une pâte feuilletée achetée, lisez la fiche officielle avant de l'écrire. Mettez la mention en face de chaque plat concerné. L'écrire à tort est une tromperie : jusqu'à 300 000 € d'amende et 2 ans de prison.",
+        "Oui pour un plat cuisiné dans votre restaurant à partir de produits bruts, c'est-à-dire reçus sans avoir été modifiés. Certains produits achetés sont acceptés, comme le pain, les pâtes, les fromages ou la crème. Pour une pâte à tarte ou une pâte feuilletée achetée, lisez la fiche officielle avant de l'écrire. Un plat acheté tout fait, comme une pizza surgelée, n'y a pas droit. Mettez la mention en face de chaque plat concerné. L'écrire à tort est une tromperie : jusqu'à 300 000 € d'amende et 2 ans de prison.",
       source: {
         label: "Justice.fr, logo « fait maison »",
         url: "https://www.justice.fr/fiche/conditions-utilisation-logo-maison-restauration",
@@ -12078,5 +12173,7 @@ const USAGES: readonly RegleDite[] = [
 
 /** La règle demandée, ou rien : la question porte alors sur les données du restaurant. */
 export function usageDemande(texte: string): Definition | null {
-  return USAGES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+  return (
+    [...REGLES_SALARIE, ...USAGES].find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null
+  );
 }

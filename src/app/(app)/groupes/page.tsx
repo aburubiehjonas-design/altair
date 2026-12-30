@@ -175,7 +175,7 @@ export default async function GroupesPage({
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-4">
           {!list.items.length ? (
-            <EmptyState title="Aucun groupe à venir">
+            <EmptyState title={inconnu ? "Groupes du Club pas encore lus" : "Aucun groupe à venir"}>
               {conn.connected
                 ? "Les prochains groupes du Club arriveront ici tout seuls."
                 : "Dès que le compte du Club est relié, ses groupes arrivent ici."}

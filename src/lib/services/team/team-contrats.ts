@@ -1,5 +1,5 @@
 import { logged } from "@/lib/fallback";
-import { eq, and, notInArray, inArray, sql, lte, or, isNull, gte } from "drizzle-orm";
+import { eq, and, notInArray, inArray, sql, lte, or, isNull, gte, exists } from "drizzle-orm";
 import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
@@ -518,6 +518,7 @@ export async function syncTeamsFromContracts(
       team: E.team,
       position: C.position,
       startDate: C.startDate,
+      contractId: C.id,
     })
     .from(C)
     .innerJoin(E, eq(E.id, C.employeeId))
@@ -547,7 +548,32 @@ export async function syncTeamsFromContracts(
     if (scope.daily && !(HCR_POLES as readonly string[]).includes(r.team) && r.startDate !== today) continue;
     const change = async () => {
       await dbx.transaction(async (tx) => {
-        await tx.update(E).set({ team: pole, updatedAt: new Date() }).where(eq(E.id, r.id));
+        // Fiche tenue puis relue (C12-377) : l'équipe ou le contrat changé par une personne à cet instant l'emporte.
+        await tenirSalarie(tx, r.organizationId, r.id);
+        const [range] = await tx
+          .update(E)
+          .set({ team: pole, updatedAt: new Date() })
+          .where(
+            and(
+              eq(E.id, r.id),
+              eq(E.team, r.team),
+              exists(
+                tx
+                  .select({ un: sql`1` })
+                  .from(C)
+                  .where(
+                    and(
+                      eq(C.id, r.contractId),
+                      eq(C.position, r.position!),
+                      lte(C.startDate, today),
+                      or(isNull(C.endDate), gte(C.endDate, today)),
+                    ),
+                  ),
+              ),
+            ),
+          )
+          .returning({ id: E.id });
+        if (!range) return;
         await writeAudit(tx, {
           organizationId: r.organizationId,
           userId: scope.userId ?? null,
@@ -558,8 +584,8 @@ export async function syncTeamsFromContracts(
           before: { team: r.team },
           after: { team: pole, position: r.position },
         });
+        changed++;
       });
-      changed++;
     };
     // Demande d'une personne : son erreur lui est rendue. Passage quotidien : les autres salariés sont traités.
     if (scope.daily) await suite.essayer(`salarié ${r.id}`, change, r.organizationId);

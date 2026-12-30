@@ -110,6 +110,14 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await drawer.getByRole("button", { name: "Repos hebdomadaire", exact: true }).click();
     await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
     await row.locator("td[data-drop$='|2026-11-25'] [data-absence=repos_hebdo]").waitFor();
+    // « Chercher un salarié » : les autres lignes s'effacent après la frappe, et reviennent quand le champ est vidé (C10-182).
+    const cherche = p.getByLabel("Chercher un salarié");
+    await cherche.pressSequentially("zzz");
+    await row.waitFor({ state: "hidden" });
+    await cherche.fill(`testeur ${first.toLowerCase()}`);
+    await row.waitFor();
+    await cherche.fill("");
+    await row.waitFor();
     await p.click("button:has-text('Publier la semaine'), button:has-text('Republier')");
     await p.getByText("Planning publié.").waitFor();
     await p.getByText(/Publié le/).waitFor();
