@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.30600.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 129 : lignes scannées dont le calcul ne tombe pas juste, nommées dans « PDF en Excel » (CA20-304).
 - [x] v0.3516.0 : Marketing, tours 193 à 195, pages relues à l'œil (C04-456 à C04-460).
 - [x] v0.3520.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 128 : relevés et listes de prix scannés un peu de travers vers Excel et Word (CA20-296 à CA20-303).
 - [x] v0.3510.0 : Marketing, tours 190 à 192, pages les moins bien notées (C04-452 à C04-455).
