@@ -200,14 +200,41 @@ export type TriesLeft = { tries: number };
 /** De quoi relire plus de cinq mille lignes toutes fausses à six nombres ; au-delà, le serveur se figerait des minutes. */
 export const financeTries = (): TriesLeft => ({ tries: 500_000 });
 
+const PERCENTS = /(\d{1,2}(?:[.,]\d{1,2})?)\s*%/g;
+
+/** Unités écrites contre la quantité : « 12kg », « 9u ». */
+const GLUED =
+  /(\s)(\d{1,6}(?:[.,]\d{1,3})?)(kg|gr?|mg|t|[cdhm]?l|u|un|unités?|pi?|pces?|pcs?|pièces?|btl?|bte|cs|ct|crt|sacs?|pqt|lots?|m|m[²³23]|cm|h|j|x)(?=\s+\d+(?:[ .]\d{3})*[.,]\d{2,4}(?:\s|€|$))/giu;
+/** Même ligne, la quantité détachée de son unité. Seul compte le nombre écrit juste avant un prix, pas « 25kg » d'un nom. Règle pure. */
+export const unglued = (line: string) => line.replace(GLUED, "$1$2 ");
+
+/** Remise d'une colonne « Rem. % » dont le signe n'est pas écrit, ou pas lu : « 14  30,70  10  386,82 ». */
+export function matchPlainDiscount(line: string, nums: { raw: string; value: D }[], left: TriesLeft): Matched | null {
+  if (nums.length > 12) return null;
+  for (let i = nums.length - 2; i > 0; i--) {
+    const { raw, value } = nums[i]!;
+    if (!/^\d{1,2}(?:[.,]\d)?$/.test(raw) || value.isZero()) continue;
+    const others = nums.filter((_, k) => k !== i);
+    const found = matchLine(line, others, left, [value]);
+    if (found?.discount) return found;
+  }
+  return null;
+}
+
 /** Cherche quantité × prix unitaire (avec ou sans la remise en % lue sur la ligne) = dernier nombre de la ligne. */
-export function matchLine(line: string, nums: { raw: string; value: D }[], left: TriesLeft): Matched | null {
+export function matchLine(
+  line: string,
+  nums: { raw: string; value: D }[],
+  left: TriesLeft,
+  rates?: D[],
+): Matched | null {
   if (nums.length < 3 || nums.length > MAX_LINE_NUMBERS) return null;
   const amount = nums[nums.length - 1]!.value;
   const before = nums.slice(0, -1);
-  const pct = line.match(/(\d{1,2}(?:[.,]\d{1,2})?)\s*%/);
-  const pctValue = pct ? parseFrenchAmount(pct[1]!) : null;
-  const discounts: (D | null)[] = [null, ...(pctValue ? [toDecimal(pctValue)] : [])];
+  // « Crème 30 % » porte un taux dans son nom, et la TVA suit souvent la remise : chacun est essayé, les derniers d'abord.
+  const read = [...line.matchAll(PERCENTS)].slice(-4).reverse();
+  const written = read.flatMap((m) => parseFrenchAmount(m[1]!) ?? []).map((v) => toDecimal(v));
+  const discounts: (D | null)[] = [null, ...(rates ?? written)];
   for (const discount of discounts)
     for (let a = 0; a < before.length; a++)
       for (let b = a + 1; b < before.length; b++) {
@@ -253,4 +280,6 @@ export interface Lu {
   vatTable: boolean;
   /** Le document parle de remises, ou n'a pas de TVA : un « 10 % » d'article peut en être une. */
   discounts: boolean;
+  /** Le tableau a une colonne de remises. */
+  discountColumn: boolean;
 }

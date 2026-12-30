@@ -25,6 +25,10 @@ export const footOf = ({ text, box }: OcrWord) => box.y + box.h - (below(text) /
 /** Mot retenu : ni tache, ni trait pris pour une lettre. */
 const isWord = (w: OcrWord) => w.conf >= SURE && !/^[|_—–\-~.'"`‘’“”=]+$/.test(w.text);
 
+/** Deux-points lus dans un montant : « 2:522,71 » est 2 522,71 et « 576,05: » est 576,05. Une heure n'a pas trois chiffres après. Règle pure. */
+export const cleanFigure = (text: string) =>
+  text.replace(/^([-−]?\d{1,3})[:;](\d{3}[.,]\d{2})$/, "$1 $2").replace(/^([-−]?[\d.]*\d,\d{2})[:;]$/, "$1");
+
 /** Mots sûrs qu'il faut autour d'un mot mal reconnu pour le garder, et leur part dans la ligne. */
 const AROUND = 4;
 const MOSTLY = 0.7;
@@ -142,16 +146,19 @@ export function seated(words: OcrWord[]): PlacedWord[] {
     isStack(line) ? line.filter((w) => w.conf >= 70).map((w) => [w]) : [line],
   );
   const placed = lines.flatMap((line) => {
-    const high = median(line.map((w) => w.box.h));
-    const foot = median(line.map((w) => w.box.y + w.box.h - below(w.text) * 0.9 * high));
-    const size = median(line.map((w) => w.box.h / (above(w.text) + below(w.text))));
+    // Une tache lue « ~ » à côté d'un « 7 » ne dit ni la hauteur ni le pied de la ligne.
+    const signs = line.filter((w) => /[\p{L}\d]/u.test(w.text));
+    const solid = signs.length ? signs : line;
+    const high = median(solid.map((w) => w.box.h));
+    const foot = median(solid.map((w) => w.box.y + w.box.h - below(w.text) * 0.9 * high));
+    const size = median(solid.map((w) => w.box.h / (above(w.text) + below(w.text))));
     const pt = Math.abs(size - usual) < usual * 0.25 ? usual : size;
     return line.map(({ box, text, headless }) => ({
       x0: box.x,
       x1: box.x + box.w,
       y0: foot - pt * 0.9,
       y1: foot + pt * 0.22,
-      text: headless ? `?${text}` : text,
+      text: headless ? `?${text}` : cleanFigure(text),
     }));
   });
   // Les deux morceaux d'un nombre sont parfois lus dans deux lignes, l'une par colonne : ils sont réunis à hauteur égale.
