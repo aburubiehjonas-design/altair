@@ -7,7 +7,7 @@ describe("IA.LTAIR, tour 170 : registres demandés comme on parle (C01-626 à C0
     ["combien de kilos refuses ce mois ci", "quelles livraisons ont ete refusees"],
     ["qui n a rien releve cette semaine", "qui fait le plus de releves"],
     ["combien de releves ont ete corriges", "comment corriger un releve"],
-    ["qui a corrige un releve hier", "comment corriger un releve"],
+    ["qui a corrige un releve hier", "qui fait le plus de releves"],
     ["les ecarts qui reviennent", "les ecarts les plus frequents"],
     ["quel ecart traine depuis le plus longtemps", "quels ecarts sont ouverts"],
     ["on a des plats temoins de samedi", "combien de plats temoins samedi"],

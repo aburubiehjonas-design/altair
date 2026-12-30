@@ -267,6 +267,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     () => "combien de temps on garde les images de la camera",
   ],
   // Tour 170 (C01-626 à C01-630)
+  [/^qui a (?:corrige|modifie) (?:un|le|les|des) releves?(?: .+)?$/, () => "qui fait le plus de releves"],
   [/^quel fournisseur a eu le plus de refus$/, () => "quel fournisseur a ete refuse"],
   [
     /^combien de (?:kilos?|kg) (?:de marchandises? )?refuse?e?s?(?: a la livraison| ce mois(?: ci)?| cette semaine)?$/,
@@ -277,7 +278,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     () => "qui fait le plus de releves",
   ],
   [
-    /^(?:combien de |les |des )?releves? (?:ont ete |a ete |qui ont ete )?(?:corriges?|modifies?)(?: .+)?$|^qui a (?:corrige|modifie) (?:un|le|les|des) releves?(?: .+)?$/,
+    /^(?:combien de |les |des )?releves? (?:ont ete |a ete |qui ont ete )?(?:corriges?|modifies?)(?: .+)?$/,
     () => "comment corriger un releve",
   ],
   [
@@ -312,10 +313,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^(?:mes |les |nos )?(?:salaries|employes|cuisiniers|equipiers) (?:sont |sont ils )?formes? (?:a l )?(?:hygiene|haccp)$/,
     () => "qui est forme a l hygiene",
   ],
-  [
-    /^(?:imprimer|exporter|telecharger) (?:le |mon |notre )?plan de nettoyage$/,
-    () => "comment imprimer le plan de nettoyage",
-  ],
+  [/^(?:imprimer|exporter|telecharger) (?:le |mon |notre )?plan de nettoyage$/, () => "comment imprimer le pms"],
   [
     /^(?:le |mon |notre )?plan de nettoyage (?:de la semaine|du jour|d aujourd hui|de cette semaine)$/,
     () => "quels nettoyages restent a faire",
