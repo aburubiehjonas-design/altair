@@ -1,6 +1,6 @@
 # Feuille de route
 
-**30/12/2026 (v0.30300.0)** : HACCP, tours 158 à 160 : IA.LTAIR lit un seuil sous zéro avec son signe, une vingtaine de questions de cuisine corrigées ; vitesse et affichage contrôlés sur 18 mois de registres (C01-586 à C01-591).
+**30/12/2026 (v0.3511.0)** : HACCP, tours 158 à 160 : IA.LTAIR lit un seuil sous zéro avec son signe, une vingtaine de questions de cuisine corrigées ; vitesse et affichage contrôlés sur 18 mois de registres (C01-586 à C01-591).
 
 **30/12/2026 (v0.3503.0)** : Marketing, tours 187 à 189 : textes relus un par un, une publication se recopie enfin vers un autre restaurant avec sa photo, conseils qui menaient au mauvais endroit (C04-449 à C04-451).
 
