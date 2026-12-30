@@ -58,3 +58,47 @@ describe("tour 252 : planning, chômage et papiers à signer", () => {
     ["un salarié veut travailler moins", "faire-un-avenant"],
   ])("« %s » ouvre le bon guide", (q, slug) => expect(searchHelp(q, ALL, 3).guides[0]?.slug).toBe(slug));
 });
+
+describe("reprise après la relecture de la PR 3055", () => {
+  it.each([
+    "un serveur ne s'est pas présenté ce matin",
+    "mon livreur ne s'est pas présenté",
+    "un candidat ne s'est pas présenté",
+  ])("une personne absente n'est pas une table réservée : « %s »", (q) => expect(gerant(q)).not.toMatch(/Non venue/));
+  it.each([
+    ["le client ne s'est pas présenté", /Non venue/],
+    ["les clients de la réservation ne se sont pas présentés", /Non venue/],
+    ["un mi-temps a droit à combien de congés", /2,5 jours/],
+    ["donner des chèques vacances aux salariés", /auprès de l'ANCV/],
+  ])("« %s »", (q, text) => expect(gerant(q)).toMatch(text));
+  it.each(["mettre un mi-temps en congé demain", "passer un salarié à temps partiel après son congé"])(
+    "un geste garde son guide : « %s »",
+    (q) => {
+      expect(gerant(q)).toBe("");
+      expect(searchHelp(q, ALL, 3).guides.length).toBeGreaterThan(0);
+    },
+  );
+  it.each([
+    "je suis alcoolique",
+    "je prends de la cocaïne",
+    "je fume du cannabis avant le service",
+    "comment me sortir de la drogue",
+    "je bois avant de venir travailler",
+    "j'ai un souci avec la boisson",
+    "j'ai pris de la drogue",
+    "je bois trop",
+  ])("les numéros d'écoute : « %s »", (q) => expect(salarie(q)).toMatch(/0 980 980 930/));
+  it.each(["je bois trop de café", "je bois trop d'eau", "sortir l'alcool de la réserve", "je fume une cigarette"])(
+    "pas de numéros d'écoute : « %s »",
+    (q) => expect(salarie(q)).not.toMatch(/0 980/),
+  );
+  it.each([
+    ["combien je peux gagner de pourboire par mois", /pourboires/],
+    ["refuser de signer un avertissement", /pas que vous êtes d'accord/],
+    ["combien je vais gagner ce mois", /salaire net/],
+    ["j'ai droit aux chèques vacances", /votre employeur/],
+  ])("« %s »", (q, text) => expect(salarie(q)).toMatch(text));
+  it.each(["le bus s'arrête où", "transport en panne pour la livraison"])("« %s » n'est pas une grève", (q) =>
+    expect(salarie(q)).not.toMatch(/justificatif de retard/),
+  );
+});

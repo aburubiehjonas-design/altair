@@ -51,6 +51,10 @@ export const QUOTIDIENNES: readonly Answer[] = [
   },
   {
     words: ["chèque vacances pour", "chèques vacances pour", "chèque vacances à", "chèques vacances à"],
+    when: (asked) =>
+      / (?:cheque|ancv)\w* /.test(asked) &&
+      / vacance /.test(asked) &&
+      / (?:donner|offrir|salarie|employe|equipe|personnel) /.test(asked),
     unless: ["client", "clients", "accepter", "encaisser", "payer avec"],
     gerant: true,
     text: "Vous pouvez en offrir à l'équipe : la commande se fait auprès de l'ANCV, pas dans ALTAIR. Demandez d'abord à votre comptable la part à payer et les règles pour être exonéré de charges.",
@@ -58,7 +62,10 @@ export const QUOTIDIENNES: readonly Answer[] = [
   {
     // Un temps partiel gagne autant de jours qu'un temps plein (service-public.fr).
     words: [],
-    when: (asked) => / (?:temps? partiel|mi temps?) /.test(asked) && / conge /.test(asked),
+    when: (asked) =>
+      / (?:temps? partiel|mi temps?) /.test(asked) &&
+      / conge /.test(asked) &&
+      / (?:combien|droit|calcul\w*|compte\w*|gagne\w*|acquier\w*|cumule\w*|autant|nombre) /.test(asked),
     unless: ["avenant", "maternité", "parental"],
     gerant: true,
     text: "Il gagne autant de jours qu'à temps plein : 2,5 jours par mois de travail. On compte ensuite tous les jours ouvrables à partir du premier jour où il aurait travaillé, même ceux où il ne vient pas d'habitude. ALTAIR fait le calcul.",
@@ -75,12 +82,17 @@ export const QUOTIDIENNES: readonly Answer[] = [
     guide: "repondre-a-un-avis",
   },
   {
-    words: ["réservation non venue", "ne s'est pas présenté", "ne se sont pas présentés"],
+    // Un serveur, un livreur ou un candidat absent n'a rien à voir avec une table réservée.
+    words: ["réservation non venue"],
     when: (asked) =>
-      / (?:reservation|table reservee?|client qui a reserve) .*(?:vient pas|viennent pas|pas venu\w*|jamais? venu\w*|en retard) /.test(
+      (/ (?:reservation|table reservee?|client qui a reserve) .*(?:vient pas|viennent pas|pas venu\w*|jamais? venu\w*|en retard) /.test(
+        asked,
+      ) ||
+        / (?:reservation|table|client\w*) .*(?:est|sont) (?:pas|jamais?) presente\w* /.test(asked)) &&
+      !/ (?:serveu\w*|cuisinier\w*|plongeu\w*|extra|equipe|livreu\w*|fournisseu\w*|candidat\w*|salarie\w*|employe\w*) /.test(
         asked,
       ),
-    unless: ["salarié", "google", "alerte"],
+    unless: ["google", "alerte"],
     gerant: true,
     text: "Appelez le client, attendez un quart d'heure, puis redonnez la table. Dans Réservations, touchez « Non venue » : vous le verrez la prochaine fois. ALTAIR ne prend ni acompte ni carte bancaire à la réservation.",
     guide: "changer-ou-annuler-une-reservation",
@@ -94,12 +106,23 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     words: [
       "problème d'alcool",
       "problème avec l'alcool",
-      "je bois trop",
+      "problème avec la boisson",
+      "souci avec la boisson",
+      "souci avec l'alcool",
       "arrêter de boire",
       "je me drogue",
       "arrêter la drogue",
     ],
-    unless: ["collègue", "client"],
+    when: (asked) =>
+      / je (?:sui|devien) (?:alcoolique|toxicomane|accro (?:a |au )(?:la |l )?(?:alcool|drogue|cocaine|coke|cannabi)s?) /.test(
+        asked,
+      ) ||
+      / je (?:boi|picole) (?:de l alcool |du vin )?(?:trop|beaucoup|avant|pendant|tou|en cachette) /.test(asked) ||
+      / (?:je (?:prend|sniffe|consomme|fume)|j ai (?:pri|consomme|fume)) (?:de la |du |de l |un |de )?(?:drogue|cocaine|coke|heroine|crack|cannabi|shit|beuh|joint|ecstasy|mdma)s? /.test(
+        asked,
+      ) ||
+      / (?:sortir de|decrocher|sevrer|addiction|dependant\w*) .*(?:drogue|alcool|cocaine|cannabi|boisson) /.test(asked),
+    unless: ["collègue", "client", "café", "eau", "thé", "soda", "coca", "poubelle"],
     text: "Vous pouvez en parler sans être jugé, sans donner votre nom : alcool, 0 980 980 930 ; drogues, 0 800 23 13 13, tous les jours de 8 h à 2 h. Votre médecin et la médecine du travail gardent le secret. En danger, appelez le 15.",
   },
   {
@@ -179,7 +202,9 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:metro|train|rer|bu|bus|tram|transport)s? /.test(asked) && / (?:greve|panne|bloque\w*|arrete) /.test(asked),
+      / (?:metro|train|rer|bu|bus|tram|transport)s? /.test(asked) &&
+      / (?:greve|panne|bloque\w*|arrete) /.test(asked) &&
+      !/ (?:livraison|livreu\w*|s arrete ou|arrete ou) /.test(asked),
     text: "Prévenez votre responsable dès que vous le savez, et dites à quelle heure vous pensez arriver. Gardez le justificatif de retard du transporteur. Les heures non faites peuvent ne pas être payées, mais un retard prouvé ne mérite pas de sanction.",
     guide: "prevenir-dun-retard",
   },
@@ -193,10 +218,17 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / combien .*(?:gagner|toucher|avoir) .*(?:mois?|paie|salaire) /.test(asked) ||
+      // « ce mois », « à la fin du mois » sont retirés avant la recherche.
+      / combien (?:est ce que )?je vai (?:gagner|toucher) /.test(asked) ||
       / je vai (?:avoir|toucher|gagner) combien /.test(asked),
-    unless: ["congé", "jours", "repos"],
+    unless: ["congé", "jours", "repos", "pourboire", "pourboires"],
     text: "ALTAIR ne calcule pas votre salaire net. Regardez vos heures du mois et votre dernière fiche de paie : le montant y ressemble, sauf heures en plus, absence ou acompte. Votre responsable peut vous donner une estimation.",
     guide: "voir-mes-heures",
+  },
+  {
+    words: ["chèque vacances", "chèques vacances"],
+    unless: ["client", "clients", "payer", "table"],
+    text: "C'est votre employeur qui décide d'en proposer, et souvent il en paie une partie. Demandez à votre responsable si le restaurant y participe. ALTAIR ne les gère pas.",
   },
   {
     words: ["suis-je déclaré", "suis-je déclarée", "je suis bien déclaré", "savoir si je suis déclaré"],
@@ -209,6 +241,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   },
   {
     words: ["refuser de signer", "obligé de signer", "obligée de signer"],
+    unless: ["avertissement", "sanction", "blâme"],
     text: "Vous n'êtes jamais obligé de signer tout de suite. Lisez, posez vos questions, et demandez une copie. Pour vos heures, dites ce qui est faux avant de signer. Une lettre de sanction signée veut dire reçue, pas acceptée.",
     guide: "signer-un-document",
   },
