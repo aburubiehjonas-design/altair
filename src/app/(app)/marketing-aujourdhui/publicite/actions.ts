@@ -1,13 +1,13 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
-import { AdsError, chooseMetaAdAccount, disconnectMetaAds, setAdBudget } from "@/lib/services/marketing/ads";
+import { chooseMetaAdAccount, disconnectMetaAds, setAdBudget } from "@/lib/services/marketing/ads";
 import { asForm } from "@/lib/web/action-args";
 
 const fail = (e: unknown, what: string): FormState => {
-  if (e instanceof AdsError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error(`[publicité] ${what}`, e);
   return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
 };

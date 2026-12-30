@@ -1,10 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import { submitCart, type CartInput, type CartResult } from "@/lib/services/purchasing/order-catalog";
 import {
   getSharedCart,
@@ -66,7 +65,7 @@ export async function submitCartAction(_p: CartState, f: FormData): Promise<Cart
         message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · "),
         results: [],
       };
-    if (e instanceof OrderError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
+    if (e instanceof DomainError || e instanceof FinancialInputError)
       return { status: "error", message: e.message, results: [] };
     console.error("[panier]", e);
     return {

@@ -1,9 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { GroupBookingError, connectClub, disconnectClub, syncClub } from "@/lib/services/marketing/group-bookings";
-import { LeadError, setLeadStage } from "@/lib/services/marketing/commercial";
+import { connectClub, disconnectClub, syncClub } from "@/lib/services/marketing/group-bookings";
+import { setLeadStage } from "@/lib/services/marketing/commercial";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -13,8 +13,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATHS = ["/groupes", "/administration/connexions"];
 const revalidate = () => PATHS.forEach((p) => revalidatePath(p));
 function fail(e: unknown): FormState {
-  if (e instanceof GroupBookingError || e instanceof LeadError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
   console.error("[groupes]", e instanceof Error ? e.message : e);
   return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
 }

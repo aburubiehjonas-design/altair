@@ -1,9 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   TABLET_MANAGE_PERMISSION,
   TABLET_MODES,
@@ -38,7 +38,7 @@ function modeOf(f: FormData): TabletMode {
 function errorMessage(e: unknown, tag: string) {
   unstable_rethrow(e); // droit manquant ou session finie : la redirection de requirePage n'est pas une panne
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
-  if (e instanceof TabletError || e instanceof PermissionDeniedError) return e.message;
+  if (e instanceof DomainError) return e.message;
   console.error(`[appareils:${tag}]`, e);
   return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 }

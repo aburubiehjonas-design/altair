@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import {
   TalentError,
@@ -17,7 +16,6 @@ import {
   startReviewNow,
   type ReviewSheetInput,
 } from "@/lib/services/team/team-development";
-import { SpaceError } from "@/lib/services/team/employee-commun";
 import { reviewReportPdf } from "@/lib/team/review-pdf";
 import type { ReviewKind } from "@/lib/team/development";
 import type { FormState } from "@/components/ui/action-form";
@@ -38,13 +36,7 @@ async function run(
   } catch (e) {
     if (e instanceof ZodError)
       return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-    if (
-      e instanceof TalentError ||
-      e instanceof SpaceError ||
-      e instanceof DrawnSignatureError ||
-      e instanceof PermissionDeniedError
-    )
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError || e instanceof DrawnSignatureError) return { status: "error", message: e.message };
     console.error("[rh entretiens]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }

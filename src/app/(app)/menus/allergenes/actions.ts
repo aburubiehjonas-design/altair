@@ -1,8 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { AllergenPageError, setAllergenPage, setAllergenPageDishes } from "@/lib/services/haccp/allergen-matrix";
+import { setAllergenPage, setAllergenPageDishes } from "@/lib/services/haccp/allergen-matrix";
 import type { FormState } from "@/components/ui/action-form";
 import { casesChangees } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
@@ -45,8 +46,7 @@ export async function setAllergenPageDishesAction(_p: FormState, f: FormData): P
       casesChangees(f, "plat") ?? f.getAll("liste").map((v) => String(v)),
     );
   } catch (e) {
-    if (e instanceof PermissionDeniedError || e instanceof AllergenPageError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[allergènes]", e);
     return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
   }

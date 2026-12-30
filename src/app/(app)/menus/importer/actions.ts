@@ -1,7 +1,7 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { RecipeFileError, readRecipeFile } from "@/lib/imports/recipe-file";
 import {
   importRecipes,
@@ -24,8 +24,7 @@ async function fileOf(f: FormData) {
   return { name: x.name, bytes: await octetsRecus(x) };
 }
 const fail = (e: unknown): RecipeImportState => {
-  if (e instanceof RecipeFileError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof RecipeFileError) return { status: "error", message: e.message };
   console.error("[fiches] import", e);
   return { status: "error", message: "Erreur technique : fichier non importé. Réessayez dans un instant." };
 };

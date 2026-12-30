@@ -1,15 +1,11 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import {
-  PayrollParametersError,
-  deletePayrollParameterVersion,
-  savePayrollParameters,
-} from "@/lib/services/team/payroll-cost";
-import { PayrollBonusError, createPayrollBonus, deletePayrollBonus } from "@/lib/services/team/payroll-bonuses";
+import { deletePayrollParameterVersion, savePayrollParameters } from "@/lib/services/team/payroll-cost";
+import { createPayrollBonus, deletePayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -18,13 +14,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (
-    e instanceof PayrollParametersError ||
-    e instanceof PayrollBonusError ||
-    e instanceof PermissionDeniedError ||
-    e instanceof FinancialInputError
-  )
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error("[masse-salariale]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

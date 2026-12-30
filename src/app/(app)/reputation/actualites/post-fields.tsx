@@ -4,7 +4,8 @@ import { AlcoholHint } from "@/components/marketing/alcohol-hint";
 import { ContactHint } from "@/components/marketing/contact-hint";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
-const area = "min-h-40 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
+const area =
+  "min-h-40 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm field-sizing-content";
 const TOPICS = [
   { code: "STANDARD", label: "Nouveauté" },
   { code: "EVENT", label: "Événement" },
@@ -110,7 +111,8 @@ export function PostFields({
       </div>
       {topic === "OFFER" ? (
         <p className="text-sm text-muted" data-offer-button>
-          Google met lui-même le bouton « Voir l&apos;offre » : donnez son adresse dans « Lien de l&apos;offre ».
+          Google met lui-même le bouton «&nbsp;Voir l&apos;offre&nbsp;» : donnez son adresse dans «&nbsp;Lien de
+          l&apos;offre&nbsp;».
         </p>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -189,7 +191,7 @@ export function PostFields({
                   id="offerTerms"
                   name="offerTerms"
                   defaultValue={v.offerTerms ?? ""}
-                  className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
+                  className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm field-sizing-content"
                 />
               </div>
             </>

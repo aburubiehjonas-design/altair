@@ -1,8 +1,8 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { AutoPlanningError, applyAutoPlanning } from "@/lib/services/team/auto-planning";
+import { applyAutoPlanning } from "@/lib/services/team/auto-planning";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -29,8 +29,7 @@ export async function applyAutoPlanningAction(_p: FormState, f: FormData): Promi
       link: null,
     };
   } catch (e) {
-    if (e instanceof AutoPlanningError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[planning auto]", e);
     return { status: "error", message: "Erreur technique : rien n'a été ajouté. Réessayez dans un instant." };
   }

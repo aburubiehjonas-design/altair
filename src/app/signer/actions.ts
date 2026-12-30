@@ -1,7 +1,6 @@
 "use server";
 import { ZodError } from "zod";
 import { currentSession, requestMeta } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SignatureError } from "@/lib/services/team/signatures-commun";
 import {
   refuseSignature,
@@ -13,7 +12,7 @@ import {
 import { DIT_LE } from "@/lib/notify/prevenu";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { asForm } from "@/lib/web/action-args";
-import { estRefus } from "@/lib/errors";
+import { DomainError, estRefus } from "@/lib/errors";
 
 /** Le signataire est désigné par le jeton reçu par e-mail, ou par l'identifiant de la demande s'il est connecté à son espace. */
 export type ClientLocator = { token: string } | { id: string };
@@ -32,7 +31,7 @@ async function toLocator(l: ClientLocator): Promise<Locator> {
 }
 
 const message = (e: unknown, where: string) => {
-  if (e instanceof SignatureError || e instanceof PermissionDeniedError) return e.message;
+  if (e instanceof DomainError) return e.message;
   if (e instanceof ZodError) return e.issues.map((i) => i.message).join(" · ");
   console.error(`[signer] ${where}`, e);
   return "Erreur technique : réessayez dans un instant.";

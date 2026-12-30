@@ -299,7 +299,7 @@ function VenuesNotees({ rows, today }: { rows: AVenir["recorded"]; today: string
       </summary>
       <Card className="mt-3 !p-0">
         <p className="border-b border-border px-5 py-3 text-xs text-muted">
-          Une erreur ? « Corriger » la remet dans les venues à noter.
+          Une erreur ? «&nbsp;Corriger&nbsp;» la remet dans les venues à noter.
         </p>
         <ul className="divide-y divide-border">
           {rows.slice(0, TO_RECORD_SHOWN).map((r) => (

@@ -1,9 +1,9 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
-import { CampaignError, createGroupCampaign } from "@/lib/services/marketing/group-campaigns";
+import { createGroupCampaign } from "@/lib/services/marketing/group-campaigns";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { asForm } from "@/lib/web/action-args";
 
@@ -32,8 +32,7 @@ export async function createGroupCampaignAction(_p: FormState, f: FormData): Pro
           : base,
       };
     } catch (e) {
-      if (e instanceof CampaignError || e instanceof PermissionDeniedError)
-        return { status: "error", message: e.message };
+      if (e instanceof DomainError) return { status: "error", message: e.message };
       console.error("[campagne groupe]", e);
       return { status: "error", message: "Erreur technique : rien n'a été créé. Réessayez dans un instant." };
     }

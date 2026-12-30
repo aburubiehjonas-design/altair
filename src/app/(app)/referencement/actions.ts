@@ -1,13 +1,13 @@
 "use server";
+import { DomainError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
-import { VisibilityError, setPublicPage } from "@/lib/services/marketing/visibility";
+import { setPublicPage } from "@/lib/services/marketing/visibility";
 import { requirePage } from "@/lib/auth/session";
 import { codePostalSerre } from "@/lib/contact";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LINK_KEYS } from "@/lib/seo/rules";
-import { SeoError, markListing, saveSeoProfile, saveSeoProfileField } from "@/lib/services/marketing/seo";
+import { markListing, saveSeoProfile, saveSeoProfileField } from "@/lib/services/marketing/seo";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { publicOrigin } from "@/lib/http/public-origin";
@@ -32,7 +32,6 @@ import {
   saveGoogleFiche,
   searchGoogleCategories,
 } from "@/lib/services/marketing/google-fiche-edit";
-import { SocialError } from "@/lib/services/marketing/social-commun";
 import { syncFacebookHours } from "@/lib/services/marketing/social-page";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm, asText } from "@/lib/web/action-args";
@@ -41,14 +40,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (
-    e instanceof SeoError ||
-    e instanceof PermissionDeniedError ||
-    e instanceof GoogleError ||
-    e instanceof SocialError ||
-    e instanceof VisibilityError
-  )
-    return { status: "error", message: e.message };
+  if (e instanceof DomainError || e instanceof GoogleError) return { status: "error", message: e.message };
   console.error("[referencement]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }

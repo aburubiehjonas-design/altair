@@ -143,7 +143,7 @@ export default async function ReservationsGooglePage({
 
           {canGoogle && (
             <>
-              <H2 n={2}>Bouton « Réserver » sur Google</H2>
+              <H2 n={2}>Bouton «&nbsp;Réserver&nbsp;» sur Google</H2>
               <Card data-google-button>
                 {/* Relu en direct chez Google : la page et ses réservations s'affichent sans l'attendre (appli MARKETING, tour 40). */}
                 <Suspense

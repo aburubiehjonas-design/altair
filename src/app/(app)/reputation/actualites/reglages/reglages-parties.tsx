@@ -150,8 +150,8 @@ function Sources({ st, est }: { st: Reglages; est: Etablissement }) {
         </label>
       </div>
       <p className="mt-2 text-xs text-muted">
-        Vos photos sont jointes aux actualités sans visuel. Une photo avec un vrai titre (« Burger maison ») peut aussi
-        devenir le sujet d&apos;une actualité.{" "}
+        Vos photos sont jointes aux actualités sans visuel. Une photo avec un vrai titre («&nbsp;Burger maison&nbsp;»)
+        peut aussi devenir le sujet d&apos;une actualité.{" "}
         <Link href={`/reputation/photos?e=${est.id}`} className="underline">
           Gérer mes photos
         </Link>
@@ -274,7 +274,7 @@ export function PublicationAuto({ st, est, manage }: { st: Reglages; est: Etabli
           >
             <p className="text-sm">
               Les actualités préparées par ALTAIR partent à leur heure sans validation, sauf si elles parlent
-              d&apos;alcool. Désactiver : celles déjà planifiées sans validation repassent « à valider ».
+              d&apos;alcool. Désactiver : celles déjà planifiées sans validation repassent «&nbsp;à valider&nbsp;».
             </p>
           </ActionForm>
         ) : !canAuto ? (
