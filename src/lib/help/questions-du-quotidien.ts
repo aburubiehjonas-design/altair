@@ -223,6 +223,40 @@ export const QUOTIDIENNES: readonly Answer[] = [
     text: "Sur le planning, écrivez son nom dans « Chercher un salarié » : seule sa ligne reste. Au téléphone, ce champ est là quand l'équipe du jour est grande. Effacez le nom pour revoir tout le monde.",
     guide: "faire-le-planning",
   },
+  {
+    // Code du travail, L1121-1 et L1132-1. Tour 257.
+    words: [],
+    when: (asked) =>
+      / (?:amoureu\w*|en couple|sorten?t? ensemble|relation amoureuse) /.test(asked) &&
+      / (?:salarie|serveu\w*|chef|cheffe|cuisini\w*|equipe|employe|collegue|commi|barman|manager)s? /.test(asked),
+    gerant: true,
+    text: "C'est leur vie privée : vous ne pouvez ni l'interdire ni les sanctionner pour cela. Vous pouvez agir seulement si le travail en souffre : dispute en service, passe-droit, retard. Parlez alors des faits, avec chacun, au calme.",
+  },
+  {
+    // Le mot de passe d'une personne n'ouvre pas la tablette : elle se relie par un code (guide `relier-une-tablette`).
+    words: ["mot de passe de la tablette", "mot de passe tablette", "code de la tablette", "code tablette"],
+    unless: ["oublié mon", "wifi", "déverrouiller", "écran", "commande"],
+    gerant: true,
+    text: "La tablette de cuisine n'a pas de mot de passe ALTAIR. Elle se relie une seule fois, avec un code que vous créez dans ALTAIR. Elle demande un code à l'allumage ? C'est celui de l'appareil lui-même.",
+    guide: "relier-une-tablette",
+  },
+  {
+    words: ["à partir de combien je gagne"],
+    // « Seuil de rentabilité » tout court reste la définition du lexique.
+    when: (asked) =>
+      / (?:seuil de rentabilite|point mort) /.test(asked) &&
+      / (?:calcul\w*|combien|quand|atteint|atteindre|voir|trouver|connaitre|ou est) /.test(asked),
+    gerant: true,
+    text: "ALTAIR le calcule : ouvrez « Prévisions », dans Finance. « Seuil de rentabilité » montre les ventes à atteindre ce mois-ci pour couvrir vos charges, et le jour où vous y arrivez.",
+    guide: "simuler-un-changement-de-prix",
+  },
+  {
+    words: ["facture en plusieurs fois", "payer en plusieurs fois", "étaler une facture", "échéancier fournisseur"],
+    unless: ["client", "réservation"],
+    gerant: true,
+    text: "Appelez le fournisseur avant la date, proposez des dates et des montants précis, puis demandez son accord par écrit. Sans accord, il peut compter des pénalités de retard. Dans ALTAIR, la facture reste à payer jusqu'au dernier versement.",
+    guide: "voir-les-factures-a-payer",
+  },
 ];
 
 /** Du côté du salarié. */
@@ -421,5 +455,27 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
     words: ["responsable ne répond pas", "chef ne répond pas", "patron ne répond pas"],
     unless: ["congé", "demande", "acompte"],
     text: "Pour aujourd'hui, appelez le restaurant ou un collègue du même service. Pour le reste, écrivez un message daté et gardez-le. Une question de paie ou de contrat reste sans réponse ? L'inspection du travail répond gratuitement.",
+  },
+  {
+    // Convention des hôtels, cafés, restaurants : mêmes durées que `rules.ts`. Tour 257.
+    words: [],
+    when: (asked) =>
+      / (?:12|13|14|15|16|douze|treize|quatorze|quinze|seize) ?h(?:eure)?s? /.test(asked) &&
+      / (?:travaill\w*|bosse\w*|fait|faire|journee|jour|enchaine\w*|suite) /.test(asked) &&
+      !/ (?:repo|semaine|moi|pause|conge) /.test(asked),
+    unless: ["commence", "commencer", "finis", "fini", "arrive", "rendez-vous", "retard", "à 12 h", "à 14 h", "à 15 h"],
+    text: "En une seule journée, c'est trop : au restaurant, le maximum est de 11 h en cuisine, 11 h 30 en salle, et 8 h avant 18 ans. Comparez avec « Mes heures », puis parlez-en à votre responsable. L'inspection du travail renseigne gratuitement.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) => / feries? /.test(asked) && / (?:paye\w*|paie|double|majore\w*) /.test(asked),
+    unless: ["congé", "congés"],
+    text: "Le 1er mai travaillé est payé double : c'est la loi. Pour les autres, la convention des restaurants donne en général un jour de repos ou de paie en plus, après un an d'ancienneté. Demandez à votre responsable.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["client agressif", "client est agressif", "cliente agressive", "client violent", "client est violent"],
+    text: "Restez calme, gardez vos distances et appelez votre responsable : ce n'est pas à vous de régler cela seul. Il menace, casse ou frappe ? Mettez-vous à l'abri et appelez le 17. Notez ensuite l'heure et les témoins.",
   },
 ];

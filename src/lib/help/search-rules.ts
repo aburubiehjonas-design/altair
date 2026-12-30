@@ -86,7 +86,9 @@ export const unreachable =
 
 /** « Un salarié s'est brûlé », « le commis s'est ouvert la main » : quelqu'un de l'équipe s'est fait mal. */
 export function someoneHurt(asked: string): "petit" | "oui" | null {
-  if (notWork.test(asked) || stolen.test(asked)) return null;
+  // « Tombé amoureux », « tombé d'accord », « tombée sur un avis » : personne n'est par terre (tour 257).
+  if (notWork.test(asked) || stolen.test(asked) || / tombe(?:e|s|es)? (?:amoureu\w*|d accord|enceinte) /.test(asked))
+    return null;
   const hurt =
     always.test(asked) ||
     taken.test(asked) ||
