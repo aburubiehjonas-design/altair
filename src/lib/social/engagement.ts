@@ -3,6 +3,7 @@
  * - `adaptCaption` : texte d'une publication recopiée vers un autre établissement (nom et quartier remplacés).
  * - `accountStats` / `compareAccounts` : comparaison de comptes Instagram publics (Business Discovery), en entiers.
  */
+import { placerNom } from "@/lib/format/lieu";
 import type { DiscoveredAccount } from "@/lib/social/meta";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -20,21 +21,98 @@ export type Place = { name: string; place: string | null };
  * pas touché : seul « #NomExact » l'est). Rien d'autre n'est modifié : le texte reste à valider par la cible.
  */
 export function adaptCaption(caption: string, from: Place, to: Place): string {
-  let out = caption;
+  // Un lien, une adresse e-mail ou un « @compte » ne se traduit pas : mis de côté d'abord, remis tel quel à la fin.
+  const intact: string[] = [];
+  let out = caption.replace(MORCEAU, (m) => (LIEN_OU_ADRESSE.test(m) ? `\u0001${intact.push(m) - 1}\u0001` : m));
   // Un mot remplacé est mis de côté jusqu'à la fin : « Brasserie de Lyon », nom de la cible, n'est pas relu comme la ville.
   const done: string[] = [];
   const keep = (v: string) => `\u0000${done.push(v) - 1}\u0000`;
-  const swap = (a: string | null, b: string | null) => {
+  const swap = (
+    a: string | null,
+    b: string | null,
+    skip: (before: string, found: string, after: string) => boolean,
+  ) => {
     if (!a || !b || a.trim().toLowerCase() === b.trim().toLowerCase()) return;
-    out = out.replace(wordRe(a.trim()), (_m, pre: string) => `${pre}${keep(b.trim())}`);
+    // « au Soleil », « du Soleil » : le nom « Le Soleil » sans son article, avec sa majuscule (« au soleil » est la terrasse).
+    const m = /^(le|les)\s+(\S.*)$/iu.exec(a.trim());
+    if (m)
+      out = out.replace(
+        new RegExp(
+          `(^|[^\\p{L}\\p{N}])(${m[1]!.length === 2 ? "[Aa]u|[Dd]u" : "[Aa]ux|[Dd]es"})\\s+${escape(m[2]!)}(?=$|[^\\p{L}\\p{N}])`,
+          "gu",
+        ),
+        (_m, pre: string, mot: string) =>
+          `${pre}${{ a: "à", A: "À", d: "de", D: "De" }[mot[0] as "a" | "A" | "d" | "D"]} ${keep(b.trim())}`,
+      );
+    out = out.replace(wordRe(a.trim()), (found: string, pre: string, at: number, all: string) => {
+      const word = found.slice(pre.length);
+      // « #lyon » : le mot-dièse prend la ville seule, en un mot (« #Paris », pas « #Paris 11e »).
+      if (/#[\p{L}\p{N}_\u0000]*$/u.test(all.slice(0, at + pre.length)))
+        return `${pre}${keep(
+          b
+            .trim()
+            .replace(DISTRICT, "")
+            .replace(/[^\p{L}\p{N}]/gu, ""),
+        )}`;
+      return skip(all.slice(0, at + pre.length), word, all.slice(at + found.length))
+        ? found
+        : `${pre}${keep(b.trim())}`;
+    });
     const tagA = `#${a.replace(/[^\p{L}\p{N}]/gu, "")}`,
       tagB = `#${b.replace(/[^\p{L}\p{N}]/gu, "")}`;
     if (tagA.length > 1 && tagB.length > 1) out = out.replace(wordRe(tagA), (_m, pre: string) => `${pre}${keep(tagB)}`);
   };
-  swap(from.name, to.name);
-  swap(from.place, to.place);
-  return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => done[Number(i)]!);
+  // « la table est prête » n'est pas le restaurant « La Table » : un nom d'un seul mot se reconnaît à sa majuscule.
+  const core = from.name.trim().replace(ARTICLE, "");
+  swap(
+    from.name,
+    to.name,
+    (_b, found) => !/\s/.test(core) && /^\p{Lu}/u.test(core) && /^\P{Lu}*$/u.test(found.replace(ARTICLE, "")),
+  );
+  // « Paris-Brest », « jambon de Paris », « Gare de Lyon » : un plat ou une station garde son nom dans l'autre ville.
+  const fixed = (before: string, _f: string, after: string) =>
+    /[\p{L}\p{N}]-$/u.test(before) ||
+    /^-\p{L}/u.test(after) ||
+    DISH_OF.test(before) ||
+    STATION.test(before) ||
+    /^\s+gare\s/iu.test(after);
+  // « Lyon 2e arrondissement » vers une ville sans arrondissement : le mot part avec le numéro.
+  if (from.place && to.place && DISTRICT.test(from.place.trim()) && !DISTRICT.test(to.place.trim()))
+    out = out.replace(new RegExp(`(${escape(from.place.trim())})\\s+arrondissement(?![\\p{L}\\p{N}])`, "giu"), "$1");
+  swap(from.place, to.place, fixed);
+  // Fiche à « Paris 11e », texte qui dit « Paris » : la ville change aussi, sans garder l'arrondissement de l'ancienne.
+  const city = (p: string | null) => p?.trim().replace(DISTRICT, "") || null;
+  const a = city(from.place),
+    b = city(to.place);
+  if (a && b && a.toLowerCase() !== b.toLowerCase()) {
+    out = out.replace(
+      new RegExp(`(^|[^\\p{L}\\p{N}])(${escape(a)})${DISTRICT.source.slice(0, -1)}(?![\\p{L}\\p{N}])`, "giu"),
+      "$1$2",
+    );
+    swap(a, to.place, fixed);
+  }
+  // « d'Allard », « qu'Allard » : l'élision suit le nouveau nom.
+  out = out.replace(/(^|[^\p{L}\p{N}])(d|qu)['’](?=\u0000)/giu, "$1$2e ");
+  for (const [i, v] of done.entries()) out = placerNom(out, `\u0000${i}\u0000`, v);
+  return out.replace(/\u0001(\d+)\u0001/g, (m, i: string) => intact[Number(i)] ?? m);
 }
+
+/** Morceaux d'un texte où chercher un lien ou une adresse : un lien entier, sinon ce qui est entre deux séparateurs. */
+const MORCEAU = /https?:\/\/\S+|www\.\S+|[^\s,;:()«»"<>]+/giu;
+/** « https://… », « www.… », « contact@lyon.fr », « @compte », « chezpaul-lyon.fr/menu ». */
+const LIEN_OU_ADRESSE =
+  /:\/\/|^www\.|@|[\p{L}\p{N}]\.(?:(?:fr|com|net|org|eu|io|co|be|ch|lu|me|ly|gl|gle|bio|app|link|shop|info|paris|bzh|restaurant|menu)(?![\p{L}\p{N}])|(?:FR|COM|NET|ORG|EU)(?![\p{L}\p{N}])|\p{L}{2,12}\/)/u;
+
+const ARTICLE = /^(?:(?:les?|la)\s+|l['’]\s*)/iu;
+/** Arrondissement après la ville : « 11e », « 1er ». */
+const DISTRICT = /\s+\d{1,2}\s?(?:er|e|ème)(?:\s+arrondissement)?$/iu;
+/** « métro Paris Gare de Lyon », « gare de Lyon », « rue de Paris ». */
+const STATION =
+  /(?:^|[^\p{L}])(?:gare|m[eé]tro|rer|porte|rue|avenue|boulevard|cours|quai|route|faubourg)\s+(?:de\s+|d['’])?$/iu;
+
+/** Spécialités qui portent le nom d'une ville. */
+const DISH_OF =
+  /(?:pains? d['’][eé]pices?|bergamotes?|socca|hu[iî]tres?|jambons?|champignons?|saucissons?|saucisses?|cervelas|rosettes?|quenelles?|moutardes?|nougats?|macarons?|b[eê]tises?|savons?|andouilles?|andouillettes?|tripes|rillettes|pralines?|calissons?|g[aâ]teaux?|haricots?|choux?|noix|brie|brioches?|canards?|volailles?|poulets?|[eé]chalotes?|ail|piments?|bouillabaisse)(?:\s+\p{L}+)?\s+d(?:e\s+|['’])$/iu;
 
 export type AccountStats = {
   username: string;

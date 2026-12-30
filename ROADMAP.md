@@ -1,6 +1,8 @@
 # Feuille de route
 
 **30/12/2026 (v0.3549.0)** : HACCP, tours 169 et 170 : garrot, massage cardiaque, entorse, chute, registres demandés comme on parle (C01-621 à C01-630).
+**30/12/2026 (v0.3552.0)** : Marketing, tours 205 à 207 : jours fermés complets et commentaires mieux compris sur Xiaohongshu, listes coupées qui le disent, publication recopiée sans faute (C04-477 à C04-482).
+
 **30/12/2026 (v0.3537.0)** : Marketing, tours 202 à 204 : photos abîmées en série, étiquettes au-delà de vingt et alertes réglées qui restaient (C04-470 à C04-476).
 
 v0.3539.0 (30/12/2026) : aide, tours 258 et 259 : vingt-quatre réponses de plus, contre-visite en Alsace-Moselle corrigée.

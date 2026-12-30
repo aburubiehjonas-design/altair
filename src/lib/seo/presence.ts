@@ -10,6 +10,7 @@
  * contrôles réussis ÷ points de tous ses contrôles.
  */
 import { deLieu } from "@/lib/format/lieu";
+import { pluriel } from "@/lib/format/pluriel";
 import { DAYS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
 import { formatPhone, normalizePhoneLikeDb } from "@/lib/contact";
 import { bookingConflicts, compareNap, type BookingService, type FieldCompare, type NapRecord } from "./consistency";
@@ -340,9 +341,8 @@ export function alertSummary(issues: readonly PresenceIssue[]): { title: string;
   const n = important.length;
   return {
     title: `${n} information${n > 1 ? "s" : ""} à corriger en ligne`,
-    body: important
-      .slice(0, 3)
-      .map((x) => x.label)
-      .join(" · "),
+    body: [...important.slice(0, 3).map((x) => x.label), ...(n > 3 ? [`et ${pluriel(n - 3, "autre")}`] : [])].join(
+      " · ",
+    ),
   };
 }

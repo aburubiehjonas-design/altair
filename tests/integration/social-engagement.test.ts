@@ -292,7 +292,7 @@ describe("recopier une publication (v0.699)", () => {
     expect(bodies.filter((b) => b.body!.includes("noté fermé")).map((b) => b.href!.split("?")[0])).toEqual([
       `/reseaux-sociaux/${lune.id}`,
     ]);
-    expect(lune.caption).toBe("Ce soir au Soleil, tartare maison ! Paris 3e #LaLune #bistrot");
+    expect(lune.caption).toBe("Ce soir à La Lune, tartare maison ! Paris 3e #LaLune #bistrot");
     expect(copies.find((c) => c.establishmentId === est3)!.caption).toMatch(/Lyon #LÉtoile/);
     expect(await copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2] }, NOW)).toMatchObject({
       created: 0,
