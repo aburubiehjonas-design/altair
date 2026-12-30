@@ -204,3 +204,33 @@ describe("noms de photos donnés par une équipe (C04-486, C04-487)", () => {
       ).not.toMatch(/savourer|goûter|découvrir|partager ou/);
   });
 });
+
+describe("photo interne ou plat (C04-493)", () => {
+  it("un plat n'est jamais pris pour un papier ou un essai", () => {
+    for (const t of [
+      "Prime rib",
+      "Rib-eye grillé",
+      "Soupe de légumes moches",
+      "Captures du jour au homard",
+      "Fondue d'essai",
+      "Panne cotta",
+      "Agneau basse température",
+      "Pastis 51",
+      "Poulet 65",
+    ])
+      expect([photoInterne(t), photoSubject(t)], t).toEqual([false, t]);
+  });
+  it("les papiers, essais et pannes restent de côté", () => {
+    for (const t of [
+      "RIB",
+      "rib_2026.jpg",
+      "rib banque",
+      "essai 2",
+      "capture 12-10",
+      "photo moche",
+      "panne four",
+      "Panne",
+    ])
+      expect(photoInterne(t), t).toBe(true);
+  });
+});

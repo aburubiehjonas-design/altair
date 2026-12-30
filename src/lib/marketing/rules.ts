@@ -273,12 +273,22 @@ export function personalize(raw: string, firstName: string | null, establishment
       .replace(/([:;–—][ \t]+)\{pr[ée]nom\}[ \t]*[,:!]+[ \t]*/giu, "$1")
       .replace(/,[ \t]*\{pr[ée]nom\}(?=[ \t]*(?:[,.!?;:]|$))/gimu, "")
       // « Merci à {prénom} », « avec {prénom} et l'équipe », « Pour {prénom} : … » : le petit mot part avec le prénom.
+      .replace(
+        /(^|[^\p{L}])(?:à|de|pour|avec|chez)[ \t]+\{pr[ée]nom\}[ \t]+et[ \t]+(?=(?:à|aux?|de|du|des|pour|avec|chez)[ \t]|d['’])/giu,
+        "$1",
+      )
       .replace(/((?:^|[^\p{L}])(?:à|de|pour|avec|chez)[ \t]+)\{pr[ée]nom\}[ \t]+et[ \t]+/giu, "$1")
       .replace(
         /(^|\n)(?:à|pour|avec|chez)[ \t]+\{pr[ée]nom\}[ \t]*[:,]?[ \t]*(\p{L}?)/giu,
         (_m, a: string, l: string) => a + l.toLocaleUpperCase("fr-FR"),
       )
-      .replace(/[ \t]+(?:à|de|pour|avec|chez)[ \t]+\{pr[ée]nom\}/giu, "")
+      .replace(/(merci(?: beaucoup| encore| infiniment)?)[ \t]+à[ \t]+\{pr[ée]nom\}/giu, "$1")
+      // « Nous pensons à {prénom}. » : « à vous », jamais une phrase coupée. « Le menu de {prénom} » reste « Le menu ».
+      .replace(
+        /([ \t](?:à|pour|avec|chez)[ \t]+)\{pr[ée]nom\}/giu,
+        `$1${/(?:^|[^\p{L}])(?:tu|toi|ton|ta|tes|t['’])(?!\p{L})/iu.test(text) ? "toi" : "vous"}`,
+      )
+      .replace(/[ \t]+de[ \t]+\{pr[ée]nom\}/giu, "")
       .replace(/[ \t]?\{pr[ée]nom\}/gi, "")
   );
 }

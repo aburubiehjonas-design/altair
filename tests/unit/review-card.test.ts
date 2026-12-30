@@ -208,3 +208,34 @@ describe("carte d'avis : annuler un message", () => {
     expect(reporterChangements(libre, libre, depart)).toEqual(depart);
   });
 });
+
+describe("carte d'avis : « n'oublie pas » veut dire oui (C04-492)", () => {
+  it("l'élément demandé reste ou revient", () => {
+    const sans = say("enlève l'adresse", defaultCard(D)).card;
+    for (const t of [
+      "n'oublie pas de mettre l'adresse",
+      "N'oubliez pas l’adresse",
+      "oublie pas l'adresse",
+      "n'enlève pas l'adresse",
+      "ne retire surtout pas l'adresse",
+      "garde l'adresse",
+      "il manque l'adresse",
+      "pense à mettre l'adresse",
+      "fond noir et n'oublie pas l'adresse",
+    ])
+      for (const c of [defaultCard(D), sans])
+        expect(say(t, c).card.infos.adresse, t).toBe(defaultCard(D).infos.adresse);
+    for (const t of ["n'oublie pas d'enlever l'adresse", "ne mets pas l'adresse"])
+      expect(say(t, defaultCard(D)).card.infos.adresse, t).toBe("");
+  });
+  it("l'adresse écrite à la main n'est pas remplacée, une phrase imprimée n'est pas une consigne", () => {
+    const c = say("n'oublie pas l'adresse : 3 rue du Port, 13000 Marseille", defaultCard(D)).card;
+    expect(c.infos.adresse).toBe("3 rue du Port, 13000 Marseille");
+    expect(say("garde l'adresse", c).card.infos.adresse).toBe("3 rue du Port, 13000 Marseille");
+    expect(say("écris : N'oubliez pas de revenir !", c).card.phrase).toBe("N'oubliez pas de revenir !");
+  });
+  it("« rose saumon », « vert kaki » : une couleur et sa nuance", () => {
+    expect(say("rose saumon", defaultCard(D)).card.colors.fond).toBe("#f4a58a");
+    expect(say("vert kaki", defaultCard(D)).card.colors.fond).toBe("#6f6b3f");
+  });
+});

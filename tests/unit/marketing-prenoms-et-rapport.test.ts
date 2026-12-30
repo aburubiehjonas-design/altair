@@ -75,6 +75,11 @@ describe("ce que l'équipe tape à côté du prénom ou des marqueurs (C04-489, 
       ["Avec {prénom} et l'équipe", "Avec l'équipe"],
       ["Pour {prénom} : un dessert offert", "Un dessert offert"],
       ["{prénom} !", "Bonjour !"],
+      ["Merci à {prénom} et à l'équipe", "Merci à l'équipe"],
+      ["Un grand merci à {prénom} et aux enfants", "Un grand merci aux enfants"],
+      ["Nous pensons à {prénom}.", "Nous pensons à vous."],
+      ["On pense à {prénom}, tu nous manques", "On pense à toi, tu nous manques"],
+      ["Dîner chez nous, avec {prénom}", "Dîner chez nous, avec vous"],
     ] as const)
       expect(personalize(t, null), t).toBe(w);
   });

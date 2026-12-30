@@ -775,6 +775,10 @@ function sansRetouche(titre: string): string {
   return t;
 }
 
+/** Le nombre fait partie du nom : « Pastis 51 », « Poulet 65 ». */
+const NOM_A_CHIFFRE =
+  /^(?:pastis 51|(?:poulet|chicken|gobi|paneer|crevettes?) 65|(?:licor|cuarenta) 43|monkey 47|vat 69)$/iu;
+
 export function photoSubject(title: string | null | undefined): string | null {
   // « Facture metro » choisie à la main : le texte reste général (C04-486).
   if (photoInterne(title)) return null;
@@ -801,7 +805,7 @@ export function photoSubject(title: string | null | undefined): string | null {
     .replace(/^(?:photos?|images?|fotos?)\s+(?:(?:de\s+la|de\s+l['’]|du|des|de|d['’])\s*)?(?=\p{L}{3})/iu, "")
     // « Tarte citron 2 » : la deuxième photo de la tarte. « Menu à 25 » et « Burger n° 2 » gardent leur chiffre.
     .replace(/(\p{L}+)\s*\d{1,2}$/u, (tout, mot: string) =>
-      /^(?:à|a|n|no|num[ée]ro|pour|les|top)$/iu.test(mot) ? tout : mot,
+      /^(?:à|a|n|no|num[ée]ro|pour|les|top|formule)$/iu.test(mot) || NOM_A_CHIFFRE.test(tout) ? tout : mot,
     )
     // « Plat du jour 12-10 » : la date de la photo ne se publie pas.
     .replace(/\s+(?:(?:du|le|au)\s+)?\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?$/i, "")

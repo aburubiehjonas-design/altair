@@ -609,10 +609,27 @@ const nuance = (hex: string, vers: 0 | 255) =>
 /** Une couleur dite toute seule (« mets du rouge », « je préfère en vert ») est celle du fond ; « logo en bleu », non. */
 const REMPLISSAGE =
   /\b(?:je|j|on|veux|voudrais|prefere|aimerais|mets?|mettre|passe|change|choisis|en|du|de|la|le|les|un|une|tout|toute|plutot|bien|svp|stp|merci|couleur|colore|colorie|s'il|vous|te|plait)\b/g;
+const BASES = [
+  "rose",
+  "rouge",
+  "jaune",
+  "vert",
+  "bleu",
+  "gris",
+  "marron",
+  "violet",
+  "orange",
+  "beige",
+  "noir",
+  "blanc",
+];
 function couleurSeule(n: string): boolean {
   const w = COLOR_WORDS.find(([w]) => new RegExp(`(^|[^a-z])${w}(?:e|s|es)?([^a-z]|$)`).test(n));
   const reste = n.replace(/#[0-9a-f]{6}\b/, "").replace(REMPLISSAGE, " ");
-  return !(w ? reste.replace(new RegExp(`${w[0]}(?:e|s|es)?`), "") : reste).replace(/[^a-z]/g, "");
+  if (!w) return !reste.replace(/[^a-z]/g, "");
+  // « Rose saumon », « vert kaki » : une couleur et sa nuance n'en font qu'une.
+  const base = BASES.includes(w[0]) ? "" : `(?:(?:${BASES.join("|")}) )?`;
+  return !reste.replace(new RegExp(`${base}${w[0]}(?:e|s|es)?`), "").replace(/[^a-z]/g, "");
 }
 function findColor(n: string): string | null {
   const h = n.match(/#([0-9a-f]{6})\b/);
@@ -672,6 +689,27 @@ const SETTER_MAX: Record<"titre" | "phrase" | InfoField, number> = {
   site: 80,
   reseau: 60,
 };
+
+/**
+ * « N'oublie pas de mettre l'adresse », « n'enlève pas l'adresse », « garde l'adresse », « il manque l'adresse » : on la veut.
+ * Lu mot à mot, « n'… pas » retirait l'adresse (C04-492).
+ */
+function sansOubli(said: string): string {
+  const oubli = said.match(
+    /^(?:surtout |mais )?(?:n['’]\s?|ne )?oubli(?:e|es|ez|er) (?:surtout )?pas (?:de (?!la |l['’])|d['’]\s?)?/i,
+  );
+  const garde =
+    oubli ??
+    said.match(
+      /^(?:surtout )?(?:(?:ne |n['’]\s?)(?:surtout )?(?:pas )?(?:enl[eè]ve|retire|supprime|cache|efface|vire)(?:r|z|s)? (?:surtout )?(?:pas |jamais )?|(?:garde|gardez|laisse|laissez|conserve)r? |il manque |pense[rz]? (?:aussi )?(?:à |au (?=t|n|s|l|v)))/i,
+    );
+  if (!garde) return said;
+  const rest = said.slice(garde[0].length);
+  // Le verbe est déjà dans la suite (« n'oublie pas d'enlever le logo ») : elle se lit seule.
+  if (REMOVE.test(norm(rest)) || ADD.test(norm(rest))) return rest;
+  if (oubli) return `ajoute ${rest}`;
+  return TARGETS.some(([re]) => re.test(norm(rest))) ? `ajoute ${rest}` : said;
+}
 
 /** Ce que la carte ne sait pas faire, ou qui se fait ailleurs sur la page : une vraie réponse, jamais un changement au hasard. */
 const REPONSES: [RegExp, string][] = [
@@ -757,7 +795,7 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
   const uni = raw.replace(/\s+/g, " ");
   const fin = norm(uni).search(/ a la place de la phrase\b/);
   const debut = /^(?:mets|mettre|[ée]cris) /i.exec(uni)?.[0].length;
-  const whole = trySetter(c, debut && fin > debut ? `phrase : ${uni.slice(debut, fin)}` : raw);
+  const whole = trySetter(c, debut && fin > debut ? `phrase : ${uni.slice(debut, fin)}` : sansOubli(raw));
   if (whole) return { card: c, replies: [whole], understood: true };
 
   const clauses = deuxCouleurs(raw)
@@ -772,10 +810,11 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
     // « Retire l'adresse et le téléphone » : le verbe vaut pour les deux.
     const bare =
       /^(?:le |la |les |l'|nos |notre |mon |mes )?(?:logo|verso|adresse|telephone|numero|horaires?|site|instagram|insta|etoiles?|phrase)$/;
-    const own = norm(said);
+    const dit = sansOubli(said);
+    const own = norm(dit);
     const v = own.match(REMOVE)?.[0] ?? own.match(ADD)?.[0];
     if (v) verb = v;
-    const clause = !v && verb && bare.test(own) ? `${verb} ${said}` : said;
+    const clause = !v && verb && bare.test(own) ? `${verb} ${dit}` : dit;
     const set = trySetter(c, clause);
     if (set) {
       replies.push(set);
@@ -1058,12 +1097,8 @@ function addInfo(c: ReviewCard, target: InfoField, original: string, d: CardDefa
     )
     .replace(/\s*\b(?:au|sur le) (?:verso|dos)\s*$/i, "")
     .trim();
-  const fallback =
-    target === "adresse"
-      ? d.adresse
-      : target === "telephone" || target === "site" || target === "reseau"
-        ? (d[target] ?? "")
-        : "";
+  // « Garde l'adresse » ne remplace pas celle qui est écrite ; sinon celle de la fiche, avec son numéro lisible.
+  const fallback = c.infos[target] || defaultCard(d).infos[target];
   const value = after && !original.trim().startsWith(after) && PLAUSIBLE[target].test(after) ? after : fallback;
   if (value.length > SETTER_MAX[target]) return { card: c, reply: tropLong(value.length, SETTER_MAX[target]) };
   if (!value) return { card: c, reply: `Donnez la valeur, par exemple « ${INFO_LABELS[target].toLowerCase()} : … ».` };
