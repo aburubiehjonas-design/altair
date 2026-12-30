@@ -17,6 +17,7 @@ const periode = (eligibleDays: string | null, reducedDays: string | null): Compt
   availablePrev: "0.00",
   acquired: "2.40",
   acquiredRaw: "2.40",
+  keptByWeeks: "0.00",
   adjustmentsCur: "0.00",
   rounded: false,
   capped: false,
