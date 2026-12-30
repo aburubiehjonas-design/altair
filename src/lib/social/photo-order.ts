@@ -18,9 +18,13 @@ export function nextThenNewest<T extends { rank: number | null; createdAt: Date 
 }
 
 /** Choix d'une photo à publier : jamais publiées d'abord (les plus récentes en tête), puis les plus anciennement publiées. */
-export function newestUnusedFirst<T extends { lastUse: Date | null; createdAt: Date }>(photos: readonly T[]): T[] {
-  const used = photos.filter((p) => p.lastUse).sort((a, b) => a.lastUse!.getTime() - b.lastUse!.getTime());
-  const fresh = photos.filter((p) => !p.lastUse).sort(newest);
+export function newestUnusedFirst<T extends { lastUse: Date | null; prevue?: Date | null; createdAt: Date }>(
+  photos: readonly T[],
+): T[] {
+  // Une photo déjà prévue compte comme prise : la reproposer en tête ferait deux publications pareilles.
+  const at = (p: T) => (p.prevue ?? p.lastUse)?.getTime();
+  const used = photos.filter((p) => at(p)).sort((a, b) => at(a)! - at(b)!);
+  const fresh = photos.filter((p) => !at(p)).sort(newest);
   const kept = Math.min(used.length, PICKER_USED);
   return [...fresh.slice(0, PICKER_MAX - kept), ...used].slice(0, PICKER_MAX);
 }

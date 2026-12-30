@@ -25,7 +25,7 @@ export function Composer({ initial, bookingUrl }: { initial: string; bookingUrl:
         aria-describedby={trop > 0 ? "wa-trop" : undefined}
         rows={6}
         placeholder="Ex. Vendredi soir, soirée jazz à partir de 20 h ! Menu spécial à 35 €."
-        className="w-full rounded-btn border border-border bg-surface p-3 text-base text-fg lg:text-sm"
+        className="min-h-40 w-full rounded-btn border border-border bg-surface p-3 text-base text-fg lg:text-sm field-sizing-content"
       />
       {trop > 0 && (
         <p id="wa-trop" role="alert" className="text-sm text-danger">

@@ -15,7 +15,8 @@ type C = {
   body: string;
   smsText?: string | null;
 };
-const area = "min-h-56 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const area =
+  "min-h-56 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm field-sizing-content";
 const EXAMPLE =
   "Bonjour {prénom},\n\nNotre nouvelle carte d'hiver arrive ce vendredi : ...\n\nRéservez votre table au 01 23 45 67 89 ou en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe";
 
@@ -183,7 +184,7 @@ export function CampaignFields({
           maxLength={MAX_SMS_LENGTH}
           defaultValue={c?.smsText ?? ""}
           placeholder="Ex. {prénom}, soirée jazz jeudi 20 h : on vous garde une table ? {restaurant}"
-          className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm"
+          className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm field-sizing-content"
         />
         <p className="mt-1 text-xs text-muted">
           ALTAIR n&apos;envoie pas de SMS : vous exportez les numéros des clients d&apos;accord SMS avec le message
