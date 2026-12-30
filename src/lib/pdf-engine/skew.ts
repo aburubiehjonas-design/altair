@@ -2,7 +2,7 @@
  * AltairPDF : page scannée posée de travers. Tesseract lit un texte penché de 3° au plus ; à 5° il perd quatre mots sur dix, à
  * 7° presque tous. L'inclinaison est mesurée sur la page entière, puis la page est redressée avant lecture.
  */
-import { createCanvas, type Image } from "@napi-rs/canvas";
+import { createCanvas, type Canvas, type Image } from "@napi-rs/canvas";
 
 /** En dessous, la lecture n'y gagne rien. */
 export const TILT_MIN = 2;
@@ -18,13 +18,13 @@ const stands = (v: number, a: number, b: number) => v < Math.min(a, b) - CONTRAS
 const GAIN = 1.3;
 
 /** Rangement des points d'encre en lignes (ou en colonnes, page couchée) quand la page est redressée de `deg`. Règle pure. */
-function tidiness(points: Int32Array, deg: number): number {
+function tidiness(points: Int32Array, deg: number, side = SIDE): number {
   const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
-  const [rows, cols] = [new Float64Array(4 * SIDE), new Float64Array(4 * SIDE)];
+  const [rows, cols] = [new Float64Array(4 * side), new Float64Array(4 * side)];
   for (let i = 0; i < points.length; i += 2) {
     const [x, y] = [points[i]!, points[i + 1]!];
-    rows[Math.round(y * c - x * s) + 2 * SIDE]!++;
-    cols[Math.round(x * c + y * s) + 2 * SIDE]!++;
+    rows[Math.round(y * c - x * s) + 2 * side]!++;
+    cols[Math.round(x * c + y * s) + 2 * side]!++;
   }
   const sharp = (h: Float64Array) => h.reduce((n, v, i) => n + (v - (h[i - 1] ?? 0)) ** 2, 0);
   return Math.max(sharp(rows), sharp(cols));
@@ -47,9 +47,45 @@ export function tiltOfPoints(points: Int32Array): number {
   return fine.top > GAIN * tidiness(points, 0) ? Math.round(fine.at * 10) / 10 : 0;
 }
 
+/** Sous cette pente, une ligne qui traverse la page reste à sa hauteur : redresser n'apporterait rien. */
+const SLIGHT_MIN = 0.2;
+/** Une page un peu penchée doit être nettement mieux rangée une fois redressée ; ses lignes en trop peu de points ne prouvent rien. */
+const SLIGHT_GAIN = 1.26;
+/** Une pente d'un demi-degré se perd dans une petite image ; points regardés, au plus. */
+const [SLIGHT_SIDE, SLIGHT_POINTS] = [2 * SIDE, 100_000];
+
+/**
+ * Petite pente d'une page que la lecture supporte, en degrés dans le sens horaire ; 0 si elle est droite ou bien plus penchée.
+ * Un montant au bout de sa ligne est alors plus haut ou plus bas que son libellé, et un tableau perd ses lignes. Règle pure.
+ */
+export function slightTiltOf(points: Int32Array): number {
+  if (points.length < 2000) return 0;
+  let [at, top] = [0, -1];
+  for (let i = -TILT_MIN * 10; i <= TILT_MIN * 10; i++) {
+    const t = tidiness(points, i / 10, SLIGHT_SIDE);
+    if (t > top) [at, top] = [i / 10, t];
+  }
+  return Math.abs(at) < SLIGHT_MIN || Math.abs(at) >= TILT_MIN || top < SLIGHT_GAIN * tidiness(points, 0, SLIGHT_SIDE)
+    ? 0
+    : at;
+}
+
+export function slightTilt(img: Image | Canvas): number {
+  return slightTiltOf(thinned(inkPoints(img, SLIGHT_SIDE)));
+}
+
+/** Assez de points pour mesurer une pente, sans dépasser `SLIGHT_POINTS`. */
+function thinned(all: Int32Array): Int32Array {
+  const every = Math.ceil(all.length / 2 / SLIGHT_POINTS);
+  return every > 1 ? all.filter((_, i) => (i >> 1) % every === 0) : all;
+}
+
 /** Inclinaison d'une image de page ; seuls les traits fins comptent, ni une ombre ni le bord d'une table. */
-export function tiltOfImage(img: Image): number {
-  const k = Math.min(1, SIDE / Math.max(img.width, img.height));
+export const tiltOfImage = (img: Image) => tiltOfPoints(inkPoints(img));
+
+function inkPoints(img: Image | Canvas, side = SIDE): Int32Array {
+  const stroke = (STROKE * side) / SIDE;
+  const k = Math.min(1, side / Math.max(img.width, img.height));
   const [w, h] = [Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k))];
   const small = createCanvas(w, h).getContext("2d");
   small.imageSmoothingQuality = "high";
@@ -58,14 +94,14 @@ export function tiltOfImage(img: Image): number {
   const grey = (x: number, y: number) => px[(y * w + x) * 4 + 1]!;
   const points: number[] = [];
   // Le bord de la feuille et les coins vides d'une page déjà tournée ne sont pas des lignes de texte.
-  const edge = Math.max(STROKE, Math.round(0.02 * Math.max(w, h)));
+  const edge = Math.max(stroke, Math.round(0.02 * Math.max(w, h)));
   for (let y = edge; y < h - edge; y++)
     for (let x = edge; x < w - edge; x++) {
       const v = grey(x, y);
-      if (stands(v, grey(x - STROKE, y), grey(x + STROKE, y)) || stands(v, grey(x, y - STROKE), grey(x, y + STROKE)))
+      if (stands(v, grey(x - stroke, y), grey(x + stroke, y)) || stands(v, grey(x, y - stroke), grey(x, y + stroke)))
         points.push(x, y);
     }
-  return tiltOfPoints(Int32Array.from(points));
+  return Int32Array.from(points);
 }
 
 /** Taille d'une page de `w` sur `h` une fois tournée de `deg`, rien de coupé. Règle pure. */
