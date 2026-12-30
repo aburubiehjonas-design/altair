@@ -8,6 +8,8 @@ describe("IA.LTAIR et le HACCP, tour 160", () => {
       "combien de fois le congelateur est monte au dessus de moins 15 en decembre",
       "combien de fois le congelateur a depasse moins 15 degres en decembre",
     ],
+    ["combien de fois le congelateur a depasse moins 15", "combien de fois le congelateur a depasse moins 15 degres"],
+    ["combien de fois le frigo a depasse 5 ce mois ci", "combien de fois le frigo a depasse 5 degres ce mois ci"],
     ["nettoyage en retard", "quels nettoyages sont en retard"],
     ["quel appareil n a pas ete releve depuis longtemps", "les temperatures des frigos"],
     ["a partir de combien je refuse du poisson", "temperature maximum du poisson a la livraison"],
@@ -25,6 +27,18 @@ describe("IA.LTAIR et le HACCP, tour 160", () => {
   ])("« %s »", (question, clair) => {
     expect(enClair(question, true)).toBe(clair);
     expect(enClair(clair, true)).toBeNull();
+  });
+
+  it.each([
+    "le frigo est passe au dessus de 8",
+    "le congelateur est monte a plus de moins 5",
+    "le congelateur est monte a plus de moins 5 cette nuit",
+    "le congelateur est monte a plus de moins 5 hier",
+    "la chambre froide est montee au dessus de 10 degres",
+    "le congelateur est passe au dessus de zero",
+    "combien de jours pour la creme solaire",
+  ])("« %s » garde sa réponse : la consigne d'abord", (question) => {
+    expect(enClair(question, true)).toBeNull();
   });
 
   it("les suites gardent le jour et le geste", () => {

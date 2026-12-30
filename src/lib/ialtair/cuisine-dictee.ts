@@ -218,9 +218,15 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   // Tour 160 (C01-586 à C01-591)
   [/^(?:un |le |des )?nettoyages? en retard$/, () => "quels nettoyages sont en retard"],
   [
-    /^(combien de fois )?((?:le |la |mon )?(?:congelateur|congelo|frigo|chambre froide)(?: [a-z]+){0,2}?) (?:est |a ete )?(?:monte|passe)e? (?:au dessus de|a plus de) (.+)$/,
+    // Sans « combien de fois » ni longue période, c'est un appareil à vérifier : la consigne reste (contre-audit).
+    /^(?=combien de fois |.+ (?:cette annee|l an(?:nee)? derniere?|(?:ce|le) mois(?: dernier)?|la semaine derniere|en [a-z]+(?: 20\d\d)?)$)(?:combien de fois )?((?:le |la |mon )?(?:congelateur|congelo|frigo|chambre froide)(?: [a-z]+){0,2}?) (?:est |a ete )?(?:monte|passe)e? (?:au dessus de|a plus de) (.+)$/,
     (m) =>
-      `combien de fois ${m[2]} a depasse ${m[3]!.replace(/^((?:moins )?\d+(?:,\d+)?)(?: (?:degres?|c)(?= |$))?/, "$1 degres")}`,
+      `combien de fois ${m[1]} a depasse ${m[2]!.replace(/^((?:moins )?\d+(?:,\d+)?)(?: (?:degres?|c)(?= |$))?/, "$1 degres")}`,
+  ],
+  [
+    // « A dépassé −15 », sans « degrés » ni période : les relevés, pas la tournée du jour.
+    /^(combien de fois (?:\w+ )?(?:congelateur|congelo|frigo|chambre froide)(?: [a-z]+){0,2}? a depasse (?:moins )?\d+(?:,\d+)?)((?: (?:hier|depuis|en|cette|ce|les|le|la|l) .+| hier)?)$/,
+    (m) => `${m[1]} degres${m[2]}`,
   ],
   [
     /^quels? (?:appareils?|frigos?|congelateurs?) (?:n a|n ont|a|ont) pas ete releves? depuis (?:longtemps|un moment|plusieurs jours|quelques jours)$/,
@@ -243,7 +249,7 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     () => "comment corriger un releve",
   ],
   [
-    /^(?:combien de jours pour|quelle dlc (?:je mets |on met |mettre )(?:sur|pour)) (?:une? |la |le |les |l |du |de la )((?:cremes?|sauces?|bechamel|soupes?|veloutes?|fonds?|pates?|mousses?|purees?|mayonnaise|vinaigrette|marinades?|blanquette|ragout|roti|quiches?|tartes?|salades?)(?: [a-z]+){0,2})$/,
+    /^(?:combien de jours pour|quelle dlc (?:je mets |on met |mettre )(?:sur|pour)) (?:une? |la |le |les |l |du |de la )((?:cremes?(?! (?:solaire|mains|a))|sauces?|bechamel|soupes?|veloutes?|fonds?|pates?|mousses?|purees?|mayonnaise|vinaigrette|marinades?|blanquette|ragout|roti|quiches?|tartes?|salades?)(?: [a-z]+){0,2})$/,
     (m) => `duree de conservation d une ${m[1]}`,
   ],
   [

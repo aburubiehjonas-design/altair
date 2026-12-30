@@ -340,6 +340,12 @@ describe("registres d'hygiène", () => {
     expect(plat((await un("combien de fois la chambre froide a dépassé 15 degrés en décembre")).texte)).toMatch(
       /^Aucun relevé au-dessus de 15 °C/,
     );
+    // Sans « degrés » ni période : les relevés des 30 derniers jours, pas la tournée du jour.
+    expect((await un("combien de fois la chambre froide a dépassé -15")).titre).toMatch(/^Températures/);
+    // Un appareil qui monte maintenant : la consigne de sécurité, jamais un décompte.
+    for (const q of ["le frigo est passé au dessus de 8", "le congélateur est monté à plus de -5 cette nuit"]) {
+      expect((await un(q)).texte, q).toMatch(/hors limite/);
+    }
   });
   it("les températures relevées, un écart en premier", async () => {
     const b = await un("température des frigos ce matin");
