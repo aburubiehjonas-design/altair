@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -23,28 +24,30 @@ function erreur(e: unknown): FormState {
 export async function demanderAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage();
-  // Un bouton d'exemple porte sa question ; il passe avant le texte écrit dans le champ.
-  const question = f.getAll("question").filter((x): x is string => typeof x === "string" && x.trim() !== "");
-  const conversationId = String(f.get("conversation") ?? "") || null;
-  const menu = await menuCategories(s);
-  const vue: Vue = {
-    view: viewOf(s.org),
-    isDemo: s.org.isDemo,
-    chercherPages: (q) =>
-      (searchPages(menu, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]))?.items ?? []).map(
-        (i) => ({ href: i.href, label: i.title }),
-      ),
-    guides: () => guidesOf(s),
-  };
-  let id: string;
-  try {
-    ({ conversationId: id } = await demander(s.ctx, { question: question.at(-1) ?? "", conversationId }, vue));
-  } catch (e) {
-    return erreur(e);
-  }
-  revalidatePath("/ialtair");
-  if (id === conversationId) return { status: "success", message: null };
-  redirect(`/ialtair?c=${id}`);
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    // Un bouton d'exemple porte sa question ; il passe avant le texte écrit dans le champ.
+    const question = f.getAll("question").filter((x): x is string => typeof x === "string" && x.trim() !== "");
+    const conversationId = String(f.get("conversation") ?? "") || null;
+    const menu = await menuCategories(s);
+    const vue: Vue = {
+      view: viewOf(s.org),
+      isDemo: s.org.isDemo,
+      chercherPages: (q) =>
+        (searchPages(menu, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]))?.items ?? []).map(
+          (i) => ({ href: i.href, label: i.title }),
+        ),
+      guides: () => guidesOf(s),
+    };
+    let id: string;
+    try {
+      ({ conversationId: id } = await demander(s.ctx, { question: question.at(-1) ?? "", conversationId }, vue));
+    } catch (e) {
+      return erreur(e);
+    }
+    revalidatePath("/ialtair");
+    if (id === conversationId) return { status: "success", message: null };
+    redirect(`/ialtair?c=${id}`);
+  });
 }
 
 export async function supprimerAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -1,5 +1,6 @@
 "use server";
 import { DomainError } from "@/lib/errors";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -44,22 +45,24 @@ export async function savePmsSettingsAction(_p: PmsFormState, f: FormData): Prom
 export async function validatePmsAction(_p: PmsFormState, f: FormData): Promise<PmsFormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  try {
-    const r = await validatePms(s.ctx, str(f, "establishmentId"), s.user.displayName || s.user.email, {
-      vu: str(f, "empreinte") || null,
-    });
-    revalidatePath("/haccp/pms");
-    return {
-      status: "success",
-      message: r.missing
-        ? `Plan validé (version ${r.version}). Des actions correctives restent à traiter.`
-        : `Plan validé (version ${r.version}).`,
-    };
-  } catch (e) {
-    // Plan changé ou complété par un collègue : la page montre sa version, avec le motif du refus.
-    revalidatePath("/haccp/pms");
-    return fail(e);
-  }
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<PmsFormState> => {
+    try {
+      const r = await validatePms(s.ctx, str(f, "establishmentId"), s.user.displayName || s.user.email, {
+        vu: str(f, "empreinte") || null,
+      });
+      revalidatePath("/haccp/pms");
+      return {
+        status: "success",
+        message: r.missing
+          ? `Plan validé (version ${r.version}). Des actions correctives restent à traiter.`
+          : `Plan validé (version ${r.version}).`,
+      };
+    } catch (e) {
+      // Plan changé ou complété par un collègue : la page montre sa version, avec le motif du refus.
+      revalidatePath("/haccp/pms");
+      return fail(e);
+    }
+  });
 }
 
 /** HX-06 : familles de production retenues (cases cochées ; aucune = déduites des réglages). */

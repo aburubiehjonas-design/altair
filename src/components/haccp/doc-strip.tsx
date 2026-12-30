@@ -56,7 +56,7 @@ export function DocStrip({
     if (!list.length) return;
     setBusy(true);
     setError(null);
-    const envoyer = sansCoupure(addAction);
+    const envoyer = sansCoupure(addAction, { uneFois: true });
     const illisibles: string[] = [];
     let coupure = false;
     for (const [i, f] of list.entries()) {

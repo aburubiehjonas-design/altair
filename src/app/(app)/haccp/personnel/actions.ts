@@ -83,27 +83,29 @@ export async function signHygieneRulesAction(_p: FormState, f: FormData): Promis
   const refus = await refusPrenom("haccp.record");
   if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
-  let name = "";
-  try {
-    ({ name } = await signHygieneRules(
-      s.ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        employeeId: str(f, "employeeId"),
-        drawing: str(f, "drawing"),
-        agreed: f.get("agreed") === "1",
-      },
-      await requestMeta(),
-    ));
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  // Retour direct à la liste : la personne suivante touche son nom (aucune étape de plus).
-  redirect(
-    `/haccp/personnel?e=${encodeURIComponent(str(f, "establishmentId"))}&signe=${encodeURIComponent(messageSigne(s.user.id, `Merci ${name.slice(0, 80)} : règles signées.`))}`,
-    RedirectType.replace,
-  );
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    let name = "";
+    try {
+      ({ name } = await signHygieneRules(
+        s.ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          employeeId: str(f, "employeeId"),
+          drawing: str(f, "drawing"),
+          agreed: f.get("agreed") === "1",
+        },
+        await requestMeta(),
+      ));
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    // Retour direct à la liste : la personne suivante touche son nom (aucune étape de plus).
+    redirect(
+      `/haccp/personnel?e=${encodeURIComponent(str(f, "establishmentId"))}&signe=${encodeURIComponent(messageSigne(s.user.id, `Merci ${name.slice(0, 80)} : règles signées.`))}`,
+      RedirectType.replace,
+    );
+  });
 }
 
 /** Prénom de la tablette, ajouté depuis le HACCP : un restaurant qui n'a que ce module n'ouvre pas la page Équipe (tour 27). */

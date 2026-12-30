@@ -52,7 +52,7 @@ export function PricePreview({
     ],
     [state.rows],
   );
-  const [r, a, p] = useActionState(sansCoupure(applyPriceListAction), applyIdle);
+  const [r, a, p] = useActionState(sansCoupure(applyPriceListAction, { uneFois: true }), applyIdle);
   const aSubmit = useKeptSubmit(r, a);
   const choice = usePriceChoice(state);
   if (r.status === "success") return <Alert tone="success" title={r.message!}></Alert>;

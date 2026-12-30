@@ -146,7 +146,15 @@ describe("un geste répété n'enregistre qu'une ligne", () => {
 
   it("fiche salarié : une seule personne au registre ; contrat : un seul", async () => {
     const fiche = () =>
-      createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Tom", birthName: "Exemple" });
+      createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Cuisine",
+        firstName: "Tom",
+        birthName: "Exemple",
+        // La base range ces deux-là sous une autre forme (C12-397) : la comparaison ne retrouvait plus la fiche.
+        phone: "06 12 34 56 78",
+        email: "Tom.Exemple@Exemple.test",
+      });
     const [a, b] = await Promise.all([fiche(), fiche()]);
     expect(a.id).toBe(b.id);
     const contrat = () =>

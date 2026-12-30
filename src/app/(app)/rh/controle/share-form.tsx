@@ -24,7 +24,7 @@ export function RhShareForm({
   to: string;
   durations: { hours: number; label: string }[];
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(createRhShareAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(createRhShareAction, { uneFois: true }), idle);
   const submit = useKeptSubmit(s, action);
   const [hours, setHours] = useState(24);
   return (

@@ -35,18 +35,20 @@ const TOKEN_LABEL =
 export async function createSensorAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  let r: Awaited<ReturnType<typeof createSensor>>;
-  try {
-    r = await createSensor(s.ctx, {
-      equipmentId: str(f, "equipmentId"),
-      name: str(f, "name"),
-      keepEveryMinutes: str(f, "keepEveryMinutes") || "15",
-    });
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  return { status: "success", message: `Sonde « ${r.sensor.name} » ajoutée.`, link: r.token, linkLabel: TOKEN_LABEL };
+  return uneSeuleFois(f, s.ctx.userId, async (): Promise<FormState> => {
+    let r: Awaited<ReturnType<typeof createSensor>>;
+    try {
+      r = await createSensor(s.ctx, {
+        equipmentId: str(f, "equipmentId"),
+        name: str(f, "name"),
+        keepEveryMinutes: str(f, "keepEveryMinutes") || "15",
+      });
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    return { status: "success", message: `Sonde « ${r.sensor.name} » ajoutée.`, link: r.token, linkLabel: TOKEN_LABEL };
+  });
 }
 
 export async function rotateSensorAction(_p: FormState, f: FormData): Promise<FormState> {

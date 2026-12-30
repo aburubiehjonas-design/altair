@@ -74,6 +74,7 @@ export function Deposer({ est }: { est: string }) {
       <CardTitle hint="PDF du cabinet, 5 Mo max.">Déposer les bulletins</CardTitle>
       <ActionForm
         action={uploadPayslipBatchAction}
+        uneFois
         hidden={{ establishmentId: est }}
         submit="Déposer"
         pending="Distribution…"
