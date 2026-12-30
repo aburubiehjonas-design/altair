@@ -67,8 +67,10 @@ export type Fetcher = (
   init: { headers: Record<string, string>; method?: "GET" | "PUT" | "POST" | "DELETE"; body?: string | FormData },
 ) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
+/** Seule une nouvelle clé répare : inutile d'attendre d'autres essais. */
+export const CLE_REFUSEE = "Clé refusée par Pennylane (invalide, expirée ou supprimée). Créez-en une nouvelle.";
 export function explainStatus(status: number): string {
-  if (status === 401) return "Clé refusée par Pennylane (invalide, expirée ou supprimée). Créez-en une nouvelle.";
+  if (status === 401) return CLE_REFUSEE;
   if (status === 403)
     return "Droit manquant sur cette clé : cochez la lecture de cette donnée en créant la clé dans Pennylane.";
   if (status === 404) return "Adresse introuvable chez Pennylane (API modifiée ?).";

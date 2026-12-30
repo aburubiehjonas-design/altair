@@ -405,8 +405,15 @@ export const CATEGORIES: readonly Category[] = [
     code: "connexions",
     label: "Comptes reliés",
     description:
-      "Boîte Gmail d'envoi, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. Compte débranché par un collègue. Clôture de caisse incomplète : une fois par clôture. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
-    kinds: ["connexion_coupee", "connexion_retiree", "lecture_incomplete", "ventes_incompletes", "emails_abandonnes"],
+      "Boîte Gmail d'envoi, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. Clé Pennylane à renouveler. Compte débranché par un collègue. Clôture de caisse incomplète : une fois par clôture. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
+    kinds: [
+      "connexion_coupee",
+      "connexion_retiree",
+      "lecture_incomplete",
+      "cle_a_renouveler",
+      "ventes_incompletes",
+      "emails_abandonnes",
+    ],
     needs: ["connect.manage"],
     channels: { in_app: on, email: on, push: on, sms: none },
   },

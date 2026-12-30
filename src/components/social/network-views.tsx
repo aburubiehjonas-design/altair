@@ -1046,7 +1046,8 @@ export async function NetworkConnection({
               <Badge>Non relié</Badge> rien n'est publié tant que la page n'est pas reliée
             </p>
           )}
-          {meta.state !== "connected" && (
+          {/* Page déjà reliée puis refusée : la raison est juste au-dessus, cette attente ne la concerne pas (C07-306). */}
+          {meta.state === "awaiting" && (
             <p className="mb-3 text-sm text-muted" data-meta-review>
               En attente de l'accord de Meta : tant que Meta n'a pas validé ALTAIR, seuls les comptes de test peuvent
               relier leur page.

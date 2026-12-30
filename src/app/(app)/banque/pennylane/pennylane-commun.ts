@@ -1,7 +1,6 @@
 /** Page Pennylane : libellés, dates et montants communs aux encadrés (voir `page.tsx`). */
 import { Money, formatEUR } from "@/lib/finance";
 import { pennylaneOverview, type Comparison } from "@/lib/services/finance/pennylane-apercu";
-import { TOKEN_WARN_DAYS } from "@/lib/services/finance/pennylane-synchro";
 
 /** Tout ce que la page affiche, lu une seule fois. */
 export type PennylaneOverview = Awaited<ReturnType<typeof pennylaneOverview>>;
@@ -36,8 +35,5 @@ export const when = (x: Date) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-/** Jeton enregistré il y a plus de 335 jours : s'il a été créé pour 12 mois, il s'arrête dans moins d'un mois (F-24). */
-export const tokenEnding = (savedAt: string | null, today: string) =>
-  !!savedAt && Date.parse(today) - Date.parse(savedAt) > TOKEN_WARN_DAYS * 86_400_000;
 export const small =
   "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-10";

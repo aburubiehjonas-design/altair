@@ -109,7 +109,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Lisez, sujet par sujet, qui est joint sur son téléphone ou par e-mail.",
       "Un sujet ne joint personne ? Demandez à la personne concernée d'ouvrir Mon compte, puis ses notifications.",
     ],
-    tip: "Chacun règle ses propres notifications : vous ne pouvez pas les changer à sa place.",
+    tip: "Un sujet regroupe parfois plusieurs alertes : chacun ne reçoit que celles de ses droits. Chacun règle aussi ses propres notifications, vous ne pouvez pas les changer à sa place.",
     href: "/administration/membres/alertes",
     open: "Qui est prévenu",
     needs: ["members.manage"],
