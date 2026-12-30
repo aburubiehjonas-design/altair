@@ -7,6 +7,9 @@ import { trouveMots } from "@/lib/format/sans-accent";
 import { PhotoSearch, photoQuery } from "@/components/social/photo-search";
 import { apercu } from "@/lib/format/apercu";
 import { Suspense } from "react";
+import { PhoneFold } from "@/components/ui/phone-fold";
+import { HorairesPage } from "@/components/social/horaires-page";
+import { StatsCartes } from "@/components/social/stats-cartes";
 import { LuDehors } from "@/components/ui/lu-dehors";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -15,7 +18,7 @@ import { Img } from "@/components/ui/img";
 import { requestNow } from "@/lib/request-now";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
-import { base, isLate, LABEL, monday, primary, small, thumbUrl } from "@/components/social/network-commun";
+import { base, isLate, LABEL, monday, primary, small, texteSur, thumbUrl } from "@/components/social/network-commun";
 import { AValider, BarreCalendrier, Indicateurs, Semaine } from "@/components/social/network-home-parties";
 import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -87,17 +90,12 @@ import { cancelledPosts } from "@/lib/services/marketing/social-remettre";
 import { FailedPosts, PostsToCheck, RemovedPosts, WaitingPosts } from "@/components/social/failed-posts";
 import { LATE_APPROVAL_DAYS, failedPosts } from "@/lib/services/marketing/social-suivi";
 import { CaptionField } from "@/components/social/caption-field";
-import { facebookTexte } from "@/lib/social/en-ligne";
 import { MonthCalendar } from "@/components/social/month-calendar";
 import { monthGrid, monthOf } from "@/lib/social/month";
 import { socialInsights } from "@/lib/services/marketing/social-insights";
 import { VideoUpload } from "@/components/social/video-upload";
 import { lireMessage } from "@/lib/web/message-signe";
 import { dateFr } from "@/lib/format/premier-du-mois";
-
-/** Texte tel qu'il est sur ce réseau : celui de Facebook a pu être corrigé après la parution. */
-const texteSur = (p: Parameters<typeof facebookTexte>[0], n: string) =>
-  n === "facebook" ? facebookTexte(p) : p.caption;
 
 type SP = Record<string, string | string[] | undefined>;
 /** Réglages › Connexions (v0.569) : seul endroit où Google, Facebook et Instagram se relient. */
@@ -548,9 +546,10 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
   ]);
   const keep = (figs: typeof all.figures, n: SocialNetwork | "all") =>
     figs.filter((f) => (n === "all" ? STAT_METRICS : networkMetrics(n)).some((m) => `social.${m.code}` === f.key));
-  const rows = all.posts.flatMap((p) =>
-    (["instagram", "facebook"] as const).filter((n) => p.networks.includes(n)).map((n) => ({ p, n })),
-  );
+  // La plus récente d'abord : au téléphone, celle d'hier était tout en bas (C04-453).
+  const rows = all.posts
+    .toReversed()
+    .flatMap((p) => (["instagram", "facebook"] as const).filter((n) => p.networks.includes(n)).map((n) => ({ p, n })));
   // Une année de publications s'écrivait deux fois, en cartes et en tableau : 3 Mo (C10-138). Les chiffres du haut comptent tout.
   const { page, pages, debut } = pageDemandee(sp.p, rows.length, STATS_PAR_PAGE);
   const shown = rows.slice(debut, debut + STATS_PAR_PAGE);
@@ -604,7 +603,7 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
               <FigureCard key={f.key} figure={f} compact />
             ))}
           </div>
-          <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <div className="mb-6 grid grid-cols-1 gap-2 sm:gap-6 xl:grid-cols-2">
             {(
               [
                 ["instagram", ig],
@@ -612,12 +611,14 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
               ] as const
             ).map(([n, st]) => (
               <section key={n} data-social-figures={n}>
-                <h2 className="mb-3 text-body font-semibold text-fg">{LABEL[n]}</h2>
-                <div className="grid grid-cols-2 gap-2 sm:gap-4">
-                  {keep(st.figures, n).map((f) => (
-                    <FigureCard key={f.key} figure={f} compact />
-                  ))}
-                </div>
+                <h2 className="mb-3 text-body font-semibold text-fg max-sm:sr-only">{LABEL[n]}</h2>
+                <PhoneFold label={`Chiffres ${n === "instagram" ? "d'Instagram" : "de Facebook"}`}>
+                  <div className="grid grid-cols-2 gap-2 sm:gap-4">
+                    {keep(st.figures, n).map((f) => (
+                      <FigureCard key={f.key} figure={f} compact />
+                    ))}
+                  </div>
+                </PhoneFold>
               </section>
             ))}
           </div>
@@ -627,44 +628,7 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
             </EmptyState>
           ) : (
             <>
-              {/* Au téléphone, une carte par publication : le tableau de huit colonnes défilait sur le côté (C04-027). */}
-              <ul className="space-y-2 md:hidden" data-stats-cards>
-                {shown.map(({ p, n }) => (
-                  <li key={`${p.id}-${n}`} className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-                    <Link href={`/reseaux-sociaux/${p.id}`} className="block text-sm font-semibold hover:text-accent">
-                      {p.visualTitle ?? (apercu(texteSur(p, n), 40) || kindLabel(p.kind))}
-                    </Link>
-                    <p className="text-xs text-muted">
-                      {LABEL[n]} · {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}
-                    </p>
-                    {networkMetrics(n, p.kind).every((m) => !p.stats[n]?.[m.code]) ? (
-                      <p className="mt-2 text-xs text-muted">Chiffres : Donnée manquante</p>
-                    ) : (
-                      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 min-[360px]:grid-cols-3">
-                        {STAT_METRICS.filter((m) => networkMetrics(n, p.kind).some((x) => x.code === m.code)).map(
-                          (m) => (
-                            <div key={m.code} className="min-w-0">
-                              <dt className="text-xs text-muted">{m.label}</dt>
-                              <dd className="num text-sm font-semibold">
-                                {p.stats[n]?.[m.code] ? (
-                                  nombre(Number(p.stats[n]![m.code]))
-                                ) : (
-                                  <span
-                                    data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
-                                    className="text-xs font-normal text-muted"
-                                  >
-                                    Donnée manquante
-                                  </span>
-                                )}
-                              </dd>
-                            </div>
-                          ),
-                        )}
-                      </dl>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <StatsCartes lignes={shown} />
               <Card className="hidden overflow-x-auto p-0 md:block">
                 <table className={tableClass}>
                   <thead>
@@ -749,6 +713,20 @@ export async function InstagramProfileView({ s, sp }: { s: Session; sp: SP }) {
   );
 }
 
+/** Page encore vide, compte pas relié : ce qu'elle montrera (C04-454). */
+function UneFoisRelie({ titre, points }: { titre: string; points: string[] }) {
+  return (
+    <Card className="max-w-2xl" data-a-relier>
+      <CardTitle>{titre}</CardTitle>
+      <ul className="list-disc space-y-1.5 pl-5 text-sm">
+        {points.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 async function ProfilLu({ s, establishmentId }: { s: Session; establishmentId: string }) {
   let profile: Awaited<ReturnType<typeof getInstagramProfile>> = null,
     error: string | null = null;
@@ -765,6 +743,12 @@ async function ProfilLu({ s, establishmentId }: { s: Session; establishmentId: s
         <div className="mb-4">
           <Alert tone="danger" title={error} />
         </div>
+      )}
+      {!profile && !error && (
+        <UneFoisRelie
+          titre="Une fois Instagram relié, votre compte s'affiche ici"
+          points={["Le nom du compte, sa photo et sa présentation", "Vos abonnés et vos publications"]}
+        />
       )}
       {profile && (
         <Card className="max-w-2xl" data-instagram-profile>
@@ -859,14 +843,14 @@ async function PageLue({ s, establishmentId }: { s: Session; establishmentId: st
         </div>
       )}
       {!page && !error && (
-        <Card className="max-w-2xl" data-facebook-a-relier>
-          <CardTitle>Une fois Facebook relié, tout se change ici</CardTitle>
-          <ul className="list-disc space-y-1.5 pl-5 text-sm">
-            <li>La présentation de votre restaurant</li>
-            <li>Le téléphone, l&apos;e-mail et le site</li>
-            <li>Les horaires de chaque jour</li>
-          </ul>
-        </Card>
+        <UneFoisRelie
+          titre="Une fois Facebook relié, tout se change ici"
+          points={[
+            "La présentation de votre restaurant",
+            "Le téléphone, l'e-mail et le site",
+            "Les horaires de chaque jour",
+          ]}
+        />
       )}
       {page && (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.4fr_1fr]">
@@ -911,17 +895,13 @@ async function PageLue({ s, establishmentId }: { s: Session; establishmentId: st
                   />
                 </div>
                 <fieldset>
-                  <legend className="mb-1.5 text-meta font-medium text-fg">
-                    Horaires (ex. 12:00-14:30 19:00-22:30, vide = fermé)
-                  </legend>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {PAGE_DAYS.map((d) => (
-                      <label key={d} className="flex items-center gap-2 text-sm">
-                        <span className="w-20 shrink-0">{DAY_LABELS[d]}</span>
-                        <Input name={`h_${d}`} defaultValue={dayValue(d)} aria-label={`Horaires ${DAY_LABELS[d]}`} />
-                      </label>
-                    ))}
-                  </div>
+                  <legend className="mb-1.5 text-meta font-medium text-fg">Horaires</legend>
+                  <HorairesPage
+                    // Relu sur Facebook avec d'autres heures : on repart de ce qui est en ligne.
+                    key={PAGE_DAYS.map(dayValue).join("|")}
+                    jours={PAGE_DAYS.map((d) => ({ code: d, nom: DAY_LABELS[d], valeur: dayValue(d) }))}
+                    disabled={!manage}
+                  />
                   <p className="mt-1.5 text-xs text-muted">
                     Plus simple : saisissez vos horaires une seule fois dans{" "}
                     <a href={`/referencement?e=${establishmentId}`} className="underline">
@@ -1179,6 +1159,12 @@ async function FacebookReviewList({ s, establishmentId }: { s: Session; establis
         <div className="mb-4">
           <Alert tone="warning" title={r.error} />
         </div>
+      )}
+      {!r && (
+        <UneFoisRelie
+          titre="Une fois Facebook relié, vos avis s'affichent ici"
+          points={["Qui vous recommande, et qui ne vous recommande pas", "Le texte de chaque avis, avec sa date"]}
+        />
       )}
       {r && !r.error && (
         <>

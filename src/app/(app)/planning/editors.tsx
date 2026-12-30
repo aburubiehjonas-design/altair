@@ -29,6 +29,7 @@ import { cn } from "@/components/ui/cn";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 import { HolidayHint, type LeaveRule } from "./holiday-hint";
+import { ControleSaisie } from "./controle-saisie";
 import { useAnnulable } from "./grille/gestes";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -65,8 +66,11 @@ export function ShiftEditor({
   shift,
   defaults,
   templates = [],
+  semaine,
 }: {
   c: Ctx;
+  /** Shifts et absences de la semaine : ce que la saisie chevauche se dit avant d'enregistrer. */
+  semaine?: React.ComponentProps<typeof ControleSaisie>["semaine"];
   employees: { id: string; name: string; team: string }[];
   teams: string[];
   shift?: {
@@ -107,12 +111,33 @@ export function ShiftEditor({
     note: null,
     color: null,
   };
+  const [lu, setLu] = useState({
+    employeeId: v.employeeId,
+    date: v.date,
+    startTime: v.startTime,
+    endTime: v.endTime,
+    pause: String(v.breakMinutes || ""),
+  });
   return (
     <div className="space-y-3">
       {!shift && defaults && templates.length > 0 && (
         <TemplateQuickAdd c={c} templates={templates} defaults={defaults} />
       )}
-      <form action={a} onSubmit={aSubmit} className="space-y-3">
+      <form
+        action={a}
+        onSubmit={aSubmit}
+        onChange={(e) => {
+          const f = new FormData(e.currentTarget);
+          setLu({
+            employeeId: String(f.get("employeeId") ?? "") || null,
+            date: String(f.get("date") ?? ""),
+            startTime: String(f.get("startTime") ?? ""),
+            endTime: String(f.get("endTime") ?? ""),
+            pause: String(f.get("breakMinutes") ?? ""),
+          });
+        }}
+        className="space-y-3"
+      >
         <Hidden c={c} />
         {shift && <input type="hidden" name="id" value={shift.id} />}
         {vu && <input type="hidden" name="vu" value={vu} />}
@@ -173,6 +198,7 @@ export function ShiftEditor({
               aria-invalid={!!fe.breakMinutes}
             />
           </div>
+          <ControleSaisie v={{ ...lu, id: shift?.id }} semaine={semaine} />
           <div>
             <Label htmlFor="sh-tag">Étiquette</Label>
             <Input id="sh-tag" name="tag" list="sh-tags" defaultValue={v.tag ?? ""} placeholder="Matin, Fermeture…" />

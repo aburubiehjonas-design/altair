@@ -255,6 +255,35 @@ describe("le verdict ou le calcul demandé d'abord", () => {
     expect((await dire(q, "de combien faut-il la baisser ?")).texte).toMatch(/^Oui, elle dépasse/);
     expect((await dire("Masse salariale de novembre")).texte).toMatch(/^Le personnel/);
   });
+  it("« je suis dans les clous ? » : « oui » sous le repère, « non » au-dessus (tour 190)", async () => {
+    expect(plat((await dire("Je suis dans les clous sur le personnel en novembre ?")).texte)).toMatch(
+      /^Non, vous dépassez le repère de 35 %\./,
+    );
+    // Le même mois avec de très grosses ventes, retirées ensuite pour les autres essais.
+    const [{ id: _id, ...vente }] = (await db.select().from(schema.salesEntries).limit(1)) as [
+      typeof schema.salesEntries.$inferSelect,
+    ];
+    const [grosse] = await db
+      .insert(schema.salesEntries)
+      .values({
+        ...vente,
+        businessDate: "2026-11-10",
+        ticketRef: "grosse-vente",
+        rowHash: "grosse-vente",
+        amountHt: "1000000",
+        vatRate: "0",
+        vatAmount: "0",
+        amountTtc: "1000000",
+      })
+      .returning({ id: schema.salesEntries.id });
+    try {
+      expect(plat((await dire("Je suis bon sur le personnel en novembre ?")).texte)).toMatch(
+        /^Oui, vous êtes sous le repère de 35 %\./,
+      );
+    } finally {
+      await db.delete(schema.salesEntries).where(eq(schema.salesEntries.id, grosse!.id));
+    }
+  });
   it("des avis sans période d'avant ne se comparent pas", async () => {
     const b = await dire("Mes avis sont meilleurs qu'avant ?");
     expect(b.texte).toMatch(/^Je ne peux pas comparer/);

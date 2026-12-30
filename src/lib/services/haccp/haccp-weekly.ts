@@ -87,7 +87,8 @@ export async function runWeeklyHaccpDigest(
       const prepared: { userId: string; mail: { subject: string; text: string } }[] = [];
       for (const u of users) {
         const ctx = await loadAccessContext(u, o.id, dbx);
-        if (!ctx || !hasPermission(ctx, "haccp.manage")) continue;
+        // Droits réglés à la main sans la consultation (C12-393) : cette personne privait toute la société de son résumé.
+        if (!ctx || !hasPermission(ctx, "haccp.manage") || !hasPermission(ctx, "haccp.view")) continue;
         const establishments: WeeklyEstablishment[] = [];
         const unread: string[] = [];
         for (const e of await listEstablishments(ctx, dbx)) {

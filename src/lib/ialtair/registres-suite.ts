@@ -189,7 +189,7 @@ function memeGeste(texte: string, avant: string): string | null {
   )?.[1];
   const objet =
     geste &&
-    /^et (?:pour )?((?:une?|le|la) (?:frigo|congelateur|sonde|poste|thermometre|friteuse|nettoyage|checklist))$/.exec(
+    /^et (?:pour )?((?:une?|le|la) (?:frigo|congelateur|sonde|poste|thermometre|friteuse|nettoyage|checklist|salarie|employe|fournisseur))$/.exec(
       texte,
     )?.[1];
   return objet ? `${geste} ${objet}` : null;
@@ -221,6 +221,12 @@ function memeQuestion(texte: string, avant: string, registreLu: boolean): string
     /^(?:et )?(?:il |c )est (?:regle|clos|traite|ferme|fini)$/.test(texte)
   )
     return "le dernier ecart";
+  // « Et combien de manqués ? » après « combien de relevés faits hier ? » : les oublis du même jour.
+  if (
+    /(?<= |^)(?:releves?|controles?)(?= |$)/.test(avant) &&
+    /^(?:et )?combien (?:de |d )(?:manques?|oublies?|rates?)$/.test(texte)
+  )
+    return `combien de controles oublies${DATE_FINALE.exec(avant)?.[0] ?? " hier"}`;
   // « Compare avec octobre » après « le bilan de novembre » : le même bilan, à l'autre mois.
   const compare = /^(?:et )?(?:compare|comparer)(?: le| ca)? (?:avec |a )(?:celui de |celui d )?([a-z]+)$/.exec(
     texte,

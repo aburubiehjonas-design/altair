@@ -11,7 +11,7 @@ export const QUOTIDIENNES: readonly Answer[] = [
     words: [],
     when: (asked) =>
       / client\w* /.test(asked) &&
-      / bouteille /.test(asked) &&
+      / bouteille (?!de gaz)/.test(asked) &&
       / (?:fini\w*|entamee?|ouverte|emporter|emporte) /.test(asked),
     gerant: true,
     text: "Un client peut emporter ce qu'il n'a pas fini, même sa bouteille. Rebouchez-la, et proposez un sac. S'il conduit, conseillez-lui de la mettre dans le coffre.",
@@ -23,7 +23,7 @@ export const QUOTIDIENNES: readonly Answer[] = [
       / 1er mai /.test(asked) &&
       / (?:ouvrir|ouvre|ouvert|travailler|droit|obligee?|peu\w*) /.test(asked) &&
       !/ (?:paye\w*|double) /.test(asked),
-    unless: ["planning", "réservation"],
+    unless: ["planning", "réservation", "fermer", "fermé", "ferme"],
     gerant: true,
     text: "Vous pouvez ouvrir seul. Faire travailler l'équipe n'est permis que si l'activité ne peut pas s'arrêter : demandez avant à l'inspection du travail, au 0 806 000 126. Ce jour travaillé est payé double.",
     guide: "indiquer-les-jours-fermes",
@@ -44,15 +44,87 @@ export const QUOTIDIENNES: readonly Answer[] = [
       / (?:table|chaise|terrasse|chevalet|ardoise|parasol)s? /.test(asked) &&
       / (?:trottoir|rue|dehor|place publique|autorisation) /.test(asked) &&
       / (?:mettre|installer|poser|sortir|ouvrir|autorisation|demander|droit) /.test(asked),
-    unless: ["fumer", "voisin", "réservation"],
+    unless: ["fumer", "voisin", "réservation", "tablette", "altair", "application", "menu", "carte", "commande"],
     gerant: true,
     text: "Il faut l'autorisation de la mairie avant d'installer quoi que ce soit sur le trottoir. Elle est payante, à votre nom, et se redemande en cas de vente. Laissez le passage libre pour un fauteuil roulant, et rangez l'autorisation dans vos papiers.",
     guide: "ranger-les-papiers-du-restaurant",
+  },
+  {
+    words: ["chèque vacances pour", "chèques vacances pour", "chèque vacances à", "chèques vacances à"],
+    when: (asked) =>
+      / (?:cheque|ancv)\w* /.test(asked) &&
+      / vacance /.test(asked) &&
+      / (?:donner|offrir|salarie|employe|equipe|personnel) /.test(asked),
+    unless: ["client", "clients", "accepter", "encaisser", "payer avec"],
+    gerant: true,
+    text: "Vous pouvez en offrir à l'équipe : la commande se fait auprès de l'ANCV, pas dans ALTAIR. Demandez d'abord à votre comptable la part à payer et les règles pour être exonéré de charges.",
+  },
+  {
+    // Un temps partiel gagne autant de jours qu'un temps plein (service-public.fr).
+    words: [],
+    when: (asked) =>
+      / (?:temps? partiel|mi temps?) /.test(asked) &&
+      / conge /.test(asked) &&
+      / (?:combien|droit|calcul\w*|compte\w*|gagne\w*|acquier\w*|cumule\w*|autant|nombre) /.test(asked),
+    unless: ["avenant", "maternité", "parental"],
+    gerant: true,
+    text: "Il gagne autant de jours qu'à temps plein : 2,5 jours par mois de travail. On compte ensuite tous les jours ouvrables à partir du premier jour où il aurait travaillé, même ceux où il ne vient pas d'habitude. ALTAIR fait le calcul.",
+    guide: "voir-les-soldes-de-conges",
+  },
+  {
+    words: ["parler au patron", "parler au responsable", "voir le patron", "parler au gérant", "parler au directeur"],
+    when: (asked) =>
+      / client\w* /.test(asked) &&
+      / (?:veu\w*|demande|exige) .*(?:parler|voir) .*(?:patron|gerant|directeur|responsable) /.test(asked),
+    unless: ["mon patron", "salarié"],
+    gerant: true,
+    text: "Allez-y tout de suite, à l'écart des autres tables. Laissez-le parler sans le couper, redites son problème, puis proposez une solution simple. Notez ce qui s'est passé : un avis peut suivre.",
+    guide: "repondre-a-un-avis",
+  },
+  {
+    // Un serveur, un livreur ou un candidat absent n'a rien à voir avec une table réservée.
+    words: ["réservation non venue"],
+    when: (asked) =>
+      (/ (?:reservation|table reservee?|client qui a reserve) .*(?:vient pas|viennent pas|pas venu\w*|jamais? venu\w*|en retard) /.test(
+        asked,
+      ) ||
+        / (?:reservation|table|client\w*) .*(?:est|sont) (?:pas|jamais?) presente\w* /.test(asked)) &&
+      !/ (?:serveu\w*|cuisinier\w*|plongeu\w*|extra|equipe|livreu\w*|fournisseu\w*|candidat\w*|salarie\w*|employe\w*) /.test(
+        asked,
+      ),
+    unless: ["google", "alerte"],
+    gerant: true,
+    text: "Appelez le client, attendez un quart d'heure, puis redonnez la table. Dans Réservations, touchez « Non venue » : vous le verrez la prochaine fois. ALTAIR ne prend ni acompte ni carte bancaire à la réservation.",
+    guide: "changer-ou-annuler-une-reservation",
   },
 ];
 
 /** Du côté du salarié. */
 export const MES_QUOTIDIENNES: readonly Answer[] = [
+  {
+    // alcool-info-service.fr et sante.fr, lus le 30/12/2026.
+    words: [
+      "problème d'alcool",
+      "problème avec l'alcool",
+      "problème avec la boisson",
+      "souci avec la boisson",
+      "souci avec l'alcool",
+      "arrêter de boire",
+      "je me drogue",
+      "arrêter la drogue",
+    ],
+    when: (asked) =>
+      / je (?:sui|devien) (?:alcoolique|toxicomane|accro (?:a |au )(?:la |l )?(?:alcool|drogue|cocaine|coke|cannabi)s?) /.test(
+        asked,
+      ) ||
+      / je (?:boi|picole) (?:de l alcool |du vin )?(?:trop|beaucoup|avant|pendant|tou|en cachette) /.test(asked) ||
+      / (?:je (?:prend|sniffe|consomme|fume)|j ai (?:pri|consomme|fume)) (?:de la |du |de l |un |de )?(?:drogue|cocaine|coke|heroine|crack|cannabi|shit|beuh|joint|ecstasy|mdma)s? /.test(
+        asked,
+      ) ||
+      / (?:sortir de|decrocher|sevrer|addiction|dependant\w*) .*(?:drogue|alcool|cocaine|cannabi|boisson) /.test(asked),
+    unless: ["collègue", "client", "café", "eau", "thé", "soda", "coca", "poubelle"],
+    text: "Vous pouvez en parler sans être jugé, sans donner votre nom : alcool, 0 980 980 930 ; drogues, 0 800 23 13 13, tous les jours de 8 h à 2 h. Votre médecin et la médecine du travail gardent le secret. En danger, appelez le 15.",
+  },
   {
     // code.travail.gouv.fr : les restaurants donnent le repos par roulement, sans majoration prévue pour le dimanche.
     words: [],
@@ -75,7 +147,10 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   {
     // service-public.fr : préavis d'un ou deux mois, demande à la caisse environ cinq mois avant.
     words: [],
-    when: (asked) => / retraite /.test(asked) && / (?:je|ma|mon|partir|prendre) /.test(asked),
+    when: (asked) =>
+      / retraite /.test(asked) &&
+      / (?:je (?:par|veu|voudrai|prend)|(?:ma|mon depart a la) retraite|partir|prendre) /.test(asked) &&
+      !/ (?:cotisation\w*|cotise\w*|chef|collegue|patron|point) /.test(asked),
     text: "Faites deux démarches. Votre retraite se demande sur info-retraite.fr, environ 5 mois avant. Et prévenez votre responsable par écrit : en général 1 mois avant, ou 2 si vous êtes là depuis 2 ans. Demandez aussi votre prime de départ.",
   },
   {
@@ -90,7 +165,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   {
     words: [],
     when: (asked) =>
-      / (?:refuse\w*|veut pa|accepte pa) .*arret(?: maladie| de travail)? /.test(asked) &&
+      / (?:refuse\w*|veut pas|accepte pas) .*arret(?: maladie| de travail)? /.test(asked) &&
       !/ (?:accident|conge|vacance|payer|paye) /.test(asked),
     text: "Votre responsable ne peut pas refuser un arrêt signé par un médecin. Envoyez-le sous 48 heures, à lui et à la Sécurité sociale, puis restez chez vous. On insiste pour que vous veniez ? Gardez les messages.",
     guide: "envoyer-mon-arret-maladie",
@@ -98,15 +173,13 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   {
     words: [],
     when: (asked) => / (?:nettoyer|laver|faire) .*(?:toilette|wc|sanitaire)s? /.test(asked),
-    unless: ["quand", "fréquence", "noter"],
+    unless: ["quand", "fréquence", "noter", "note", "cocher", "fini"],
     text: "Le ménage peut faire partie de votre travail : regardez votre contrat. Demandez des gants et des produits, ils sont fournis. Lavez-vous les mains et changez de tablier avant de revenir en cuisine.",
     guide: "voir-mon-contrat",
   },
   {
     words: [],
-    when: (asked) =>
-      / (?:collegue|cuisinier|serveur|serveuse|plongeur|chef) (?:sent|pue) /.test(asked) ||
-      / sent mauvai (?:de|sou) /.test(asked),
+    when: (asked) => / (?:collegue|cuisinier|serveur|serveuse|plongeur|chef) (?:sent|pue) /.test(asked),
     unless: ["alcool", "vin", "gaz", "brûlé", "client"],
     text: "Dites-le-lui seul à seul, avec gentillesse, ou demandez à votre responsable de le faire. Pas devant l'équipe : il ne le sait peut-être pas, ou il est malade.",
   },
@@ -120,5 +193,66 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
       "paie en retard",
     ],
     text: "Le salaire se paie une fois par mois, à la même date. Demandez la date par écrit et gardez la preuve du virement. Des frais de banque à cause du retard ? Demandez leur remboursement. Cela recommence : l'inspection du travail répond gratuitement.",
+  },
+  {
+    words: ["bulletin a une erreur", "fiche de paie a une erreur", "erreur dans mon bulletin", "erreur dans ma paie"],
+    text: "Notez ce qui ne va pas et comparez avec vos heures, puis montrez-le à votre responsable. Une vraie erreur se corrige sur la paie suivante, ou tout de suite si vous le demandez. Vous avez 3 ans pour réclamer un salaire.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / (?:metro|train|rer|bu|bus|tram|transport)s? /.test(asked) &&
+      / (?:greve|panne|bloque\w*|arrete) /.test(asked) &&
+      !/ (?:livraison|livreu\w*|s arrete ou|arrete ou) /.test(asked),
+    text: "Prévenez votre responsable dès que vous le savez, et dites à quelle heure vous pensez arriver. Gardez le justificatif de retard du transporteur. Les heures non faites peuvent ne pas être payées, mais un retard prouvé ne mérite pas de sanction.",
+    guide: "prevenir-dun-retard",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / allergene\w* /.test(asked) || (/ (?:client|cliente|table) /.test(asked) && / allergi\w* /.test(asked)),
+    text: "Ne devinez jamais : demandez la fiche du plat à la cuisine ou à votre responsable, puis répondez au client. Un doute ? Dites-lui de ne pas prendre ce plat. Il gonfle ou respire mal : appelez le 15.",
+  },
+  {
+    words: [],
+    when: (asked) =>
+      / combien .*(?:gagner|toucher|avoir) .*(?:mois?|paie|salaire) /.test(asked) ||
+      // « ce mois », « à la fin du mois » sont retirés avant la recherche.
+      / combien (?:est ce que )?je vai (?:gagner|toucher) /.test(asked) ||
+      / je vai (?:avoir|toucher|gagner) combien /.test(asked),
+    unless: ["congé", "jours", "repos", "pourboire", "pourboires"],
+    text: "ALTAIR ne calcule pas votre salaire net. Regardez vos heures du mois et votre dernière fiche de paie : le montant y ressemble, sauf heures en plus, absence ou acompte. Votre responsable peut vous donner une estimation.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: ["chèque vacances", "chèques vacances"],
+    unless: ["client", "clients", "payer", "table"],
+    text: "C'est votre employeur qui décide d'en proposer, et souvent il en paie une partie. Demandez à votre responsable si le restaurant y participe. ALTAIR ne les gère pas.",
+  },
+  {
+    words: ["suis-je déclaré", "suis-je déclarée", "je suis bien déclaré", "savoir si je suis déclaré"],
+    text: "Demandez à votre responsable l'accusé de la déclaration d'embauche, la DPAE : il doit vous la montrer. Vous pouvez aussi regarder vos employeurs sur votre compte ameli ou mesdroitssociaux.gouv.fr. Rien n'y est ? L'inspection du travail répond gratuitement.",
+  },
+  {
+    words: ["avoir le chômage", "droit au chômage", "toucher le chômage", "inscrire au chômage"],
+    unless: ["démissionner", "démission"],
+    text: "Il faut en général avoir travaillé 6 mois (5 pour une première fois) et ne pas avoir démissionné. Demandez l'attestation France Travail à votre responsable le dernier jour, puis inscrivez-vous sur francetravail.fr dans les 12 mois.",
+  },
+  {
+    words: ["refuser de signer", "obligé de signer", "obligée de signer"],
+    unless: ["avertissement", "sanction", "blâme"],
+    text: "Vous n'êtes jamais obligé de signer tout de suite. Lisez, posez vos questions, et demandez une copie. Pour vos heures, dites ce qui est faux avant de signer. Une lettre de sanction signée veut dire reçue, pas acceptée.",
+    guide: "signer-un-document",
+  },
+  {
+    words: ["certificat de travail"],
+    text: "Votre employeur vous le remet le dernier jour du contrat, avec le solde de tout compte et l'attestation France Travail. Encore dans l'équipe ? Une attestation d'emploi suffit : elle se fait ici.",
+    guide: "faire-mon-attestation-employeur",
+  },
+  {
+    words: ["responsable ne répond pas", "chef ne répond pas", "patron ne répond pas"],
+    unless: ["congé", "demande", "acompte"],
+    text: "Pour aujourd'hui, appelez le restaurant ou un collègue du même service. Pour le reste, écrivez un message daté et gardez-le. Une question de paie ou de contrat reste sans réponse ? L'inspection du travail répond gratuitement.",
   },
 ];

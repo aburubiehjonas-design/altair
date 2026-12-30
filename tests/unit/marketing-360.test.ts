@@ -135,7 +135,7 @@ describe("Scanner une carte", () => {
 
 describe("pages courtes au téléphone", () => {
   it("statistiques en cartes et fiche client repliée ; les allergies restent hors du bloc replié", () => {
-    expect(readFileSync("src/components/social/network-views.tsx", "utf8")).toMatch(/md:hidden" data-stats-cards/);
+    expect(readFileSync("src/components/social/stats-cartes.tsx", "utf8")).toMatch(/md:hidden" data-stats-cards/);
     const fiche = lirePage("src/app/(app)/clients/[id]/page.tsx");
     expect(fiche.indexOf("Allergies : {c.allergies}")).toBeGreaterThan(0);
     expect(fiche.indexOf("Allergies : {c.allergies}")).toBeLessThan(fiche.indexOf("<PhoneFold"));

@@ -12,7 +12,9 @@ export function fermeturesHint(view: ModuleView): string {
       ? []
       : ["les annonces de fermeture sur Google et vos réseaux, si vous les avez activées"]),
   ];
-  const base = "Congés, travaux, jour férié : rien n'est attendu ni rappelé ces jours-là.";
+  const base = pathHidden("/haccp", view)
+    ? "Congés, travaux, jour férié."
+    : "Congés, travaux, jour férié : rien n'est attendu ni rappelé ces jours-là.";
   if (!aussi.length) return base;
   return `${base} Ces dates comptent aussi pour ${new Intl.ListFormat("fr").format(aussi)}.`;
 }
