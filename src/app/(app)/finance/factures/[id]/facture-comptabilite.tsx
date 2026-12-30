@@ -1,3 +1,4 @@
+import { LuDehors } from "@/components/ui/lu-dehors";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { FormPending } from "@/components/ui/form-pending";
 import { KeptSelect } from "@/components/ui/kept-select";
@@ -88,7 +89,8 @@ export function InvoiceAccountingCard({
 }: {
   d: InvoiceDetail;
   write: boolean;
-  cats: Awaited<ReturnType<typeof pennylaneCategories>> | null;
+  /** Lues chez Pennylane : la fiche s'affiche sans les attendre (C10-186). */
+  cats: ReturnType<typeof pennylaneCategories> | null;
 }) {
   const r = d.record;
   const hidden = <input type="hidden" name="id" value={r.id} />;
@@ -102,28 +104,7 @@ export function InvoiceAccountingCard({
           <Badge tone={acc.tone}>{acc.label}</Badge>
         </Line>
       )}
-      {write && cats && cats.length > 0 && (
-        <CategoryForm split={d.categories.length > 1}>
-          {hidden}
-          <KeptSelect
-            name="category"
-            aria-label="Catégorie"
-            defaultValue={d.categories[0]?.id ?? ""}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-2 text-sm text-fg"
-            required
-          >
-            <option value="" disabled>
-              Choisir…
-            </option>
-            {cats.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </KeptSelect>
-          <button className={btn}>Ranger</button>
-        </CategoryForm>
-      )}
+      {write && cats && <LuDehors chez="Pennylane" partie={() => Categories({ d, cats })} />}
       {write && d.accountingStatus !== "complete" && d.accountingStatus !== "archived" && (
         <ConfirmForm
           action={validateAction}
@@ -136,6 +117,33 @@ export function InvoiceAccountingCard({
         </ConfirmForm>
       )}
     </Card>
+  );
+}
+
+async function Categories({ d, cats: lues }: { d: InvoiceDetail; cats: ReturnType<typeof pennylaneCategories> }) {
+  const cats = await lues;
+  if (!cats?.length) return null;
+  return (
+    <CategoryForm split={d.categories.length > 1}>
+      <input type="hidden" name="id" value={d.record.id} />
+      <KeptSelect
+        name="category"
+        aria-label="Catégorie"
+        defaultValue={d.categories[0]?.id ?? ""}
+        className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-2 text-sm text-fg"
+        required
+      >
+        <option value="" disabled>
+          Choisir…
+        </option>
+        {cats.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.label}
+          </option>
+        ))}
+      </KeptSelect>
+      <button className={btn}>Ranger</button>
+    </CategoryForm>
   );
 }
 

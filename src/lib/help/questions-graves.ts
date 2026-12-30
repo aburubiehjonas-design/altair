@@ -17,6 +17,33 @@ export const PAYS_BY_TRANSFER =
 /** Nouveautés 0.3400 à 0.3417 : questions simples, rangées ici pour ne pas alourdir `index.ts` (tour 240). */
 const NOUVEAUTES: readonly Answer[] = [
   {
+    // Tour 248 : une personne de l'équipe frappe un client ou un livreur (relecture de la PR 3025).
+    words: [],
+    when: (asked) => TEAM_HITS_OUTSIDER.test(asked),
+    gerant: true,
+    text: "Séparez-les et mettez la victime à l'abri. Blessée, appelez le 15 ; toujours dangereux, le 17. Notez l'heure et les témoins, gardez les images. Prévenez votre assurance, et voyez un avocat avant toute sanction.",
+    guide: "faire-un-avertissement",
+  },
+  {
+    // Tour 248 : ALTAIR ne touche pas au terminal, l'argent se rend là où il a été pris.
+    words: [],
+    when: (asked) =>
+      / client\w* /.test(asked) && / (?:paye|payer|debite|debitee|carte passee?) (?:deux?|2|trois?|3) foi /.test(asked),
+    gerant: true,
+    text: "Vérifiez les deux tickets de carte, avec l'heure et le montant. Payé deux fois ? Remboursez sur votre terminal, vers la même carte, et gardez le ticket. Notez-le aussi dans votre caisse. ALTAIR ne touche pas aux paiements.",
+  },
+  {
+    // Tour 248 : comparateur public et gratuit du médiateur national de l'énergie.
+    words: [],
+    when: (asked) =>
+      / (?:baisser|reduire|diminuer|payer moin|moin cher|trop cher\w*|economi\w*) /.test(asked) &&
+      / (?:electricite|gaz|energie|courant) /.test(asked),
+    unless: ["sent", "odeur", "fuite", "réparer", "réparation"],
+    gerant: true,
+    text: "Regardez d'abord les joints des frigos, la hotte et les fours laissés allumés. Puis comparez les offres sur le comparateur gratuit du médiateur national de l'énergie. Suivez vos factures dans vos charges : ALTAIR ne change pas votre contrat.",
+    guide: "ajouter-une-charge-fixe",
+  },
+  {
     // Écran « Demandes » et pose de l'arrêt (0.3462) : les jours de congés payés recouverts reviennent au solde.
     words: [],
     when: (asked) =>
@@ -128,6 +155,10 @@ const TEAM =
   "(?:salarie|salariee|employe|employee|serveur|serveuse|cuisinier|cuisiniere|commi|plongeur|plongeuse|apprenti|apprentie|barman|equipe)";
 const TEAM_HIT = new RegExp(
   ` (?:frappe|frappee|tape|tapee|gifle|giflee|agresse|agressee|cogne|pelote|embrasse) (?:sur )?(?:ma|mon|mes|un|une|le|la|l|notre|nos) ${TEAM} | (?:main (?:aux?|sur les?|sur la)|coup de (?:poing|pied|tete|couteau)|gifle|claque) (?:.* )?(?:a|de) (?:ma|mon|un|une|la|l|notre) ${TEAM} | ${TEAM} (?:.* )?(?:ete |s est fait )(?:frappe|frappee|agresse|agressee|gifle|giflee|tape dessu|taper dessu|agresser|frapper) `,
+);
+
+const TEAM_HITS_OUTSIDER = new RegExp(
+  ` (?:${TEAM}|chef) (?:a |vient de )(?:frappe|frapper|tape sur|gifle|gifler|cogne|agresse|pousse|(?:donne|mis?|colle) (?:un |une |des )?(?:coup|gifle|claque|baffe) (?:.* )?(?:a|sur)) (?:un|une|le|la|l|mon|ma|notre) (?:client|cliente|livreur|livreuse|passant|voisin|voisine|fournisseur) `,
 );
 
 export const GRAVES: readonly Answer[] = [
@@ -328,6 +359,16 @@ export const asEmployee = (asked: string): boolean =>
 
 /** Du côté du salarié : jamais seulement « parlez à votre responsable » quand c'est lui le problème. */
 export const MES_GRAVES: readonly Answer[] = [
+  {
+    // Tour 248 : aucune amende ni retenue pour une casse (L1331-2).
+    words: [],
+    when: (asked) =>
+      / (?:casse|cassee?|renverse|renversee|tombe|abime|abimee|rate|brule) /.test(asked) &&
+      / (?:me|m|la|le|les) (?:l |la |le |les )?(?:fait|font|faire|fai) (?:me )?(?:payer|rembourser) | (?:retire|retenu|enleve)\w* (?:.* )?(?:paie|salaire) /.test(
+        asked,
+      ),
+    text: "Non : la loi interdit de retirer de votre salaire une casse faite sans le vouloir. Demandez par écrit que la somme vous soit rendue, et gardez votre fiche de paie. On refuse ? L'inspection du travail répond gratuitement.",
+  },
   {
     words: [],
     when: (asked) =>

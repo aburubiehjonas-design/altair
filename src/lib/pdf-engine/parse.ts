@@ -204,6 +204,22 @@ export function pageList(pages: number[]): string {
   return `pages ${shown.slice(0, -1).join(", ")} et ${shown.at(-1)}`;
 }
 
+/** « page 3 », « pages 2, 5 à 8 et 11 » : toutes, les suites réunies (300 au plus). `pages` est rangé. Règle pure. */
+export function pageRanges(pages: number[]): string {
+  const runs: [number, number][] = [];
+  for (const n of pages) {
+    const last = runs.at(-1);
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  const said = runs
+    .slice(0, 300)
+    .flatMap(([a, b]) => (a === b ? [`${a}`] : b === a + 1 ? [`${a}`, `${b}`] : [`${a} à ${b}`]));
+  const end = runs.length > 300 ? "…" : "";
+  if (said.length === 1) return `page${pages.length > 1 ? "s" : ""} ${said[0]}`;
+  return end ? `pages ${said.join(", ")}${end}` : `pages ${said.slice(0, -1).join(", ")} et ${said.at(-1)}`;
+}
+
 /** Part de signes sans lettre connue à partir de laquelle le texte d'une page ne se lit plus. */
 const GARBLED_SHARE = 0.05;
 /** Signes sans lettre à partir desquels un passage de la page ne se lit pas ; un ou deux sont des puces ou des tirets. */

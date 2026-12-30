@@ -1,7 +1,9 @@
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import type { Metadata } from "next";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import type { AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR, addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -36,23 +38,8 @@ export default async function EntriesPage({
   const from = isCalendarDay(one(sp.du)) ? one(sp.du) : addDays(to, -30);
   const journal = /^\d+$/.test(one(sp.j)) ? one(sp.j) : "";
   const open = /^\d+$/.test(one(sp.voir)) ? one(sp.voir) : "";
-  const [journals, listed] = await Promise.all([
-    listJournals(s.ctx, est).catch(logged("comptable/ecritures", null)),
-    listLedgerEntries(s.ctx, est, { from, to, journalId: journal, cursor: one(sp.c) || null }).then(
-      (value) => ({ value, error: null }),
-      // C19-073 : la vraie raison (jeton refusé, droit manquant, réseau, trop de lectures), pas toujours « le token ».
-      (e: unknown) => {
-        logged("comptable/ecritures", null)(e);
-        return { value: null, error: e instanceof PennylaneError ? e.message : "Réessayez dans un instant." };
-      },
-    ),
-  ]);
-  const list = listed.value;
-  const error = listed.error;
-  const lines = open ? await ledgerEntryLines(s.ctx, est, open).catch(logged("comptable/ecritures", null)) : null;
-  const jname = new Map((journals ?? []).map((j) => [j.id, j.code]));
-  const href = (o: Record<string, string>) =>
-    `/finance/comptable/ecritures?${new URLSearchParams(Object.fromEntries(Object.entries({ e: est, du: from, au: to, j: journal, ...o }).filter(([, v]) => v)))}`;
+  const journals = listJournals(s.ctx, est).catch(logged("comptable/ecritures", null));
+  const page = one(sp.c);
   return (
     <>
       <PageHeader
@@ -78,16 +65,75 @@ export default async function EntriesPage({
           Au
           <input name="au" type="date" defaultValue={to} className={`${field} mt-1 block w-full`} />
         </label>
-        <select name="j" defaultValue={journal} aria-label="Journal" className={field}>
-          <option value="">Tous les journaux</option>
-          {(journals ?? []).map((j) => (
-            <option key={j.id} value={j.id}>
-              {j.code} · {j.label}
-            </option>
-          ))}
-        </select>
+        <LuDehors
+          chez="Pennylane"
+          cle={`${est}:${journal}`}
+          attente={<ChoixJournal journal={journal} journals={null} />}
+          partie={() => JournauxLus({ journal, journals })}
+        />
         <button className="h-10 rounded-lg border border-border bg-surface px-3 text-sm font-semibold">Afficher</button>
       </form>
+      <LuDehors
+        chez="Pennylane"
+        cle={[est, from, to, journal, page, open].join(":")}
+        partie={() => Liste({ ctx: s.ctx, est, journals, choix: { from, to, journal, page, open } })}
+      />
+    </>
+  );
+}
+
+type Journaux = Awaited<ReturnType<typeof listJournals>> | null;
+
+function ChoixJournal({ journal, journals }: { journal: string; journals: Journaux }) {
+  return (
+    <select name="j" defaultValue={journal} aria-label="Journal" className={field}>
+      <option value="">Tous les journaux</option>
+      {/* Journal choisi gardé pendant la lecture, ou si Pennylane ne répond pas. */}
+      {journal && !journals?.some((j) => j.id === journal) && <option value={journal}>Journal choisi</option>}
+      {(journals ?? []).map((j) => (
+        <option key={j.id} value={j.id}>
+          {j.code} · {j.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+async function JournauxLus({ journal, journals }: { journal: string; journals: Promise<Journaux> }) {
+  return <ChoixJournal journal={journal} journals={await journals} />;
+}
+
+/** Écritures de la période, lues en direct chez Pennylane, et le détail de celle qui est ouverte. */
+async function Liste({
+  ctx,
+  est,
+  journals,
+  choix: { from, to, journal, page, open },
+}: {
+  ctx: AccessContext;
+  est: string;
+  journals: Promise<Journaux>;
+  choix: { from: string; to: string; journal: string; page: string; open: string };
+}) {
+  const [codes, listed, lines] = await Promise.all([
+    journals,
+    listLedgerEntries(ctx, est, { from, to, journalId: journal, cursor: page || null }).then(
+      (value) => ({ value, error: null }),
+      // C19-073 : la vraie raison (jeton refusé, droit manquant, réseau, trop de lectures), pas toujours « le token ».
+      (e: unknown) => {
+        logged("comptable/ecritures", null)(e);
+        return { value: null, error: e instanceof PennylaneError ? e.message : "Réessayez dans un instant." };
+      },
+    ),
+    open ? ledgerEntryLines(ctx, est, open).catch(logged("comptable/ecritures", null)) : null,
+  ]);
+  const list = listed.value;
+  const error = listed.error;
+  const jname = new Map((codes ?? []).map((j) => [j.id, j.code]));
+  const href = (o: Record<string, string>) =>
+    `/finance/comptable/ecritures?${new URLSearchParams(Object.fromEntries(Object.entries({ e: est, du: from, au: to, j: journal, ...o }).filter(([, v]) => v)))}`;
+  return (
+    <>
       {list === null ? (
         <EmptyState title={error ? "Les écritures n'ont pas pu être lues" : "Pennylane n'est pas relié"}>
           {error}
@@ -98,7 +144,7 @@ export default async function EntriesPage({
             {list.entries.map((e) => (
               <li key={e.id}>
                 <Link
-                  href={href({ voir: open === e.id ? "" : e.id, c: one(sp.c) })}
+                  href={href({ voir: open === e.id ? "" : e.id, c: page })}
                   className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-2"
                   data-entry={e.id}
                 >

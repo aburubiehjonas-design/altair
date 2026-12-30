@@ -1,13 +1,14 @@
 import { deLieu } from "@/lib/format/lieu";
 import { fr } from "@/lib/site/typo";
 import type { Metadata } from "next";
+import { LuDehors } from "@/components/ui/lu-dehors";
 import { Fragment } from "react";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getPresence } from "@/lib/services/marketing/presence";
@@ -40,8 +41,6 @@ export default async function PresencePage({
         <EmptyState title="Aucun établissement accessible" />
       </>
     );
-  const h = await headers();
-  const p = await getPresence(s.ctx, est.id, todayParis(), publicOrigin(h));
   const manage = hasPermission(s.ctx, "marketing.manage");
   const others = scope.establishments.filter((e) => e.id !== est.id);
   // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
@@ -54,6 +53,75 @@ export default async function PresencePage({
       />
       <ChoixRestaurant page="/referencement/presence" establishments={scope.establishments} selected={est.id} />
 
+      <LuDehors chez="Google et Facebook" cle={est.id} partie={() => Comparaison({ ctx: s.ctx, est: est.id })} />
+
+      {manage && others.length > 0 && (
+        <Card className="mb-6" data-copy>
+          <CardTitle>Reprendre les infos d&apos;un autre établissement</CardTitle>
+          <p className="mb-3 text-sm text-muted">
+            Copie dans la fiche Référencement {deLieu(est.name)} les informations cochées. Le nom, l&apos;adresse et le
+            téléphone ne se copient jamais. Rien n&apos;est envoyé à Google ni à Facebook : enregistrez ensuite chaque
+            fiche sur sa page.
+          </p>
+          <ActionForm
+            action={copyPresenceAction}
+            hidden={{ to: est.id }}
+            submit="Copier dans cet établissement"
+            confirm={`Remplacer les informations cochées ${deLieu(est.name)} ? Ce qui y était écrit est perdu. Rien ne change sur Google ni sur Facebook.`}
+            buttonClass={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}
+          >
+            <div className="mb-3 max-w-sm">
+              <Label htmlFor="copy-from">Copier depuis</Label>
+              <Select id="copy-from" name="from" defaultValue={others[0]!.id}>
+                {others.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <fieldset className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <legend className="sr-only">Informations à copier</legend>
+              {Object.entries(COPY_FIELDS).map(([code, label]) => (
+                <label key={code} className="flex min-h-11 items-center gap-2 text-sm lg:min-h-0">
+                  <input
+                    type="checkbox"
+                    name="fields"
+                    value={code}
+                    defaultChecked={code !== "website"}
+                    className="h-4 w-4"
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          </ActionForm>
+        </Card>
+      )}
+
+      <Card>
+        <CardTitle>Les autres plateformes</CardTitle>
+        <p className="text-sm text-muted">
+          Apple Plans, Bing, Tripadvisor, TheFork et les annuaires n&apos;ouvrent aucune API aux restaurants : personne
+          ne peut y écrire automatiquement sans passer par un revendeur payant. Bing reprend votre fiche Google depuis
+          son espace (« Importer depuis Google »). Pour les autres, ALTAIR vous donne une fiche texte à copier et suit
+          ce que vous avez vérifié, dans{" "}
+          <Link href={`/referencement?e=${est.id}#sites`} className="text-accent underline underline-offset-2">
+            Référencement
+          </Link>
+          .
+        </p>
+      </Card>
+    </Fragment>
+  );
+}
+
+/** Note et écarts : Google et Facebook sont relus en direct. */
+async function Comparaison({ ctx, est }: { ctx: AccessContext; est: string }) {
+  const p = await getPresence(ctx, est, todayParis(), publicOrigin(await headers()));
+  const manage = hasPermission(ctx, "marketing.manage");
+  return (
+    <>
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <div>
           <h2 className="sr-only">Chiffres clés</h2>
@@ -70,10 +138,7 @@ export default async function PresencePage({
                   {pl.platform === "sites" ? (
                     <>
                       Aucun site vérifié.{" "}
-                      <Link
-                        href={`/referencement?e=${est.id}#sites`}
-                        className="text-accent underline underline-offset-2"
-                      >
+                      <Link href={`/referencement?e=${est}#sites`} className="text-accent underline underline-offset-2">
                         Cocher vos sites
                       </Link>
                     </>
@@ -135,7 +200,7 @@ export default async function PresencePage({
                       </a>
                       {manage && (
                         <Link
-                          href={`/referencement?e=${est.id}#sites`}
+                          href={`/referencement?e=${est}#sites`}
                           className="ml-4 inline-flex min-h-6 items-center text-accent underline underline-offset-2"
                         >
                           Noter comme vérifié
@@ -153,64 +218,6 @@ export default async function PresencePage({
           </ul>
         )}
       </Card>
-
-      {manage && others.length > 0 && (
-        <Card className="mb-6" data-copy>
-          <CardTitle>Reprendre les infos d&apos;un autre établissement</CardTitle>
-          <p className="mb-3 text-sm text-muted">
-            Copie dans la fiche Référencement {deLieu(est.name)} les informations cochées. Le nom, l&apos;adresse et le
-            téléphone ne se copient jamais. Rien n&apos;est envoyé à Google ni à Facebook : enregistrez ensuite chaque
-            fiche sur sa page.
-          </p>
-          <ActionForm
-            action={copyPresenceAction}
-            hidden={{ to: est.id }}
-            submit="Copier dans cet établissement"
-            confirm={`Remplacer les informations cochées ${deLieu(est.name)} ? Ce qui y était écrit est perdu. Rien ne change sur Google ni sur Facebook.`}
-            buttonClass={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}
-          >
-            <div className="mb-3 max-w-sm">
-              <Label htmlFor="copy-from">Copier depuis</Label>
-              <Select id="copy-from" name="from" defaultValue={others[0]!.id}>
-                {others.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <fieldset className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <legend className="sr-only">Informations à copier</legend>
-              {Object.entries(COPY_FIELDS).map(([code, label]) => (
-                <label key={code} className="flex min-h-11 items-center gap-2 text-sm lg:min-h-0">
-                  <input
-                    type="checkbox"
-                    name="fields"
-                    value={code}
-                    defaultChecked={code !== "website"}
-                    className="h-4 w-4"
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
-          </ActionForm>
-        </Card>
-      )}
-
-      <Card>
-        <CardTitle>Les autres plateformes</CardTitle>
-        <p className="text-sm text-muted">
-          Apple Plans, Bing, Tripadvisor, TheFork et les annuaires n&apos;ouvrent aucune API aux restaurants : personne
-          ne peut y écrire automatiquement sans passer par un revendeur payant. Bing reprend votre fiche Google depuis
-          son espace (« Importer depuis Google »). Pour les autres, ALTAIR vous donne une fiche texte à copier et suit
-          ce que vous avez vérifié, dans{" "}
-          <Link href={`/referencement?e=${est.id}#sites`} className="text-accent underline underline-offset-2">
-            Référencement
-          </Link>
-          .
-        </p>
-      </Card>
-    </Fragment>
+    </>
   );
 }

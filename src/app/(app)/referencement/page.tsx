@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { Fragment } from "react";
+import { LuDehors } from "@/components/ui/lu-dehors";
+import { Fragment, type ComponentProps } from "react";
 import { requirePage } from "@/lib/auth/session";
+import type { AccessContext } from "@/lib/auth/permissions";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
-import { seoPageData } from "./referencement-donnees";
+import { ficheGoogle, seoPageData } from "./referencement-donnees";
 import { SeoChecks } from "./referencement-score";
 import { PublicSheet } from "./referencement-fiche";
 import { DirectoryList } from "./referencement-sites";
@@ -25,28 +27,7 @@ export default async function SeoPage({
         <EmptyState title="Aucun établissement accessible" />
       </>
     );
-  const {
-    canStructure,
-    cat,
-    count,
-    est,
-    fbLinked,
-    g,
-    ga,
-    gf,
-    gg,
-    href,
-    i,
-    keywords,
-    manage,
-    meta,
-    p,
-    pageSeen,
-    pg,
-    scope,
-    statut,
-    todo,
-  } = donnees;
+  const { canStructure, cat, count, est, g, href, i, keywords, manage, p, pageSeen, pg, scope, statut, todo } = donnees;
 
   return (
     <Fragment key={est.id}>
@@ -59,19 +40,7 @@ export default async function SeoPage({
 
       <SeoChecks canStructure={canStructure} est={est} g={g} s={s} todo={todo} />
 
-      <PublicSheet
-        est={est}
-        fbLinked={fbLinked}
-        g={g}
-        ga={ga}
-        gf={gf}
-        gg={gg}
-        i={i}
-        keywords={keywords}
-        manage={manage}
-        meta={meta}
-        p={p}
-      />
+      <LuDehors chez="Google" partie={() => FichePublique({ ctx: s.ctx, est, g, i, keywords, manage, p })} />
 
       <DirectoryList
         cat={cat}
@@ -90,4 +59,12 @@ export default async function SeoPage({
       )}
     </Fragment>
   );
+}
+
+/** La fiche attend la réponse de Google ; le reste de la page, non. */
+async function FichePublique({
+  ctx,
+  ...reste
+}: { ctx: AccessContext } & Omit<ComponentProps<typeof PublicSheet>, "gg" | "gf" | "ga" | "meta" | "fbLinked">) {
+  return <PublicSheet {...reste} {...await ficheGoogle(ctx, reste.est.id)} />;
 }

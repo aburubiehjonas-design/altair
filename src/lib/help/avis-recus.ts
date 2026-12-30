@@ -376,7 +376,7 @@ const MANAGER: readonly Notice[] = [
     titles: ["Les heures pointées … ne vont plus au planning"],
     label: "Report des heures pointées arrêté",
     text: "La personne qui avait activé le report du matin n'a plus les droits. Dans les réglages de la borne, touchez « Reprendre à mon nom » : les journées manquantes partent au planning.",
-    guide: "reporter-les-heures-pointees",
+    guide: "regler-le-report-du-matin",
     from: `${S}team/report-pointages.ts`,
   },
   {
