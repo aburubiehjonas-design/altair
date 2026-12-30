@@ -247,3 +247,30 @@ describe("Budgets par poste et commandes à valider", () => {
     expect(await pendingApprovals(B.ctx, [est])).toEqual([]);
   });
 });
+
+describe("poste d'une commande refusée puis corrigée", () => {
+  it("C12-398 : envoi refusé puis produits changés, le poste suit ; un poste choisi reste", async () => {
+    const lines = (itemId: string) => ({ expectedDate: day, lines: [{ itemId, amount: "5", unitPriceHt: "10" }] });
+    const poste = async (id: string) =>
+      (await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id)))[0]!.costCenter;
+    await saveBudgets(A.ctx, est, { cuisine: "10" });
+    const id = await order(chef, beurre, "5", "10");
+    expect((await sendOrRequestApproval(chef, id)).sent).toBe(false);
+    await rejectOrder(A.ctx, id, "Pas de beurre");
+    const spent = (await board()).cuisine.gauge.spent.toFixed();
+    await saveOrderDraft(chef, id, lines(vin));
+    expect(await poste(id)).toBe("bar");
+    expect(await sendOrRequestApproval(chef, id)).toMatchObject({ sent: true });
+    expect((await board()).cuisine.gauge.spent.toFixed()).toBe(spent);
+
+    const chosen = await createOrder(chef, {
+      establishmentId: est,
+      supplierId: sup,
+      expectedDate: day,
+      costCenter: "salle",
+    });
+    await saveOrderDraft(chef, chosen.id, lines(beurre));
+    await saveOrderDraft(chef, chosen.id, lines(vin));
+    expect(await poste(chosen.id)).toBe("salle");
+  });
+});
