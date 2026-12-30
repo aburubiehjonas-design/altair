@@ -64,13 +64,14 @@ export function CarteApercu({ r }: Pick<Props, "r">) {
   return (
     <Card aria-label="Aperçu">
       <CardTitle>Aperçu</CardTitle>
-      <div className="mx-auto flex aspect-3/4 max-h-96 max-w-full items-center justify-center overflow-hidden rounded-lg bg-surface-3">
-        {media[0] ? (
+      {media[0] ? (
+        <div className="mx-auto flex aspect-3/4 max-h-96 max-w-full items-center justify-center overflow-hidden rounded-lg bg-surface-3">
           <Img src={`/media/${media[0]}`} alt="Couverture choisie" className="h-full w-full object-cover" />
-        ) : (
-          <span className="text-sm text-muted">Pas encore de photo</span>
-        )}
-      </div>
+        </div>
+      ) : (
+        // Un grand cadre gris repoussait le contrôle et son bouton hors de l'écran (C04-455).
+        <p className="rounded-lg bg-surface-3 px-3 py-6 text-center text-sm text-muted">Pas encore de photo</p>
+      )}
       <div className="mt-3 space-y-2 text-sm leading-relaxed wrap-anywhere" lang="zh">
         <p className="text-body font-bold">{title}</p>
         <p className="whitespace-pre-line">{body}</p>

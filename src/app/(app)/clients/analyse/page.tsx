@@ -97,7 +97,7 @@ export default async function CustomerAnalysisPage({
                       "/marketing/nouvelle?modele=inactifs",
                       scope.selection === "all" ? null : scope.selection,
                     )}
-                    className="text-sm text-accent hover:underline"
+                    className="whitespace-nowrap text-sm text-accent hover:underline"
                   >
                     Préparer une campagne
                   </Link>
