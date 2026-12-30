@@ -49,7 +49,7 @@ export default async function ComparerPage({
         {v.href ? (
           <Link
             href={v.href}
-            className="inline-block min-h-6 underline decoration-border-strong underline-offset-2 hover:text-accent pointer-coarse:min-h-11"
+            className="inline-block min-h-6 underline underline-offset-2 hover:text-accent pointer-coarse:min-h-11"
           >
             {v.texte}
           </Link>
@@ -60,7 +60,7 @@ export default async function ComparerPage({
     </div>
   );
   const ligne = (l: LigneComparee) => (
-    <li key={l.code} className="border-t border-border py-3 first:border-t-0" data-reglage-compare={l.code}>
+    <li key={l.code} className="py-3" data-reglage-compare={l.code}>
       <p className="mb-1 text-sm font-semibold">{l.label}</p>
       <dl className="grid grid-cols-2 gap-4">
         {valeur(a.name, l.a)}
@@ -99,9 +99,11 @@ export default async function ComparerPage({
               </Select>
             </div>
           ))}
-          <Button type="submit" className="max-sm:w-full sm:justify-self-start">
-            Comparer
-          </Button>
+          <div>
+            <Button type="submit" className="max-sm:w-full">
+              Comparer
+            </Button>
+          </div>
         </form>
       </Card>
       {memes ? (
@@ -115,13 +117,13 @@ export default async function ComparerPage({
           >
             {autres.length ? pluriel(autres.length, "différence") : "Aucune différence"}
           </CardTitle>
-          {autres.length > 0 && <ul>{autres.map(ligne)}</ul>}
+          {autres.length > 0 && <ul className="divide-y divide-border">{autres.map(ligne)}</ul>}
           {pareils.length > 0 && (
             <details className="border-t border-border">
               <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
                 Voir ce qui est identique
               </summary>
-              <ul>{pareils.map(ligne)}</ul>
+              <ul className="divide-y divide-border">{pareils.map(ligne)}</ul>
             </details>
           )}
         </Card>
