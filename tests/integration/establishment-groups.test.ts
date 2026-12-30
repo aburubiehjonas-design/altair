@@ -1,4 +1,4 @@
-import { addContract } from "@/lib/services/team/team-contrats";
+import { addContract, endContract } from "@/lib/services/team/team-contrats";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -266,6 +266,15 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
       ["2026-01-05", "2026-11-30", "35.00", "avenant"],
       ["2026-12-01", "2026-12-14", "39.00", "mutation_groupe"],
     ]);
+    // Départ déjà prévu : sa date et son motif suivent (C02-350).
+    const leaving = await createEmployee(X.ctx, {
+      ...{ establishmentId: x1, team: "Salle", firstName: "Partant", birthName: "Exemple" },
+      contract: { ...terms, startDate: "2026-01-05" },
+    });
+    const [own] = await db.select().from(C).where(eq(C.employeeId, leaving.id));
+    await endContract(X.ctx, own!.id, { endDate: "2027-02-28", endReason: "demission" });
+    const gone = await transferEmployee(gctx, leaving.id, { targetEstablishmentId: y1, date: "2026-12-15" });
+    expect(await versions(gone.employeeId)).toEqual([["2026-12-15", "2027-02-28", "35.00", "demission"]]);
     // Transfert le jour même du retour : seul le contrat d'après continue ailleurs.
     const onReturn = await move("Retour", "2027-04-01");
     expect(onReturn.after).toEqual([["2027-04-01", null, "35.00", null]]);

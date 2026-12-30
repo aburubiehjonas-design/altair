@@ -4,7 +4,14 @@ import { deNom } from "@/lib/format/lieu";
 import { endReasonsFor } from "@/lib/services/team/team-contrats";
 import { extensionText } from "@/lib/team/trial-extension";
 import { DISMISSALS } from "@/lib/team/dismissal-protection";
-import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractDuration, contractKindLabel } from "@/lib/team/hr";
+import {
+  CDD_REASONS,
+  MEAL_BENEFITS,
+  amendmentsAfter,
+  categoryLabel,
+  contractDuration,
+  contractKindLabel,
+} from "@/lib/team/hr";
 import { endReasonHint } from "@/lib/team/notice-period";
 import { employedSince } from "@/lib/team/holiday-rights";
 import { DISPENSE_REASONS } from "@/lib/team/coverage";
@@ -175,6 +182,7 @@ export function FenetreFin({ v }: { v: DonneesContrats }) {
             }))}
             defaultDate={real?.endDate ?? undefined}
             defaultReason={real?.endReason ?? undefined}
+            planned={amendmentsAfter(contracts, current)}
           />
         </Modal>
       )}
