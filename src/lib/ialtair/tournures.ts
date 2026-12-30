@@ -2446,6 +2446,27 @@ const MOIS_DE_L_ANNEE = "janvier fevrier mars avril mai juin juillet aout septem
   " ",
 );
 const REPOSEES: readonly (readonly [RegExp, string | ((m: RegExpExecArray) => string)])[] = [
+  // Tour 200. « Un collègue sent l'alcool », « le stagiaire arrive demain » : la personne, et non une livraison.
+  [
+    /^(?:un |une |mon |ma |le |la )?(?:collegues?|gars|equipier|equipiere|commis|serveuse|serveur|cuisinier|cuisiniere|plongeur|extra|apprenti) (?:sent|pue|empeste) (?:l |la |le )?(?:alcool|vin|biere)(?: ce (?:matin|soir|midi))?$/,
+    "un salarie est ivre au travail",
+  ],
+  [
+    /^(?:le |la |un |une |mon |ma |notre )?(?:stagiaire|nouveau stagiaire|nouvelle stagiaire) (?:arrive|commence|debute|vient) (?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|bientot|cette semaine|la semaine prochaine|ce matin|aujourd hui)$/,
+    "accueillir un stagiaire",
+  ],
+  [
+    /^(?:y a eu |il y a eu |on a eu |j ai eu )un controle (?:d )?hygiene.* (?:remarque|remarques|observation|observations|reserve|avertissement)s?$/,
+    "apres un controle d hygiene",
+  ],
+  [
+    /^(?:les gens |les clients |ils |on )?(?:ne )?(?:commandent|prennent|achetent|veulent) plus (?:de |d )(desserts?|entrees?|vins?|cafes?|cocktails?)$/,
+    (m) => `ventes de ${m[1]!.replace(/s$/, "")}s`,
+  ],
+  [
+    /^(?:j ai |on a )pas recu (?:ma|mon|la|le|notre) (?:commande|livraison) (?:de |d )(?!paiement)\w+$/,
+    "ma livraison n est pas arrivee",
+  ],
   // Tour 199. « Je travaille à perte le lundi ? » : tous les lundis, et non le dernier.
   [
     /^(?:est ce que )?(?:je |on )(?:travaille|bosse|tourne|suis|est|ouvre) a perte (?:le |tous les |les )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$/,

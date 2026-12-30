@@ -1,4 +1,4 @@
-/** IA.LTAIR : tours 198 et 199, la suite d'une conversation. */
+/** IA.LTAIR : tours 198 à 200, la suite d'une conversation. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -41,7 +41,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("IA.LTAIR, tours 198 et 199", () => {
+describe("IA.LTAIR, tours 198 à 200", () => {
   it.each([
     [["La serveuse est tombée dans la réserve"], "Une personne blessée ou qui va mal"],
     [["Ma serveuse est tombée dans la cave"], "Une personne blessée ou qui va mal"],
@@ -65,7 +65,32 @@ describe("IA.LTAIR, tours 198 et 199", () => {
     [["Je veux passer à 35 couverts le midi"], "Remplir un service calme"],
     [["Je veux passer à 35 couverts le midi", "Comment j'y arrive"], "Remplir un service calme"],
     [["Est-ce que je travaille à perte le lundi"], "Ventes par jour de la semaine"],
+    [["Un collègue sent l'alcool"], "Un salarié ivre ou drogué au travail"],
+    [["Un collègue sent l'alcool", "Je le renvoie chez lui"], "Renvoyer chez lui un salarié ivre"],
+    [["Un client veut son argent, le plat était froid", "Je suis obligé"], "Rembourser un client"],
+    [["La hotte fait un bruit d'avion", "Ça peut attendre lundi"], "La hotte fait du bruit ou aspire mal"],
+    [["La hotte fait un bruit d'avion", "Qui la répare"], "Qui appeler pour une panne"],
+    [["Le stagiaire arrive demain"], "Accueillir un stagiaire"],
+    [["Le stagiaire arrive demain", "Je le paie"], "Payer un stagiaire"],
+    [["J'ai pas reçu ma commande de pain"], "Une livraison qui n'arrive pas"],
+    [["J'ai pas reçu ma commande de pain", "Je paie quand même"], "Payer une livraison incomplète"],
+    [
+      ["Y a eu un contrôle hygiène ce matin et ils ont mis une remarque", "J'ai combien de temps pour corriger"],
+      "Après un contrôle d'hygiène",
+    ],
+    [["J'ai oublié de faire les températures ce matin", "Je risque une amende"], "Un relevé oublié"],
+    [["On me propose Uber Eats", "Ils prennent combien"], "Commission des plateformes"],
+    [["On me propose Uber Eats", "Ils prennent combien", "Ça vaut le coup"], "Se lancer dans la livraison"],
+    [["Les gens commandent plus de dessert", "Pourquoi", "Je fais quoi pour en vendre"], "En vendre plus"],
   ])("« %j » ouvre « %s »", async (questions, titre) => {
     expect((await suite(...questions))[0]?.titre).toBe(titre);
+  });
+
+  it("ne lit pas un remboursement ni un stock quand il s'agit des salaires", async () => {
+    expect((await suite("J'ai plus d'argent pour les salaires", "Je suis obligé"))[0]?.titre).not.toBe(
+      "Rembourser un client",
+    );
+    expect((await suite("Combien il me reste en banque", "Ça tient jusqu'à fin janvier"))[0]?.sujet).toBe("tresorerie");
+    expect((await suite("Il me reste combien de viande", "Ça tient jusqu'à samedi"))[0]?.sujet).toBe("stock");
   });
 });
