@@ -7,10 +7,10 @@ import { GoogleSections } from "./google-sections";
 import { formatPhone } from "@/lib/contact";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { btn, area } from "./referencement-commun";
-import type { SeoPageData } from "./referencement-donnees";
+import type { FicheGoogle, SeoPageData } from "./referencement-donnees";
 
 /** Catégories de la fiche Google. */
-function CategoriesGoogle({ gf, i }: { gf: NonNullable<SeoPageData["gf"]>; i: SeoPageData["i"] }) {
+function CategoriesGoogle({ gf, i }: { gf: NonNullable<FicheGoogle["gf"]>; i: SeoPageData["i"] }) {
   return (
     <div className="mb-3 text-sm" data-google-fiche>
       <p>
@@ -29,7 +29,7 @@ function CategoriesGoogle({ gf, i }: { gf: NonNullable<SeoPageData["gf"]>; i: Se
 }
 
 /** Cuisines, services et moyens de paiement. */
-function CuisineEtServices({ p, gf }: { p: SeoPageData["p"]; gf: SeoPageData["gf"] }) {
+function CuisineEtServices({ p, gf }: { p: SeoPageData["p"]; gf: FicheGoogle["gf"] }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div>
@@ -103,15 +103,15 @@ export function PublicSheet({
   p,
 }: {
   est: SeoPageData["est"];
-  fbLinked: SeoPageData["fbLinked"];
+  fbLinked: FicheGoogle["fbLinked"];
   g: SeoPageData["g"];
-  ga: SeoPageData["ga"];
-  gf: SeoPageData["gf"];
-  gg: SeoPageData["gg"];
+  ga: FicheGoogle["ga"];
+  gf: FicheGoogle["gf"];
+  gg: FicheGoogle["gg"];
   i: SeoPageData["i"];
   keywords: SeoPageData["keywords"];
   manage: SeoPageData["manage"];
-  meta: SeoPageData["meta"];
+  meta: FicheGoogle["meta"];
   p: SeoPageData["p"];
 }) {
   return (

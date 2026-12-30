@@ -96,8 +96,8 @@ export interface InvoiceCandidate {
   credit: boolean;
 }
 
-/** Une opération : fiche, factures déjà reliées (lues en direct) et factures candidates. */
-export async function operationDetail(ctx: AccessContext, recordId: string, dbx: DB = defaultDb, fetcher?: Fetcher) {
+/** Fiche seule d'une opération, sans interroger Pennylane. */
+export async function operationRecord(ctx: AccessContext, recordId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.view");
   if (!/^[0-9a-f-]{36}$/i.test(recordId)) return null;
   const R = schema.pennylaneRecords;
@@ -107,6 +107,14 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, recordId), eq(R.kind, "transaction")));
   if (!t) return null;
   await requireEstablishment(ctx, t.establishmentId, dbx);
+  return t;
+}
+
+/** Une opération : fiche, factures déjà reliées (lues en direct) et factures candidates. */
+export async function operationDetail(ctx: AccessContext, recordId: string, dbx: DB = defaultDb, fetcher?: Fetcher) {
+  const R = schema.pennylaneRecords;
+  const t = await operationRecord(ctx, recordId, dbx);
+  if (!t) return null;
   const out = t.amount ? Money.of(t.amount).isNegative() : true;
   // Factures déjà reliées, lues en direct chez Pennylane (null si Pennylane ne répond pas).
   let matched: { type: "supplier" | "customer"; id: string; recordId: string | null; label: string }[] | null = null;

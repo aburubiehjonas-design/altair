@@ -51,6 +51,13 @@ async function cached<T>(
 
 const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : null);
 
+/** Clé Pennylane enregistrée pour ce restaurant, sans interroger Pennylane. */
+export async function pennylaneRelie(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  const c = await connection(ctx, establishmentId, dbx);
+  return !!c?.secretEnc && c.status !== "disabled";
+}
+
 /** Toutes les catégories Pennylane (recettes et dépenses), par ordre alphabétique. */
 export async function pennylaneAllCategories(
   ctx: AccessContext,
