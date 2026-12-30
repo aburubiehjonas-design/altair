@@ -2,7 +2,7 @@
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { trialNotice } from "@/lib/team/templates";
-import { chainToday, leavingChains } from "@/lib/team/hr";
+import { amendmentNumber, chainToday, leavingChains, temporaryUntil } from "@/lib/team/hr";
 import { HR_DOC_LABELS, NOT_GENERATED, missingFor, trialRenewalBlocked, type HrDocKind } from "@/lib/team/documents";
 import { trameMissing } from "@/lib/team/contract-trames";
 import { extensionText } from "@/lib/team/trial-extension";
@@ -61,16 +61,19 @@ export async function availableDocuments(
         missing: missingFor("contrat", employer, person, root),
         blocked: NOT_GENERATED[root.kind] ?? null,
       });
-    versions.slice(1).forEach((v, i) =>
+    versions.slice(1).forEach((v, i) => {
+      // Retour d'un avenant temporaire : déjà écrit dans cet avenant, rien de plus à signer.
+      if (temporaryUntil(versions[i]!, versions)) return;
+      const until = temporaryUntil(v, versions);
       out.push({
         kind: "avenant",
         contractId: v.id,
-        label: `${HR_DOC_LABELS.avenant} n° ${i + 1}`,
-        detail: `effet au ${v.startDate.split("-").reverse().join("/")}`,
+        label: `${HR_DOC_LABELS.avenant} n° ${amendmentNumber(versions, i + 1)}`,
+        detail: `effet au ${v.startDate.split("-").reverse().join("/")}${until ? `, jusqu'au ${until.split("-").reverse().join("/")}` : ""}`,
         missing: missingFor("avenant", employer, person, v, versions[i]!),
         blocked: NOT_GENERATED[root.kind] ?? null,
-      }),
-    );
+      });
+    });
   }
   if (chains.length) {
     out.push({

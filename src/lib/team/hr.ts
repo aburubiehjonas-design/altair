@@ -255,6 +255,31 @@ export function endAfterAmendments<
 }
 
 /**
+ * Dernier jour d'un avenant temporaire (tour 167), sinon null. L'avenant et son retour sont écrits du même geste, donc à la même
+ * heure exacte : deux avenants saisis l'un après l'autre n'en font pas un avenant temporaire.
+ */
+export function temporaryUntil(
+  c: { id: string; endDate: string | null; endReason: string | null; createdAt: Date },
+  contracts: readonly { amendsId: string | null; createdAt: Date; startDate: string }[],
+): string | null {
+  const next = contracts.find((x) => x.amendsId === c.id);
+  return next && c.endReason === "avenant" && next.createdAt.getTime() === c.createdAt.getTime() ? c.endDate : null;
+}
+
+/** Numéro d'un avenant dans la suite des versions : le retour d'un avenant temporaire n'est pas un document, il n'en prend pas. */
+export const amendmentNumber = (
+  versions: readonly {
+    id: string;
+    amendsId: string | null;
+    startDate: string;
+    endDate: string | null;
+    endReason: string | null;
+    createdAt: Date;
+  }[],
+  i: number,
+): number => i - versions.slice(0, i).filter((v) => temporaryUntil(v, versions)).length;
+
+/**
  * Contrat entier derrière une version : début de la première version de même nature, fin de la dernière (C02-190). La durée
  * d'un CDD et celle de l'essai se comptent depuis l'embauche, pas depuis le dernier avenant.
  */

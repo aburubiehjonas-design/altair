@@ -13,6 +13,8 @@ import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { computePayrollEstimate, addDays, D } from "@/lib/finance";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { anneeInvraisemblable } from "@/lib/team/date-plausible";
+import { type z } from "zod";
 import {
   type ContractInput,
   type RetroImpact,
@@ -52,6 +54,37 @@ async function payrollTotals(
 }
 
 /**
+ * Avenant temporaire (tour 167) : le retour aux conditions d'avant est un second avenant, écrit du même geste, le lendemain de la
+ * fin. Chaque calcul lit déjà une version par période : rien d'autre n'a à connaître le caractère temporaire.
+ */
+function returnTerms(
+  amended: typeof schema.employeeContracts.$inferSelect,
+  data: z.output<typeof contractSchema>,
+  until: string,
+) {
+  if (!isCalendarDay(until)) throw new TeamError("Fin de l'avenant temporaire : date incomplète.");
+  const annee = anneeInvraisemblable(until, { apres: 10 });
+  if (annee) throw new TeamError(annee);
+  if (until < data.startDate) throw new TeamError("L'avenant temporaire se termine avant sa date d'effet.");
+  if (data.kind !== amended.kind)
+    throw new TeamError(
+      "Un avenant temporaire garde le type de contrat : retirez sa date de fin, ou le changement de type.",
+    );
+  const end = data.endDate ?? amended.endDate;
+  if (end && until >= end)
+    throw new TeamError(
+      `Le contrat se termine le ${end.split("-").reverse().join("/")} : l'avenant temporaire doit finir avant cette date.`,
+    );
+  const { kind, position, level, step, category, weeklyHours, hourlyRateGross, monthlyGross, timeMeasure } = amended;
+  const { cddReason, replacedPerson, partTimeSchedule, internTutor, internPlace, mealBenefit } = amended;
+  return {
+    ...{ kind, position, level, step, category, weeklyHours, hourlyRateGross, monthlyGross, timeMeasure },
+    ...{ cddReason, replacedPerson, partTimeSchedule, internTutor, internPlace, mealBenefit },
+    startDate: addDays(until, 1),
+  };
+}
+
+/**
  * Ajoute un contrat, ou un avenant si `amendsId` est fourni (l'avenant met fin à la version précédente la veille de son effet).
  * Avenant daté dans le passé (FIN-013) : motif obligatoire, et l'effet sur la masse salariale déjà écoulée est chiffré,
  * journalisé et renvoyé (« recalcule N semaines : +Y € »). Un mois clôturé reste refusé (FIN-004).
@@ -59,7 +92,7 @@ async function payrollTotals(
 export async function addContract(
   ctx: AccessContext,
   employeeId: string,
-  input: ContractInput & { amendsId?: string | null; retroReason?: string | null },
+  input: ContractInput & { amendsId?: string | null; retroReason?: string | null; temporaryUntil?: string | null },
   dbx: DB = defaultDb,
 ): Promise<typeof schema.employeeContracts.$inferSelect & { retroImpact: RetroImpact | null; rehired: boolean }> {
   assertPermission(ctx, "team.manage");
@@ -82,10 +115,24 @@ export async function addContract(
     if (amended.endDate && amended.endDate < data.startDate)
       throw new TeamError("Le contrat d'origine est déjà terminé à cette date.");
   }
+  // Départ déjà saisi (préavis en cours) : l'avenant le garde. Il l'effaçait, le salarié ne sortait plus des effectifs (C02-336).
+  const leaving =
+    amended?.endDate &&
+    amended.endReason &&
+    amended.endReason !== "avenant" &&
+    amended.kind === data.kind &&
+    (!data.endDate || data.endDate === amended.endDate)
+      ? { endDate: amended.endDate, endReason: amended.endReason }
+      : { endDate: data.endDate };
+  const back = amended && input.temporaryUntil ? returnTerms(amended, data, input.temporaryUntil) : null;
   // Pas deux contrats qui se chevauchent (hors version amendée, close la veille).
   const overlap = contracts
     .filter((c) => c.id !== amended?.id)
-    .find((c) => c.startDate <= (data.endDate ?? "9999-12-31") && (c.endDate ?? "9999-12-31") >= data.startDate);
+    .find((c) => c.startDate <= (leaving.endDate ?? "9999-12-31") && (c.endDate ?? "9999-12-31") >= data.startDate);
+  if (overlap && amended && overlap.amendsId === amended.id)
+    throw new TeamError(
+      `Un avenant suit déjà cette version, le ${overlap.startDate.split("-").reverse().join("/")} : supprimez-le d'abord s'il ne doit plus s'appliquer.`,
+    );
   if (overlap)
     throw new TeamError(
       `Un contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`,
@@ -151,12 +198,36 @@ export async function addContract(
         .insert(schema.employeeContracts)
         .values({
           ...data,
+          ...(input.temporaryUntil && back ? { endDate: input.temporaryUntil, endReason: "avenant" } : leaving),
           amendsId: amended?.id ?? null,
           organizationId: ctx.organizationId,
           employeeId,
           createdBy: ctx.userId,
         })
         .returning();
+      if (back) {
+        const [retour] = await tx
+          .insert(schema.employeeContracts)
+          .values({
+            ...back,
+            ...leaving,
+            amendsId: row!.id,
+            organizationId: ctx.organizationId,
+            employeeId,
+            createdBy: ctx.userId,
+          })
+          .returning();
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "contract.amend",
+          entityType: "employee_contract",
+          entityId: retour!.id,
+          establishmentId: emp.establishmentId,
+          before: row,
+          after: retour,
+        });
+      }
       const rehired = !!emp.archivedAt && (!data.endDate || data.endDate >= now);
       if (rehired) {
         await tx

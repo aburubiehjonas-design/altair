@@ -3,7 +3,7 @@ import { type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { type Block } from "@/lib/documents/pdf";
 import { cdiDoc, extraDoc, hoursAmendmentDoc, titleAmendmentDoc, workAttestationDoc } from "@/lib/team/templates";
-import { categoryLabel, chainToday, versionToday } from "@/lib/team/hr";
+import { amendmentNumber, categoryLabel, chainToday, temporaryUntil, versionToday } from "@/lib/team/hr";
 import {
   NOT_GENERATED,
   amendmentDoc,
@@ -45,8 +45,11 @@ function amendmentBlocks(
   chain: LoadedEmployee["chains"][number],
   i: number,
 ): Block[] {
+  const v = chain.versions[i]!;
+  const until = temporaryUntil(v, chain.versions);
   const prev = toData(chain.versions[i - 1]!),
-    next = toData(chain.versions[i]!);
+    // Fin d'un avenant temporaire : celle de l'avenant, pas un nouveau terme du contrat.
+    next = until ? { ...toData(v), endDate: prev.endDate } : toData(v);
   const same = (a: unknown, b: unknown) => (a ?? "") === (b ?? "");
   const payOrHours =
     !same(prev.weeklyHours, next.weeklyHours) ||
@@ -61,10 +64,10 @@ function amendmentBlocks(
     (!payOrHours && !same(prev.partTimeSchedule, next.partTimeSchedule)) ||
     (next.kind !== "cdi" && !same(prev.endDate, next.endDate));
   return !otherTerms && payOrHours && prev.position === next.position
-    ? hoursAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
-    : !otherTerms && !payOrHours && prev.position !== next.position
+    ? hoursAmendmentDoc(employer, person, toData(chain.root), prev, next, now, until)
+    : !otherTerms && !payOrHours && !until && prev.position !== next.position
       ? titleAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
-      : amendmentDoc(employer, person, toData(chain.root), prev, next, i);
+      : amendmentDoc(employer, person, toData(chain.root), prev, next, amendmentNumber(chain.versions, i), until);
 }
 
 export async function contractDocument(g: DocRequest): Promise<Block[]> {

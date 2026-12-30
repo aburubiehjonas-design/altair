@@ -54,6 +54,17 @@ export function AddContractForm({
       />
       {amends && (
         <div>
+          <Label htmlFor={`jusqu-${amends.id}`}>Avenant temporaire : dernier jour (facultatif)</Label>
+          <Input id={`jusqu-${amends.id}`} name="temporaryUntil" type="date" className="sm:max-w-xs" />
+          <p className="mt-1 text-xs text-muted">
+            Le lendemain, le contrat reprend seul ses conditions d&apos;avant. L&apos;avenant à signer le dit. Laissez
+            vide si le changement est définitif. Temps partiel : une hausse d&apos;heures provisoire reste sous 35 h et
+            demande un accord de branche, à vérifier avec votre comptable.
+          </p>
+        </div>
+      )}
+      {amends && (
+        <div>
           <Label htmlFor={`retro-${amends.id}`}>Motif, si la date d&apos;effet est passée</Label>
           <Input
             id={`retro-${amends.id}`}
