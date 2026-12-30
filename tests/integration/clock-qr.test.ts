@@ -112,8 +112,14 @@ describe("pointage par QR code", () => {
   it("pointe le salarié du compte connecté, source « qr », enchaînement imposé", async () => {
     const { token } = (await kioskQrToken(A.ctx, est, NOW))!;
     await expect(punchQr(other, { establishmentId: est, token, kind: "in" }, NOW, db, SIG)).rejects.toThrow(
-      /vous ne travaillez pas ici aujourd'hui/,
+      /ne trouve pas votre fiche salarié/,
     );
+    // Une fiche ailleurs, sans shift ici ce jour-là : là, c'est bien le planning.
+    await setQrEnabled(A.ctx, est2, true);
+    const autre = (await kioskQrToken(A.ctx, est2, NOW))!;
+    await expect(
+      punchQr(staff, { establishmentId: est2, token: autre.token, kind: "in" }, NOW, db, SIG),
+    ).rejects.toThrow(/vous ne travaillez pas ici aujourd'hui/);
     await expect(punchQr(staff, { establishmentId: est, token, kind: "out" }, NOW, db, SIG)).rejects.toThrow(
       /ne suit pas/,
     );
