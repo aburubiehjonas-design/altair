@@ -81,7 +81,7 @@ describe("newsletter en plusieurs jours", () => {
     expect(await envoyer(id, 2)).toMatchObject({ recipients: 2, left: 3 });
     expect(await getCampaign(A.ctx, id, TODAY)).toMatchObject({ recipientsCount: 2, restants: 3 });
 
-    const suite = (await listCampaigns(A.ctx, est)).find((c) => c.status === "brouillon")!;
+    const suite = (await listCampaigns(A.ctx, est)).rows.find((c) => c.status === "brouillon")!;
     expect(suite).toMatchObject({ title: "Grande liste (suite)", subject: "Grande liste", smsText: null });
     expect(segmentLabel(suite.segment)).toBe(`${segmentLabel("accord")}, sauf ceux qui l'ont déjà reçue`);
     // Demandée aussi depuis la page : le même brouillon, pas un second.
@@ -91,7 +91,7 @@ describe("newsletter en plusieurs jours", () => {
     expect(await getCampaign(A.ctx, suite.id, TODAY)).toMatchObject({ audienceCount: 3 });
 
     expect(await envoyer(suite.id, 2)).toMatchObject({ recipients: 2, left: 1 });
-    const fin = (await listCampaigns(A.ctx, est)).find((c) => c.status === "brouillon")!;
+    const fin = (await listCampaigns(A.ctx, est)).rows.find((c) => c.status === "brouillon")!;
     expect(fin.title).toBe("Grande liste (suite)");
     expect(await envoyer(fin.id)).toMatchObject({ recipients: 1, left: 0 });
     expect(await adresses(id, suite.id, fin.id)).toEqual(["ana", "bob", "cleo", "dan", "eve"]);
@@ -155,5 +155,33 @@ describe("newsletter en plusieurs jours", () => {
     await expect(suiteCampaign(A.ctx, id, TODAY)).rejects.toThrow(/pas encore envoyée/);
     await expect(suiteCampaign(B.ctx, id, TODAY)).rejects.toThrow(/introuvable/);
     await expect(suiteCampaign({ ...A.ctx, role: "viewer" }, id, TODAY)).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("liste des newsletters (C04-446)", () => {
+  it("les plus anciennes, brouillons compris, restent sur une page suivante", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Voisin SAS" });
+    const e = await createEstablishment(B.ctx, { companyId: co.id, name: "Le Voisin" });
+    await db.insert(schema.marketingCampaigns).values(
+      Array.from({ length: 205 }, (_, i) => ({
+        organizationId: B.ctx.organizationId,
+        establishmentId: e.id,
+        title: `Envoi ${i}`,
+        segment: "accord",
+        subject: "Essai",
+        body: "Bonjour",
+        createdBy: B.ctx.userId,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+      })),
+    );
+    const vues = new Set<string>();
+    const { pages, rows } = await listCampaigns(B.ctx, e.id);
+    expect(rows[0]!.title).toBe("Envoi 204");
+    for (let n = 1; n <= pages; n++) for (const c of (await listCampaigns(B.ctx, e.id, n)).rows) vues.add(c.title);
+    expect(vues.size).toBe(205);
+    // Page tapée à la main, trop loin : la dernière, jamais une liste vide.
+    const fin = await listCampaigns(B.ctx, e.id, 999);
+    expect([fin.page, fin.rows.at(-1)!.title]).toEqual([pages, "Envoi 0"]);
+    expect(await listCampaigns(A.ctx, est, 0)).toMatchObject({ page: 1 });
   });
 });

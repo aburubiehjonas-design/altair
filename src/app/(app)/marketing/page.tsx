@@ -6,10 +6,12 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { RESULT_DAYS, rate, segmentLabel, suggestCampaigns } from "@/lib/marketing/rules";
 import { listCampaigns, segmentCounts } from "@/lib/services/marketing/marketing";
 import { todayParis } from "@/lib/web/scope";
+import { Pager } from "@/components/ui/pager";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { nombre } from "@/lib/format/nombre";
 import { pluriel } from "@/lib/format/pluriel";
+import { pageDemandee } from "@/lib/social/photo-order";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Newsletter" };
@@ -22,11 +24,12 @@ export default async function MarketingPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("marketing.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: true });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const manage = hasPermission(s.ctx, "marketing.manage");
   const today = todayParis();
-  const [rows, counts] = await Promise.all([
-    listCampaigns(s.ctx, scope.selection),
+  const [{ rows, page, pages }, counts] = await Promise.all([
+    listCampaigns(s.ctx, scope.selection, pageDemandee(sp.p)),
     scope.selection !== "all"
       ? segmentCounts(s.ctx, scope.selection, today)
       : scope.establishments.length === 1
@@ -175,6 +178,16 @@ export default async function MarketingPage({
           </ul>
         </Card>
       )}
+      <Pager
+        page={page}
+        pages={pages}
+        label="Pages des newsletters"
+        className="mt-4"
+        href={(n) => {
+          const lien = lienEtablissement("/marketing", est);
+          return n > 1 ? `${lien}${lien.includes("?") ? "&" : "?"}p=${n}` : lien;
+        }}
+      />
     </>
   );
 }

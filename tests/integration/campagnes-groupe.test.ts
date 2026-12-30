@@ -5,11 +5,13 @@
  */
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createCanvas } from "@napi-rs/canvas";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { approveGooglePost } from "@/lib/services/marketing/google-posts";
+import { uploadMedia } from "@/lib/services/marketing/media";
 import { cancelPost } from "@/lib/services/marketing/social";
 import {
   createGroupCampaign,
@@ -249,8 +251,36 @@ describe("campagnes de groupe", () => {
   });
 
   it("seules les photos partagées par le groupe sont proposées", async () => {
-    const ids = (await sharedCampaignPhotos(A.ctx)).map((p) => p.id);
+    const ids = (await sharedCampaignPhotos(A.ctx)).photos.map((p) => p.id);
     expect(ids).toContain(photo);
     expect(ids).not.toContain(localPhoto);
+  });
+
+  it("une photo ajoutée depuis l'écran des campagnes sert à tous les restaurants (C04-445)", async () => {
+    // Aucun écran n'ajoutait de photo commune, alors qu'une campagne Instagram / Facebook en exige une.
+    const bytes = createCanvas(600, 600).toBuffer("image/jpeg");
+    const { id } = await uploadMedia(A.ctx, { bytes, title: "Galette du groupe", establishmentId: "" });
+    const shared = await sharedCampaignPhotos(A.ctx);
+    expect(shared.photos[0]).toEqual({ id, title: "Galette du groupe" });
+    expect(shared.total).toBe(shared.photos.length);
+    const r = await createGroupCampaign(
+      A.ctx,
+      {
+        title: "Galette",
+        socialCaption: "La galette arrive chez {etablissement}",
+        networks: ["instagram"],
+        mediaId: id,
+        scheduledAt: AT,
+        sites: [{ establishmentId: lyon }, { establishmentId: paris }],
+      },
+      NOW,
+    );
+    const posts = await db
+      .select({ mediaIds: schema.socialPosts.mediaIds })
+      .from(schema.socialPosts)
+      .where(eq(schema.socialPosts.sourceKey, r.id));
+    expect(posts.length).toBeGreaterThan(0);
+    expect(posts.every((p) => p.mediaIds[0] === id)).toBe(true);
+    expect((await sharedCampaignPhotos(B.ctx)).total).toBe(0);
   });
 });

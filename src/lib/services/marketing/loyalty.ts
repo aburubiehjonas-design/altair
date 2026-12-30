@@ -12,6 +12,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  LOYALTY_HISTORY_MAX,
   MAX_ADJUSTMENT,
   MAX_VISITS_PER_REWARD,
   MIN_VISITS_PER_REWARD,
@@ -363,7 +364,7 @@ export async function customerLoyalty(ctx: AccessContext, customerId: string, to
         ),
       )
       .orderBy(desc(le.createdAt))
-      .limit(20);
+      .limit(LOYALTY_HISTORY_MAX);
     const [card] = await dbx
       .select({ code: schema.loyaltyCards.code })
       .from(schema.loyaltyCards)

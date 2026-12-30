@@ -92,7 +92,6 @@ export async function estInfo(
             inArray(RC.course, ["entree", "plat", "dessert"]),
           ),
         )
-        .limit(300)
     : [];
   const own = ownWords([
     prof?.description,

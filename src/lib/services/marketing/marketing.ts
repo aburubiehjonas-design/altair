@@ -621,30 +621,46 @@ async function results(ctx: AccessContext, ids: string[], dbx: DB) {
   return m;
 }
 
-export async function listCampaigns(ctx: AccessContext, selection: string | "all", dbx: DB = defaultDb) {
+/** Newsletters par page : au-delà de 200, les plus anciennes, brouillons compris, n'étaient plus nulle part (C04-446). */
+export const CAMPAIGNS_PER_PAGE = 24;
+
+/** Newsletters, les plus récentes d'abord. `asked` : page demandée dans l'adresse, ramenée entre 1 et la dernière. */
+export async function listCampaigns(ctx: AccessContext, selection: string | "all", asked = 1, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const ids = await resolveEstablishmentScope(ctx, selection, dbx);
-  if (!ids.length) return [];
+  if (!ids.length) return { rows: [], page: 1, pages: 1 };
   const mc = schema.marketingCampaigns;
+  const mine = and(eq(mc.organizationId, ctx.organizationId), inArray(mc.establishmentId, ids));
+  const [all] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(mc)
+    .where(mine);
+  const pages = Math.max(1, Math.ceil(all!.n / CAMPAIGNS_PER_PAGE));
+  const page = Math.min(pages, Math.max(1, asked));
   const rows = await dbx
     .select({ c: mc, establishment: schema.establishments.name })
     .from(mc)
     .innerJoin(schema.establishments, eq(schema.establishments.id, mc.establishmentId))
-    .where(and(eq(mc.organizationId, ctx.organizationId), inArray(mc.establishmentId, ids)))
-    .orderBy(desc(mc.createdAt))
-    .limit(200);
+    .where(mine)
+    .orderBy(desc(mc.createdAt), desc(mc.id))
+    .limit(CAMPAIGNS_PER_PAGE)
+    .offset((page - 1) * CAMPAIGNS_PER_PAGE);
   const res = await results(
     ctx,
     rows.filter((r) => r.c.status === "envoyee").map((r) => r.c.id),
     dbx,
   );
   const sent = await campaignDeliveries([...res.keys()], ctx.organizationId, dbx);
-  return rows.map((r) => ({
-    ...r.c,
-    establishment: r.establishment,
-    results: res.get(r.c.id) ?? null,
-    delivery: r.c.status === "envoyee" ? (sent.get(r.c.id) ?? NO_DELIVERY) : null,
-  }));
+  return {
+    rows: rows.map((r) => ({
+      ...r.c,
+      establishment: r.establishment,
+      results: res.get(r.c.id) ?? null,
+      delivery: r.c.status === "envoyee" ? (sent.get(r.c.id) ?? NO_DELIVERY) : null,
+    })),
+    page,
+    pages,
+  };
 }
 
 export async function getCampaign(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
