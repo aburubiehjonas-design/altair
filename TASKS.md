@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.30300.0 (audit 360°, chantier 11, tours 163 à 165) : appareil trop ancien, un message dit quoi mettre à jour (C11-201) ; contraste élevé, choix annoncés, bouton de panne stable (C11-202 à C11-204).
+- [x] v0.3487.0 (audit 360°, chantier 11, tours 163 à 165) : appareil trop ancien, un message dit quoi mettre à jour (C11-201) ; contraste élevé, choix annoncés, bouton de panne stable (C11-202 à C11-204).
 - [x] v0.3472.0 : Marketing, tours 175 à 177, avis en attente annoncés et publication annulée à remettre (C04-432 à C04-434).
 - [x] v0.3473.0 (29/12/2026) : audit 360°, chantier 06 Sécurité, tours 264 à 266. Rapports de contrôle : négation loin du mot (C06-478), constats courants et cases cochées (C06-479), date de visite et « dans 6 mois » (C06-481). Factures d'artisan : montant avant HT ou TTC, jour du paiement écarté (C06-480).
 - [x] v0.3475.0 (audit 360°, chantier 11, tour 162) : bande de l'heure claire dans les applis Android 15, même téléphone en mode sombre (C11-200).
