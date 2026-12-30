@@ -4,6 +4,7 @@
 
 - [x] v0.3523.0 : Marketing, tours 196 à 198, défauts vus à l'écran (C04-461 à C04-464).
 - [x] v0.3525.0 (30/12/2026) : aide, tours 255 à 257 : quelqu'un qui a trop bu, drogue sur place, huit réponses de tous les jours. Tour 256 : horaires Facebook, publication recopiée. Tour 257 : coup de chaleur, 16 réponses à côté corrigées.
+- [x] v0.3526.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 129 : lignes scannées dont le calcul ne tombe pas juste, nommées dans « PDF en Excel » (CA20-304).
 - [x] v0.3516.0 : Marketing, tours 193 à 195, pages relues à l'œil (C04-456 à C04-460).
 - [x] v0.3520.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 128 : relevés et listes de prix scannés un peu de travers vers Excel et Word (CA20-296 à CA20-303).
 - [x] v0.3510.0 : Marketing, tours 190 à 192, pages les moins bien notées (C04-452 à C04-455).

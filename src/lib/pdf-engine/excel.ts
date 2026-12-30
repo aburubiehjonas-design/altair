@@ -1,4 +1,5 @@
 /** AltairPDF, « PDF en Excel » : les tableaux d'un PDF, ou d'un scan, dans un classeur (chantier 20). Serveur seulement. */
+import { oddRows } from "./row-sums";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -159,6 +160,9 @@ async function scanRules(words: PlacedWord[], img: Image): Promise<Rules | undef
   return rules && { ...rules, down: rules.down.filter((r) => r.to - r.from > 3 * tall) };
 }
 
+/** Lignes nommées au plus dans un avertissement. */
+const SAID_LINES = 12;
+
 /** Le classeur relu, et ce qui reste à vérifier à l'œil. */
 async function bookChecks({
   lost,
@@ -169,6 +173,7 @@ async function bookChecks({
   odd,
   scanned,
   headless,
+  oddLines,
 }: {
   lost: number;
   sheets: number;
@@ -178,6 +183,7 @@ async function bookChecks({
   odd: string[];
   scanned: number;
   headless: number;
+  oddLines: string[];
 }): Promise<QcCheck[]> {
   const checks: QcCheck[] = [
     {
@@ -216,6 +222,12 @@ async function bookChecks({
       label: "Milliers illisibles",
       status: "attention",
       detail: `${pluriel(headless, "montant commence", "montants commencent")} par « ? » : le chiffre des milliers n'a pas pu être lu.`,
+    });
+  if (oddLines.length)
+    checks.push({
+      label: "Calculs à vérifier",
+      status: "attention",
+      detail: `${pluriel(oddLines.length, "ligne lue ne tombe", "lignes lues ne tombent")} pas juste, un chiffre a pu être mal lu : ${oddLines.slice(0, SAID_LINES).join(" · ")}${oddLines.length > SAID_LINES ? "…" : ""}`,
     });
   return checks;
 }
@@ -319,6 +331,15 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const order = await parMorceaux(dateOrder(eachCell(sheets)));
   const { style, unsure, dots } = await parMorceaux(numberStyle(eachCell(sheets)));
   const habits = { order, style, dots };
+  const oddLines: string[] = [];
+  if (scanned.length) {
+    const read = new Set(scanned.flatMap((n) => grids[n - 1]?.grid ?? []));
+    for (const s of sheets) {
+      const odd = await parMorceaux(oddRows(s.rows, (r) => read.has(r), style));
+      const where = sheets.length > 1 ? `${s.name}, ligne` : "ligne";
+      for (const o of odd) oddLines.push(`${where} ${o.row + 1} (${o.why})`);
+    }
+  }
   const { links, lostLinks } = await linksByRow(grids, pages, scanned, linked);
   const cells: BookSheet[] = [];
   for (const s of sheets)
@@ -349,6 +370,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     odd,
     scanned: scanned.length,
     headless: pages.reduce((n, words) => n + words.filter((w) => /^\?\d/.test(w.text)).length, 0),
+    oddLines,
   });
   checks.push(...unreadCheck(unread));
   return {
