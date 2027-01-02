@@ -51,6 +51,7 @@ it("« 10 % » dans la colonne TVA n'est pas une remise ; annoncé comme remise,
       `Article     Qté     PU HT     ${column}     Montant`,
       "Huile     10     1,06     10 %     9,54",
       "TVA 20 %     1,91",
+      "Total TTC     11,45",
     ].join("\n");
   expect(verdict(text("TVA"))).toBe("a_verifier");
   expect(verdict(text("Remise"))).toBe("ok");

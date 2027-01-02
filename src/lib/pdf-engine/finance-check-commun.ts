@@ -81,9 +81,23 @@ export function numbersOf(line: string): { raw: string; value: D; index: number 
 export const LABEL = {
   ht: /\b(total\s*h\.?\s*t\.?|montant\s*h\.?\s*t\.?|total\s+hors\s+taxes?|sous[- ]total\s*h\.?t\.?|net\s+h\.?t\.?)\b/i,
   ttc: /\b(total\s*t\.?\s*t\.?\s*c\.?|montant\s*t\.?t\.?c\.?|total\s+toutes\s+taxes)\b/i,
-  tva: /\b(t\.?v\.?a\.?|vat)\b/i,
+  tva: /\b(t\.?v\.?a\.?|vat|i\.?v\.?a\.?|mwst|ust|btw)\b/i,
   du: /\b(net\s+[àa]\s+payer|total\s+[àa]\s+payer|reste\s+[àa]\s+payer|solde\s+(?:d[ûu]|[àa]\s+payer))/i,
 };
+/** Totaux nommés autrement, en français ou dans la langue d'un fournisseur étranger. Lus seulement seuls avec leur montant. */
+export const OTHER_NET =
+  /^\W{0,3}(?:base\s+h\.?t|base\s+imponible|(?:totale\s+)?imponibile|sub[- ]?total|net\s+(?:amount|total)|total\s+net|nettobetrag|nettosumme|zwischensumme)\b/i;
+export const OTHER_TOTAL =
+  /^\W{0,3}(?:(?:grand\s+|importe\s+|invoice\s+)?totale?|somme\s+due|[àa]\s+r[ée]gler|(?:total\s+)?amount\s+due|balance\s+due|montant\s+(?:total|d[ûu]|(?:[àa]\s+)?(?:r[ée]gler|payer))|gesamt(?:betrag|summe)?|(?:rechnungs|brutto|end)(?:betrag|summe)|summe)(?![\p{L}\d])/iu;
+/** « Total remise », « Total points fidélité », « Total poids » : une information, pas ce que la facture coûte. */
+export const SIDE_TOTAL =
+  /\b(?:remises?|rabais|ristournes?|[ée]conom\w{1,6}|points?|fid[ée]lit[ée]|poids|colis|articles?|quantit[ée]s?|pi[èe]ces|consignes?|emballages?|acomptes?|avoirs?|vers[ée]s?|pay[ée]s?|discounts?|savings|paid|weight|sconto|peso|descuento|rabatt|gewicht)(?![\p{L}\d])/iu;
+/** Ce qui reste à payer : ce total-là n'est jamais laissé de côté. */
+export const PAYABLE = /r[ée]gler|payer|\bd[ûu]e?(?![\p{L}\d])|pagar/iu;
+/** « Totale IVA inclusa », « Total incl. VAT » : un total TTC, pas un montant de TVA. */
+export const TAX_INCLUDED =
+  /\b(?:total|gesamt|summe).{0,20}\b(?:(?:tva|iva|vat|mwst)\s{1,3}(?:incl|compris)|in[ck]l\S{0,7}\s{1,3}(?:tva|iva|vat|mwst))/i;
+
 /** Ce qui s'ajoute ou se retranche entre les lignes et les totaux d'une facture. */
 export const LESS =
   /\b(remise|rabais|ristourne|escompte|acompte|arrhes|avoir|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|vers))/i;
@@ -135,7 +149,7 @@ export const PAID = /\b(acompte|arrhes|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|ver
 
 /** Montant d'information : ni un article, ni un forfait. Écrit sans accent, la lecture les perd souvent. */
 const NOT_SOLD =
-  /total|\bs ?tot|\breport(?:er|s)?\b|\breste\b|\bsolde|encours|cumul|anterieur|precedent|\bregle|\bpaye|\brecu\b|echeance|\brappel|\bdont\b|\bbase\b|poids|volume|\bkg\b|\bbrut|\bnet\b|colis|palette|\bnombre|capital|plafond|\bvaleur|conseille|\bmontant|\bht\b|\bttc\b/;
+  /total|\bs ?tot|\breport(?:er|s)?\b|\breste\b|\bsolde|encours|cumul|anterieur|precedent|\bregle|\bpaye|\brecu\b|echeance|\brappel|\bdont\b|\bbase\b|poids|volume|\bkg\b|\bbrut|\bnet\b|colis(?! frais)|palette|\bnombre|capital|plafond|\bvaleur|conseille|\bmontant|\bht\b|\bttc\b/;
 export const isNotSold = (label: string) =>
   NOT_SOLD.test(
     label
@@ -429,6 +443,8 @@ export interface Lu {
   vat: { rate: D; amount: D; base: D | null; line: number; source: string }[];
   htLine: number;
   ttcLine: number;
+  /** Totaux nommés autrement que « HT » ou « TTC », dans l'ordre. */
+  grands: { value: D; line: number }[];
   articles: number;
   articleSum: D;
   due: { value: D; line: number } | null;
