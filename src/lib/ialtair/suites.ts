@@ -8,7 +8,7 @@ import { toDecimal } from "@/lib/finance";
 import { addDaysIso } from "@/lib/reports/period";
 import type { IntentionId } from "./intentions";
 import { seulementPeriode } from "./periode";
-import { dangerDit } from "./urgences";
+import { dangerDit, petitAccident } from "./urgences";
 
 export type Avant = {
   sujets: readonly IntentionId[];
@@ -6171,7 +6171,8 @@ const APRES_UNE_REGLE: readonly {
       "(?:est ce que )?(?:il|elle|je|on) (?:doit |dois )?(?:l |le |la )?(?:aller|emmener?|amener?|envoyer?|envoie|va)(?: \\w+)? (?:a l hopital|aux urgences|chez le medecin|voir un medecin)",
     ),
     dite: /^(?!.*client).*(?<= |^)(?:brul\w*|coupe\w*|bless\w*|tombe\w*|accident|malaise)(?= |$)/,
-    question: "un employe s est brule",
+    // Une simple brûlure garde son guide ; un danger mortel garde sa consigne.
+    question: (_, d) => (/^(?!Une brûlure)/.test(dangerDit(d)?.titre ?? "Une brûlure") ? d : "un employe s est brule"),
   },
   {
     mots: seule(
@@ -6661,7 +6662,8 @@ const APRES_UNE_REGLE: readonly {
       "(?:est ce que )?(?:je |on )?(?:(?:peux|peut|dois) )?(?:le |la )?(?:renvoyer?|renvoie|laisser?|ramener?|raccompagner?|faire) (?:rentrer(?: chez (?:lui|elle))?|partir|repartir|chez (?:lui|elle)|a la maison)",
     ),
     dite: /(?<= |^)(?:ivres?|bourree?s?|saoule?s?|soule?s?|alcoolisee?s?|drogue\w*)(?= |$)/,
-    question: "faire rentrer un salarie pas en etat",
+    question: (_, d) =>
+      dangerDit(d) || petitAccident(d) || /(?<= |^)clients?/.test(d) ? d : "faire rentrer un salarie pas en etat",
   },
   // « La machine à café est en panne », puis « ça va coûter combien ? » : ce qui a été dépensé en entretien.
   {
@@ -10962,7 +10964,9 @@ const APRES_UNE_REGLE: readonly {
       "(?:et )?(?:est ce que )?(?:je |on )(?:(?:peux |peut |dois |doit )?(?:le |la )(?:renvoie|renvoyer|vire|virer|fais rentrer|laisse (?:travailler|partir|conduire)|paie|paye|payer)(?: (?:chez (?:lui|elle)|pour la journee|quand meme|sa journee))?|fais quoi)",
     ),
     dite: /(?<= |^)(?:ivre|alcool|drogue\w*|bourree?|soul|saoul)(?= |$)/,
-    question: "un salarie est ivre au travail",
+    // « Un client ivre est inconscient », puis « je fais quoi ? » : le massage cardiaque, et non un salarié ivre.
+    question: (_, d) =>
+      dangerDit(d) || petitAccident(d) || /(?<= |^)clients?/.test(d) ? d : "un salarie est ivre au travail",
   },
   // Tour 200. « Le contrôle a mis une remarque », puis « j'ai combien de temps ? », « ils reviennent quand ? » : jamais la trésorerie.
   {
@@ -11016,7 +11020,13 @@ const APRES_UNE_REGLE: readonly {
     question: "payer une livraison incomplete",
   },
 ];
+/** « Je fais quoi ? », « et là ? », « c'est grave ? » après un danger : toujours la consigne de ce danger. */
+const QUE_FAIRE = seule(
+  "(?:et |alors |mais )?(?:la |maintenant )?(?:(?:je |on )(?:dois |doit )?(?:fais|fait|faire) (?:quoi|comment)|quoi faire|que faire|qu est ce que (?:je |on )(?:fais|fait))(?: (?:maintenant|la|alors|en attendant))?|(?:et )?(?:la|maintenant)|(?:et )?(?:est ce que )?c est grave",
+);
+
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
+  if (QUE_FAIRE.test(texte) && dangerDit(derniere)) return derniere;
   for (const x of APRES_UNE_REGLE) {
     const m = x.mots.exec(texte);
     if (m && x.dite.test(derniere)) return typeof x.question === "string" ? x.question : x.question(m, derniere);

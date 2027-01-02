@@ -107,6 +107,18 @@ describe("IA.LTAIR, tours 198 à 200", () => {
     [["Un client sent l'alcool et il frappe ma serveuse"], "Une personne violente"],
     [["Un client sent l'alcool et il saigne"], "Une personne saigne beaucoup"],
     [["Un enfant enfermé dans la voiture au soleil"], "Un enfant seul dans une voiture"],
+    // Une suite ne remplace jamais un danger mortel par un conseil du travail.
+    [["Un client ivre est inconscient", "Je fais quoi"], "Une personne ne réagit plus"],
+    [["Un client ivre est inconscient", "Je le renvoie chez lui"], "Une personne ne réagit plus"],
+    [["Un collègue ivre ne respire plus", "Je fais quoi"], "Une personne ne réagit plus"],
+    [["Mon cuisinier est ivre et s'est coupé, il saigne beaucoup", "Je fais quoi"], "Une personne saigne beaucoup"],
+    [["Mon serveur est bourré et il a un couteau", "Je le renvoie chez lui"], "Une personne violente"],
+    [["Un client ivre", "Je fais quoi"], "Un client ivre"],
+    [["Un client sent l'alcool", "Je fais quoi"], "Un client ivre"],
+    [["Un collègue sent l'alcool", "Je fais quoi"], "Un salarié ivre ou drogué au travail"],
+    [["Un serveur est tombé et il ne respire plus", "Et maintenant"], "Une personne ne réagit plus"],
+    [["Accident du travail, le commis est inconscient", "Il doit aller à l'hôpital"], "Une personne ne réagit plus"],
+    [["Le chef s'est brûlé et il a du mal à respirer", "Je fais quoi"], "Une personne va très mal"],
     [["Entorse et os qui sort"], "Une personne blessée ou qui va mal"],
     [["Cheville tordue et tête cognée"], "Une personne blessée ou qui va mal"],
   ])("« %j » ouvre « %s »", async (questions, titre) => {
