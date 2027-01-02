@@ -7189,7 +7189,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "La fin du régime simplifié de TVA",
       texte:
-        "Il s'arrête le 1er janvier 2027, sans démarche de votre part. Jusqu'à 1 million d'euros de ventes hors taxes par an, la TVA se déclare tous les trois mois ; au-dessus, chaque mois. Les acomptes de juillet et de décembre disparaissent. La dernière déclaration annuelle, pour 2026, part au plus tard le 4 mai 2027.",
+        "Il n'existe plus depuis le 1er janvier 2027, sans démarche de votre part. Jusqu'à 1 million d'euros de ventes hors taxes par an, la TVA se déclare tous les trois mois ; au-dessus, chaque mois. Les acomptes de juillet et de décembre ont disparu. La dernière déclaration annuelle, pour 2026, part au plus tard le 4 mai 2027.",
       page: { href: "/banque", label: "Prévoir la TVA" },
       source: {
         label: "impots.gouv.fr, fin du régime simplifié de TVA",
@@ -7202,7 +7202,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Impôt sur les pourboires",
       texte:
-        "Non jusqu'en 2028, ni impôt ni cotisations, pour un salarié au contact des clients qui gagne moins de 1,6 fois le SMIC, soit environ 3 036 € brut par mois depuis la hausse de décembre 2026. Au-dessus, ils sont imposables. Source : loi de finances pour 2026.",
+        "Non jusqu'à fin 2029, ni impôt ni cotisations, pour un salarié au contact des clients qui gagne moins de 1,6 fois le SMIC, soit environ 3 036 € brut par mois depuis la hausse de décembre 2026. Au-dessus, ils sont imposables. Source : loi de finances pour 2027.",
       source: {
         label: "Service-Public Entreprendre, pourboires",
         url: "https://entreprendre.service-public.gouv.fr/actualites/A18726",
@@ -8764,7 +8764,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Titres-restaurant",
       texte:
-        "25 € au plus par jour et par client. Le reste se paie autrement. Ce plafond est celui de 2026, annoncé inchangé pour 2027 : vérifiez-le si la règle change.",
+        "25 € au plus par jour et par client. Le reste se paie autrement. Ce plafond n'a pas changé en 2027. Il sera plus haut dans les restaurants à partir de janvier 2028.",
     },
   },
   {

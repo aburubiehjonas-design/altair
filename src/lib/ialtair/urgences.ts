@@ -580,9 +580,13 @@ const URGENCES: readonly RegleDite[] = [
     si: [
       mots(FROID_CLOS),
       mots("fermee?s?|claquee?s?|ouvre (?:plus|pas)|bloquee?s?"),
-      mots("(?:suis|sommes|on est|il est|elle est|sont) (?:encore |toujours |restee? )*(?:dedans|a l interieur)"),
+      mots(
+        `(?:suis|sommes|on est|il est|elle est|(?:ils|elles) sont) (?:encore |toujours |restee? |fermee?s? )*(?:dedans|a l interieur|dans (?:la |le |l |une? )?${FROID_CLOS})`,
+      ),
     ],
-    sauf: mots(`${PAS_UNE_PERSONNE_AU_FROID}|${PLUS_GRAVE}`),
+    sauf: mots(
+      `ferme (?:pas|plus|mal|bien)|pour (?:ranger|nettoyer|compter)|${PAS_UNE_PERSONNE_AU_FROID}|${PLUS_GRAVE}`,
+    ),
     dit: ENFERMEE,
   },
   // « La poignée intérieure est cassée et je suis dedans » : le lieu n'est pas dit.
@@ -705,7 +709,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      `factures?|prix|combien|contrat|fournisseurs?|consomm\\w*|rouvr\\w*|reouvr\\w*|compteur|four a gaz|robinet|poignee|quand|comment|${PLUS_DE_SOUFFLE}`,
+      `factures?|prix|combien|contrat|fournisseurs?|consomm\\w*|rouvr\\w*|reouvr\\w*|compteur|four a gaz|robinet|poignee|quand|comment|normale?(?:ment)?|${PLUS_DE_SOUFFLE}`,
     ),
     dit: ODEUR_DE_GAZ,
   },
@@ -1075,7 +1079,7 @@ const URGENCES: readonly RegleDite[] = [
   // « Un feu en cuisine, un serveur est brûlé » : les secours, puis la brûlure (CA15-194).
   {
     si: [
-      mots("feu|incendie|flammes?"),
+      mots("feu|incendie|flammes?|(?:ca|tout|papiers?|cartons?) (?:brule|crame|flambe) (?:dans|en|partout|au|a la)"),
       mots(
         `(?:${PERSONNES}|chef|barman|apprentie?|stagiaire|equipier|je|on) (?:me |m |s |se |a |ai )?(?:est |suis |etait |sont |ete )?(?:gravement |un peu |legerement |aussi )?brulee?s?|(?:me suis|s est|se sont) brulee?s?|brulures?`,
       ),

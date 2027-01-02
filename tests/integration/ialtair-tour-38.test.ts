@@ -131,7 +131,7 @@ describe("IA.LTAIR, tour 38 : questions de tous les jours", () => {
     ["J'ai le droit de filmer mes salariés ?", "Caméras et équipe", /un mois au plus/],
     ["Est-ce que je peux refuser un chien au restaurant ?", "Un chien au restaurant", /chien guide/],
     ["Un client part sans payer, je fais quoi ?", "Un client part sans payer", /filouterie/],
-    ["Le pourboire est imposable ?", "Impôt sur les pourboires", /jusqu'en 2028/],
+    ["Le pourboire est imposable ?", "Impôt sur les pourboires", /fin 2029/],
   ] as const)("la règle, et non un chiffre du restaurant (C15-318) : %s", async (q, titre, texte) => {
     const b = await dire(q);
     expect(b.titre).toBe(titre);

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.34600.0 (02/01/2027) : Aide, tours 268 et 269 : « il faut… ? », « c'est obligatoire… ? », « qu'est-ce que je risque… ? », règles du 1er janvier 2027.
 - [x] v0.3557.0 : Marketing, tours 208 à 210, carte d'avis, photos internes, prénoms et marqueurs (C04-483 à C04-490).
 - [x] v0.3558.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tours 132 et 133 : remises en euros, prix brut et prix net, noms et descriptions dans « Vérifier une facture » (CA20-314 à CA20-318).
 - [x] v0.3559.0 (30/12) : Aide, tours 266 et 267 : « je peux… ? », « c'est grave si… ? », « j'ai le droit… ? » (environ 65 réponses, salarié et responsable).
