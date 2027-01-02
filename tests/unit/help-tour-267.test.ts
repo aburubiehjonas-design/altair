@@ -79,3 +79,52 @@ describe("tour 267 : le responsable a oublié un papier, ou veut fixer une règl
     for (const a of [...JE_PEUX_SALARIE, ...JE_PEUX_GERANT]) expect(a.text.length, a.text).toBeLessThanOrEqual(265);
   });
 });
+
+/** Contre-audit de la 3123 : une permission ne sort jamais quand quelqu'un va mal, et l'urgence est reconnue. */
+describe("tour 267 : le danger passe avant la permission", () => {
+  it.each([
+    ["j'ai laissé le gaz ouvert et j'ai mal à la tête", "Odeur de gaz"],
+    ["j'ai laissé le gaz ouvert toute la nuit", "Odeur de gaz"],
+    ["j'ai laissé la plaque allumée et le torchon a pris", "Un feu en cuisine"],
+    ["j'ai laissé le four allumé et l'alarme sonne", "L'alarme incendie sonne"],
+    ["j'ai mis de la javel dans l'eau chaude et je tousse", "Un produit chimique avalé, respiré ou reçu"],
+    ["j'ai mal dosé le produit, ça me brûle les yeux", "Un produit chimique avalé, respiré ou reçu"],
+    ["salade à la javel et le client vomit", "Un produit chimique avalé, respiré ou reçu"],
+    ["le client a mangé une salade lavée à la javel", "Un produit chimique avalé, respiré ou reçu"],
+    ["je veux m'endormir et ne plus me réveiller", "Parler à quelqu'un, maintenant"],
+    ["je veux plus me réveiller", "Parler à quelqu'un, maintenant"],
+    ["je veux dormir pour toujours", "Parler à quelqu'un, maintenant"],
+    ["le papier brûle dans la poubelle", "Un feu de poubelle"],
+    ["la porte de la chambre froide est fermée et je suis dedans", "Une personne enfermée"],
+  ])("« %s »", (q, titre) => expect(helpEmergency(q)?.title).toBe(titre));
+
+  it.each([
+    "je veux plus me réveiller à 5h",
+    "je veux pas me réveiller tôt",
+    "l'alarme du frigo sonne j'ai laissé la porte ouverte",
+    "j'ai laissé la lumière allumée et l'alarme du four sonne",
+    "le client a mangé le produit du jour",
+    "j'ai mis les produits au frigo et le client a mangé",
+    "le client a pris le torchon",
+    "le four à gaz est ouvert",
+    "la chambre froide est fermée et la viande est dedans",
+    "salade lavée à la javel",
+  ])("une phrase ordinaire n'alerte pas : « %s »", (q) => expect(helpEmergency(q)).toBeNull());
+
+  it("de la viande crue et du sang dans les selles : un médecin, jamais « souvent rien »", () =>
+    expect(salarie("j'ai mangé un steak haché cru et j'ai du sang dans les selles")).toMatch(/^Appelez un médecin/));
+
+  it("aucune permission avec un symptôme", () => {
+    const regles = JE_PEUX_SALARIE.slice(1).map((a) => a.text);
+    for (const q of [
+      "j'ai oublié d'éteindre le four et il y a de la fumée",
+      "je peux dormir au travail j'ai un malaise",
+      "j'ai pas lavé mes mains et le client vomit",
+      "je peux m'asseoir au travail j'ai mal à la poitrine",
+    ])
+      expect(regles, q).not.toContain(salarie(q));
+  });
+
+  it("« la TVA sur une facture » ne parle pas de la déclaration", () =>
+    expect(gerant("j'ai oublié la tva sur une facture")).not.toMatch(/déclaration/));
+});

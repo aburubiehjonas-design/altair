@@ -4,10 +4,30 @@
  */
 import type { Answer } from "./index";
 
-const has = (asked: string, ...all: RegExp[]) => all.every((re) => re.test(asked));
+/** Quelqu'un va mal, une alarme sonne, quelque chose brûle : une permission ne se donne plus (contre-audit de la 3123). */
+const VA_MAL =
+  / (?:vomi\w*|touss\w*|nausee|vertige|malaise|evanoui\w*|conscience|inconscient\w*|saigne\w*|sang|fievre|diarrhee|etouff\w*|suffoqu\w*|gonfl\w*|respire\w*|convuls\w*|alarme|fumee|flamme|incendie|tete qui tourne|mal (?:a|au|aux) (?:la |l )?(?:tete|crane|ventre|gorge|yeux?|coeur|poitrine|estomac)|(?:brule|pique) (?:le|la|aux) (?:yeux?|gorge|peau|nez)|a pri(?: feu)?(?= $)|a pri feu) /;
+
+const has = (asked: string, ...all: RegExp[]) => !VA_MAL.test(asked) && all.every((re) => re.test(asked));
 
 /** Mon espace : hygiène, sécurité et droits, dits à celui qui a le produit en main. */
 export const JE_PEUX_SALARIE: readonly Answer[] = [
+  {
+    // Un aliment mal cuit ET un signe : jamais « souvent, il ne se passe rien ».
+    when: (a) =>
+      / (?:mange|avale|goute) /.test(a) &&
+      / (?:cru|crue|rose|pa cuit|pas cuit|mal cuit|perime|perimee|avarie|avariee) /.test(a) &&
+      / (?:sang|fievre|vomi\w*|diarrhee|mal au ventre) /.test(a),
+    words: [],
+    text: "Appelez un médecin aujourd'hui, même si cela paraît passer. Du sang dans les selles, une forte fièvre, un malaise, un enfant ou une femme enceinte ? Appelez le 15 tout de suite. Dites ce qui a été mangé et quand, et prévenez votre responsable.",
+  },
+  {
+    when: (a) =>
+      has(a, / gaz /, / (?:oublie|laisse) /, / (?:eteindre|fermer|couper|allume) /) &&
+      !/ (?:odeur|sent|ouvert) /.test(a),
+    words: [],
+    text: "Vous êtes parti ? Appelez tout de suite un responsable ou un collègue sur place, pour qu'on aille couper. Personne ? Appelez Urgence Sécurité Gaz au 0 800 47 33 33, gratuit, jour et nuit. Une odeur de gaz : n'entrez pas, n'allumez rien, appelez de dehors.",
+  },
   {
     when: (a) =>
       has(
@@ -143,7 +163,11 @@ export const JE_PEUX_SALARIE: readonly Answer[] = [
   },
   {
     when: (a) =>
-      has(a, / (?:poele|casserole|cocotte|moule) /, / (?:rayee|raye|abimee|abime|ecaillee|ecaille|decollee|noircie) /),
+      has(
+        a,
+        / (?:poele|casserole|cocotte|moule) /,
+        / (?:rayee|raye|abimee|abime|ecaillee|ecaille|decollee|noircie) /,
+      ) && !/ (?:declarer|signaler|racheter|remplacer|commander) /.test(a),
     words: [],
     text: "Si le revêtement s'écaille ou part en morceaux, non : il peut finir dans le plat. Mettez-la de côté et dites-le à votre responsable. De petites traces, sans rien qui se décolle ? Demandez-lui avant de vous en servir.",
   },
@@ -181,7 +205,9 @@ export const JE_PEUX_SALARIE: readonly Answer[] = [
   {
     when: (a) =>
       has(a, / (?:photo|photographier|filmer|video) /, / (?:client|cliente|chef|patron|responsable|collegue) /) &&
-      !/ (?:profil|envoyer|envoie|responsable a|(?:client|cliente) a pri|me film\w*|m a film\w*|me prend) /.test(a),
+      !/ (?:profil|envoyer|envoie|responsable a|(?:client|cliente) a pri|voleur|vol|vole|plainte|police|me film\w*|m a film\w*|me prend) /.test(
+        a,
+      ),
     words: [],
     text: "Pas sans son accord, et jamais pour la mettre en ligne. Vous voulez prouver un problème au travail ? Notez plutôt la date, l'heure, les faits et les témoins, puis appelez l'inspection du travail : c'est gratuit.",
   },
@@ -240,7 +266,7 @@ export const JE_PEUX_SALARIE: readonly Answer[] = [
       has(
         a,
         / (?:oublie|laisse) /,
-        / (?:gaz|four|friteuse|feu|plaque|plancha|gazinier\w*) /,
+        / (?:four|friteuse|feu|plaque|plancha|gazinier\w*) /,
         / (?:eteindre|eteint|fermer|ferme|couper|coupe|allume|allumee|ouvert) /,
       ) && !/ (?:odeur|fumee|flamme|brule|sent) /.test(a),
     words: [],
@@ -483,7 +509,8 @@ export const JE_PEUX_GERANT: readonly Answer[] = [
         / (?:changer|modifier|refaire|repousser|corriger) /,
         / (?:date|dlc) /,
         / (?:etiquette|produit|dlc|barquette) /,
-      ) && !/ (?:erreur|faute|trompe|livraison|commande|imprimante|format|fausse|fau) /.test(a),
+      ) &&
+      !/ (?:erreur|faute|trompe|illisible|effacee|abimee|livraison|commande|imprimante|format|fausse|fau) /.test(a),
     words: [],
     gerant: true,
     text: "Jamais pour garder un produit plus longtemps : c'est une tromperie, et un risque pour vos clients. L'étiquette porte une erreur ? Annulez-la et refaites-la avec la vraie date d'ouverture ou de fabrication.",
@@ -578,7 +605,9 @@ export const JE_PEUX_GERANT: readonly Answer[] = [
     guide: "retrouver-une-facture",
   },
   {
-    when: (a) => has(a, / tva /, / (?:retard|oublie|en retard|pa paye|pas paye|pa declaree|pas declaree) /),
+    when: (a) =>
+      has(a, / tva /, / (?:retard|oublie|en retard|pa paye|pas paye|pa declaree|pas declaree) /) &&
+      !/ (?:facture|devi|ticket|produit|plat|carte) /.test(a),
     words: [],
     gerant: true,
     text: "Déposez la déclaration tout de suite, même sans pouvoir payer : ne rien envoyer coûte plus cher. Demandez ensuite un délai de paiement depuis votre espace sur impots.gouv.fr, et prévenez votre comptable aujourd'hui.",
