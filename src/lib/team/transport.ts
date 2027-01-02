@@ -104,12 +104,22 @@ export const TRANSPORT_RULES: readonly TransportRule[] = [
     verifiedOn: "2026-12-20",
   },
   {
+    // Loi publiée : numéro et date lus sur budget.gouv.fr. Plafond lu chez Capstan et LégiFiscal, article de loi non retrouvé.
     from: "2027-01-01",
+    to: "2027-12-31",
+    minRatePct: "50",
+    exemptMaxRatePct: "75",
+    source:
+      "Loi n° 2026-1330 du 30/12/2026 de finances pour 2027 : exonération jusqu'à 75 % maintenue en 2027 (Capstan Avocats, 31/12/2026)",
+    verifiedOn: "2027-01-02",
+  },
+  {
+    from: "2028-01-01",
     to: null,
     minRatePct: "50",
     exemptMaxRatePct: null,
-    source: "Code du travail L3261-2, R3261-1 ; plafond d'exonération 2027 non publié au 20/12/2026",
-    verifiedOn: "2026-12-20",
+    source: "Code du travail L3261-2, R3261-1 ; plafond d'exonération 2028 non publié au 02/01/2027",
+    verifiedOn: "2027-01-02",
   },
 ];
 

@@ -167,6 +167,7 @@ export function EndContractForm({
   reasons,
   defaultDate,
   defaultReason,
+  planned = [],
 }: {
   contractId: string;
   /** `hint` : préavis ou délai à connaître avant de choisir le dernier jour ; `warning` : rupture interdite en ce moment. */
@@ -174,10 +175,14 @@ export function EndContractForm({
   defaultDate?: string;
   /** Motif déjà enregistré : rouvrir la fenêtre pour changer la date ne le fait plus ressaisir. */
   defaultReason?: string;
+  /** Dates d'effet des changements déjà prévus : un départ avant eux les retire, à dire avant d'enregistrer (C02-349). */
+  planned?: readonly string[];
 }) {
   const [s, a, p] = useActionState(sansCoupure(endContractAndSay), init);
   const aSubmit = useKeptSubmit(s, a);
   const [reason, setReason] = useState(defaultReason ?? "");
+  const [lastDay, setLastDay] = useState(defaultDate ?? "");
+  const lost = /^2\d{3}-/.test(lastDay) ? planned.filter((d) => d > lastDay) : [];
   const { hint, warning } = reasons.find((r) => r.code === reason) ?? {};
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
@@ -187,7 +192,13 @@ export function EndContractForm({
           <Label htmlFor={`end-${contractId}`} required>
             Dernier jour travaillé
           </Label>
-          <Input id={`end-${contractId}`} name="endDate" type="date" defaultValue={defaultDate ?? ""} />
+          <Input
+            id={`end-${contractId}`}
+            name="endDate"
+            type="date"
+            defaultValue={defaultDate ?? ""}
+            onChange={(e) => setLastDay(e.target.value)}
+          />
         </div>
         <div>
           <Label htmlFor={`reason-${contractId}`} required>
@@ -211,6 +222,13 @@ export function EndContractForm({
         </div>
       </div>
       <div id={`reason-hint-${contractId}`} role="status" className="space-y-2 text-xs text-muted">
+        {lost.length > 0 && (
+          <p className="text-sm font-medium text-danger" data-lost-changes>
+            Changement de contrat prévu le {lost.map((d) => d.split("-").reverse().join("/")).join(" et le ")}, après ce
+            dernier jour : il n&apos;aura pas lieu. Vérifiez la date : si elle était fausse, il faudrait le refaire, et
+            le faire signer de nouveau s&apos;il l&apos;était.
+          </p>
+        )}
         {warning && <p className="text-sm font-medium text-danger">{warning}</p>}
         {hint && <p>{hint}</p>}
       </div>

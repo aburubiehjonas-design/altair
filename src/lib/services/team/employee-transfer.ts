@@ -308,7 +308,7 @@ async function transferEmployeeUnscoped(
         amendsId: _am,
         startDate,
         trialEndDate: _tr,
-        endReason: _er,
+        endReason,
         hireTime: _ht,
         dpaeStatus: _ds,
         dpaeDeclaredOn: _dd,
@@ -327,7 +327,8 @@ async function transferEmployeeUnscoped(
           employeeId: copy!.id,
           startDate: n ? startDate : date,
           amendsId: previous?.id ?? null,
-          endReason: n < copied.length - 1 ? "avenant" : null,
+          // Départ déjà prévu : sa date suit, son motif aussi (C02-350).
+          endReason: n < copied.length - 1 ? "avenant" : endReason === "avenant" ? null : endReason,
           createdBy: ctx.userId!,
         })
         .returning({ id: C.id });

@@ -101,8 +101,8 @@ describe("montant pris en charge", () => {
       "0.00",
       "0.00",
     ]);
-    const janvier = titre("navigo_mois", "2027-01-01", "2027-01-31", { employerRatePct: "80" });
-    expect(monthAmount([janvier], "2027-01", null).overExemption).toBeNull();
+    const janvier = titre("navigo_mois", "2028-01-01", "2028-01-31", { employerRatePct: "80" });
+    expect(monthAmount([janvier], "2028-01", null).overExemption).toBeNull();
   });
   it("texte de la fin de mois", () => {
     const annuel = titre("navigo_annuel", "2026-03-15", "2027-03-14", { amount: "1200" });
@@ -122,7 +122,7 @@ describe("montant pris en charge", () => {
     expect([sentState("Navigo mois 40,00 €", ""), sentState("panier", "")]).toEqual(["a_regulariser", null]);
   });
   it("règle du jour, plafond annoncé seulement s'il est connu", () => {
-    expect(["2025-12-31", "2026-01-01", "2026-12-31", "2027-01-01"].map((d) => ruleFor(d).exemptMaxRatePct)).toEqual([
+    expect(["2025-12-31", "2026-01-01", "2027-12-31", "2028-01-01"].map((d) => ruleFor(d).exemptMaxRatePct)).toEqual([
       null,
       "75",
       "75",
@@ -130,7 +130,7 @@ describe("montant pris en charge", () => {
     ]);
     expect(() => ruleFor("2008-12-31")).toThrow("Aucune règle");
     expect(phraseExoneration("2026-12")).toBe("Exonération jusqu'à 75 % en 2026.");
-    expect(phraseExoneration("2027-01")).toContain("Plafond d'exonération de 2027 non connu");
+    expect(phraseExoneration("2027-01")).toBe("Exonération jusqu'à 75 % en 2027.");
   });
 });
 

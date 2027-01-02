@@ -107,10 +107,19 @@ describe("transport : montant du mois", () => {
     // 80 % − 75 % = 5 % de 90,80 = 4,54 €
     expect(m.overExemption?.toFixed()).toBe("4.54");
   });
-  it("plafond d'exonération non vérifié pour 2027 : null, jamais inventé", () => {
-    const p = pass({ kind: "navigo_mois", amount: "92", coverStart: "2027-01-01", coverEnd: "2027-01-31" });
-    expect(monthAmount([p], "2027-01", 35 * H).overExemption).toBeNull();
-    expect(ruleFor("2027-02-01").exemptMaxRatePct).toBeNull();
+  it("plafond d'exonération : 75 % encore en 2027, null en 2028 (loi pas encore votée), jamais inventé", () => {
+    const on = (y: string) =>
+      pass({
+        kind: "navigo_mois",
+        amount: "92",
+        employerRatePct: "80",
+        coverStart: `${y}-01-01`,
+        coverEnd: `${y}-01-31`,
+      });
+    // 80 % − 75 % = 5 % de 92 = 4,60 €
+    expect(monthAmount([on("2027")], "2027-01", 35 * H).overExemption?.toFixed()).toBe("4.60");
+    expect(monthAmount([on("2028")], "2028-01", 35 * H).overExemption).toBeNull();
+    expect(ruleFor("2028-02-01").exemptMaxRatePct).toBeNull();
   });
   it("un titre à vérifier ou refusé ne compte jamais", () => {
     expect(monthAmount([{ ...navigo, review: "a_verifier" }], "2026-12", 35 * H).employer.isZero()).toBe(true);
@@ -383,7 +392,8 @@ describe("transport : saisie et lecture d'un justificatif", () => {
 
   it("la phrase d'exonération suit l'année affichée, sans inventer un plafond", () => {
     expect(phraseExoneration("2026-12")).toBe("Exonération jusqu'à 75 % en 2026.");
-    expect(phraseExoneration("2027-01")).toContain("2027 non connu");
+    expect(phraseExoneration("2027-01")).toBe("Exonération jusqu'à 75 % en 2027.");
+    expect(phraseExoneration("2028-01")).toContain("2028 non connu");
     expect(phraseExoneration("2025-12")).not.toMatch(/75/);
   });
 });
