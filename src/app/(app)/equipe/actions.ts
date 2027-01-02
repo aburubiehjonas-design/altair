@@ -411,6 +411,9 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
       status: "success",
       message: [
         "Fin de contrat enregistrée.",
+        r.removed.length
+          ? `${r.removed.length > 1 ? "Les changements prévus" : "Le changement prévu"} le ${r.removed.map((d) => d.split("-").reverse().join("/")).join(" et le ")}, après ce départ, ${r.removed.length > 1 ? "sont retirés" : "est retiré"} du contrat.`
+          : "",
         r.exited ? exitMessage(r.exited) : "",
         r.shiftsLeft
           ? `Encore ${pluriel(r.shiftsLeft.count, "shift prévu", "shifts prévus")} après cette date, à partir du ${r.shiftsLeft.first.split("-").reverse().join("/")} : rendez-les à pourvoir en un clic, onglet Contrats de sa fiche.`

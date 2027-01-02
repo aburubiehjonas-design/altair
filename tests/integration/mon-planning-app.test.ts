@@ -286,7 +286,9 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
     // Le même papier renvoyé après une coupure : dit franchement, le responsable ne le reçoit pas deux fois.
     await expect(send()).rejects.toThrow(/déjà dans vos documents/);
     expect(await alerts()).toBeGreaterThan(0);
-    await expect(withdrawMyFile(eva, first)).rejects.toThrow(/ne peut plus/);
+    // Une collègue : même réponse que pour un numéro inventé (tour 256), et le document reste.
+    await withdrawMyFile(eva, first);
+    expect((await myFiles(leo)).map((f) => f.id)).toContain(first);
     await withdrawMyFile(leo, first);
     // Réponse perdue par une coupure, retrait refait (tour 199) : confirmé, pas renvoyé vers le responsable.
     await withdrawMyFile(leo, first);

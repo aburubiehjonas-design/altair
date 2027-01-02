@@ -6,6 +6,7 @@ import { useStored, writeStored } from "@/lib/react/use-stored";
 import {
   ENVOYE,
   envoyerGardes,
+  oublierAnciens,
   keptKey,
   pourSociete,
   readKept,
@@ -73,6 +74,7 @@ export function KeptPunches({ userId, orgId }: { userId: string; orgId: string }
   // L'écran Pointer envoie et affiche lui-même sa file.
   const path = usePathname();
   const here = path !== "/mon-planning/pointer" && path !== "/moi/pointer";
+  useEffect(() => oublierAnciens(userId), [userId]);
   useEffect(() => {
     if (!here) return;
     return surveillerEnvoi(() => {

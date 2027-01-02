@@ -401,7 +401,7 @@ export async function withdrawMyFile(ctx: AccessContext, fileId: string, dbx: DB
       const [there] = await tx
         .select({ id: F.id })
         .from(F)
-        .where(and(eq(F.id, fileId), eq(F.organizationId, ctx.organizationId)));
+        .where(and(eq(F.id, fileId), eq(F.organizationId, ctx.organizationId), eq(F.employeeId, me.id)));
       if (!there) return;
       throw new SpaceError(
         "Ce document ne peut plus être retiré ici : demandez à votre responsable de le supprimer de votre fiche.",
