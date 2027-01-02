@@ -221,6 +221,7 @@ export const GROUPED: ReadonlySet<string> = new Set([
   "presence_a_corriger",
   "connexion_coupee",
   "lecture_incomplete",
+  "cle_a_renouveler",
   "ventes_incompletes",
 ]);
 export const GROUP_WAIT_MS = 10 * 60_000;

@@ -51,4 +51,10 @@ describe("appli HACCP, tour 9 : saisie gardée et listes repliées", () => {
     expect(src).toContain("data-cartes");
     expect(src).toContain("data-label={j ? b.columns[j] : undefined}");
   });
+
+  it("historique au téléphone : une valeur longue passe sous le nom au lieu de l'écraser (tour 254)", () => {
+    const src = lire("src/app/(app)/haccp/historique/page.tsx");
+    expect(src).toContain('<p className="min-w-0 grow basis-40 font-medium text-fg">{r.item}</p>');
+    expect(src).not.toMatch(/shrink-0[^"]*">\{insecable\(r\.value/);
+  });
 });

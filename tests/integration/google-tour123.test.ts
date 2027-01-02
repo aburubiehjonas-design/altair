@@ -17,7 +17,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 /** Tour 123 : beaucoup de photos d'un autre restaurant ne doivent ni partir ici, ni cacher les notres, ni laisser croire que tout va bien (C21-288). */
 const NOW = new Date("2026-10-06T08:00:00Z"); // mardi, 10 h à Paris
 const M = schema.mediaAssets;
-let A: Awaited<ReturnType<typeof makeTenant>>, est: string, jpeg: Buffer, notre: string;
+let A: Awaited<ReturnType<typeof makeTenant>>, est: string, jpeg: Buffer, notre: string, interne: string;
 
 const photos = (titles: string[], createdAt: Date) =>
   db
@@ -88,6 +88,8 @@ afterAll(async () => {
 
 describe("205 photos d'un autre restaurant du compte", () => {
   it("rien d'autre : rien ne part, et c'est dit", async () => {
+    // Une photo à usage interne ne compte pas non plus (C04-486).
+    interne = (await photos(["Facture metro"], new Date("2026-01-15T10:00:00Z")))[0]!.id;
     expect(await generateAutoPosts(NOW)).toBe(0);
     expect(await prepareXhsPosts(NOW)).toBe(0);
     expect((await getSocialAuto(A.ctx, est, NOW)).hasPhoto).toBe(false);
@@ -99,12 +101,13 @@ describe("205 photos d'un autre restaurant du compte", () => {
     expect((await getSocialAuto(A.ctx, est, NOW)).hasPhoto).toBe(true);
     expect(await xhsPhotosManquantes(A.ctx, est)).toBeNull();
     const social = await socialPhotoLibrary(A.ctx, est);
-    expect(social.photos).toHaveLength(206); // rien n'est caché
+    expect(social.photos).toHaveLength(207); // rien n'est caché
     expect(social.photos.filter((p) => p.rank !== null).map((p) => [p.id, p.rank])).toEqual([[notre, 1]]);
     const google = await googlePhotoLibrary(A.ctx, est);
     expect(google.photos.filter((p) => p.rank).map((p) => [p.id, p.rank])).toEqual([[notre, 1]]);
-    expect(google.photos.filter((p) => p.otherPlace)).toHaveLength(205);
+    expect(google.photos.filter((p) => p.otherPlace)).toHaveLength(206);
 
+    expect(social.photos.find((p) => p.id === interne)!.rank).toBeNull();
     expect(await generateAutoPosts(NOW)).toBe(1);
     const [s] = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.establishmentId, est));
     expect(s!.mediaIds).toEqual([notre]);
