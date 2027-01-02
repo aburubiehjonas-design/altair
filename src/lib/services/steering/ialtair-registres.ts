@@ -28,6 +28,7 @@ import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/s
 import { LUES_MAX, lignesDe, lus, nonLus, importees } from "@/lib/services/steering/ialtair-registres-commun";
 import { relire } from "@/lib/services/steering/ialtair-registres-passes";
 import * as controle from "@/lib/services/steering/ialtair-registres-controle";
+import { groupe } from "@/lib/services/steering/ialtair-registres-groupe";
 import * as equipe from "@/lib/services/steering/ialtair-registres-equipe";
 import * as nommes from "@/lib/services/steering/ialtair-registres-nommes";
 import * as suivis from "@/lib/services/steering/ialtair-registres-suivis";
@@ -118,13 +119,20 @@ async function ecartsNotes(d: Demande, p: { from: string; to: string }): Promise
 async function ecartsComptes(d: Demande, parMois: boolean): Promise<Bloc> {
   const debut = new Date(`${d.today.slice(0, 7)}-01T12:00:00Z`);
   debut.setUTCMonth(debut.getUTCMonth() - 5);
-  const p = { from: parMois ? debut.toISOString().slice(0, 10) : addDaysIso(d.today, -89), to: d.today };
+  // « Les écarts les plus fréquents cette année » : la période dite, sinon les 90 derniers jours (C01-632).
+  const dite = parMois ? null : d.periode?.entiere;
+  const p = dite
+    ? { from: dite.from, to: dite.to < d.today ? dite.to : d.today }
+    : { from: parMois ? debut.toISOString().slice(0, 10) : addDaysIso(d.today, -89), to: d.today };
   const lignes = await listCorrectiveActions(
     d.ctx,
     lus(d).map((s) => s.id),
     { status: "toutes", period: p, limit: ECARTS_COMPTES },
   );
-  const xs = lignes.filter(({ action: a }) => serviceDay(a.detectedAt) >= p.from);
+  const xs = lignes.filter(({ action: a }) => {
+    const le = serviceDay(a.detectedAt);
+    return le >= p.from && le <= p.to;
+  });
   const par = new Map<string, number>();
   if (parMois)
     for (let i = 0; i < 6; i++) {
@@ -782,6 +790,17 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     plats: async () => [await suivis.plats(d)],
     etiquettes: async () => [await suivis.etiquettes(d)],
     traces: async () => [await suivis.traces(d)],
+    // Un seul restaurant : rien à comparer, la question garde sa réponse habituelle.
+    groupe: async () => {
+      // « Et au Café Démo ? » : le même sujet, pour cette adresse seulement.
+      if (site.id)
+        return /(?<= |^)ecarts?(?= |$)/.test(d.texte)
+          ? [await ecarts(d)]
+          : /(?<= |^)(?:releves?|temperatures?)(?= |$)/.test(d.texte)
+            ? REPONSES.a_relever()
+            : REPONSES.pret();
+      return tousSites.length > 1 ? [await groupe(d)] : [];
+    },
     releves: async () => [
       await temperatures(
         /(?<= |^)le plus(?= |$)/.test(d.texte) ? d : { ...d, texte: "temperatures", ecrit: "temperatures" },

@@ -266,6 +266,123 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^combien de temps (?:on |je |il faut |peut on |on peut )?(?:garder?|conserver?) (?:les |des |mes |nos )?(?:videos?|enregistrements?)(?: (?:de |des |du ).+)?$/,
     () => "combien de temps on garde les images de la camera",
   ],
+  // Tour 174 (C01-646) : acheter un garrot n'est pas une urgence, ni une question de charges.
+  [
+    /^(?:(?:ou |on doit |il faut )?(?:acheter|commander|trouver)|combien coute(?:nt)?|prix d) (?:un |des |le )?garrots?$/,
+    () => "il faut un garrot dans la trousse de secours",
+  ],
+  // Tour 173 (C01-644) : plusieurs restaurants, registres dits en deux mots.
+  [
+    /^(?:quel|lequel de mes) (?:restaurants?|etablissements?|sites?) a (?:la |le )?(?:meilleure?|pire|plus mauvaise?|moins bonne?) (?:note|niveau|resultat) (?:d |en )hygiene$/,
+    () => "quel est notre niveau alim confiance",
+  ],
+  [/^ecarts? (?:ouverts?|en cours|a traiter)$/, () => "quels ecarts sont ouverts"],
+  [/^(?:le |mon |ouvrir le )?dossier haccp(?: (?:du|de la|de l|de) .+)?$/, () => "comment preparer le dossier haccp"],
+  [/^le nettoyage(?: du jour)?$/, () => "le nettoyage est fait"],
+  [
+    /^(?:copier|mettre|reprendre|dupliquer|recopier) (?:le |les |mon |mes |la )(?:memes? )?(?:plan de nettoyage|frigos?|equipements|reglages(?: haccp)?|appareils|taches de nettoyage) (?:dans|sur|vers|pour|de) (?:l |un |mon |le |mes )?autres? (?:restaurants?|etablissements?|sites?)$/,
+    () => "comment copier les reglages d un restaurant",
+  ],
+  // Tour 172 (C01-638, C01-639)
+  [
+    /^(?:ajouter|creer|rajouter) (?:un |une |mon |ma |le |la )(?:nouveau |nouvelle )?(?:frigo|refrigerateur|congelateur|chambre froide|vitrine)$/,
+    () => "comment ajouter un frigo",
+  ],
+  [
+    /^(?:montre(?:r)? (?:moi )?|voir |ouvrir |afficher )?(?:le |mon |notre )(?:pms|plan de maitrise sanitaire)$/,
+    () => "le pms est a jour",
+  ],
+  [
+    /^(?:la |ma |notre )?note d hygiene (?:du restaurant|du resto|de l etablissement)$/,
+    () => "quel est notre niveau alim confiance",
+  ],
+  [
+    /^(?:j ai |je n ai |on a |on n a )(?:pas|jamais) signe les regles d hygiene$/,
+    () => "comment faire signer les regles d hygiene",
+  ],
+  [
+    /^(?:c est quoi |quelles sont |quelle est )?(?:les |la )?regles? (?:pour (?:les |le lavage des )mains|du lavage des mains)$/,
+    () => "quand se laver les mains",
+  ],
+  // Tour 172 (C01-640) : ce qu'un salarié demande pour lui, avec « je ».
+  [
+    /^(?:(?:je peux|on peut|peut on|j ai le droit de) )?(?:sortir|fumer|aller fumer)(?: dehors)? (?:avec ma|avec la|avec sa|en) tenue(?: de cuisine| de travail)?$|^(?:la |ma )?tenue de cuisine$|^(?:ou (?:je mets|je pose|mettre|poser|ranger|on range|je range) )(?:mes|ses|les|nos) affaires(?: personnelles)?$/,
+    () => "la tenue de cuisine et le vestiaire",
+  ],
+  [
+    /^j ai (?:les |des )?cheveux longs(?: (?:je fais quoi|je dois faire quoi|c est grave|comment je fais))?$|^(?:la |une )?(?:coiffe|charlotte|toque)(?: en cuisine)?$/,
+    () => "je dois mettre une charlotte",
+  ],
+  [
+    /^(?:(?:je peux|on peut|peut on|comment) )?gouter (?:la |le |les |un |une |mes )(?:sauces?|soupe|plats?|preparations?)$/,
+    () => "je peux gouter avec le doigt",
+  ],
+  [
+    /^(?:mon |le |les |son )?telephones?(?: portables?)? en cuisine$|^(?:je peux|on peut|j ai le droit) (?:d )?(?:avoir |garder |utiliser |prendre )?(?:mon|le|son) telephone en cuisine$/,
+    () => "ranger le telephone du salarie en cuisine",
+  ],
+  [
+    /^(?:quelles? |une |l )?eponges? (?:pour quoi|en cuisine)$|^(?:code couleur|couleurs?) des (?:torchons|eponges|chiffons)$/,
+    () => "changer l eponge",
+  ],
+  [
+    /^comment (?:je |on )?note(?:r)? (?:un |le |les |mes )(?:releves?|temperatures?)$/,
+    () => "comment faire les releves",
+  ],
+  [
+    /^(?:je |on )note(?:r)? ou (?:la temperature|les temperatures|le releve)(?: (?:du|des|de la|de) .+)?$/,
+    () => "comment faire les releves",
+  ],
+  [
+    /^(?:est ce encore bon|je (?:ne )?sais pas si c est (?:encore |toujours )?bon|c est encore bon)$/,
+    () => "comment savoir si un produit est encore bon",
+  ],
+  [
+    /^(?:il me reste quoi|qu est ce qu il me reste|que me reste t il) a faire avant de (?:partir|fermer)$|^je ferme (?:je dois faire quoi|je fais quoi)$/,
+    () => "taches de fermeture",
+  ],
+  // Tour 171 (C01-631 à C01-636)
+  [
+    /^(?:combien de temps |temps d )(?:un |le |mon )?buffet(?: froid| chaud)?(?: (?:peut|doit))?(?: (?:rester|etre) (?:sorti|dehors|en salle|expose)| tient)?$/,
+    () => "combien de temps laisser un plat hors du frigo",
+  ],
+  [
+    /^(?:le |mon |du )?pain (?:a |avec )des (?:points|taches) (?:verts|vertes|bleus|bleues|noirs|noires)$/,
+    () => "du pain moisi",
+  ],
+  [
+    /^(?:je peux |on peut |peut on |j ai |on a |il a |elle a )?(?:mettre|mets|mis|range|ranger) (?:une |un |la |le |des |les )?(?:casserole|plat|marmite|sauce|soupe|preparation)s? (?:encore )?chaude?s? (?:au|dans le|dans la) (?:frigo|chambre froide)$/,
+    () => "combien de temps pour refroidir",
+  ],
+  [
+    /^(?:je |on )?(?:dois|doit|faut il) noter (?:le |les )?refroidissements? (?:de quoi|quand)$|^refroidir (?:une |un )(?:sauce|soupe|plat|bouillon)(?: de .+)?$/,
+    () => "combien de temps pour refroidir",
+  ],
+  [
+    /^(?:re)?mettre en temperature (?:un |des |les )?(?:plats?|produits?|barquettes?)(?: sous vide| froids?)?$|^remise en temperature$/,
+    () => "rechauffer un plat",
+  ],
+  [
+    /^(?:le )?rangement (?:du |d un )?(?:frigo|refrigerateur)(?: dans l ordre)?$|^(?:la )?viande en (?:bas|haut)(?: ou en (?:bas|haut))?(?: du frigo)?$/,
+    () => "ou ranger la viande dans le frigo",
+  ],
+  [
+    /^(?:un |mon |le )?(?:cuisinier|commis|salarie|chef|plongeur) (?:avec |a )un (?:panaris|abces|furoncle)(?: au doigt)?$|^(?:un )?panaris(?: en cuisine)?$/,
+    () => "un cuisinier a une plaie infectee au doigt",
+  ],
+  [/^(?:un |le |mon )?(?:chien|chat|animal) (?:en|dans la) cuisine$/, () => "un client avec un chien"],
+  [
+    /^(?:une )?fuite (?:d eau )?(?:sous|derriere|devant) (?:le |la )(?:frigo|congelateur|chambre froide|lave vaisselle)$/,
+    () => "une fuite d eau",
+  ],
+  [
+    /^(?:un |une |mon |je suis (?:un |une )?)?(?:food truck|camion restaurant|dark kitchen|traiteur|bar|cave|caviste)s? (?:quelles |les )?(?:regles d hygiene|doit (?:faire|avoir) (?:l |un |une )?haccp)$/,
+    () => "haccp obligatoire",
+  ],
+  [
+    /^je (?:vends|fais) (?:que )?(?:du |des |de la )[a-z ]{2,20} (?:faut|il faut|faut il|je dois faire) (?:une |un |l |le )?haccp$/,
+    () => "haccp obligatoire",
+  ],
   // Tour 170 (C01-626 à C01-630)
   [/^qui a (?:corrige|modifie) (?:un|le|les|des) releves?(?: .+)?$/, () => "qui fait le plus de releves"],
   [/^quel fournisseur a eu le plus de refus$/, () => "quel fournisseur a ete refuse"],

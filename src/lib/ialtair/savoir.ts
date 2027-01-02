@@ -120,6 +120,13 @@ const DEFINITIONS: readonly Entree[] = [
     page: { href: "/stocks", label: "Stocks" },
   },
   {
+    mots: mots("dlc secondaires?|(?:date|dlc) (?:limite )?apres ouverture"),
+    titre: "DLC secondaire",
+    texte:
+      "La date que vous donnez à un produit une fois ouvert ou entamé. Elle part du jour d'ouverture, suit la durée écrite par le fabricant ou celle de votre plan de maîtrise sanitaire, et ne dépasse jamais la DLC de l'emballage. Vos durées se règlent dans ALTAIR, et l'étiquette calcule la date.",
+    page: { href: "/haccp/etiquettes/conservation", label: "Durées de conservation" },
+  },
+  {
     mots: mots("dlc|date limite de consommation"),
     titre: "DLC",
     texte:

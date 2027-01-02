@@ -1575,9 +1575,16 @@ export const FILET_URGENCE = "Si quelqu'un est en danger, appelez le 15, le 18 o
 
 const PETITS_ACCIDENTS: readonly RegleDite[] = [
   {
+    si: [mots("os (?:\\w+ ){0,2}(?:sort|sorti|ressort|depasse|visible|apparent)")],
+    sauf: mots(
+      "gigot|jambon|cotes?|entrecotes?|agneau|veau|boeuf|porc|poulet|volaille|canard|gibier|viandes?|plats?|bouillon|sauce|cuisson",
+    ),
+    dit: PERSONNE_BLESSEE,
+  },
+  {
     si: [mots("garrots?")],
     sauf: mots(
-      "(?:respire|reagit|repond) (?:plus|pas)|inconscien\\w*|connaissance|enferme\\w*|agneau|veau|boeuf|viandes?|achet\\w*|formation",
+      "(?:respire|reagit|repond) (?:plus|pas)|inconscien\\w*|connaissance|enferme\\w*|agneau|veau|boeuf|viandes?|achet\\w*|commander|coute|coutent|prix|trousse|formation",
     ),
     dit: GARROT,
   },
@@ -1614,9 +1621,26 @@ const PETITS_ACCIDENTS: readonly RegleDite[] = [
   },
 ];
 
+/** Avec un accident, un mot suffit à dire l'autre danger : « il a fait une chute, elle ne répond plus » (C01-631). */
+const AUSSI_GRAVE: readonly (readonly [RegExp, string])[] = [
+  [mots("(?:repond|parle|bouge) (?:plus|pas)"), "Une personne ne réagit plus"],
+  [mots("gaz"), "Odeur de gaz"],
+  [mots("feu|incendie|flammes?|fumees?"), "Un feu en cuisine"],
+];
+
+/** Un os visible, un membre déformé ou insensible, un choc à la tête : ce n'est plus une simple entorse (C01-645). */
+const PAS_UNE_ENTORSE = mots(
+  "os|casse\\w*|fractur\\w*|deforme\\w*|tete|crane|cou|nuque|saigne\\w*|sang|(?:sent|sens) (?:plus|pas)|insensible|engourdie?s?|bleue?s?|froide?s?|tres mal|hurle|crie",
+);
+
 /**
  * Garrot, entorse, chute : à lire seulement quand `dangerDit` et `urgenceDemandee` n'ont rien trouvé, pour qu'un danger
  * plus grave dit dans la même phrase (« il a fait une chute, il ne respire plus ») garde toujours sa consigne.
  */
-export const petitAccident = (texte: string): Definition | null =>
-  PETITS_ACCIDENTS.find((u) => u.si.every((x) => x.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+export const petitAccident = (texte: string): Definition | null => {
+  const petit = PETITS_ACCIDENTS.find((u) => u.si.every((x) => x.test(texte)) && !u.sauf?.test(texte))?.dit;
+  if (!petit) return null;
+  const autre = AUSSI_GRAVE.find(([re]) => re.test(texte))?.[1];
+  if (autre) return consigne(autre);
+  return petit === ENTORSE && PAS_UNE_ENTORSE.test(texte) ? PERSONNE_BLESSEE : petit;
+};
