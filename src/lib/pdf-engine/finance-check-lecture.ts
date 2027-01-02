@@ -5,6 +5,8 @@ import {
   fr,
   confusableNumber,
   numbersOf,
+  descriptionRows,
+  pricedLikeArticle,
   LABEL,
   LESS,
   MORE,
@@ -25,6 +27,7 @@ import {
   VAT_RATES,
   type TriesLeft,
   matchLine,
+  matchEuroDiscount,
   matchPlainDiscount,
   unglued,
   rateAsQuantity,
@@ -138,6 +141,7 @@ function lireSupplement(lu: Lu, src: string, n: number): boolean {
     const less = LESS.test(src);
     const plain = src.replace(DATE_RE, " ");
     const known = matchLine(plain, numbersOf(plain), left);
+    if (!known && !less && pricedLikeArticle(plain)) return false;
     const v = known ? null : lastAmount(plain);
     if (v && /\d[.,]\d{2}(?!\d)/.test(plain)) {
       extras.push({ value: less ? v.abs().negated() : v, line: n });
@@ -238,8 +242,9 @@ function avecRemise(lu: Lu, line: string, nums: Num[], found: Matched | null) {
     return { matched: matchLine(line, others, lu.left, [wrong.value]), forgotten: null };
   }
   const written = found && writtenDiscount(line, nums, found, lu.rateColumns);
-  if (!written || found.discount?.eq(written.value.abs())) return { matched: found, forgotten: null };
+  if (!written || found.less || found.discount?.eq(written.value.abs())) return { matched: found, forgotten: null };
   const rate = written.value.abs();
+  if (lu.rateColumns?.euro && !found.discount) return { matched: found, forgotten: rate };
   const others = nums.filter((x) => x !== written);
   const matched = matchLine(line, others, lu.left, [rate]) ?? (found.discount ? null : found);
   return { matched, forgotten: matched === found ? rate : null };
@@ -257,10 +262,12 @@ function lireArticle(lu: Lu, src: string, n: number) {
   if (deuxPoints(lu, src, n)) return;
   if (nums.length < 3) return ligneSansCalcul(lu, src, n, nums);
   const amount = nums[nums.length - 1]!;
+  const euro = lu.rateColumns?.euro;
   const found =
-    matchLine(clean, nums, left) ??
+    (euro ? matchEuroDiscount(clean, nums, left) : null) ??
+    matchLine(clean, nums, left, euro ? [null] : undefined) ??
     matchBeforeVat(clean, nums, left) ??
-    (lu.rateColumns ? matchPlainDiscount(clean, nums, left) : null);
+    (lu.rateColumns && !euro ? matchPlainDiscount(clean, nums, left) : null);
   // « 10 % » est ici la colonne de TVA, pas une remise : la ligne ne tombe juste que par erreur.
   const vatRate = !lu.discounts && VAT_RATES.some((v) => found?.discount?.eq(v));
   const { matched, forgotten } = avecRemise(lu, clean, nums, vatRate ? null : found);
@@ -279,9 +286,16 @@ function lireArticle(lu: Lu, src: string, n: number) {
       discountPct: matched.discount ? matched.discount.toString() : null,
     });
     if (forgotten) {
+      const euro = `Remise de ${fr(forgotten)} € écrite mais pas déduite de ${fr(matched.amount)}`;
       const due = matched.amount.times(toDecimal(100).minus(forgotten)).dividedBy(100).toDecimalPlaces(2);
-      const message = `Remise de ${String(forgotten).replace(".", ",")} % écrite mais pas déduite : ${fr(due)} attendu au lieu de ${fr(matched.amount)}`;
-      findings.push({ kind: "ligne", status: "a_verifier", line: n, source: src, message });
+      const percent = `Remise de ${String(forgotten).replace(".", ",")} % écrite mais pas déduite : ${fr(due)} attendu au lieu de ${fr(matched.amount)}`;
+      findings.push({
+        kind: "ligne",
+        status: "a_verifier",
+        line: n,
+        source: src,
+        message: lu.rateColumns?.euro ? euro : percent,
+      });
       return;
     }
     findings.push({ kind: "ligne", status: "ok", line: n, source: src, message: "Quantité × prix = montant" });
@@ -296,7 +310,7 @@ function lireLigne(lu: Lu, row: string, n: number): void {
   if (!src) return;
   caracteresConfondus(lu, src, n);
   if (lireTotal(lu, src, n) || lireSupplement(lu, src, n)) return;
-  lireArticle(lu, src, n);
+  if (!lu.notes.has(n)) lireArticle(lu, src, n);
 }
 
 /** Lit tout le document, y compris les totaux présentés en tableau ou en colonnes. */
@@ -322,6 +336,7 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     misread: [],
     vatAlone: [],
     vatTable: false,
+    notes: descriptionRows(rows),
     rateColumns: null,
     discounts: !/\btva\b/i.test(text) || /\brem(?:ise|\.|\s*%)|rabais|ristourne|r[ée]duc|promo|\bdisc/i.test(text),
   };

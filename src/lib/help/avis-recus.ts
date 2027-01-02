@@ -698,6 +698,13 @@ const MANAGER: readonly Notice[] = [
     from: `${S}core/connexions-coupees.ts`,
   },
   {
+    titles: ["la clé s'arrête peut-être bientôt"],
+    label: "Pennylane : la clé s'arrête peut-être bientôt",
+    text: "Pennylane ne donne pas la date de fin d'une clé. Une clé créée pour 12 mois s'arrête dans le mois : remplacez-la avant, sans rien déconnecter.",
+    guide: "remplacer-la-cle-pennylane",
+    from: `${S}core/connexions-coupees.ts`,
+  },
+  {
     titles: ["clôture incomplète", "clôtures incomplètes"],
     label: "Caisse Cashpad : clôture incomplète",
     text: "Des tickets manquent : le chiffre d'affaires affiché est trop bas. La page Caisse dit pourquoi.",

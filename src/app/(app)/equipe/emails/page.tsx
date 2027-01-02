@@ -179,7 +179,7 @@ export default async function MailSettingsPage() {
             <p className="text-sm text-muted">
               {m.address
                 ? `Les e-mails partent de ${m.address}.`
-                : "Seul le propriétaire du compte peut configurer l'envoi."}
+                : "La direction relie cette boîte dans Réglages › Connexions."}
             </p>
           )}
         </Card>

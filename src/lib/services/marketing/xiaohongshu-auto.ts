@@ -16,7 +16,7 @@ import {
   DISH_RETIRED,
   LISTING_CLOSED,
   listingClosed,
-  namesAnotherPlace,
+  photosEcartees,
 } from "@/lib/services/marketing/post-facts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
@@ -160,7 +160,7 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     }
     return null;
   };
-  const elsewhere = await namesAnotherPlace(org, est, dbx);
+  const elsewhere = await photosEcartees(org, est, dbx);
   const queue = (await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx)).filter((q) => !elsewhere(q.title));
   const drinks = await menuDrinks(org, dbx);
   // Publications déjà préparées : le texte tourne d'une à l'autre (C04-227).

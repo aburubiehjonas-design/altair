@@ -3,6 +3,7 @@
  * de l'année, beaux avis), partagés par les actualités Google et par Instagram et Facebook. Rien n'est inventé : une source
  * sans donnée est ignorée. Lecture seule ; les droits de la personne qui a réglé la préparation limitent ce qui est lu.
  */
+import { photoInterne } from "@/lib/google-posts/photo-interne";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { schema, type DB } from "@/lib/db/pool";
@@ -310,6 +311,16 @@ export async function namesAnotherPlace(
     }
     return false;
   };
+}
+
+/** Photo qu'ALTAIR ne prend jamais seul : son titre nomme un autre restaurant du compte, ou un usage interne (C04-486). */
+export async function photosEcartees(
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB,
+): Promise<(title: string | null) => boolean> {
+  const ailleurs = await namesAnotherPlace(organizationId, establishmentId, dbx);
+  return (title) => photoInterne(title) || ailleurs(title);
 }
 
 /** Un des plats cités (« vos coups de cœur ») a été retiré de la carte depuis la préparation (C21-276). */

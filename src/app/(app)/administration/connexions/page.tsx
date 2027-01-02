@@ -24,8 +24,10 @@ import {
   LINKED,
   TO_LINK,
   countState,
+  linePlaces,
   lineState,
-  metaLineState,
+  metaPlace,
+  type LinePlace,
   type LineState,
 } from "@/lib/modules/etat-connexion";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
@@ -34,6 +36,8 @@ import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { getMailSettings, platformMail } from "@/lib/services/core/mail";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane-connexion";
 import { getCashpadSettings } from "@/lib/services/finance/cashpad";
+import { cleBientotFinie } from "@/lib/pennylane/fin-de-cle";
+import { todayParis } from "@/lib/web/scope";
 import { LuDehors } from "@/components/ui/lu-dehors";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
 import { CONNECTIONS_PATH, NetworkConnection } from "@/components/social/network-views";
@@ -46,6 +50,11 @@ import { loadScope } from "../../scope-data";
 export const metadata: Metadata = { title: "Connexions" };
 export const dynamic = "force-dynamic";
 
+/** Restaurants que l'état désigne, dits à la place de l'explication. */
+type Places = ReturnType<typeof linePlaces>;
+const hintClass = (places: Places | undefined) =>
+  cn("line-clamp-3 text-xs sm:line-clamp-1", places ? "font-medium text-fg" : "text-muted");
+
 /** Une ligne par compte : nom, à quoi il sert, état. Un clic ouvre le détail (relier, fiche, délier). */
 function Row({
   id,
@@ -54,6 +63,7 @@ function Row({
   title,
   hint,
   state,
+  places,
   open,
   children,
 }: {
@@ -63,6 +73,7 @@ function Row({
   title: string;
   hint: string;
   state: LineState | null;
+  places?: Places;
   open?: boolean;
   children: ReactNode;
 }) {
@@ -79,7 +90,7 @@ function Row({
         <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-fg">{title}</span>
-            <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
+            <span className={hintClass(places)}>{places?.text ?? hint}</span>
           </span>
           {state && (
             <Badge tone={state.tone} className="self-start sm:self-center">
@@ -102,6 +113,7 @@ function LinkRow({
   title,
   hint,
   state,
+  places,
   href,
 }: {
   id: string;
@@ -110,13 +122,14 @@ function LinkRow({
   title: string;
   hint: string;
   state: LineState | null;
+  places?: Places;
   href: string;
 }) {
   return (
     <LienIci
       id={`cx-${id}`}
       data-connection={id}
-      href={href}
+      href={places ? `${href}?e=${places.id}` : href}
       className="flex min-h-16 scroll-mt-24 items-center gap-3 px-4 py-3 text-fg no-underline hover:bg-surface-2"
     >
       <span
@@ -129,7 +142,7 @@ function LinkRow({
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">{title}</span>
-          <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
+          <span className={hintClass(places)}>{places?.text ?? hint}</span>
         </span>
         {state && (
           <Badge tone={state.tone} className="self-start sm:self-center">
@@ -146,43 +159,55 @@ function LinkRow({
 function ComptesARelier({
   google,
   googleState,
+  googlePlaces,
   flash,
   s,
   meta,
   metaState,
+  metaPlaces,
   metaFlash,
   sp,
   xhsAll,
+  xhsPlaces,
   club,
   clubs,
   clubState,
+  clubPlaces,
   gmail,
   view,
   mailState,
   cashpad,
   cashpadState,
+  cashpadPlaces,
   pennylane,
   pennylaneState,
+  pennylanePlaces,
 }: {
   google: boolean;
   googleState: LineState | null;
+  googlePlaces: Places;
   flash: (k: string) => string | null;
   s: Awaited<ReturnType<typeof requirePage>>;
   meta: boolean;
-  metaState: Awaited<ReturnType<typeof lineState>> | null;
+  metaState: LineState | null;
+  metaPlaces: Places;
   metaFlash: boolean;
   sp: Record<string, string | string[] | undefined>;
   xhsAll: Awaited<ReturnType<typeof xhsStates>> | null;
+  xhsPlaces: Places;
   club: boolean;
   clubs: Awaited<ReturnType<typeof clubStates>> | null;
-  clubState: Awaited<ReturnType<typeof lineState>> | null;
+  clubState: LineState | null;
+  clubPlaces: Places;
   gmail: boolean;
   view: Awaited<ReturnType<typeof viewOf>>;
   mailState: LineState | null;
   cashpad: boolean;
-  cashpadState: Awaited<ReturnType<typeof lineState>> | null;
+  cashpadState: LineState | null;
+  cashpadPlaces: Places;
   pennylane: boolean;
-  pennylaneState: Awaited<ReturnType<typeof lineState>> | null;
+  pennylaneState: LineState | null;
+  pennylanePlaces: Places;
 }) {
   return (
     <div className="max-w-2xl divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-xs">
@@ -194,6 +219,7 @@ function ComptesARelier({
           title="Google"
           hint="Fiche, avis, réponses et actualités"
           state={googleState}
+          places={googlePlaces}
           open={!!(flash("relie") || flash("erreur"))}
         >
           <LuDehors chez="Google" partie={() => GoogleConnectionView({ s, back: CONNECTIONS_PATH })} />
@@ -207,9 +233,16 @@ function ComptesARelier({
           title="Facebook et Instagram"
           hint="Publications et statistiques, une connexion pour les deux"
           state={metaState}
+          places={metaPlaces}
           open={metaFlash}
         >
-          <NetworkConnection s={s} network="instagram" sp={sp} path={CONNECTIONS_PATH} embedded />
+          <NetworkConnection
+            s={s}
+            network="instagram"
+            sp={metaPlaces && !metaFlash ? { ...sp, e: metaPlaces.id } : sp}
+            path={CONNECTIONS_PATH}
+            embedded
+          />
         </Row>
       )}
       {xhsAll && (
@@ -220,6 +253,7 @@ function ComptesARelier({
           title="Xiaohongshu"
           hint="Le réseau des voyageurs chinois, un compte par établissement"
           state={countState(xhsAll.filter((x) => x.profile.linked).length, xhsAll.length)}
+          places={xhsPlaces}
         >
           <XhsConnectionView s={s} states={xhsAll} />
         </Row>
@@ -232,6 +266,7 @@ function ComptesARelier({
           title="Club des groupes"
           hint="Les groupes arrivent tout seuls, un compte par établissement"
           state={clubState}
+          places={clubPlaces}
         >
           <ClubConnectionView s={s} states={clubs} />
         </Row>
@@ -255,6 +290,7 @@ function ComptesARelier({
           title="Caisse Cashpad"
           hint="Ventes de chaque service, un accès par établissement"
           state={cashpadState}
+          places={cashpadPlaces}
           href="/ventes/caisse"
         />
       )}
@@ -266,12 +302,54 @@ function ComptesARelier({
           title="Pennylane"
           hint="Comptabilité et banque"
           state={pennylaneState}
+          places={pennylanePlaces}
           href="/banque/pennylane"
         />
       )}
     </div>
   );
 }
+
+type Club = Awaited<ReturnType<typeof clubStates>>[number];
+const clubPlace = ({ conn: c }: Club): LinePlace => ({
+  linked: c.connected,
+  error: c.hasSecret && !c.connected && !!c.lastError,
+});
+const cashpadPlace = (c: Awaited<ReturnType<typeof getCashpadSettings>>): LinePlace => ({
+  linked: c.linked && c.status === "connected",
+  error: c.linked && c.status === "error",
+});
+const pennylanePlace = (p: Awaited<ReturnType<typeof getPennylaneSettings>>, today: string): LinePlace => {
+  const linked = p.hasToken && p.status === "connected";
+  return {
+    linked,
+    error: p.hasToken && p.status === "error",
+    renew: linked && cleBientotFinie(p.tokenSavedAt, today),
+  };
+};
+/** État d'une ligne et restaurants qu'il désigne ; les réponses sont dans l'ordre des restaurants. */
+function ligne<T>(
+  answers: readonly T[] | null,
+  ests: readonly { id: string; name: string }[],
+  place: (x: T) => LinePlace,
+): { state: LineState | null; places: Places } {
+  if (!answers) return { state: null, places: null };
+  const rows = answers.map((x, i) => ({ ...ests[i]!, ...place(x) }));
+  return { state: lineState(rows), places: linePlaces(rows) };
+}
+/** Fiches Google : celles qu'ALTAIR ne lit plus, puis celles qui restent à choisir. */
+const googleLine = (
+  establishments: readonly { id: string; name: string; location: string | null }[],
+  unread: readonly { id: string }[],
+): Places =>
+  linePlaces(
+    establishments.map((e) => ({
+      id: e.id,
+      name: e.name,
+      linked: !!e.location,
+      error: unread.some((u) => u.id === e.id),
+    })),
+  );
 
 /**
  * Réglages › Connexions : le seul endroit où l'on relie les comptes et les fiches (v0.569, puis v0.634.2 à la demande
@@ -319,12 +397,9 @@ export default async function ConnectionsPage({
         : gst.hasToken
           ? ERROR
           : TO_LINK;
-  const metaState = metas ? metaLineState(metas) : null;
-  const clubState = clubs
-    ? lineState(
-        clubs.map(({ conn: c }) => ({ linked: c.connected, error: c.hasSecret && !c.connected && !!c.lastError })),
-      )
-    : null;
+  const googlePlaces = gst?.connected ? googleLine(gst.establishments, unread) : null;
+  const metaLine = ligne(metas, ests, metaPlace);
+  const clubLine = ligne(clubs, ests, clubPlace);
   const mailState: LineState | null = !mail
     ? null
     : mail.status === "connected"
@@ -336,22 +411,9 @@ export default async function ConnectionsPage({
           ? { label: "Envoi par ALTAIR", tone: "neutral" }
           : TO_LINK;
   // Cashpad : « En erreur » dès qu'un établissement l'est ; sinon nombre d'établissements reliés (unité confirmée).
-  const cashpadState = cashpads
-    ? lineState(
-        cashpads.map((c) => ({
-          linked: c.linked && c.status === "connected",
-          error: c.linked && c.status === "error",
-        })),
-      )
-    : null;
-  const pennylaneState = pennylanes
-    ? lineState(
-        pennylanes.map((p) => ({
-          linked: p.hasToken && p.status === "connected",
-          error: p.hasToken && p.status === "error",
-        })),
-      )
-    : null;
+  const cashpadLine = ligne(cashpads, ests, cashpadPlace);
+  const today = todayParis();
+  const pennylaneLine = ligne(pennylanes, ests, (p) => pennylanePlace(p, today));
   // Retour de Meta ou changement d'établissement dans la ligne Facebook et Instagram : elle reste ouverte.
   const metaFlash = !!(flash("meta_relie") || flash("meta_erreur") || sp.e);
 
@@ -380,23 +442,29 @@ export default async function ConnectionsPage({
         <ComptesARelier
           google={google}
           googleState={googleState}
+          googlePlaces={googlePlaces}
           flash={flash}
           s={s}
           meta={meta}
-          metaState={metaState}
+          metaState={metaLine.state}
+          metaPlaces={metaLine.places}
           metaFlash={metaFlash}
           sp={sp}
           xhsAll={xhsAll}
+          xhsPlaces={ligne(xhsAll, ests, (x) => ({ linked: x.profile.linked, error: false })).places}
           club={club}
           clubs={clubs}
-          clubState={clubState}
+          clubState={clubLine.state}
+          clubPlaces={clubLine.places}
           gmail={gmail}
           view={view}
           mailState={mailState}
           cashpad={cashpad}
-          cashpadState={cashpadState}
+          cashpadState={cashpadLine.state}
+          cashpadPlaces={cashpadLine.places}
           pennylane={pennylane}
-          pennylaneState={pennylaneState}
+          pennylaneState={pennylaneLine.state}
+          pennylanePlaces={pennylaneLine.places}
         />
       )}
     </>

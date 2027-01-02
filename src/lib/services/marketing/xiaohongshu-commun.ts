@@ -9,7 +9,7 @@ import { DomainError } from "@/lib/errors";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
-import { closedDays, dishStillServed, namesAnotherPlace } from "@/lib/services/marketing/post-facts";
+import { closedDays, dishStillServed, photosEcartees } from "@/lib/services/marketing/post-facts";
 import { parisDay, addDaysIso } from "@/lib/social/rules";
 import { openingHours } from "@/lib/seo/rules";
 import { toDecimal } from "@/lib/finance";
@@ -189,7 +189,7 @@ export async function freshPhoto(org: string, est: string, dbx: DB) {
         )
     ).flatMap((x) => x.ids),
   );
-  const elsewhere = await namesAnotherPlace(org, est, dbx);
+  const elsewhere = await photosEcartees(org, est, dbx);
   return (
     (await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx)).find(
       (q) => !q.lastUse && !dropped.has(q.id) && !elsewhere(q.title),

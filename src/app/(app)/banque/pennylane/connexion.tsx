@@ -3,8 +3,9 @@ import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { disconnectAction, saveTokenAction, syncAction, testAction } from "./actions";
+import { cleBientotFinie } from "@/lib/pennylane/fin-de-cle";
 import { pluriel } from "@/lib/format/pluriel";
-import { d, small, STATUS, tokenEnding, when, type PennylaneOverview } from "./pennylane-commun";
+import { d, small, STATUS, when, type PennylaneOverview } from "./pennylane-commun";
 import { GuideCle } from "./cle-guide";
 
 type Hidden = { establishmentId: string };
@@ -57,7 +58,7 @@ export function Connexion({
           />
         </div>
       )}
-      {connected && tokenEnding(o.settings.tokenSavedAt, today) && (
+      {connected && cleBientotFinie(o.settings.tokenSavedAt, today) && (
         <div className="mb-3" data-token-expiry>
           <Alert
             tone="warning"
@@ -90,7 +91,7 @@ export function Connexion({
       {configure ? (
         <CleEtDeconnexion o={o} connected={connected} hidden={hidden} />
       ) : (
-        <p className="text-sm text-muted">Seul le propriétaire du compte peut connecter Pennylane.</p>
+        <p className="text-sm text-muted">La direction relie Pennylane dans Réglages › Connexions.</p>
       )}
     </Card>
   );
