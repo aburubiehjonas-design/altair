@@ -1,13 +1,54 @@
+import { ChevronDown } from "lucide-react";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { ActionForm } from "@/components/ui/action-form";
 import { buttonClass, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { fermeturesHint } from "@/lib/haccp/fermetures-hint";
+import { rangerFermetures, type Closure } from "@/lib/haccp/opening";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import type { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
 import { removeClosureAction, saveClosedWeekdaysAction, saveClosureAction } from "../actions";
 
 const frDay = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+
+/** Fermetures exceptionnelles, chacune avec « Retirer ». */
+function Liste({
+  closures,
+  establishmentId,
+  sansHaccp,
+}: {
+  closures: readonly Closure[];
+  establishmentId: string;
+  sansHaccp: boolean;
+}) {
+  return (
+    <ul className="mb-4 divide-y divide-border/60 text-sm">
+      {closures.map((c) => (
+        <li key={c.from} className="flex flex-wrap items-center justify-between gap-2 py-2" data-closure>
+          <span>
+            <span className="font-medium">
+              {c.from === c.to ? `Le ${frDay(c.from)}` : `Du ${frDay(c.from)} au ${frDay(c.to)}`}
+            </span>
+            {c.label && <span className="text-muted"> · {c.label}</span>}
+          </span>
+          <ActionForm
+            action={removeClosureAction}
+            submit="Retirer"
+            confirm={
+              sansHaccp
+                ? "Retirer cette fermeture ?"
+                : "Retirer cette fermeture ? Les contrôles HACCP de ces jours seront de nouveau attendus."
+            }
+            quoi={c.from === c.to ? `le ${frDay(c.from)}` : `du ${frDay(c.from)} au ${frDay(c.to)}`}
+            buttonClass={buttonClass("ghost", "sm")}
+            hidden={{ establishmentId, from: c.from }}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Jours de repos et congés du restaurant. Ils servent au planning, aux achats et à la finance : la même carte s'ouvre depuis
@@ -22,6 +63,7 @@ export function JoursEtFermetures({
   settings: Awaited<ReturnType<typeof getHaccpDaySettings>>;
   vue: ModuleView;
 }) {
+  const { aVenir, passees } = rangerFermetures(settings.closures, serviceDay(new Date()));
   const sansHaccp = pathHidden("/haccp/heures", vue);
   // Offre sans planning : l'autre choix se lit pour ce qu'il fait, ouvert tous les jours (C01-185).
   const sansPlanning = pathHidden("/planning", vue);
@@ -94,31 +136,15 @@ export function JoursEtFermetures({
       {/* HACCP-01 : congés, travaux, jour férié ; « On est ouvert » sur la tablette rouvre quand même la journée. */}
       <Card data-closures>
         <CardTitle hint={fermeturesHint(vue)}>Fermetures exceptionnelles</CardTitle>
-        {settings.closures.length > 0 && (
-          <ul className="mb-4 divide-y divide-border/60 text-sm">
-            {settings.closures.map((c) => (
-              <li key={c.from} className="flex flex-wrap items-center justify-between gap-2 py-2" data-closure>
-                <span>
-                  <span className="font-medium">
-                    {c.from === c.to ? `Le ${frDay(c.from)}` : `Du ${frDay(c.from)} au ${frDay(c.to)}`}
-                  </span>
-                  {c.label && <span className="text-muted"> · {c.label}</span>}
-                </span>
-                <ActionForm
-                  action={removeClosureAction}
-                  submit="Retirer"
-                  confirm={
-                    sansHaccp
-                      ? "Retirer cette fermeture ?"
-                      : "Retirer cette fermeture ? Les contrôles HACCP de ces jours seront de nouveau attendus."
-                  }
-                  quoi={c.from === c.to ? `le ${frDay(c.from)}` : `du ${frDay(c.from)} au ${frDay(c.to)}`}
-                  buttonClass={buttonClass("ghost", "sm")}
-                  hidden={{ establishmentId: establishmentId, from: c.from }}
-                />
-              </li>
-            ))}
-          </ul>
+        {aVenir.length > 0 && <Liste closures={aVenir} establishmentId={establishmentId} sansHaccp={sansHaccp} />}
+        {passees.length > 0 && (
+          <details className="group mb-4" data-closures-past>
+            <summary className="flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium text-muted">
+              Fermetures passées ({passees.length})
+              <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <Liste closures={passees} establishmentId={establishmentId} sansHaccp={sansHaccp} />
+          </details>
         )}
         <ActionForm action={saveClosureAction} submit="Ajouter" hidden={{ establishmentId: establishmentId }}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

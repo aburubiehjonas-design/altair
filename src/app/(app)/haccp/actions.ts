@@ -15,7 +15,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { HaccpError } from "@/lib/haccp/errors";
 import { closureTooFar } from "@/lib/haccp/opening";
-import { serviceDay } from "@/lib/haccp/service-time";
+import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { messageHeures } from "@/lib/haccp/now";
 import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import { congesOublies } from "@/lib/services/haccp/haccp-conges-oublies";
@@ -68,6 +68,7 @@ import { productTempKindLabel } from "@/lib/haccp/rules";
 import { avisDatePassee } from "@/lib/haccp/date-passee";
 import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
 import {
+  getHaccpDaySettings,
   markOpenToday,
   saveClosedWeekdays,
   saveClosure,
@@ -84,6 +85,7 @@ import { correctedDeviceTime } from "@/lib/haccp/offline-time";
 import { offlineSignerContext } from "@/lib/services/account/tablets";
 import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
+import { photoLisible } from "@/lib/services/haccp/photo-proof";
 import { siPersonne } from "@/lib/notify/prevenu";
 import { phraseReleves } from "@/lib/haccp/ton-reponse";
 import { pluriel } from "@/lib/format/pluriel";
@@ -207,29 +209,55 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
   }
 }
 
+/**
+ * Photos jointes à une saisie gardée sans réseau (tour 251), par poste ou par point. Une photo illisible est laissée de côté :
+ * le contrôle, déjà fait, n'est pas refusé pour elle.
+ */
+async function photosJointes(f: unknown): Promise<Record<string, Uint8Array>> {
+  const photos: Record<string, Uint8Array> = {};
+  if (!(f instanceof FormData)) return photos;
+  for (const [champ, v] of f.entries()) {
+    if (!champ.startsWith("p:") || typeof v === "string" || !v.size) continue;
+    const octets = await octetsRecus(v);
+    if (photoLisible(octets)) photos[champ.slice(2)] = octets;
+  }
+  return photos;
+}
+
 /** Enregistre une saisie gardée hors connexion : conforme ou non ; `null` : elle est illisible. */
 async function enregistrerHorsLigne(
   ctx: Awaited<ReturnType<typeof offlineSignerContext>>,
   item: OfflineAction,
   offline: { at: string; clientRef: string },
+  photos: Record<string, Uint8Array>,
 ): Promise<boolean | null> {
   const p = item?.payload;
   let conform = true;
   if (p?.kind === "nettoyage") {
-    await recordCleaning(ctx, {
-      establishmentId: String(item.establishmentId ?? ""),
-      taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [],
-      comment: String(p.comment ?? ""),
-      offline,
-    });
+    await recordCleaning(
+      ctx,
+      {
+        establishmentId: String(item.establishmentId ?? ""),
+        taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [],
+        comment: String(p.comment ?? ""),
+        offline,
+      },
+      undefined,
+      photos,
+    );
   } else if (p?.kind === "liste") {
-    await submitChecklist(ctx, {
-      templateId: String(p.templateId ?? ""),
-      answers: Array.isArray(p.answers) ? p.answers : [],
-      labels: Array.isArray(p.labels) ? p.labels.map(String) : undefined,
-      comment: String(p.comment ?? ""),
-      offline,
-    });
+    await submitChecklist(
+      ctx,
+      {
+        templateId: String(p.templateId ?? ""),
+        answers: Array.isArray(p.answers) ? p.answers : [],
+        labels: Array.isArray(p.labels) ? p.labels.map(String) : undefined,
+        comment: String(p.comment ?? ""),
+        offline,
+      },
+      undefined,
+      photos,
+    );
   } else if (p?.kind === "refroidissement") {
     const input = {
       id: String(p.coolingId ?? ""),
@@ -265,7 +293,11 @@ async function enregistrerHorsLigne(
  * H-12 : nettoyage ou liste de contrôle validés sans réseau, envoyés au retour du réseau avec leur heure réelle et leur
  * identifiant d'appareil (un renvoi ne compte jamais deux fois). retry = réessayer plus tard (serveur injoignable).
  */
-export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: string): Promise<OfflineReply> {
+export async function syncOfflineHaccpAction(
+  item: OfflineAction,
+  sentAt?: string,
+  photos?: FormData,
+): Promise<OfflineReply> {
   sentAt = asOptionalText(sentAt);
   if (await keptByAnother(String(item?.establishmentId ?? ""))) return FOR_ANOTHER;
   const s = await requirePage("haccp.record", { horsLigne: true });
@@ -275,7 +307,7 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
       at: correctedDeviceTime(String(item?.at ?? ""), sentAt, new Date()),
       clientRef: String(item?.id ?? ""),
     };
-    const conform = await enregistrerHorsLigne(ctx, item, offline);
+    const conform = await enregistrerHorsLigne(ctx, item, offline, await photosJointes(photos));
     if (conform === null)
       return {
         ok: false,
@@ -953,6 +985,7 @@ export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Pr
     const alert = str(f, "alertAfterMinutes");
     const establishmentId = str(f, "establishmentId");
     const readingTimes = f.getAll("readingTime").map(String);
+    const { readingTimes: avant } = await getHaccpDaySettings(ctx, establishmentId);
     await saveHaccpDaySettings(ctx, {
       establishmentId,
       readingTimes,
@@ -963,6 +996,7 @@ export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Pr
     return messageHeures(
       readingTimes,
       suivis.map((e) => e.readingsPerDay),
+      { avant, nowHHMM: serviceHHMM(new Date()) },
     );
   });
 }

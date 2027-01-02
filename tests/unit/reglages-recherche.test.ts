@@ -27,6 +27,12 @@ it("C07-291 : un réglage nommé n'est pas précédé de la page qui rassemble l
 describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
   it.each([
     ["siret", "/administration/etablissements/courant"],
+    // C07-310 : la demande telle qu'un gérant la tape.
+    ["changer le nom de mon restaurant", "/administration/etablissements/courant"],
+    ["changer de société", "/administration/etablissements/courant"],
+    ["nouveau numéro de téléphone", "/profil"],
+    ["enlever quelqu'un", "/administration/membres"],
+    ["bloquer un salarié", "/administration/membres"],
     ["tampon", "/administration/etablissements/courant?onglet=signature"],
     ["représentant légal", "/administration/etablissements/courant?onglet=employeur"],
     ["urssaf", "/administration/etablissements/courant?onglet=employeur"],

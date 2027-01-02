@@ -128,6 +128,7 @@ async function followPage(c: typeof IC.$inferSelect, read: PageRead, dbx: DB): P
       action: "social.meta_changed",
       entityType: "integration",
       entityId: c.establishmentId!,
+      establishmentId: c.establishmentId,
       before: old,
       after: next,
     });
@@ -252,6 +253,7 @@ export async function checkMetaAccess(now = new Date(), dbx: DB = defaultDb, fet
             action: "social.meta_restored",
             entityType: "integration",
             entityId: c.establishmentId!,
+            establishmentId: c.establishmentId,
             after: { status: "connected" },
           });
           return true;

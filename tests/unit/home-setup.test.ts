@@ -41,6 +41,26 @@ describe("Accueil › Mise en place", () => {
     expect(setupProgress(s).minutesLeft).toBe(0);
   });
 
+  it("jours de fermeture d'abord, dans le premier module ouvert, sans rouvrir la carte d'un restaurant installé (C07-307)", () => {
+    const s = setupSteps(["haccp", "rh"], { ...empty, joursRegles: false }, "e1");
+    expect(nextStep(s)).toMatchObject({ key: "jours-ouverture", module: "haccp", href: "/haccp/heures?e=e1" });
+    // Sans HACCP, la page est dans Réglages ; sans le droit de les régler, l'étape n'existe pas.
+    expect(setupSteps(["achats"], { ...empty, haccp: null, joursRegles: false }, "e1")[0]).toMatchObject({
+      key: "jours-ouverture",
+      module: "achats",
+      href: "/administration/jours?e=e1",
+    });
+    expect(setupSteps(["haccp"], { ...empty, joursRegles: null }, "e1")[0]!.key).toBe("haccp-frigos");
+    const installe: SetupFacts = {
+      haccp: { equipment: 2, cleaningTasks: 4, trained: true, devices: 0, readings: 9 },
+      rh: null,
+      achats: null,
+      joursRegles: false,
+    };
+    expect(setupNeeded(setupSteps(["haccp"], installe, "e1"))).toBe(false);
+    expect(setupSteps(["haccp"], { ...installe, joursRegles: true }, "e1")[0]!.done).toBe(true);
+  });
+
   it("liens vers le bon établissement et la fiche employeur", () => {
     const s = setupSteps(["rh"], empty, "abc");
     // C07-100 : le SIRET se saisit dans « Identité », le représentant dans « Employeur ».

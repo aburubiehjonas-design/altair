@@ -212,6 +212,8 @@ const FREE_LINE =
 const QUANTITY_FIRST = /^((?:[0-9]{1,3})(?:[.,][0-9]{1,3})?)\s*([a-zà-ÿœ].*)$/i;
 const NOT_A_PRODUCT =
   /^(?:rue|avenue|av|boulevard|bd|place|impasse|chemin|route|quai|cours|pages?|bis|ter|h|heures?|min|janvier|f[eé]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre|sur|€|euros?|produits?|articles?|lignes?|r[eé]f[eé]rences?)(?![a-zà-ÿ])/i;
+/** « Bordeaux 2019 » : un millésime, pas deux mille dix-neuf bouteilles (C12-402). */
+const VINTAGE = /^(?:19[5-9]|20[0-4])\d$/;
 function quantityFirst(l: string): { quantity: string; unit: string | null; name: string } | null {
   const m = QUANTITY_FIRST.exec(l);
   if (!m || NOT_A_PRODUCT.test(m[2]!)) return null;
@@ -223,7 +225,9 @@ function quantityFirst(l: string): { quantity: string; unit: string | null; name
   // « 3 sacs » : de quoi ? Les œufs, eux, sont un produit.
   if (!unit && words.length === 1 && readFileUnit(name) && !/^(?:œ|oe)ufs?$/i.test(name)) return null;
   // Un autre nombre dans la ligne (prix, contenance, date) : on ne sait plus lequel est compté.
-  return /\d/.test(name) || !/[a-zà-ÿœ]{3}/i.test(name) ? null : { quantity: m[1]!, unit, name };
+  // Un millésime ne prête pas à confusion : « 6 bouteilles Bordeaux 2019 ».
+  const said = name.replace(/ (\d{4})$/, (all, year: string) => (VINTAGE.test(year) ? "" : all));
+  return /\d/.test(said) || !/[a-zà-ÿœ]{3}/i.test(name) ? null : { quantity: m[1]!, unit, name };
 }
 /** « Whisky 1/2 bouteille », « Rhum 2 1/2 bouteilles » : une bouteille entamée compte pour une demie. */
 const halves = (l: string): string =>
@@ -242,7 +246,7 @@ export function extractFreeLines(text: string): InventoryFile {
     const l = halves(raw.slice(0, 301).replace(/\s+/g, " ").trim());
     if (raw.length > 300) return;
     // « 28 décembre 2026 » : la date de l'inventaire.
-    if (/^\d{1,2}(?:er)? [a-zéû]{3,9} 20\d{2}$/i.test(l)) return;
+    if (/^\d{1,2}(?:er)? [a-zéû]{3,9} 20\d{2}$/i.test(l) && NOT_A_PRODUCT.test(l.replace(/^\d+(?:er)? /, ""))) return;
     // Ces lignes disparaissaient sans un mot (C03-392).
     const first = quantityFirst(l);
     const m = first ? null : FREE_LINE.exec(l);
@@ -264,6 +268,21 @@ export function extractFreeLines(text: string): InventoryFile {
       return;
     // Une unité que les autres fichiers connaissent (« 3 sacs », « 2 boîtes ») : sans elle, la ligne disparaissait (C03-365).
     if (m[3] && !readFileUnit(m[3])) return;
+    // Un millésime seul ne dit pas combien : la ligne est gardée, sa quantité reste à écrire.
+    if (!m[3] && VINTAGE.test(m[2]!) && !/(?:[:=–-]|\s[x×])$/i.test(m[1]!)) {
+      const name = `${m[1]!} ${m[2]!}`;
+      rows.push({
+        line: i + 1,
+        ref: null,
+        name,
+        rawQuantity: m[2]!,
+        quantity: null,
+        unit: null,
+        category: null,
+        price: null,
+      });
+      return;
+    }
     const read = inCentilitres(m[2]!.trim(), parseQuantityCell(m[2]!), m[3] ?? null);
     rows.push({
       line: i + 1,

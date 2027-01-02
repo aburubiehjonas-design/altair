@@ -86,12 +86,36 @@ export function avisHeures(reglees: readonly string[], relevesParJour: readonly 
  * Réponse à l'enregistrement des heures (C07-177) : trop peu d'heures pour les équipements suivis, ALTAIR reprend les
  * siennes (readingSlots). « Enregistré. » seul laissait croire que l'heure saisie comptait.
  */
-export function messageHeures(saisies: readonly string[], relevesParJour: readonly number[]): string {
+export function messageHeures(
+  saisies: readonly string[],
+  relevesParJour: readonly number[],
+  /** Changement en cours de journée : les heures d'avant et l'heure qu'il est. */
+  jour?: { avant: readonly string[]; nowHHMM: string },
+): string {
   const besoin = Math.min(Math.max(1, ...relevesParJour), 4);
   if (!normalizeTimes(saisies).length)
     return `Enregistré. Sans heure choisie, les relevés restent à ${DEFAULT_READING_TIMES[besoin]!.map(heure).join(", ")}.`;
   const avis = avisHeures(saisies, relevesParJour);
-  return avis ? `Enregistré, mais ${avis}` : "Enregistré.";
+  if (avis) return `Enregistré, mais ${avis}`;
+  const passees = jour ? heuresPassees(saisies, relevesParJour, jour) : [];
+  if (!passees.length) return "Enregistré.";
+  return `Enregistré, valable dès aujourd'hui. ${passees.map(heure).join(" et ")} : c'est déjà passé, un relevé pas encore fait s'affiche en retard.`;
+}
+
+/**
+ * Heures nouvelles, demandées à un équipement et déjà passées ce jour (C07-308) : l'équipe voyait « en retard », et le
+ * responsable recevait un rappel, aussitôt après un « Enregistré. » qui ne disait pas que le changement valait le jour même.
+ */
+function heuresPassees(
+  saisies: readonly string[],
+  relevesParJour: readonly number[],
+  { avant, nowHHMM }: { avant: readonly string[]; nowHHMM: string },
+): string[] {
+  const tournees = (l: readonly string[]) => new Set(relevesParJour.flatMap((n) => readingSlots(l, n)));
+  const anciennes = tournees(avant);
+  return [...tournees(saisies)]
+    .filter((t) => !anciennes.has(t) && toMinutes(t) <= toMinutes(nowHHMM))
+    .sort((a, b) => toMinutes(a) - toMinutes(b));
 }
 
 /** Choisit n heures réparties dans la liste (la première et la dernière d'abord). */

@@ -396,7 +396,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and (${N}.title not like 'Réservation annulée par le client : %' or exists (
         select 1 from ${schema.reservations} x where x.status = 'annulee' and ${sameScope(sql`x`)}
           and ${HREF} ~ ('[?&][dj]=' || x.day::text)
-          and ${N}.title = 'Réservation annulée par le client : ' || x.name || ', ' || x.covers::text || ' pers.'))`,
+          and ${N}.title = left('Réservation annulée par le client : ' || x.name || ', ' || x.covers::text || ' pers.', 200)))`,
   },
   {
     // C16-134 : demande de prix attribuée ou annulée, ses réponses n'attendent plus personne.

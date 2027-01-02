@@ -5,7 +5,7 @@ import { impossibleTemperature } from "@/lib/haccp/offline-queue";
  * H-12 (audit HACCP v0.429) : le nettoyage et les listes de contrôle se valident aussi sans réseau, comme les relevés de
  * température depuis v0.172. Chaque enregistrement est gardé sur l'appareil (localStorage) avec son heure réelle et un
  * identifiant créé sur l'appareil, puis envoyé au retour du réseau : jamais perdu, jamais compté deux fois.
- * Fonctions pures (stockage passé en paramètre), testées. Les photos ne sont pas gardées hors ligne (trop lourdes).
+ * Fonctions pures (stockage passé en paramètre), testées. Les photos, trop lourdes pour localStorage, attendent à part (`photos-en-attente.ts`).
  * HX-18 (v0.614) : contrôles d'huile aussi.
  */
 export const OFFLINE_ACTIONS_KEY = "altair:haccp:actions-hors-ligne:v1";
@@ -47,6 +47,8 @@ export type OfflineAction = {
   payload: OfflineCleaning | OfflineChecklist | OfflineCooling | OfflineOil;
   /** Personne choisie sur la tablette au moment de la saisie (tour 12) ; absente sur un compte. */
   person?: string | null;
+  /** Nombre de photos qui attendent sous le même identifiant (`photos-en-attente.ts`). */
+  photos?: number;
   error?: string | null;
 };
 type Store = Pick<Storage, "getItem" | "setItem">;

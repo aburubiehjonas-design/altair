@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addClosure, addOpenDay, closureDaysBetween, closureTooFar, openFromSettings } from "@/lib/haccp/opening";
+import {
+  addClosure,
+  addOpenDay,
+  closureDaysBetween,
+  closureTooFar,
+  openFromSettings,
+  rangerFermetures,
+} from "@/lib/haccp/opening";
 import { WEEKLY_LIMITS, cleaningForgotten, freshness } from "@/lib/haccp/rules";
 
 describe("Jours d'ouverture HACCP (H-06)", () => {
@@ -70,4 +77,21 @@ it("une année mal tapée ne note pas une fermeture introuvable (C01-518)", () =
   expect(closureTooFar("2062-02-10", "2026-12-28")).toBe(true);
   expect(closureTooFar("2025-08-01", "2026-12-28")).toBe(false);
   expect(closureTooFar("2027-08-01", "2026-12-28")).toBe(false);
+});
+
+describe("liste des fermetures dans les réglages (C07-313)", () => {
+  it("à venir d'abord, passées à part, celle du jour encore en cours", () => {
+    const f = (from: string, to: string) => ({ from, to, label: null });
+    const r = rangerFermetures(
+      [
+        f("2026-08-01", "2026-08-20"),
+        f("2027-02-01", "2027-02-07"),
+        f("2026-12-24", "2027-01-02"),
+        f("2025-08-01", "2025-08-20"),
+      ],
+      "2027-01-02",
+    );
+    expect(r.aVenir.map((c) => c.from)).toEqual(["2026-12-24", "2027-02-01"]);
+    expect(r.passees.map((c) => c.from)).toEqual(["2026-08-01", "2025-08-01"]);
+  });
 });

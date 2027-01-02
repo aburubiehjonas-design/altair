@@ -4,7 +4,13 @@ import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
-import { MAX_PRICE_LIST_BYTES, PriceListError, readPriceFile, type PriceList } from "@/lib/imports/price-list";
+import {
+  MAX_PRICE_LIST_BYTES,
+  PriceListError,
+  notPurchasePrice,
+  readPriceFile,
+  type PriceList,
+} from "@/lib/imports/price-list";
 import {
   importPriceList,
   previewPriceList,
@@ -84,6 +90,8 @@ export type PriceImportState =
       sheets: string[];
       /** Photo ou PDF à plusieurs prix par ligne (OPS-18) : colonnes vues et colonne lue. */
       priceColumns: { count: number; chosen: number } | null;
+      /** La colonne lue est un prix TTC ou un prix public : à dire avant d'enregistrer un prix d'achat HT. */
+      notHt: boolean;
       rows: PreviewRow[];
       /** Taux proposés dans la colonne TVA. */
       vatOptions: { value: string; label: string }[];
@@ -190,6 +198,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
       headerLine: list.headerLine,
       sheets: list.sheets ?? [],
       priceColumns: list.priceColumns ?? null,
+      notHt: notPurchasePrice(list.columns.price),
       vatOptions: PRODUCT_VAT_OPTIONS,
       rows: lines.map((l) => ({
         line: l.line,

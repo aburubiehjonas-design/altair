@@ -46,6 +46,8 @@ export function valeurLisible(cle: string, v: unknown, noms: ReadonlyMap<string,
     return court(dit.join(", "));
   }
   if (estObjet(v)) {
+    const periode = fermeture(v);
+    if (periode) return court(periode);
     const dit = Object.entries(v)
       .filter(([k, x]) => !SANS_INTERET.has(k) && x !== null && x !== "")
       .map(([k, x]) =>
@@ -62,6 +64,18 @@ export function valeurLisible(cle: string, v: unknown, noms: ReadonlyMap<string,
   if (typeof v === "number" || /^-?\d+\.\d+$/.test(s)) return s.replace(".", ",");
   return court(s);
 }
+/** Fermeture exceptionnelle : « du 02/08/2027 au 15/08/2027 (Congés) » au lieu de deux dates à la suite. */
+function fermeture(v: Record<string, unknown>): string | null {
+  const { from, to, label } = v;
+  if (typeof from !== "string" || typeof to !== "string" || !DATE.test(from) || !DATE.test(to)) return null;
+  if (Object.keys(v).some((k) => !["from", "to", "label"].includes(k))) return null;
+  const jours =
+    from === to
+      ? `le ${valeurLisible("from", from)}`
+      : `du ${valeurLisible("from", from)} au ${valeurLisible("to", to)}`;
+  return label ? `${jours} (${String(label)})` : jours;
+}
+const DATE = /^\d{4}-\d\d-\d\d$/;
 const court = (s: string) => (s.length > MAX ? `${s.slice(0, MAX - 1).trimEnd()}…` : s);
 
 /** La base rend « 500.0000 » pour « 500 » saisi : même nombre, comparé et remis sans ses zéros. */

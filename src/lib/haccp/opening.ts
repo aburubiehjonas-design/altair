@@ -47,6 +47,15 @@ export function closureDaysBetween(
   }
 }
 
+/**
+ * Liste affichée dans les réglages (C07-313) : en cours et à venir, la plus proche d'abord ; passées à part, la plus récente
+ * d'abord. Toutes restent enregistrées : le registre de ces jours-là en dépend.
+ */
+export function rangerFermetures(list: readonly Closure[], today: string): { aVenir: Closure[]; passees: Closure[] } {
+  const parDate = [...list].sort((a, b) => a.from.localeCompare(b.from));
+  return { aVenir: parDate.filter((c) => c.to >= today), passees: parDate.filter((c) => c.to < today).reverse() };
+}
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** « 1990 » ou « 2062 » tapé à la place de l'année : la fermeture était notée, et les vrais congés restaient attendus (C01-518). */

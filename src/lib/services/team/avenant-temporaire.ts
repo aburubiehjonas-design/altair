@@ -63,9 +63,13 @@ export function returnKept(
   return t.back;
 }
 
-/** Conditions corrigées sur le contrat d'origine : le retour, qui les reprend, les suit. Rien si le retour a été changé à part. */
-export function returnToFollow(c: Row, contracts: readonly Row[]): Row | null {
-  return contracts.find((r) => isReturn(r, contracts, c.id)) ?? null;
+/**
+ * Conditions corrigées sur le contrat d'origine : les retours qui les reprennent les suivent, y compris celui d'un second avenant
+ * temporaire fait après le premier (C02-348). Rien si un retour a été changé à part.
+ */
+export function returnsToFollow(c: Row, contracts: readonly Row[]): Row[] {
+  const next = contracts.find((r) => isReturn(r, contracts, c.id));
+  return next ? [next, ...returnsToFollow(next, contracts)] : [];
 }
 
 /**
@@ -80,19 +84,7 @@ export async function amendmentsTiedTo(
 ): Promise<string[]> {
   const ids = contracts.filter((v) => temporary(v, contracts)?.back.id === back.id).map((v) => v.id);
   if (!ids.length) return [];
-  const SR = schema.signatureRequests;
-  const [signed] = await dbx
-    .select({ id: SR.id })
-    .from(SR)
-    .where(
-      and(
-        eq(SR.organizationId, organizationId),
-        inArray(SR.contractId, ids),
-        eq(SR.kind, "avenant"),
-        eq(SR.status, "signe"),
-      ),
-    )
-    .limit(1);
+  const signed = (await signedAmong(ids, organizationId, dbx)).size > 0;
   if (signed)
     throw new TeamError(
       `L'avenant temporaire signé prévoit ce retour le ${fr(back.startDate)} : il ne se supprime pas et garde sa date. Pour continuer autrement, corrigez ses conditions : il devient un avenant à faire signer.`,
@@ -121,4 +113,51 @@ export async function assertSameVersions(
   const live = await tx.select().from(C).where(eq(C.employeeId, employeeId));
   if (key(live) !== key(read))
     throw new TeamError("Ce contrat vient de changer : rien n'est enregistré. Rechargez la page pour le voir.");
+}
+
+/**
+ * Départ avant ces versions : l'avenant à supprimer d'abord, à la main. Null si rien ne peut l'être : un retour d'avenant
+ * temporaire se retire seul, et un avenant signé (ou suivi d'un signé) ne se supprime pas à la main, le départ le retire donc
+ * aussi, sinon il ne pouvait pas être enregistré. Le document signé et la trace au journal restent (C02-345).
+ */
+export async function amendmentToDelete(
+  later: readonly Row[],
+  contracts: readonly Row[],
+  organizationId: string,
+  dbx: Pick<DB, "select">,
+): Promise<Row | null> {
+  const last = later.filter((x) => !isReturn(x, contracts)).at(-1);
+  if (!last) return null;
+  const tied = contracts.filter((v) => temporary(v, contracts)?.back.id === last.id).map((v) => v.id);
+  return (await signedAmong([last.id, ...tied], organizationId, dbx)).size ? null : last;
+}
+
+/** Avenants signés par le salarié dans ALTAIR, parmi ces versions. */
+async function signedAmong(ids: string[], organizationId: string, dbx: Pick<DB, "select">) {
+  if (!ids.length) return new Set<string>();
+  const SR = schema.signatureRequests;
+  const rows = await dbx
+    .select({ id: SR.contractId })
+    .from(SR)
+    .where(
+      and(
+        eq(SR.organizationId, organizationId),
+        inArray(SR.contractId, ids),
+        eq(SR.kind, "avenant"),
+        eq(SR.status, "signe"),
+      ),
+    );
+  return new Set(rows.map((r) => r.id!));
+}
+
+/** Version qui court au dernier jour choisi, et celles d'après, qui n'auront pas lieu. */
+export function versionEndedOn(asked: Row, contracts: readonly Row[], endDate: string) {
+  const chain = [asked];
+  for (let n = 0; n < 100; n++) {
+    const next = contracts.find((x) => x.amendsId === chain.at(-1)!.id);
+    if (!next) break;
+    chain.push(next);
+  }
+  const target = chain.filter((x) => x.startDate <= endDate).at(-1) ?? asked;
+  return { target, later: chain.slice(chain.indexOf(target) + 1) };
 }

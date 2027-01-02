@@ -6,6 +6,7 @@ import { homeTodo } from "@/lib/services/steering/home-todo";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { saveClosedWeekdays } from "@/lib/services/haccp/haccp-now";
 import { saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { homeSetup } from "@/lib/services/steering/home-setup";
@@ -119,6 +120,16 @@ describe("Accueil › Mise en place", () => {
     // Le comptable gère les factures d'achat ; on ne lui demande pas de passer la première commande.
     expect(await as("accountant")).toEqual([]);
     expect(await as("purchasing")).toEqual(["achats-fournisseurs", "achats-prix", "achats-commande"]);
+  });
+
+  it("jours de fermeture : l'étape se coche, même pour « ouvert tous les jours » enregistré exprès (C07-307)", async () => {
+    const fait = async (ctx: AccessContext) =>
+      (await homeSetup(ctx, ["haccp"]))!.steps.find((x) => x.key === "jours-ouverture")?.done;
+    expect(await fait(A.ctx)).toBe(false);
+    await saveClosedWeekdays(A.ctx, est, null);
+    expect(await fait(A.ctx)).toBe(true);
+    await saveClosedWeekdays(A.ctx, est, [0]);
+    expect(await fait(A.ctx)).toBe(true);
   });
 
   it("deuxième restaurant choisi dans l'en-tête : sa propre mise en place, pas celle du premier", async () => {

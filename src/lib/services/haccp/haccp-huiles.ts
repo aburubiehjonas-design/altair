@@ -184,7 +184,7 @@ export async function listOilChecks(
         serviceDayBetween(o.checkedAt, period.from, period.to),
       ),
     )
-    .orderBy(desc(o.checkedAt))
+    .orderBy(desc(o.checkedAt), desc(o.id))
     .limit(limit);
 }
 

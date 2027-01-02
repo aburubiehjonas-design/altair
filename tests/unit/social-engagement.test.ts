@@ -26,6 +26,86 @@ describe("adaptCaption", () => {
   });
 });
 
+describe("recopie : petits mots et plats (C04-481)", () => {
+  const go = (t: string, from: [string, string | null], to: [string, string | null]) =>
+    adaptCaption(t, { name: from[0], place: from[1] }, { name: to[0], place: to[1] });
+  it("accorde le petit mot avec le nouveau nom", () => {
+    const s: [string, null] = ["Le Soleil", null];
+    expect(go("Ce soir au Soleil, l'équipe du Soleil vous attend. Au Soleil !", s, ["La Lune", null])).toBe(
+      "Ce soir à La Lune, l'équipe de La Lune vous attend. À La Lune !",
+    );
+    expect(go("Ce soir chez Allard, la carte d'Allard", ["Allard", null], ["Le Patio", null])).toBe(
+      "Ce soir au Patio, la carte du Patio",
+    );
+    expect(go("À Lyon, le goût de Lyon", ["A b", "Lyon"], ["C d", "Le Mans"])).toBe("Au Mans, le goût du Mans");
+  });
+  it("laisse les plats et les mots courants", () => {
+    const f: [string, string] = ["La Table", "Paris"],
+      t: [string, string] = ["Chez Paul", "Lyon"];
+    expect(go("Paris-Brest et jambon de Paris, à Paris. La table est prête à La Table", f, t)).toContain(
+      "Paris-Brest et jambon de Paris, à Lyon.",
+    );
+    expect(go("Votre table, la table du chef", f, t)).toBe("Votre table, la table du chef");
+    expect(go("Déjeunez au soleil", ["Le Soleil", null], ["La Lune", null])).toBe("Déjeunez au soleil");
+  });
+});
+
+describe("recopie : contre-audit (C04-482)", () => {
+  const go = (t: string, a: string, pa: string | null, b: string, pb: string | null) =>
+    adaptCaption(t, { name: a, place: pa }, { name: b, place: pb });
+  it("un mot courant en début de phrase n'est pas le nom du restaurant", () => {
+    expect(go("La table est prête à La Table", "La Table", null, "Chez Ana", null)).toBe("La table est prête chez Ana");
+  });
+  it("spécialités, stations et rues gardent leur ville", () => {
+    expect(go("Pain d'épices de Dijon, à Dijon", "Aa Bb", "Dijon", "Cc", "Nancy")).toBe(
+      "Pain d'épices de Dijon, à Nancy",
+    );
+    expect(go("Paris 11e, métro Paris Gare de Lyon", "Aa Bb", "Paris 11e", "Cc", "Lyon")).toBe(
+      "Lyon, métro Paris Gare de Lyon",
+    );
+    expect(go("Près de la gare de Lyon", "Aa Bb", "Lyon", "Cc", "Paris")).toBe("Près de la gare de Lyon");
+  });
+  it("un mot-dièse prend la ville seule", () => {
+    expect(go("Chez Paul, Lyon 2e #lyon #chezpaul", "Chez Paul", "Lyon 2e", "Le Patio", "Paris 11e")).toBe(
+      "Le Patio, Paris 11e #Paris #LePatio",
+    );
+    expect(go("À Paris 1er arrondissement", "Aa Bb", "Paris 11e", "Cc", "Lyon")).toBe("À Lyon");
+  });
+  it("un lien, une adresse ou un compte n'est jamais réécrit (C04-491)", () => {
+    const vers = (t: string) => go(t, "Paul", "Lyon", "Le Patio", "Paris 11e");
+    for (const t of [
+      "https://exemple.fr/lyon",
+      "https://exemple.fr/a,lyon?ville=lyon&nom=paul",
+      "contact@lyon.fr",
+      "www.lyon.fr/paul",
+      "paul-lyon.fr",
+      "lyon.exemple.com/carte",
+      "PAUL-LYON.FR",
+      "@paul.lyon",
+      "bit.ly/lyon",
+    ])
+      expect(vers(t)).toBe(t);
+    expect(vers("Lyon : réservez sur https://exemple.fr/lyon, ou à contact@lyon.fr. Paul, Lyon.")).toBe(
+      "Paris 11e : réservez sur https://exemple.fr/lyon, ou à contact@lyon.fr. Le Patio, Paris 11e.",
+    );
+    expect(vers("Le menu de exemple.fr/lyon à Lyon.Venez")).toBe("Le menu de exemple.fr/lyon à Paris 11e.Venez");
+    expect(vers("lyon#lyon")).toBe("Paris 11e#Paris");
+    expect(vers("#lyon#paul")).toBe("#Paris#LePatio");
+    expect(vers("#paul_lyon, #top_lyon")).toBe("#LePatio_Paris, #top_Paris");
+  });
+  it("« arrondissement » part avec le numéro", () => {
+    expect(go("À Lyon 2e arrondissement", "Aa Bb", "Lyon 2e", "Cc", "Aix-en-Provence")).toBe("À Aix-en-Provence");
+    expect(go("À Lyon 2e arrondissement", "Aa Bb", "Lyon 2e", "Cc", "Paris 11e")).toBe("À Paris 11e arrondissement");
+    expect(go("À Lyon 3e", "Aa Bb", "Lyon 2e arrondissement", "Cc", "Nantes")).toBe("À Nantes");
+  });
+  it("la ville sans arrondissement change aussi, sauf dans la même ville", () => {
+    expect(go("Le meilleur de Paris, à Paris 11e", "Aa Bb", "Paris 11e", "Cc", "Lyon")).toBe(
+      "Le meilleur de Lyon, à Lyon",
+    );
+    expect(go("Le meilleur de Paris", "Aa Bb", "Paris 11e", "Cc", "Paris 3e")).toBe("Le meilleur de Paris");
+  });
+});
+
 describe("accountStats / compareAccounts", () => {
   const acc = (username: string, followers: number | null, step: number, likes: number) => ({
     username,
