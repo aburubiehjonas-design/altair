@@ -1,3 +1,4 @@
+import { CLE_RAPPEL_FIN_JOURS } from "@/lib/pennylane/fin-de-cle";
 import { inArray, sql, type SQL } from "drizzle-orm";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 import { META_PROVIDER } from "@/lib/services/marketing/social-commun";
@@ -327,6 +328,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     kinds: ["lecture_incomplete"],
     open: sql`select 1 from ${schema.integrationConnections} x where x.provider = 'pennylane' and x.secret_enc is not null
       and x.public_config ? 'lectureIncomplete' and ${sameScope(sql`x`)}`,
+  },
+  {
+    // C07-305 : clé remplacée, compte délié, ou clé toujours acceptée bien après ses 12 mois.
+    kinds: ["cle_a_renouveler"],
+    open: sql`select 1 from ${schema.integrationConnections} x where x.provider = 'pennylane' and x.secret_enc is not null
+      and x.public_config ->> 'finDeCleSignalee' = x.public_config ->> 'tokenSavedAt'
+      and (x.public_config ->> 'tokenSavedAt')::date + ${sql.raw(String(CLE_RAPPEL_FIN_JOURS))} >= current_date and ${sameScope(sql`x`)}`,
   },
   {
     // C16-235 : plus aucune clôture refusée ou incomplète (même règle que closurePending), ou caisse déconnectée.

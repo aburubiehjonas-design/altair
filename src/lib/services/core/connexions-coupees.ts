@@ -1,14 +1,15 @@
 import { and, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
-import { CASHPAD_PROVIDER } from "@/lib/cashpad/client";
+import { ACCES_REFUSE, CASHPAD_PROVIDER } from "@/lib/cashpad/client";
 import { CLUB_PROVIDER } from "@/lib/integrations/club-groupes";
-import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
+import { CLE_REFUSEE, PENNYLANE_KINDS } from "@/lib/pennylane/client";
+import { cleBientotFinie } from "@/lib/pennylane/fin-de-cle";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { ADS_BACK, META_ADS_PROVIDER } from "@/lib/services/marketing/ads";
-import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
+import { PENNYLANE_PROVIDER, type PennylaneConfig } from "@/lib/services/finance/pennylane-commun";
 import { MAIL_PROVIDER, PANNE_SIGNALEE } from "@/lib/services/core/mail";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { closurePending, FIRST_SYNC_DAYS, type CashpadConfig } from "@/lib/services/finance/cashpad";
@@ -49,6 +50,24 @@ const TEXTE: Record<string, { title: string; body: string; href: string }> = {
   },
 };
 
+/**
+ * Clé refusée par l'éditeur (C07-304) : aucun autre essai ne la réparera. Dit au troisième refus (45 minutes), comme sur
+ * l'accueil, avec la cause et le geste ; avant, au sixième échec, sans dire que la clé était en cause.
+ */
+const REFUS: readonly { provider: string; error: string; body: string }[] = [
+  {
+    provider: CASHPAD_PROVIDER,
+    error: ACCES_REFUSE,
+    body: "Cashpad refuse l'accès enregistré. Demandez une clé API au support Cashpad, puis mettez-la à jour ici, sans déconnecter : les ventes manquées seront relues.",
+  },
+  {
+    provider: PENNYLANE_PROVIDER,
+    error: CLE_REFUSEE,
+    body: "Pennylane refuse la clé : elle est expirée ou supprimée. Créez-en une nouvelle dans Pennylane et remplacez-la ici, sans déconnecter : tout sera relu.",
+  },
+];
+const REFUS_DE_SUITE = 3;
+
 export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<number> {
   const C = schema.integrationConnections;
   const marque = sql`coalesce(${C.publicConfig}, '{}'::jsonb) ? ${PANNE_SIGNALEE}`;
@@ -69,6 +88,14 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
       // Accès refusé : ALTAIR ne réessaie pas seul, il faut relier à nouveau.
       and(inArray(C.provider, [MAIL_PROVIDER, META_ADS_PROVIDER, CLUB_PROVIDER]), eq(C.status, "error")),
       and(inArray(C.status, ["error", "connected"]), gte(C.consecutiveFailures, MAX_AUTO_FAILURES)),
+      ...REFUS.map((x) =>
+        and(
+          eq(C.provider, x.provider),
+          eq(C.status, "error"),
+          eq(C.lastError, x.error),
+          gte(C.consecutiveFailures, REFUS_DE_SUITE),
+        ),
+      ),
     ),
     sql`not (${marque})`,
   );
@@ -97,14 +124,21 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
             publicConfig: sql`coalesce(${C.publicConfig}, '{}'::jsonb) || ${JSON.stringify({ [PANNE_SIGNALEE]: true })}::jsonb`,
           })
           .where(and(eq(C.id, id), coupee))
-          .returning({ org: C.organizationId, establishmentId: C.establishmentId, provider: C.provider });
+          .returning({
+            org: C.organizationId,
+            establishmentId: C.establishmentId,
+            provider: C.provider,
+            lastError: C.lastError,
+          });
         if (!c) return false;
         const who = await membersWith(tx, c.org, "connect.manage", c.establishmentId);
+        const refus = REFUS.find((x) => x.provider === c.provider && x.error === c.lastError);
         const r = await dispatchNotification(tx, c.org, who, {
           category: "connexions",
           kind: "connexion_coupee",
           establishmentId: c.establishmentId,
           ...TEXTE[c.provider]!,
+          ...(refus ? { body: refus.body } : {}),
         });
         mustReach(r);
         return true;
@@ -216,6 +250,68 @@ export async function signalerLecturesIncompletes(dbx: DB = defaultDb): Promise<
       if (told) n++;
     } catch (e) {
       console.error("[lecture incomplète]", c.id, e);
+    }
+  }
+  return n;
+}
+
+/** Jour d'enregistrement de la clé dont la fin a été annoncée, dans la configuration de la connexion. */
+const FIN_DITE = "finDeCleSignalee";
+
+/**
+ * Clé Pennylane qui peut s'arrêter dans le mois (C07-305) : le rappel n'était que sur la page Pennylane, que personne n'ouvre
+ * tant que tout marche. Une fois par clé ; l'alerte se règle quand la clé est remplacée.
+ */
+export async function signalerClesBientotFinies(dbx: DB = defaultDb, today = todayParis()): Promise<number> {
+  const C = schema.integrationConnections,
+    O = schema.organizations;
+  const href = TEXTE[PENNYLANE_PROVIDER]!.href;
+  const pasDite = sql`${C.publicConfig} ->> ${FIN_DITE}::text is distinct from ${C.publicConfig} ->> 'tokenSavedAt'`;
+  const rows = await dbx
+    .select({ c: C, modulePacks: O.modulePacks })
+    .from(C)
+    .innerJoin(O, eq(O.id, C.organizationId))
+    .where(
+      and(
+        eq(C.provider, PENNYLANE_PROVIDER),
+        eq(C.status, "connected"),
+        isNotNull(C.secretEnc),
+        organisationOuverte(C.organizationId),
+        pasDite,
+      ),
+    );
+  let n = 0;
+  for (const { c, modulePacks } of rows) {
+    const savedAt = (c.publicConfig as Partial<PennylaneConfig> | null)?.tokenSavedAt;
+    if (!savedAt || !cleBientotFinie(savedAt, today) || pathHidden(href, viewOf({ modulePacks }))) continue;
+    try {
+      const told = await ifSomeoneTold(dbx, async (tx) => {
+        const [marked] = await tx
+          .update(C)
+          .set({ publicConfig: sql`${C.publicConfig} || ${JSON.stringify({ [FIN_DITE]: savedAt })}::jsonb` })
+          // Un autre passage vient de le dire, ou la clé vient d'être remplacée : rien à dire.
+          .where(and(eq(C.id, c.id), pasDite, sql`${C.publicConfig} ->> 'tokenSavedAt' = ${savedAt}`))
+          .returning({ id: C.id });
+        if (!marked) return false;
+        const r = await dispatchNotification(
+          tx,
+          c.organizationId,
+          await membersWith(tx, c.organizationId, ["connect.manage", "bank.view"], c.establishmentId),
+          {
+            category: "connexions",
+            kind: "cle_a_renouveler",
+            establishmentId: c.establishmentId,
+            title: "Pennylane : la clé s'arrête peut-être bientôt",
+            body: `Clé enregistrée le ${savedAt.split("-").reverse().join("/")}. Si elle a été créée pour 12 mois, elle s'arrête dans le mois : créez-en une nouvelle dans Pennylane et remplacez-la ici, sans déconnecter.`,
+            href,
+          },
+        );
+        mustReach(r);
+        return true;
+      });
+      if (told) n++;
+    } catch (e) {
+      console.error("[clé bientôt finie]", c.id, e);
     }
   }
   return n;

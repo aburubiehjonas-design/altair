@@ -6,7 +6,7 @@ import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { photoSubject } from "@/lib/google-posts/rules";
 import { isTemplate, formatOf } from "@/lib/studio/rules";
 import { renderVisualPng } from "@/lib/social/render";
-import { dishStillServed, namesAnotherPlace } from "@/lib/services/marketing/post-facts";
+import { dishStillServed, photosEcartees } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadBrand } from "@/lib/services/marketing/social-images";
 import { publicPhoto } from "@/lib/images/public-photo";
@@ -135,7 +135,7 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
     : [];
   const byId = new Map(uses.map((u) => [u.id, u]));
   // Les trois prochaines photos réellement utilisables (une photo trop petite ou illisible est signalée et sautée).
-  const elsewhere = await namesAnotherPlace(ctx.organizationId, establishmentId, dbx);
+  const elsewhere = await photosEcartees(ctx.organizationId, establishmentId, dbx);
   const rejected = new Set<string>(),
     next: string[] = [];
   const cut = await photosCoupees(ctx.organizationId, ids, dbx);

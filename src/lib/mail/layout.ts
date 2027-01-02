@@ -4,6 +4,7 @@
  * aux couleurs du logo (bleu marine, fond ivoire), toujours en mode clair, avec un pied de page qui renvoie vers altair.paris.
  * Le texte est échappé : aucun contenu saisi (nom, commentaire) ne peut injecter de HTML.
  */
+import { LIEN_DANS_TEXTE, finDeLien } from "@/lib/format/liens";
 import { siteUrl } from "@/lib/site/url";
 
 export const BRAND_NAME = "ALTAIR";
@@ -20,13 +21,6 @@ const BORDER = "#e5dfd0";
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-const URL_RE = /https?:\/\/[^\s<>"']+/g;
-/** Ponctuation finale qui n'appartient pas au lien (« … ici : https://x.fr). »). */
-const trimUrl = (u: string) => {
-  const m = /[).,;:!?»]+$/.exec(u);
-  return m ? { url: u.slice(0, m.index), rest: m[0] } : { url: u, rest: "" };
-};
-
 /**
  * Texte échappé qui ne se coupe pas au mauvais endroit : au téléphone, un guillemet ou « : » finissait seul au bout ou au début
  * d'une ligne, et « e-mail » s'écrivait sur deux lignes (audit 360°, C11-113).
@@ -41,8 +35,8 @@ const texte = (s: string) =>
 function inline(line: string): string {
   let out = "",
     last = 0;
-  for (const m of line.matchAll(URL_RE)) {
-    const { url, rest } = trimUrl(m[0]);
+  for (const m of line.matchAll(LIEN_DANS_TEXTE)) {
+    const { url, rest } = finDeLien(m[0]);
     out +=
       texte(line.slice(last, m.index)) +
       `<a href="${esc(url)}" style="color:${NAVY};text-decoration:underline;word-break:break-all">${esc(url)}</a>${esc(rest)}`;
@@ -117,7 +111,7 @@ export function textToHtml(text: string): string {
       };
       for (const l of lines) {
         const only = /^\s*(https?:\/\/\S+)\s*$/.exec(l);
-        if (only && trimUrl(only[1]!).rest === "") {
+        if (only && finDeLien(only[1]!).rest === "") {
           flush();
           parts.push(button(only[1]!));
           continue;
@@ -125,7 +119,7 @@ export function textToHtml(text: string): string {
         // « Le planning est dans votre espace : https://… » : même bouton, une longue adresse est difficile à toucher.
         const ending = /^(.*\S\s?:)\s+(https?:\/\/\S+)$/.exec(l);
         const code = /^(.*\S\s?:)\s+(\d{6})$/.exec(l);
-        if (ending && !/https?:/.test(ending[1]!) && trimUrl(ending[2]!).rest === "") {
+        if (ending && !/https?:/.test(ending[1]!) && finDeLien(ending[2]!).rest === "") {
           buf.push(inline(ending[1]!));
           flush();
           parts.push(button(ending[2]!));

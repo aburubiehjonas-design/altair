@@ -3,6 +3,7 @@ import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace-lecture";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail-envoi";
 import {
+  signalerClesBientotFinies,
   signalerConnexionsCoupees,
   signalerLecturesIncompletes,
   signalerVentesIncompletes,
@@ -49,6 +50,13 @@ export const etapesEnvois = (now: Date): SchedulerStep[] => [
     run: async () => {
       const n = await signalerLecturesIncompletes();
       if (n) info(`lectures Pennylane incomplètes signalées : ${n}`);
+    },
+  },
+  {
+    name: "clés bientôt finies",
+    run: async () => {
+      const n = await signalerClesBientotFinies();
+      if (n) info(`clés Pennylane à renouveler signalées : ${n}`);
     },
   },
   {
