@@ -32,9 +32,13 @@ describe("IA.LTAIR : questions dictées ou mal tapées en cuisine (tour 139)", (
     expect(clair("le lot L-T33 est rappelé")).toBeNull();
     expect(clair("y a un rappel sur la crème")).toBeNull();
   });
+  // « Secondaire » n'est pas un produit : la définition, et non une étiquette cherchée (C01-648).
+  it("dlc secondaire", () => {
+    expect(clair("dlc secondaire")).toBe("c est quoi la dlc secondaire");
+    expect(produitEtiquete(clair("dlc secondaire")!)).toBeNull();
+  });
   it.each([
     "dlc dépassée",
-    "dlc secondaire",
     "Quel est mon CA hier ?",
     "combien fait le midi",
     "il reste quoi en stock",
