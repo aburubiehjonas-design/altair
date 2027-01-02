@@ -195,8 +195,25 @@ describe("e-mails vus au téléphone", () => {
     expect(bouton("/signer#jeton=abc")).toBe("Lire et signer");
     expect(bouton("/ma-reservation/abc123")).toBe("Voir ma réservation");
     expect(bouton("/mon-planning?date=2026-12-28")).toBe("Voir mon planning");
+    expect(bouton("/mon-planning/signer?periode=mois&debut=2026-12-01")).toBe("Voir et signer mon planning");
+    expect(bouton("/mon-planning/documents")).toBe("Voir mes documents");
     expect(bouton("/reputation/reponses")).not.toBe("Voir l'avis");
     expect(bouton("/page/inconnue")).toBe("Ouvrir le lien");
+  });
+  it("planning de la semaine : un bloc par jour, le changement à part, un horaire jamais coupé (tour 260)", () => {
+    const html = textToHtml(
+      "Bonjour,\n\n- lundi 4 janvier : 11:00 – 15:00 (pause 30 min) (modifié, avant 09:00 – 12:00 (pause 10 min))\n- jeudi 7 janvier : plus de shift (modifié)\n\n- lundi : un autre texte\n- et la suite",
+    );
+    const vu = html
+      .replace(/<br>/g, "|")
+      .replace(/<\/tr>/g, "\n")
+      .replace(/<[^>]+>/g, "");
+    expect(vu).toContain(
+      "Lundi 4 janvier|11:00 – 15:00 (pause 30 min)|Modifié, avant 09:00 – 12:00 (pause 10 min)\nJeudi 7 janvier|Plus de shift|Modifié\n",
+    );
+    expect(html.match(/white-space:nowrap">\d{2}:\d{2} – /g)).toHaveLength(2);
+    expect(vu).toContain("- lundi\u00a0: un autre texte|- et la suite");
+    expect(textToHtml("- lundi 4 janvier : <b>x</b>")).toContain("&lt;b&gt;");
   });
   it("« Envoyé avec ALTAIR » n'est écrit qu'une fois", () => {
     const html = brandedHtml(

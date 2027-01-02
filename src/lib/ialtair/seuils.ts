@@ -231,7 +231,9 @@ function autresCalculs(texte: string): Seuil | null {
   if (service && !/\d+ ?(?:€|euros?)|tickets? resto|restaurants?/.test(texte))
     return { genre: "ticket_service", service };
   // « Combien de couverts hier soir ? » : ceux du service, et non ceux de la journée.
-  const servis = COUVERTS.test(texte.replace(/^et /, "")) ? serviceDemande(texte) : null;
+  const servis = COUVERTS.test(texte.replace(/^et /, "").replace(/ il y a \d+ jours(?= |$)/, ""))
+    ? serviceDemande(texte)
+    : null;
   if (servis && !/\d+ ?(?:€|euros?|couverts?|clients?|personnes?)/.test(texte))
     return { genre: "ticket_service", service: servis, couverts: true };
   if (COUT_PLANNING.test(texte) && !ici("heures?").test(texte) && !UN_SEUL_JOUR.test(texte))

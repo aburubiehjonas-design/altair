@@ -28,7 +28,7 @@ import { calendrierDemande } from "@/lib/ialtair/calendrier";
 import { dangerDit, petitAccident, urgenceDemandee, blessureDite } from "@/lib/ialtair/urgences";
 import { normaliser } from "@/lib/ialtair/texte";
 import { demandeUneAugmentation, embaucheDemandee, salaireAugmente } from "@/lib/ialtair/embauche";
-import { usageDemande } from "@/lib/ialtair/usages";
+import { maladeQuiDemande, usageDemande } from "@/lib/ialtair/usages";
 import { relance } from "@/lib/ialtair/relance";
 import { type Reponse } from "@/lib/ialtair/reponse";
 import * as presenceCommun from "@/lib/services/steering/ialtair-presence-commun";
@@ -44,6 +44,7 @@ export function repondreUrgence(e: Echange, c: Cloture): Reponse | null {
   // Les mots de la personne d'abord : aucune récriture ne doit effacer « on n'arrive pas à » (CA15-201).
   // Sauf pour une suite : « on n'arrive pas à l'éteindre » après un départ de feu se lit avec ce feu.
   const urgence =
+    maladeQuiDemande(ditBrut) ??
     (e.suiteLue ? dangerDit(ditBrut) : null) ??
     dangerDit(normaliser(e.motsEcrits)) ??
     urgenceDemandee(ditBrut) ??

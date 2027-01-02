@@ -78,7 +78,7 @@ export function Jour({
   return (
     <li
       className={cn(
-        "flex items-center gap-3 rounded-xl border bg-surface px-3 shadow-xs xl:min-h-52 xl:flex-col xl:items-stretch xl:gap-2 xl:px-2.5 xl:py-3",
+        "flex items-center gap-3 rounded-xl border bg-surface px-3 shadow-xs min-[1100px]:min-h-52 min-[1100px]:flex-col min-[1100px]:items-stretch min-[1100px]:gap-2 min-[1100px]:px-2.5 min-[1100px]:py-3",
         slim ? "py-1.5" : "py-2",
         isToday ? "border-accent ring-1 ring-accent/30" : "border-border",
       )}
@@ -89,10 +89,10 @@ export function Jour({
       <div
         aria-hidden
         className={cn(
-          "shrink-0 text-center xl:w-auto xl:text-left",
+          "shrink-0 text-center min-[1100px]:w-auto min-[1100px]:text-left",
           // « Modifié » est plus large que le jour : il recouvrait le début du poste sur téléphone (tour 139).
           changed.size ? "w-16" : "w-10",
-          slim && "flex items-baseline justify-center gap-1 xl:block",
+          slim && "flex items-baseline justify-center gap-1 min-[1100px]:block",
         )}
       >
         <p
@@ -105,7 +105,7 @@ export function Jour({
         </p>
         <p
           className={cn(
-            "num font-bold leading-tight tracking-[-0.02em] text-fg xl:text-xl",
+            "num font-bold leading-tight tracking-[-0.02em] text-fg min-[1100px]:text-xl",
             slim ? "text-sm" : "text-lg",
           )}
         >
@@ -118,7 +118,7 @@ export function Jour({
           </Badge>
         )}
       </div>
-      <div className="min-w-0 flex-1 space-y-0.5 xl:space-y-1 xl:self-stretch">
+      <div className="min-w-0 flex-1 space-y-0.5 min-[1100px]:space-y-1 min-[1100px]:self-stretch">
         {w.holidays[d] && (
           <p className="text-xs font-medium text-accent" data-holiday>
             Férié : {w.holidays[d]}
@@ -134,7 +134,7 @@ export function Jour({
           <p
             key={a.kind + a.part}
             className={cn(
-              "font-medium xl:break-words xl:text-xs xl:hyphens-auto",
+              "font-medium min-[1100px]:break-words min-[1100px]:text-xs min-[1100px]:hyphens-auto",
               slim ? "text-sm text-muted" : "text-sm text-fg",
             )}
           >
@@ -149,7 +149,7 @@ export function Jour({
               <span className="sr-only">
                 {spokenHours(x.startTime, x.endTime)}, {spokenLength(x.minutes)}
               </span>
-              <span aria-hidden className="num text-body font-bold text-fg xl:text-sm">
+              <span aria-hidden className="num text-body font-bold text-fg min-[1100px]:text-sm">
                 {x.startTime} – {x.endTime}
               </span>
               {x.tag && (

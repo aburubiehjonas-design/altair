@@ -135,7 +135,10 @@ export default async function MyPlanningApp({
             </div>
           )}
           {/* Sept colonnes sur grand écran seulement : sur tablette, l'horaire tenait sur trois lignes et le poste débordait. */}
-          <ul className="space-y-1.5 xl:grid xl:grid-cols-7 xl:gap-2 xl:space-y-0" data-my-planning>
+          <ul
+            className="space-y-1.5 min-[1100px]:grid min-[1100px]:grid-cols-7 min-[1100px]:gap-2 min-[1100px]:space-y-0"
+            data-my-planning
+          >
             {w.days.map((d, i) => (
               <Jour
                 key={d}

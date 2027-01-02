@@ -283,6 +283,8 @@ export function personalize(raw: string, firstName: string | null, establishment
         (_m, a: string, l: string) => a + l.toLocaleUpperCase("fr-FR"),
       )
       .replace(/(merci(?: beaucoup| encore| infiniment)?)[ \t]+à[ \t]+\{pr[ée]nom\}/giu, "$1")
+      // « Une table pour {prénom} vous attend » : « pour vous vous attend » se répétait.
+      .replace(/[ \t]+(?:à|pour|avec|chez)[ \t]+\{pr[ée]nom\}(?=[ \t]+(?:vous|t['’]|te)(?!\p{L}))/giu, "")
       // « Nous pensons à {prénom}. » : « à vous », jamais une phrase coupée. « Le menu de {prénom} » reste « Le menu ».
       .replace(
         /([ \t](?:à|pour|avec|chez)[ \t]+)\{pr[ée]nom\}/giu,

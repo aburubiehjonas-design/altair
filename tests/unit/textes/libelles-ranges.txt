@@ -1,0 +1,242 @@
+== sorties d'argent
+PRLV SEPA URSSAF ILE DE FRANCE → charges_sociales
+PRLV EDF ENTREPRISES → energie
+VIR LOYER JANVIER → loyer
+VIR SEPA EMPLOYER BRANDS → à classer
+CB METRO PARIS → à classer
+PRLV SEPA DGFIP TVA → impots_tva
+ECHEANCE PRET 123 → emprunt
+ECH. PRET PRO → emprunt
+VIR SALAIRE M X → salaires
+VIR PAIE DECEMBRE → à classer
+VIR ACOMPTE SALARIE → à classer
+PRLV ORANGE PRO → à classer
+PRLV FREE → à classer
+PRLV BOUYGUES TELECOM → frais_generaux
+PRLV SFR → à classer
+PRLV AXA ASSURANCES → frais_generaux
+PRLV MAAF → à classer
+PRLV MMA → à classer
+RETRAIT DAB → à classer
+CB RETRAITE CONSEIL → charges_sociales
+PRLV KLESIA → charges_sociales
+PRLV MALAKOFF HUMANIS → charges_sociales
+COM CARTE → frais_bancaires
+COMMISSION TPE → frais_bancaires
+COMMISSIONS UBER EATS → frais_bancaires
+FRAIS TENUE COMPTE → frais_bancaires
+COTISATION CARTE → frais_bancaires
+COTIS FORFAIT PRO → à classer
+PRLV ENGIE → energie
+PRLV VEOLIA EAU → energie
+EAU DE PARIS → energie
+PRLV TOTALENERGIES ELECTRICITE → à classer
+PRLV SACEM → frais_generaux
+PRLV SPRE → à classer
+IMPOT SUR LES SOCIETES → impots_tva
+CFE 2026 → à classer
+TAXE FONCIERE → impots_tva
+TAXE SUR LES SALAIRES → impots_tva
+AMENDE → à classer
+VIR INTERNE → à classer
+PRLV LEASING → à classer
+PRLV LOCAM → à classer
+CB AMAZON → à classer
+CB LEROY MERLIN → à classer
+PRLV SWILE → à classer
+PRLV EDENRED FRANCE → à classer
+PRLV PENNYLANE → frais_generaux
+PRLV CASHPAD → frais_generaux
+METRO PRODUITS FRAIS → à classer
+REMISE CHEQUE EMIS → à classer
+VIR FOURNISSEUR POMONA → à classer
+TRANSGOURMET → à classer
+CB STATION TOTAL → à classer
+INTERETS DEBITEURS → frais_bancaires
+AGIOS → frais_bancaires
+FRAIS IRREGULARITE → frais_bancaires
+PRLV PREVOYANCE → charges_sociales
+MUTUELLE GAN → à classer
+MEDECINE DU TRAVAIL → à classer
+PRLV GOOGLE ADS → à classer
+CHAMBRE METIERS → à classer
+COMMISSAIRE AUX COMPTES → à classer
+== entrées d'argent
+REMISE CB 0112 → ventes_cb
+REM CB → ventes_cb
+TELECOLLECTE 123 → ventes_cb
+VERSEMENT ESPECES → ventes_especes
+VRST ESPECES → ventes_especes
+REMISE CHEQUES → ventes_autres
+VIR UBER EATS → ventes_autres
+VIR UBER BV → ventes_autres
+VIR DELIVEROO → ventes_autres
+VIR EDENRED → ventes_autres
+VIR PLUXEE → ventes_autres
+VIR SWILE → ventes_autres
+VIR UP DEJEUNER → ventes_autres
+VIR BIMPLI → ventes_autres
+VIR ANCV → ventes_autres
+VIR SUMUP → ventes_cb
+VIR STRIPE → ventes_cb
+VIR ZETTLE → ventes_cb
+VIR THEFORK → ventes_autres
+REMBOURSEMENT DGFIP → à classer
+VIR APPORT ASSOCIE → à classer
+DEBLOCAGE PRET → apport
+VIR JUST EAT → ventes_autres
+ANNULATION CB → à classer
+REMISE AMEX → ventes_cb
+AMERICAN EXPRESS → ventes_cb
+VIR WORLDLINE → ventes_cb
+INDEMNITE ASSURANCE → à classer
+INTERETS CREDITEURS → à classer
+== catégories Pennylane
+Achats alimentaires → food
+Achats boissons → beverage
+Alcool → beverage
+Boissons sans alcool → beverage
+Café → beverage
+Thé → beverage
+Viandes → food
+Poissonnerie → food
+Légumes → food
+Fruits et légumes → food
+Crèmerie → food
+Épicerie → food
+Pain → food
+Pain et viennoiserie → food
+Surgelés → food
+Produits laitiers → food
+Oeufs → food
+Glaces → food
+Traiteur → food
+Salaires → payroll
+Salaires nets → payroll
+Charges sociales → payroll
+URSSAF → payroll
+Extras → payroll
+Indemnités de stage → payroll
+Médecine du travail → payroll
+Tickets restaurant → à ranger
+Titres-restaurant → à ranger
+Transport du personnel → payroll
+Formation → payroll
+Recrutement → payroll
+Loyer → rent
+Charges locatives → rent
+Taxe foncière → taxes
+Électricité → energy
+Gaz → energy
+Eau → energy
+Assurance → insurance
+Assurance multirisque → insurance
+Mutuelle → payroll
+Téléphone → telecom_software
+Internet → telecom_software
+Téléphonie et internet → telecom_software
+Logiciels → telecom_software
+Logiciel de caisse → telecom_software
+Caisse → ignore
+Matériel de cuisine → à ranger
+Petit matériel → cleaning_maintenance
+Entretien et réparations → cleaning_maintenance
+Nettoyage → cleaning_maintenance
+Blanchisserie → cleaning_maintenance
+Linge → cleaning_maintenance
+Produits d'entretien → cleaning_maintenance
+Emballages → cleaning_maintenance
+Consommables → cleaning_maintenance
+Vaisselle → cleaning_maintenance
+Expert-comptable → fees
+Honoraires → fees
+Avocat → fees
+Commissions Uber Eats → platform_commissions
+Commissions Deliveroo → platform_commissions
+Commissions plateformes → platform_commissions
+Livraison → à ranger
+Commission bancaire → bank_fees
+Frais bancaires → bank_fees
+Frais de carte bancaire → bank_fees
+Intérêts d'emprunt → ignore
+Emprunt → ignore
+Publicité → marketing
+Marketing → marketing
+Réseaux sociaux → marketing
+Site internet → telecom_software
+Impôts → taxes
+Impôt sur les sociétés → taxes
+CFE → taxes
+TVA à payer → ignore
+TVA → ignore
+Taxe sur les salaires → payroll
+Taxe d'apprentissage → taxes
+Amendes → other
+Divers → other
+Non catégorisé → à ranger
+Ventes → ignore
+Ventes à emporter → ignore
+Chiffre d'affaires → ignore
+Virement interne → ignore
+Apport en compte courant → ignore
+Musique → à ranger
+SACEM → other
+Redevance SACEM → other
+Leasing → à ranger
+Crédit-bail → à ranger
+Location de matériel → à ranger
+Location → à ranger
+Location saisonnière → à ranger
+Terrasse → à ranger
+Redevance terrasse → à ranger
+Droit de terrasse → à ranger
+Carburant → other
+Essence → other
+Parking → other
+Déplacements → other
+Voyages → à ranger
+Taxi → other
+Frais de port → other
+Transport sur achats → à ranger
+Fournitures de bureau → à ranger
+Fournitures → à ranger
+Cadeaux clients → à ranger
+Décoration → à ranger
+Fleurs → à ranger
+Dératisation → cleaning_maintenance
+Hygiène et sécurité → cleaning_maintenance
+Extincteurs → cleaning_maintenance
+Sécurité → à ranger
+Alarme → à ranger
+Vidéosurveillance → à ranger
+Ordures ménagères → cleaning_maintenance
+Déchets → cleaning_maintenance
+Huiles usagées → cleaning_maintenance
+Huile → food
+Gaz cuisine → energy
+Bouteilles de gaz → energy
+Bouteilles → à ranger
+Eau minérale → beverage
+Eaux → beverage
+Jus de fruits → beverage
+Vinaigre → food
+Cave → beverage
+Sous-traitance → à ranger
+Intérim → payroll
+Immobilisations → à ranger
+Travaux → à ranger
+Investissement → à ranger
+Dons → à ranger
+Abonnements → telecom_software
+Presse → à ranger
+Cotisation syndicale → fees
+Cotisation UMIH → fees
+Cotisations professionnelles → fees
+Frais de personnel → payroll
+Repas du personnel → payroll
+Uniformes → à ranger
+Vêtements de travail → à ranger
+Pourboires → à ranger
+Remboursement client → ignore
+Remises fournisseurs → à ranger
+Avoirs fournisseurs → à ranger

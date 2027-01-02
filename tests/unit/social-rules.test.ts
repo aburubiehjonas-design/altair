@@ -54,9 +54,20 @@ describe("légendes", () => {
       "#BistrotParis",
       "#faitmaison",
       "#cafe",
-      "#bistrotparis",
     ]);
     expect(parseHashtags(null)).toEqual([]);
+    // C04-496 : mots séparés par des espaces, autres alphabets, doublon de casse, nombre seul.
+    expect(parseHashtags("bistrot paris terrasse brunch")).toEqual(["#bistrot", "#paris", "#terrasse", "#brunch"]);
+    expect(parseHashtags("cuisine de saison")).toEqual(["#cuisinedesaison"]);
+    for (const t of ["Bar Saint Martin", "Rue Saint Honoré", "Le Bar Saint Martin", "bar saint martin"])
+      expect(parseHashtags(t), t).toHaveLength(1);
+    expect(parseHashtags("fait maison")).toEqual(["#faitmaison"]);
+    expect(parseHashtags("#中餐 ＃йогурт #Paris #paris #2027 #été2027")).toEqual([
+      "#中餐",
+      "#йогурт",
+      "#Paris",
+      "#ete2027",
+    ]);
     expect(withHashtags("Bonjour #cafe", ["#cafe", "#paris"])).toBe("Bonjour #cafe\n\n#paris");
     // Instagram n'en accepte plus que 5 par légende : les suivants ne sont pas ajoutés (tour 83).
     expect(withHashtags("Bonjour #cafe", ["#a1", "#a2", "#a3", "#a4", "#a5"])).toBe("Bonjour #cafe\n\n#a1 #a2 #a3 #a4");

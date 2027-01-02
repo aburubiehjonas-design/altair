@@ -199,20 +199,33 @@ export function frLongDay(day: string, refDay?: string): string {
 
 /* ──────────────── Légendes ──────────────── */
 
+const LIAISON = /^(?:de|du|des|d['’].*|l['’].*|la|le|les|un|une|et|à|a|au|aux|en|sur|chez|est|pour|avec|sans)$/iu;
 /** Hashtags saisis dans les réglages : « #bistrot paris, #faitmaison » → ["#bistrotparis", "#faitmaison"]. */
 export function parseHashtags(raw: string | null | undefined): string[] {
   const out: string[] = [];
-  for (const part of (raw ?? "").split(/[,;\n]+|(?=#)/)) {
+  const text = (raw ?? "").trim();
+  // « bistrot paris terrasse brunch », ni dièse ni virgule : quatre mots-dièse, pas un seul de trente lettres. « fait maison »,
+  // « cuisine de saison » et un nom propre (« Bar Saint Martin ») restent entiers (C04-496).
+  const mots = text.split(/\s+/);
+  const liste =
+    mots.length > 3 &&
+    !mots.every((m) => /^\p{Lu}/u.test(m)) &&
+    !/[#＃,;\n]/.test(text) &&
+    !mots.some((m) => LIAISON.test(m));
+  for (const part of liste ? mots : text.split(/[,;\n]+|(?=[#＃])/)) {
     const t = part
-      .replace(/^#+/, "")
+      .replace(/^[#＃]+/, "")
       .replace(/œ/g, "oe")
       .replace(/Œ/g, "Oe")
       .replace(/æ/g, "ae")
       .replace(/Æ/g, "Ae")
       .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[^A-Za-z0-9_]/g, "");
-    if (t && !out.includes(`#${t}`)) out.push(`#${t}`);
+      // Accents de l'alphabet latin seulement : « й » n'est pas un « и ».
+      .replace(/([A-Za-z])[\u0300-\u036f]+/g, "$1")
+      .normalize("NFC")
+      // « #中餐 », « #суши » : Instagram et Facebook les acceptent, ils disparaissaient. Un nombre seul n'est pas un mot-dièse.
+      .replace(/[^\p{L}\p{M}\p{N}_]/gu, "");
+    if (/\p{L}/u.test(t) && !out.some((o) => o.toLowerCase() === `#${t}`.toLowerCase())) out.push(`#${t}`);
   }
   return out.slice(0, MAX_HASHTAGS);
 }

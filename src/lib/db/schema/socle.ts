@@ -1078,6 +1078,8 @@ export const notificationDeliveries = pgTable(
       noBell?: boolean;
       /** Rien la nuit pour cette alerte et cette personne : un envoi du soir en retard attend 7 h. */
       quiet?: boolean;
+      /** Affichée sans bruit : le téléphone vient de sonner pour la même nouvelle. */
+      sansSon?: boolean;
       /** E-mail au texte écrit exprès : jamais fondu dans le résumé du matin. */
       own?: boolean;
       device?: string;

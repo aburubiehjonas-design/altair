@@ -74,7 +74,7 @@ function CarteSalarie({ employee: e, establishmentName, r, account }: LigneEquip
           {initials(e.firstName, e.lastName)}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-body font-semibold text-fg">
+          <span className="block text-body font-semibold text-fg [overflow-wrap:anywhere] sm:truncate">
             {e.firstName} {e.lastName.toUpperCase()}
             {e.archivedAt ? " · sorti" : ""}
           </span>

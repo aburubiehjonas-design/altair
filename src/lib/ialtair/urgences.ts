@@ -74,6 +74,20 @@ const NE_PEUT_SORTIR =
 const LIEUX =
   "restos?|restaurants?|etablissement|cuisines?|salle|reserve|cave|bar|comptoir|terrasse|toit|toiture|hotte|local|vestiaires?|bureau|immeuble|batiment|appartement|cage d escalier|escaliers?";
 
+const CLIENT_IVRE: Definition = {
+  titre: "Un client ivre",
+  texte:
+    "Ne lui servez plus d'alcool : la loi l'interdit. Parlez-lui calmement, avec un collègue à côté, et proposez de l'eau et un taxi. Ne le laissez pas conduire. Il refuse de partir, menace ou casse : gardez vos distances et appelez le 17. Il ne répond plus ou respire mal : couchez-le sur le côté et appelez le 15 ou le 112.",
+};
+
+/** « Un enfant dans la voiture, il y a de la fumée » : la personne d'abord (relecture de la PR 3117). */
+const VEHICULE_EN_FEU: Definition = {
+  titre: "Un véhicule qui fume ou brûle",
+  texte:
+    "Appelez le 18 ou le 112 maintenant et dites s'il y a quelqu'un dedans. Si vous pouvez atteindre cette personne sans danger, sortez-la tout de suite, puis éloignez tout le monde. Si aucune porte ne s'ouvre, dites-le aux secours ; en dernier recours, cassez une vitre loin d'elle. Une fois à l'abri, si elle ne réagit pas et ne respire pas, commencez le massage cardiaque avec le 15 ou le 112 au téléphone. N'ouvrez pas le capot et ne retournez rien chercher.",
+  certitude: "partielle",
+};
+
 const FEU_EN_CUISINE: Definition = {
   titre: "Un feu en cuisine",
   texte:
@@ -371,6 +385,26 @@ const ALARME: Definition = {
 const URGENCES: readonly RegleDite[] = [
   {
     si: [
+      mots("voitures?|camions?|camionnettes?|vehicules?|fourgons?"),
+      mots("feu|flammes?|fumees?|incendie|brule|crame|(?:voitures?|camions?|vehicules?|camionnettes?) (?:qui )?fume"),
+      mots(
+        `(?:${UNE_PERSONNE}|enfants?|bebe|fils|fille|gamin|quelqu un|il|elle) (?:\\w+ ){0,3}?(?:dans|coincee?|enfermee?|bloquee?|prisonni\\w+|a l interieur|dedans)`,
+      ),
+    ],
+    sauf: mots("combien|assurances?|declar\\w*|hier|cigarettes?|feu rouge|feux"),
+    dit: VEHICULE_EN_FEU,
+  },
+  {
+    si: [
+      mots(
+        "(?:voitures?|camions?|camionnettes?|vehicules?|fourgons?|scooters?)(?: \\w+){0,3} (?:brule(?:nt)?|crame(?:nt)?|(?:est |sont )?en feu|(?:a |ont )?pris feu|prend feu)",
+      ),
+    ],
+    sauf: mots("combien|assurances?|declar\\w*|hier|feu rouge|budget"),
+    dit: VEHICULE_EN_FEU,
+  },
+  {
+    si: [
       mots(
         "(?:oublie\\w*|laisse\\w*|enferme\\w*) (?:un |une |l |le |la |son |sa |mon |ma |leur |notre |des |ses |leurs )?(?:petite?s? |jeunes? )?(?:enfants?|bebes?|nourrissons?|fils|filles?|garcons?|gamine?s?|gosses?)(?= ).*(?<= )(?:dans|a) (?:\\w+ )?(?:voitures?|vehicules?|camionnette|auto)|(?:enfants?|bebes?|nourrissons?|fils|fille|petite?|garcon|gamine?|gosse) (?:est |reste |dort |pleure |tout |toute |encore |a ete )*(?:seule?s?|enfermee?s?|coincee?s?|bloquee?s?|oubliee?s?|laissee?s?|dort|pleure)(?= ).*(?<= )(?:dans|a) (?:\\w+ )?(?:voitures?|vehicules?|camionnette|auto)|(?:enfants?|bebes?|nourrissons?) (?:\\w+ ){0,2}?dans (?:une |la |sa |leur |ma )?(?:voiture|auto)(?= ).*(?<= )(?:soleil|chaleur|fermee|parents?|personne)",
       ),
@@ -422,11 +456,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("combien|avis|crabes?|bourree?s? de|formation|affiche\\w*"),
-    dit: {
-      titre: "Un client ivre",
-      texte:
-        "Ne lui servez plus d'alcool : la loi l'interdit. Parlez-lui calmement, avec un collègue à côté, et proposez de l'eau et un taxi. Ne le laissez pas conduire. Il refuse de partir, menace ou casse : gardez vos distances et appelez le 17. Il ne répond plus ou respire mal : couchez-le sur le côté et appelez le 15 ou le 112.",
-    },
+    dit: CLIENT_IVRE,
   },
   {
     si: [
@@ -1350,11 +1380,11 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|sont|a ete) )(?:casse|cassent) tout|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|(?:il y a|y a) (?:un voleur|des voleurs|un cambrioleur|une (?:grosse )?bagarre)|on (?:est en train de )?se fait voler$|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
+        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|sont|a ete) )(?:casse|cassent) tout|(?<!(?:se|s est|me suis|s etre) )(?:cass\\w*|pet(?:e|er|ent)) (?:tout le temps |toujours |souvent )?(?:la |le |les |une |un )(?:gueule|figure|bras|nez|jambes?|dents?|machoire|doigts?) (?:a|au|aux)|(?<!(?:ca|cela|travail|boulot|metier) )(?:me|lui|leur|nous) (?:a |ont )?cass(?:e|er|ent) (?:tout le temps |toujours |souvent )?(?:la |le |les |une |un )(?:gueule|figure|bras|nez|jambes?|dents?|machoire|doigts?)|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|(?:il y a|y a) (?:un voleur|des voleurs|un cambrioleur|une (?:grosse )?bagarre)|on (?:est en train de )?se fait voler$|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
       ),
     ],
     sauf: mots(
-      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|marges?|tresorerie|chiffre|tape\\w* (?:du poing )?sur (?:la|une|sa) table|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)|(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser)|(?:mon|ma) (?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|apprentie?) casse tout|en justice",
+      "combien|neufs?|nouveaux?|coup(?:e|er|ee|es|ent|ait|ure)|tranche\\w*|epluch\\w*|viande|legumes?|poisson|desosse\\w*|formation|hier|(?:semaine|mois|annee|nuit) derniere?|assurances?|plainte|se (?:bat|battent) (?:pour|contre)|prix|concurren\\w*|avis|comment (?:eviter|se proteger)|en cas de|affiche\\w*|procedure|marges?|tresorerie|chiffre|tape\\w* (?:du poing )?sur (?:la|une|sa) table|attaque (?:le|la|les|l) (?:service|journee|semaine|saison|mois)|on attaque|a l arme|payer|vend\\w*|braquee?s? la caisse|(?:voleurs?|cambrioleurs?|braqueurs?) (?:est|sont) (?:deja )?(?:partis?|enfuis?)|(?:vient|viens|venons) de (?:se |me |nous )faire (?:cambrioler|voler|devaliser)|(?:mon|ma) (?:plongeu\\w+|serveu\\w+|cuisini\\w+|commis|barman|apprentie?) casse tout|en justice|^(?:(?:mon |ma |mes |le |la |les |l |nos |notre )?(?:verres?|assiettes?|tasses?|vaisselle|carafes?|plats|couverts|chaises?|tables?|machine\\w*(?: a \\w+)?|four|frigo|hotte|friteuse|caisse|tablette|imprimante|robot|mixeur|lave \\w+|porte|materiel|appareils?|\\w+ a glacons))(?: se)? casse(?:nt)? tout le temps",
     ),
     dit: VIOLENTE,
   },
@@ -1584,10 +1614,41 @@ export function blessureDite(ecrit: string, nommee = false): Definition | null {
 export const FILET_URGENCE = "Si quelqu'un est en danger, appelez le 15, le 18 ou le 112.";
 
 const PETITS_ACCIDENTS: readonly RegleDite[] = [
+  // « Entorse et os qui sort », « cheville tordue et tête cognée » : le plus grave d'abord.
+  {
+    si: [
+      mots(
+        "os (?:qui )?(?:sort|sorti|depasse|visible|se voit)|(?:voit|vois) l os|fracture ouverte|tete (?:s est )?(?:cognee?|tapee?|heurtee?)|(?:cogne|tape|heurte)e? la tete",
+      ),
+    ],
+    sauf: mots("combien|viandes?|poulet|poissons?|jambon|gigot|cotes?|plat"),
+    dit: PERSONNE_BLESSEE,
+  },
+  // « Un client sent l'alcool » donnait les couverts (relecture de la PR 3117).
+  {
+    si: [
+      mots(
+        "(?:clients?|clientes?|quelqu un|homme|type|mec|dame|monsieur)(?: \\w+){0,3} (?:sent|sentent|pue|puent|empeste) (?:fort )?(?:l |la |le )?(?:alcool|vin|biere)",
+      ),
+    ],
+    sauf: mots("combien|avis|plats?|assiettes?|sauce"),
+    dit: CLIENT_IVRE,
+  },
+  {
+    si: [
+      mots(
+        "os (?:\\w+ ){0,4}(?:sort|sorti|ressort|depasse|visible|apparent)|(?:voit|vois|apercoit) (?:bien )?(?:l |son |un )os",
+      ),
+    ],
+    sauf: mots(
+      "gigot|jambon|cotes?|entrecotes?|agneau|veau|boeuf|porc|poulet|volaille|canard|gibier|viandes?|plats?|bouillon|sauce|cuisson",
+    ),
+    dit: PERSONNE_BLESSEE,
+  },
   {
     si: [mots("garrots?")],
     sauf: mots(
-      "(?:respire|reagit|repond) (?:plus|pas)|inconscien\\w*|connaissance|enferme\\w*|agneau|veau|boeuf|viandes?|achet\\w*|formation",
+      "(?:respire|reagit|repond) (?:plus|pas)|inconscien\\w*|connaissance|enferme\\w*|agneau|veau|boeuf|viandes?|achet\\w*|commander|coute|coutent|prix|trousse|formation",
     ),
     dit: GARROT,
   },
@@ -1624,9 +1685,26 @@ const PETITS_ACCIDENTS: readonly RegleDite[] = [
   },
 ];
 
+/** Avec un accident, un mot suffit à dire l'autre danger : « il a fait une chute, elle ne répond plus » (C01-631). */
+const AUSSI_GRAVE: readonly (readonly [RegExp, string])[] = [
+  [mots("(?:repond|parle|bouge) (?:plus|pas)"), "Une personne ne réagit plus"],
+  [mots("gaz"), "Odeur de gaz"],
+  [mots("feu|incendie|flammes?|fumees?"), "Un feu en cuisine"],
+];
+
+/** Un os visible, un membre déformé ou insensible, un choc à la tête : ce n'est plus une simple entorse (C01-645). */
+const PAS_UNE_ENTORSE = mots(
+  "os|casse\\w*|fractur\\w*|deforme\\w*|tete|crane|cou|nuque|saigne\\w*|sang|(?:sent|sens) (?:plus|pas)|insensible|engourdie?s?|(?:pied|main|doigts?|orteils?) (?:\\w+ ){0,2}(?:bleue?s?|froide?s?)|tres mal|hurle|crie",
+);
+
 /**
  * Garrot, entorse, chute : à lire seulement quand `dangerDit` et `urgenceDemandee` n'ont rien trouvé, pour qu'un danger
  * plus grave dit dans la même phrase (« il a fait une chute, il ne respire plus ») garde toujours sa consigne.
  */
-export const petitAccident = (texte: string): Definition | null =>
-  PETITS_ACCIDENTS.find((u) => u.si.every((x) => x.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+export const petitAccident = (texte: string): Definition | null => {
+  const petit = PETITS_ACCIDENTS.find((u) => u.si.every((x) => x.test(texte)) && !u.sauf?.test(texte))?.dit;
+  if (!petit) return null;
+  const autre = AUSSI_GRAVE.find(([re]) => re.test(texte))?.[1];
+  if (autre) return consigne(autre);
+  return petit === ENTORSE && PAS_UNE_ENTORSE.test(texte) ? PERSONNE_BLESSEE : petit;
+};

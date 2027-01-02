@@ -136,7 +136,17 @@ export function SignaturePad({
 
   return (
     <div>
-      <p className="mb-1 text-sm font-medium">{label}</p>
+      {/* « Effacer » au-dessus du cadre : dessous, il touchait « Arrivée » et un doigt ganté perdait sa signature (tour 262). */}
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 py-1 text-sm font-medium">{label}</p>
+        <button
+          type="button"
+          onClick={clear}
+          className="-mr-2 min-h-11 min-w-11 shrink-0 px-2 text-xs text-muted underline hover:text-fg"
+        >
+          Effacer
+        </button>
+      </div>
       {initial && empty && (
         <p className="mb-1 text-xs text-muted">
           Signature enregistrée :{" "}
@@ -154,12 +164,9 @@ export function SignaturePad({
         onPointerLeave={up}
         className={`${canvasClassName} w-full touch-none rounded-lg border border-dashed border-border bg-white`}
       />
-      <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted">
-        <span>{empty ? "Signez dans le cadre avec le doigt, un stylet ou la souris." : "Signature tracée."}</span>
-        <button type="button" onClick={clear} className="-mb-5 -mr-2 shrink-0 px-2 pb-5 pt-2 underline hover:text-fg">
-          Effacer
-        </button>
-      </div>
+      <p className="mt-1 text-xs text-muted">
+        {empty ? "Signez dans le cadre avec le doigt, un stylet ou la souris." : "Signature tracée."}
+      </p>
       <input type="hidden" name={name} value={value} />
     </div>
   );

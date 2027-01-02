@@ -7,7 +7,12 @@ export const MAX_TAG_LENGTH = 30;
 
 /** « Vin nature, Entreprise ;vin nature » → ["vin nature", "entreprise"]. Lève une erreur si une étiquette est trop longue ou en trop. */
 export function normalizeTags(input: string | readonly string[] | null | undefined): string[] {
-  const parts = (typeof input === "string" ? input.split(/[,;\n]/) : [...(input ?? [])])
+  const parts = (
+    typeof input === "string"
+      ? // « #vip #famille » : deux étiquettes. « table #4 » n'en est qu'une.
+        input.split(/(?:^|\s)#\p{L}/u.test(input) ? /[,;\n]|(?:^|\s)#(?=\p{L})/u : /[,;\n]/)
+      : [...(input ?? [])]
+  )
     .map((t) => t.normalize("NFC").replace(/^#/, "").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR"))
     .filter(Boolean);
   const out = [...new Set(parts)];

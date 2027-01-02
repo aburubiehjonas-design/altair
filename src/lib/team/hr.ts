@@ -298,6 +298,21 @@ const dayBefore = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_
 export const temporaryUntil = <V extends Version>(c: V, contracts: readonly V[]): string | null =>
   temporary(c, contracts)?.until ?? null;
 
+/** Dates d'effet des avenants qui suivent cette version, dans l'ordre. */
+export function amendmentsAfter(
+  contracts: readonly { id: string; amendsId: string | null; startDate: string }[],
+  c: { id: string },
+) {
+  const out: string[] = [];
+  for (let id = c.id; out.length < 100;) {
+    const next = contracts.find((x) => x.amendsId === id);
+    if (!next) break;
+    out.push(next.startDate);
+    id = next.id;
+  }
+  return out;
+}
+
 type Terms = Pick<
   typeof employeeContracts.$inferSelect,
   | "kind"

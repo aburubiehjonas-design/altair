@@ -195,7 +195,7 @@ describe("contrats, congés et stages", () => {
   });
   it("remboursement du transport : aucune règle avant la première, dit clairement", () => {
     expect(() => ruleFor("1990-01-01")).toThrow("Aucune règle de transport pour le 1990-01-01");
-    expect(ruleFor("2027-01-01").exemptMaxRatePct).toBeNull();
+    expect(ruleFor("2028-01-01").exemptMaxRatePct).toBeNull();
   });
 });
 

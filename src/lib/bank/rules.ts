@@ -82,6 +82,32 @@ export const DEFAULT_RULES: { keyword: string; direction: "in" | "out" | "any"; 
   { keyword: "remboursement pret", direction: "out", category: "emprunt" },
   { keyword: "remboursement de pret", direction: "out", category: "emprunt" },
   { keyword: "remb pret", direction: "out", category: "emprunt" },
+  // C12-411 : libellés courants des relevés français. Un mot à deux sens (« paie » et « paiement », « CFE ») n'est pas proposé.
+  { keyword: "remise amex", direction: "in", category: "ventes_cb" },
+  { keyword: "american express", direction: "in", category: "ventes_cb" },
+  { keyword: "sumup", direction: "in", category: "ventes_cb" },
+  { keyword: "zettle", direction: "in", category: "ventes_cb" },
+  { keyword: "worldline", direction: "in", category: "ventes_cb" },
+  { keyword: "stripe", direction: "in", category: "ventes_cb" },
+  { keyword: "remise cheque", direction: "in", category: "ventes_autres" },
+  { keyword: "uber bv", direction: "in", category: "ventes_autres" },
+  { keyword: "just eat", direction: "in", category: "ventes_autres" },
+  { keyword: "thefork", direction: "in", category: "ventes_autres" },
+  { keyword: "bimpli", direction: "in", category: "ventes_autres" },
+  { keyword: "ancv", direction: "in", category: "ventes_autres" },
+  { keyword: "up dejeuner", direction: "in", category: "ventes_autres" },
+  { keyword: "deblocage pret", direction: "in", category: "apport" },
+  { keyword: "prevoyance", direction: "out", category: "charges_sociales" },
+  { keyword: "taxe sur les salaires", direction: "out", category: "impots_tva" },
+  { keyword: "taxe fonciere", direction: "out", category: "impots_tva" },
+  { keyword: "eau de paris", direction: "out", category: "energie" },
+  { keyword: "com carte", direction: "out", category: "frais_bancaires" },
+  { keyword: "frais irregularite", direction: "out", category: "frais_bancaires" },
+  { keyword: "assurance", direction: "out", category: "frais_generaux" },
+  { keyword: "bouygues telecom", direction: "out", category: "frais_generaux" },
+  { keyword: "sacem", direction: "out", category: "frais_generaux" },
+  { keyword: "pennylane", direction: "out", category: "frais_generaux" },
+  { keyword: "cashpad", direction: "out", category: "frais_generaux" },
 ];
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -94,10 +120,11 @@ const plain = (s: string) =>
 
 /**
  * Le mot est-il dans le libellé ? Un mot court (moins de 5 lettres) doit commencer un mot : « eau » rangeait
- * « BUREAU VALLEE » dans l'énergie (C19-064).
+ * « BUREAU VALLEE » dans l'énergie (C19-064). « Loyer » ne se lit pas dans « EMPLOYER » (C12-411).
  */
 function hasKeyword(label: string, keyword: string): boolean {
   if (!keyword) return false;
+  if (keyword === "loyer") return label.replace(/employer/g, " ").includes(keyword);
   if (keyword.length >= 5) return label.includes(keyword);
   for (let i = label.indexOf(keyword); i >= 0; i = label.indexOf(keyword, i + 1))
     if (i === 0 || !/[a-z]/.test(label[i - 1]!) || !/[a-z]/.test(keyword[0]!)) return true;

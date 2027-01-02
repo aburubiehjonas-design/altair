@@ -17,6 +17,7 @@ import {
   verifierNetAPayer,
   verifierSansTva,
   verifierSomme,
+  verifierTotalSeul,
   verifierTtc,
   verifierTva,
 } from "./finance-check-totaux";
@@ -40,6 +41,7 @@ export function checkFinancialText(text: string, left = financeTries()): Finance
   const inTtc = verifierTtc(lu, t, vatSum);
   verifierSansTva(lu, t, vatSum, text);
   verifierNetAPayer(lu, t, inTtc);
+  verifierTotalSeul(lu, t, vatSum);
   signalerNonLu(lu, t);
   verifierDates(lu);
   const currencies = verifierDevises(lu, text);

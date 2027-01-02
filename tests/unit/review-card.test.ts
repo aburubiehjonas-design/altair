@@ -239,3 +239,29 @@ describe("carte d'avis : « n'oublie pas » veut dire oui (C04-492)", () => {
     expect(say("vert kaki", defaultCard(D)).card.colors.fond).toBe("#6f6b3f");
   });
 });
+
+describe("carte d'avis : ce qui doit rester (C04-495)", () => {
+  it("« ne change pas », « garde » : rien ne bouge", () => {
+    const c = defaultCard(D);
+    for (const t of [
+      "ne change pas l'adresse",
+      "touche pas au logo",
+      "garde le fond noir",
+      "ne modifie surtout pas le nom",
+    ]) {
+      const r = say(t, c);
+      expect(r.card, t).toEqual(c);
+      expect(r.understood, t).toBe(true);
+    }
+    expect(say("laisse tomber les étoiles", c).card.stars).toBe(false);
+    expect(say("change pas mal de choses, fond noir", c).card.colors.fond).toBe("#111111");
+    expect(say("fond noir mais garde les étoiles", c).card).toMatchObject({ stars: true, colors: { fond: "#111111" } });
+  });
+  it("« mais » sépare deux consignes, « il ne manque plus que » demande", () => {
+    const r = say("N'enlève pas l'adresse mais enlève le téléphone", defaultCard(D)).card.infos;
+    expect([r.adresse, r.telephone]).toEqual([defaultCard(D).infos.adresse, ""]);
+    expect(say("il ne manque plus que l'adresse", defaultCard(D)).card.infos.adresse).toBe(
+      defaultCard(D).infos.adresse,
+    );
+  });
+});

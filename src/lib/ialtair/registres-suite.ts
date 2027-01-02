@@ -195,10 +195,35 @@ function memeGeste(texte: string, avant: string): string | null {
   return objet ? `${geste} ${objet}` : null;
 }
 
+/** « Et les relevés ? », « et le mois dernier ? » après « quel restaurant a le plus d'écarts ? » : toujours restaurant par restaurant (C01-642). */
+function suiteDuGroupe(texte: string, avant: string): string | null {
+  if (registreDemande(avant) !== "groupe") return null;
+  const sujet = /^(?:et )?(?:pour |sur )?les (ecarts|releves|non conformites)$/.exec(texte)?.[1];
+  if (sujet) return `${sujet} par restaurant`;
+  const quand =
+    /^(?:et )?(hier|cette (?:semaine|annee)|ce mois(?: ci)?|la semaine derniere|le mois dernier|l annee derniere)$/.exec(
+      texte,
+    )?.[1];
+  return quand && /(?<= |^)ecarts?(?= |$)/.test(avant) ? `ecarts par restaurant ${quand}` : null;
+}
+
 /** « Et le four ? », « et hier ? », « il manque quoi ? » : la question d'avant, pour un autre poste ou un autre jour (C01-565). */
 function memeQuestion(texte: string, avant: string, registreLu: boolean): string | null {
-  const geste = memeGeste(texte, avant);
+  const geste = memeGeste(texte, avant) ?? suiteDuGroupe(texte, avant);
   if (geste || !registreLu) return geste;
+  // « Et cette année ? » après les écarts les plus fréquents : le même classement (C01-632).
+  if (/(?<= |^)ecarts les plus frequents(?= |$)/.test(avant)) {
+    const quand =
+      /^(?:et )?(cette annee|ce mois(?: ci)?|cette semaine|le mois dernier|la semaine derniere|l annee derniere)$/.exec(
+        texte,
+      )?.[1];
+    if (quand) return `les ecarts les plus frequents ${quand}`;
+  }
+  if (
+    /(?<= |^)huile(?= |$)/.test(avant) &&
+    /^(?:alors )?(?:je |on )(?:fais|fait|dois faire) quoi$|^(?:que|quoi) faire$/.test(texte)
+  )
+    return "quand changer l huile";
   // « Et hier ? » après « quand on a nettoyé le four ? » : les nettoyages de ce jour, pas la même réponse.
   const nettoye =
     /^quand (?:a t on|on a|avons nous) (?:nettoye|lave) (?:la |le |les |l )(.+?)(?: pour la derniere fois)?$/.exec(
@@ -605,7 +630,10 @@ export function sansSite(texte: string, noms: readonly string[]): string {
       .replace(` a ${n} `, " ")
       .replace(` au ${n} `, " ")
       .replace(` pour ${n} `, " ")
-      .replace(` chez ${n} `, " ");
+      .replace(` chez ${n} `, " ")
+      // « Les écarts ouverts de la Brasserie », « le Café est en règle ? » (C01-643).
+      .replace(new RegExp(` (?:a la|a l|de la|de l|du|de) ${n} `), " ")
+      .replace(new RegExp(`^ (?:(?:le|la|l) )?${n} est `), " on est ");
   }
   return sujet.trim();
 }

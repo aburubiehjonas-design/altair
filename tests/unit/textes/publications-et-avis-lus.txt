@@ -1,0 +1,195 @@
+== hashtags
+« #resto #paris » → ["#resto","#paris"]
+« resto, paris » → ["#resto","#paris"]
+« resto paris » → ["#restoparis"]
+« #Café-crème » → ["#Cafecreme"]
+« #resto#paris » → ["#resto","#paris"]
+« #resto #Resto » → ["#resto"]
+« l'apéro » → ["#lapero"]
+« #2027 » → []
+« été;hiver » → ["#ete","#hiver"]
+«  » → []
+« #😀 #ok » → ["#ok"]
+« # resto » → ["#resto"]
+== mentions
+« @a et @b » → 2
+« mail a@b.fr » → 0
+« @chez.nous ! » → 1
+« (@a) » → 1
+« @ » → 0
+== nb hashtags
+« #a #b » → 2
+« a#b » → 1
+« n°#1 » → 1
+« #été #crème_brûlée » → 2
+== date passée (publication le 10/01/2027)
+« Menu du 31 décembre » → "31 décembre"
+« Ce soir concert » → null
+« Le 5 janvier, galette » → "5 janvier"
+« Le 15 janvier, galette » → null
+« Jusqu'au 9 janvier » → "9 janvier"
+« Samedi 9 janvier » → "9 janvier"
+« Dimanche 10 janvier » → null
+« Réveillon 2026 » → null
+« Ouvert depuis le 3 mars 2019 » → null
+« Du 5 au 12 janvier » → null
+« Le 9/01 soirée » → "9 janvier"
+« Le 11/01 soirée » → null
+« 14 février Saint-Valentin » → null
+« Du 20 décembre au 5 janvier » → "20 décembre"
+« Plat à 12.01 € » → null
+« 1er janvier : ouvert » → "1er janvier"
+« Le 5 jan. galette » → "5 jan"
+« depuis le 5 janvier » → null
+« Rendez-vous le 9 janvier 2028 » → null
+« Le 31/12/2026 bal » → "31 décembre"
+== adresse d'avis
+« https://www.tripadvisor.fr/Restaurant_Review-g187147-d123456-Reviews-Exemple-Paris.html » → ["tripadvisor","https://www.tripadvisor.fr/Restaurant_Review-g187147-d123456-Reviews-Exemple-Paris.html","-","-"]
+« https://www.thefork.fr/restaurant/exemple-r12345 » → ["thefork","-","https://www.thefork.fr/restaurant/exemple-r12345","-"]
+« https://www.facebook.com/exemple » → ["facebook","-","-","https://www.facebook.com/exemple"]
+« facebook.com/exemple/reviews » → ["facebook","-","-","https://www.facebook.com/exemple"]
+« https://www.tripadvisor.fr/ » → ["tripadvisor","-","-","-"]
+« https://evil.example/tripadvisor.fr » → [null,"-","-","-"]
+« https://tripadvisor.fr.evil.example/x » → [null,"-","-","-"]
+« https://www.lafourchette.com/restaurant/exemple-r12345 » → ["thefork","-","https://www.lafourchette.com/restaurant/exemple-r12345","-"]
+« http://m.facebook.com/exemple » → ["facebook","-","-","https://www.facebook.com/exemple"]
+« exemple » → [null,"-","-","-"]
+== note
+« 4,5 » → "4.5"
+« 4.5/5 » → "4.5"
+« 4,5 / 5 » → "4.5"
+« 9,2/10 » → null
+« 9.2 » → null
+« 5 » → "5.0"
+« 0 » → null
+« 5,1 » → null
+« 4,55 » → "4.6"
+« abc » → null
+«  » → null
+« 4 étoiles » → null
+== nombre d'avis
+« 1 234 » → 1234
+« 1.234 » → 1234
+« 1,234 » → rien
+« 250 avis » → rien
+« 1,2 k » → rien
+« 1.2K » → rien
+« 0 » → 0
+« -3 » → rien
+« abc » → rien
+«  » → null
+« (250) » → rien
+« 12,5 » → rien
+== adresse propre
+« exemple.fr » → rien
+« http://exemple.fr » → rien
+« https://exemple.fr/a b » → rien
+« javascript:alert(1) » → rien
+«  » → null
+« ftp://exemple.fr » → rien
+« https:// » → rien
+« exemple » → rien
+«  https://exemple.fr  » → "https://exemple.fr"
+« https://exemple.fr?x=1#y » → "https://exemple.fr?x=1#y"
+== notes citées
+« Merci pour vos 5 étoiles » → [5]
+« Merci pour ce 4/5 » → [4]
+« votre note de 3 » → []
+« cinq étoiles, merci » → [5]
+« Nos 2 étoiles Michelin » → [2]
+« 5★ » → [5]
+« un 10/10 » → []
+« à 12/5 » → []
+« table de 4 » → []
+« votre 4,5/5 » → [5]
+== reste de modèle
+« Bonjour {prenom} » → ["{prenom}"]
+« Bonjour [Prénom] » → ["[Prénom]"]
+« Bonjour {{nom}} » → ["{{nom}}"]
+« Bonjour <nom> » → []
+« Bonjour XXX » → []
+« Bonjour Jean » → []
+« (voir menu) » → []
+« […] » → []
+« Bonjour ___ » → []
+« Bonjour %prenom% » → []
+== langue
+« Très bon » → "fr"
+« Very good » → "en"
+« Muy bueno » → "es"
+« Molto buono » → "it"
+« Sehr gut » → "de"
+« Super » → null
+« Top ! » → "fr"
+« Excellent » → null
+« Perfect » → "en"
+« Goed eten » → "nl"
+« Muito bom » → "pt"
+« とても美味しい » → "ja"
+« 很好吃 » → "zh"
+« ممتاز » → "ar"
+« Отлично » → null
+« 맛있어요 » → "ko"
+« Bien » → null
+« Good food » → "en"
+« Parfait » → "fr"
+« Ok » → null
+« 👍 » → null
+« Lecker » → "de"
+« Tutto perfetto » → "it"
+« Excelente comida » → null
+« La comida estaba fría » → "es"
+« Service was slow » → "en"
+« Le service était lent » → "fr"
+« Bardzo dobre » → "pl"
+« Mycket bra » → null
+« Çok güzel » → null
+== citable
+« Excellent repas, nous reviendrons ! » → true
+« Très bon mais service lent » → true
+« Merci à Paul pour son accueil » → true
+« Le meilleur couscous de Paris » → true
+« Ok » → true
+« Moins cher que chez Exemple » → true
+« Appelez-moi au 06 12 34 56 78 » → false
+« Rien à redire » → true
+« Aucun défaut, un délice » → true
+« Pas mauvais du tout » → true
+« Service impeccable et plats savoureux » → true
+« On a attendu 1 h mais c'était bon » → true
+« Je recommande vivement » → true
+« Excellent, mon mari diabétique a adoré » → true
+== téléphone
+« 0123456789 » → "01 23 45 67 89"
+« +33123456789 » → "01 23 45 67 89"
+« 0033123456789 » → "01 23 45 67 89"
+« 01.23.45.67.89 » → "01 23 45 67 89"
+« 01 23 45 67 89 » → "01 23 45 67 89"
+« 123 » → "123"
+« +44 20 7946 0958 » → "+44 20 7946 0958"
+« +33 (0)1 23 45 67 89 » → "+33 (0)1 23 45 67 89"
+« 3949 » → "3949"
+« 06-12-34-56-78 » → "06 12 34 56 78"
+== sujet cité
+« Notre tarte aux pommes » → true
+« La tarte pomme du jour » → false
+« Tartes » → false
+« TARTE AUX POMMES ! » → true
+« tarteauxpommes » → false
+== texte d'idée
+« Le Couscous Royal ! » → "le couscous royal"
+« Couscous  royal » → "couscous royal"
+« Crème brûlée » → "creme brulee"
+« Œuf mayo » → "oeuf mayo"
+semaine 2027-01-04 → du 4 au 10 janvier 2027
+semaine 2027-12-27 → du 27 décembre 2027 au 2 janvier 2028
+semaine 2026-12-28 → du 28 décembre 2026 au 3 janvier 2027
+jour 2027-01-01 (2026-12-30) → vendredi 1er janvier 2027
+jour 2027-01-01 (2027-02-02) → vendredi 1er janvier
+jour 2027-03-28 (undefined) → dimanche 28 mars 2027
+photos 0 → ok | Un carrousel demande au moins 2 photos. | ok | ok | ok
+photos 1 → ok | Un carrousel demande au moins 2 photos. | ok | ok | Une vidéo se programme sans photo.
+photos 2 → Une seule photo pour ce type de publication. | ok | Une seule photo pour ce type de publication. | Une seule photo pour ce type de publication. | Une vidéo se programme sans photo.
+photos 3 → Une seule photo pour ce type de publication. | ok | Une seule photo pour ce type de publication. | Une seule photo pour ce type de publication. | Une vidéo se programme sans photo.
+photos 10 → Une seule photo pour ce type de publication. | ok | Une seule photo pour ce type de publication. | Une seule photo pour ce type de publication. | Une vidéo se programme sans photo.
+photos 11 → Une seule photo pour ce type de publication. | Un carrousel contient 10 photos au plus. | Une seule photo pour ce type de publication. | Une seule photo pour ce type de publication. | Une vidéo se programme sans photo.

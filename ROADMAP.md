@@ -1,8 +1,11 @@
 # Feuille de route
 
+**02/01/2027 (v0.3564.0)** : Marketing, tours 211 à 213 : carte d'avis qui laisse en place ce qu'on lui dit de garder, papiers jamais publiés seuls, mots-dièse et comptes écrits à la main (C04-495 à C04-498).
+
 **30/12/2026 (v0.3557.0)** : Marketing, tours 208 à 210 : carte d'avis qui comprend mieux, photos internes jamais envoyées seules, notes d'équipe jamais écrites aux clients (C04-483 à C04-490).
 v0.3559.0 (30/12) : Aide, tours 266 et 267 : « je peux… ? », « c'est grave si… ? », « j'ai le droit… ? » (environ 65 réponses, salarié et responsable).
 
+**02/01/2027 (v0.3561.0)** : HACCP, tours 171 à 174 : hygiène comparée entre restaurants, questions d'un salarié, dangers dits ensemble (C01-631 à C01-646).
 **30/12/2026 (v0.3549.0)** : HACCP, tours 169 et 170 : garrot, massage cardiaque, entorse, chute, registres demandés comme on parle (C01-621 à C01-630).
 **30/12/2026 (v0.3552.0)** : Marketing, tours 205 à 207 : jours fermés complets et commentaires mieux compris sur Xiaohongshu, listes coupées qui le disent, publication recopiée sans faute (C04-477 à C04-482).
 v0.3553.0 (30/12) : audit 360°, Aide, tours 264 et 265 : 9 423 phrases rejouées, réponses à côté resserrées, une vingtaine de nouvelles réponses, trois consignes de secours (PR 3114).
