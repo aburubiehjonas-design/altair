@@ -1,0 +1,423 @@
+== allergie
+« Alergie aux noix » → true
+« Je suis alergique au lait » → true
+« Allergie : non » → true
+« Pas d'allergie » → false
+« Pas d'allergie sauf aux noix » → true
+« Aucune allergie, sauf crustacés » → true
+« No allergies except peanuts » → true
+« Pas de gluten svp » → true
+« Une personne ne mange pas de gluten » → true
+« Ne pas mettre d'arachide » → true
+« Alergia a los frutos secos » → true
+« 花生过敏 » → true
+« 对海鲜过敏 » → true
+« Allergico alle noci » → true
+« Glutenfrei bitte » → true
+« No nuts please » → true
+« Table près de la fenêtre » → false
+« Maladie cœliaque » → true
+« Végétarien » → false
+« Sans fruits à coques » → true
+« Sans oeufs » → true
+« Sans crustacés » → true
+« Sans fruits de mer » → true
+« Sans soja » → true
+« Sans moutarde » → true
+« Sans céleri » → true
+« Sans sésame » → true
+« Sans gluten si possible » → true
+« Pas de noix » → true
+« Nut-free » → true
+« peanut allergy » → true
+« shellfish allergy » → true
+« Anniversaire, gâteau sans bougie » → false
+« Enceinte, pas de cru » → false
+« Poussette » → false
+« Sans alcool » → false
+« Réaction aux cacahuètes » → true
+« œdème de Quincke » → true
+« Epi-pen » → true
+== tva par nom
+« Tomates grappe » → "0.0550"
+« Filet de boeuf » → "0.0550"
+« Coca-Cola 33cl » → "0.0550"
+« Evian 1L » → "0.0550"
+« Vin blanc cuisine » → "0.2000"
+« Bière blonde » → "0.2000"
+« Chocolat au lait » → "0.2000"
+« Chocolat noir 70% » → "0.0550"
+« Margarine » → "0.2000"
+« Beurre doux » → "0.0550"
+« Bonbons Haribo » → "0.2000"
+« Papier aluminium » → "0.2000"
+« Eau de javel » → "0.2000"
+« Eau gazeuse » → "0.0550"
+« Sel fin » → "0.0550"
+« Sel adoucisseur » → "0.2000"
+« Vinaigre de vin » → "0.0550"
+« Cidre brut » → "0.2000"
+« Jus d'orange » → "0.0550"
+« Whisky » → "0.2000"
+« Sirop de grenadine » → "0.0550"
+« Café moulu » → "0.0550"
+« Thé vert » → "0.0550"
+« Sucre » → "0.0550"
+« Farine T55 » → "0.0550"
+« Caviar » → "0.2000"
+« Caviar d'aubergine » → "0.0550"
+« Foie gras » → "0.0550"
+« Truffe noire » → "0.0550"
+« Truffes au chocolat » → "0.0550"
+« Glace vanille » → "0.0550"
+« Nougat » → "0.2000"
+« Marrons glacés » → "0.2000"
+« Huile d'olive » → "0.0550"
+« Huile de friture » → "0.0550"
+« Crème fraîche » → "0.0550"
+« Crème de cassis » → "0.2000"
+« Crème pour les mains » → "0.2000"
+« Lait » → "0.0550"
+« Oeufs » → "0.0550"
+« Barquette alu » → "0.2000"
+« Barquette de fraises » → "0.0550"
+« Sac poubelle » → "0.2000"
+« Sac de pommes de terre » → "0.0550"
+« Piques en bois » → "0.2000"
+« Pâte à pizza » → "0.0550"
+« Boîte à pizza » → "0.2000"
+« Serviettes » → "0.2000"
+« Glaçons » → "0.0550"
+« Gaz bouteille » → null
+« Charbon de bois » → "0.2000"
+« Pastis » → "0.2000"
+« Rhum brun » → "0.2000"
+« Extrait de vanille » → "0.0550"
+« Vanille gousse » → "0.0550"
+« Aliment pour chien » → null
+« Levure chimique » → "0.0550"
+« Bicarbonate » → "0.0550"
+« Colorant » → null
+« Amidon » → null
+« Fond de veau » → "0.0550"
+« Nuoc mam » → "0.0550"
+« Mirin » → null
+« Saké cuisine » → "0.2000"
+« Sauce soja » → "0.0550"
+« Vin de riz » → "0.2000"
+« Tofu » → "0.0550"
+« Algues nori » → "0.0550"
+« Gingembre » → "0.0550"
+« Nouilles » → "0.0550"
+« Riz basmati » → "0.0550"
+« Panettone » → null
+« Baba au rhum » → "0.0550"
+« Tonic » → "0.0550"
+« Red Bull » → "0.0550"
+« Limonade » → "0.0550"
+« Monaco » → null
+« Picon » → null
+« Bitter » → null
+« Angostura » → null
+« Cognac » → "0.2000"
+« Porto » → "0.2000"
+« Prosecco » → "0.2000"
+« Moët » → null
+« Ruinart » → null
+« Heineken » → "0.2000"
+« Leffe » → "0.2000"
+« Stella Artois » → null
+« 1664 » → "0.2000"
+« Kronenbourg » → "0.2000"
+« Perrier » → "0.0550"
+« San Pellegrino » → "0.0550"
+« Badoit » → "0.0550"
+« Orangina » → "0.0550"
+« Ricard » → "0.2000"
+« Get 27 » → "0.2000"
+« Baileys » → "0.2000"
+« Jack Daniel's » → "0.2000"
+« Absolut » → "0.2000"
+« Grey Goose » → "0.2000"
+« Bacardi » → "0.2000"
+« Hendrick's » → "0.2000"
+« Aperol » → "0.2000"
+« Campari » → "0.2000"
+« Martini » → "0.2000"
+« Suze » → "0.2000"
+« Lillet » → null
+« Cointreau » → "0.2000"
+« Chartreuse » → "0.2000"
+== taux ecrit
+« 5,5 » → "0.0550"
+« 5.50 % » → "0.0550"
+« 20 » → "0.2000"
+« 20% » → "0.2000"
+« 0,055 » → "0.0550"
+« 10 » → "0.1000"
+« 2,1 » → null
+« TVA 20 » → "0.2000"
+« 19,6 » → null
+« A » → null
+« 1 » → null
+« 0 » → "0.0000"
+« 0 % » → "0.0000"
+« 5,5% » → "0.0550"
+« 20,00 » → "0.2000"
+« TVA à 5,5 % » → "0.0550"
+« 0.2 » → "0.2000"
+« 10,0 » → "0.1000"
+« 8,5 » → null
+== date salarié
+« 01/02/2026 » → "2026-02-01"
+« 1/2/2026 » → "2026-02-01"
+« 01-02-2026 » → "2026-02-01"
+« 01.02.2026 » → "2026-02-01"
+« 2026-02-01 » → "2026-02-01"
+« 2026-02-01 00:00:00 » → "2026-02-01"
+« 46054 » → "2026-02-01"
+« 01/02/26 » → illisible
+« 1er février 2026 » → "2026-02-01"
+« 2 mars 2026 » → "2026-03-02"
+« 31/02/2026 » → illisible
+«  » → null
+« n/a » → illisible
+« 02/2026 » → illisible
+« 01/02/2026 00:00 » → "2026-02-01"
+« 12345 » → "1933-10-18"
+== contrat
+« CDI » → "cdi"
+« C.D.I. » → "cdi"
+« CDI temps plein » → "cdi"
+« CDI 35h » → illisible
+« Temps partiel » → illisible
+« CDD » → "cdd"
+« CDD saisonnier » → "saisonnier"
+« CDD remplacement » → illisible
+« Extra » → "extra"
+« CDDU » → "extra"
+« Contrat d'apprentissage » → "apprentissage"
+« Apprenti » → "apprentissage"
+« Alternance » → illisible
+« Alternant » → illisible
+« Contrat pro » → "professionnalisation"
+« Stage » → "stage"
+« Stagiaire » → "stage"
+« Gérant » → "dirigeant"
+« Intérim » → illisible
+«  » → null
+« Saisonnier » → "saisonnier"
+« CDI Temps partiel » → illisible
+« contrat à durée indéterminée » → "cdi"
+« Contrat à durée déterminée » → "cdd"
+== motif cdd
+« Remplacement » → "remplacement"
+« Remplacement Mme X » → "remplacement"
+« Accroissement temporaire » → "accroissement"
+« Surcroît d'activité » → "accroissement"
+« Saisonnier » → "saisonnier"
+« Usage » → "usage"
+« Extra » → "usage"
+« Congé maternité » → illisible
+« autre » → illisible
+«  » → null
+== civilité
+« M » → "M"
+« M. » → "M"
+« Mme » → "F"
+« Mlle » → "F"
+« F » → "F"
+« H » → "M"
+« Homme » → "M"
+« Femme » → "F"
+« Mr » → "M"
+« Mrs » → "F"
+« Ms » → "F"
+« Monsieur » → "M"
+« 1 » → null
+« 2 » → null
+«  » → null
+== nombre
+« 35 » → "35"
+« 35h » → "35"
+« 35 h » → "35"
+« 35h00 » → illisible
+« 35h30 » → illisible
+« 39 h/sem » → "39"
+« 39 heures » → "39"
+« 11,88 € » → "11.88"
+« 11.88 » → "11.88"
+« 1 850,00 € » → "1850.00"
+« 1.850,00 » → illisible
+« 1,850.00 » → illisible
+« 2 000 » → "2000"
+« 24h/semaine » → "24"
+« -5 » → illisible
+«  » → null
+« 11,88 €/h » → "11.88"
+« 2 000 € brut » → illisible
+« 35:00 » → illisible
+« 151,67 » → "151.67"
+== moment haccp
+« 07/11/2026 08:42 » → {"day":"2026-11-07","time":"08:42"}
+« 2026-11-07T08:42:13Z » → {"day":"2026-11-07","time":"08:42"}
+« 07/11/26 à 08h42 » → {"day":"2026-11-07","time":"08:42"}
+« 7 nov. 2026 08:42 » → {"day":"2026-11-07","time":"08:42"}
+« 7 novembre 2026 » → {"day":"2026-11-07","time":null}
+« sam. 07/11/2026 » → {"day":"2026-11-07","time":null}
+« samedi 7 novembre 2026 08:42 » → {"day":"2026-11-07","time":"08:42"}
+« 11/07/2026 08:42 PM » → null
+« 07/11/2026 8h » → null
+« 07/11/2026 24:00 » → null
+« 45968 » → null
+« 2026/11/07 » → {"day":"2026-11-07","time":null}
+« 07-11-2026 08.42 » → null
+« aujourd'hui » → null
+== température
+« -22.00 » → "−22 °C"
+« 3,5 °C » → "3,5 °C"
+« +4° » → "4 °C"
+« 4 » → "4 °C"
+« - 18 » → "−18 °C"
+« −18 » → "−18 °C"
+« 3.5° » → "3,5 °C"
+« 4 C » → "4 °C"
+« 63 °C » → "63 °C"
+« 4°c » → "4 °C"
+« trop chaud » → "trop chaud"
+« N/A » → "N/A"
+«  » → ""
+« 1 000 » → "1 000"
+« 3,50 » → "3,5 °C"
+« -0 » → "0 °C"
+« 0 » → "0 °C"
+== conforme
+« Oui » → true
+« Non » → false
+« OK » → true
+« KO » → false
+« C » → true
+« NC » → false
+« Conforme » → true
+« Non conforme » → false
+« Pas conforme » → false
+« ✓ » → true
+« ✗ » → false
+« X » → null
+« 1 » → true
+« 0 » → false
+« RAS » → null
+« Bon » → null
+« Mauvais » → null
+« Correct » → null
+« Satisfaisant » → true
+« Insatisfaisant » → false
+« À corriger » → null
+« Conforme après correction » → true
+«  » → null
+« Non évalué » → null
+« Fait » → null
+« Non fait » → false
+« Validé » → true
+« Non validé » → false
+« Partiel » → null
+« Vert » → null
+« Rouge » → null
+« OUI/NON » → null
+== registre
+« Relevé des températures » → "temperatures"
+« Frigos » → "temperatures"
+« Réception marchandises » → "receptions"
+« Nettoyage cuisine » → "nettoyage"
+« Plan de nettoyage » → "nettoyage"
+« Huiles de friture » → "huiles"
+« Traçabilité » → "tracabilite"
+« Etiquettes » → "tracabilite"
+« Refroidissement » → "produit"
+« Check-list ouverture » → "checklists"
+« Contrôle à réception » → "receptions"
+« Températures plats » → "produit"
+« Cuisson » → "produit"
+« Export » → null
+« Températures des frigos et congélateurs » → "temperatures"
+« Bons de livraison » → "receptions"
+« Friteuses » → "huiles"
+« Hygiène » → null
+« Nuisibles » → null
+« Température réception » → "receptions"
+« Nettoyage friteuse » → "nettoyage"
+== nombre recette
+« 0,25 » → "0.25"
+« 1 500 » → "1500"
+« 12.5 » → "12.5"
+« 1/2 » → "0.5"
+« ½ » → "0.5"
+« 1 1/2 » → "1.5"
+« 1/2/2026 » → null
+« 2/3 » → null
+« ⅔ » → "0.666667"
+« 1.500 » → "1.500"
+« 1.500,5 » → "1500.5"
+« 1,500.5 » → "1500.5"
+«  » → null
+« env. 5 » → null
+« 10 % » → "10"
+« 0.30000000000000004 » → "0.3"
+« 5-6 » → null
+« -3 » → null
+« 1e3 » → "1000"
+« 3 € » → "3"
+« 1'500 » → null
+== unité recette
+« kg » → "kg"
+« KG » → "kg"
+« Kilo » → "kg"
+« gr » → "g"
+« g. » → "g"
+« grs » → null
+« ml » → "ml"
+« mL » → "ml"
+« cL » → "cl"
+« L » → "L"
+« litre » → "L"
+« dl » → null
+« pièce » → "pièce"
+« pcs » → "pièce"
+« pc » → "pièce"
+« unité » → "pièce"
+« botte » → "botte"
+« bouquet » → null
+« gousse » → null
+« pincée » → null
+« c. à soupe » → null
+« càs » → null
+« tranche » → null
+« feuille » → null
+« sachet » → null
+« boîte » → null
+« bte » → null
+« feuilles » → null
+« tête » → null
+« brin » → null
+« mg » → null
+« hl » → null
+« bottes » → "botte"
+« portion » → "portion"
+« oz » → null
+« lb » → null
+« filet » → null
+« barquette » → null
+== tva caisse
+« 10 » → "10"
+« 10% » → "10"
+« 10,00 % » → "10"
+« 0,1 » → "10"
+« 0.055 » → "5,5"
+« 5,5 » → "5,5"
+« 20.0 » → "20"
+« A » → refusé : montant invalide « A »
+«  » → ""
+« 0 » → "0"
+« 1 » → "1"
+« 0,2 » → "20"
+« TVA 10% » → refusé : montant invalide « TVA 10 »

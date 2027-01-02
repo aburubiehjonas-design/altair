@@ -80,20 +80,33 @@ export function isUncategorized(label: string): boolean {
 const RULES: { re: RegExp; target: CategoryTarget }[] = [
   // C19-093 : singulier et pluriel. « Achats alimentaires et boissons » : les deux ensemble, côté nourriture.
   { re: /\b(aliment\w*|nourriture)\b.*\bboissons?\b|\bboissons?\b.*\b(aliment\w*|nourriture)\b/, target: "food" },
+  // C12-409 : noms que leur mot principal rangeait ailleurs. « Cotisation UMIH » était un salaire, « Jus de fruits » un aliment.
+  { re: /\bcotisations? (syndicales?|professionnelles?|umih|gni|cci)\b|\bumih\b/, target: "fees" },
+  { re: /\b(sacem|spre)\b/, target: "other" },
+  { re: /\bhuiles? (alimentaires? )?usagees?\b/, target: "cleaning_maintenance" },
+  {
+    re: /\bjus (de|d) (fruits?|orange|pomme|raisin)\b|^jus$|^thes?$|^eaux$|\bthes et\b|\binfusions?\b/,
+    target: "beverage",
+  },
+  {
+    re: /\bfrais (de )?(cartes? bancaires?|cartes?|cb)\b|\binterets? debiteurs?\b/,
+    target: "bank_fees",
+  },
   {
     re: /\b(boissons?|beverages?|vins?|bieres?|champagnes?|alcools?|spiritueux|caves?|softs?|sodas?|sirops?|cafes?|thes|eaux? minerales?)\b/,
     target: "beverage",
   },
   {
-    re: /\b(food|aliment|alimentaire|nourriture|matiere premiere|matieres premieres|marchandise|marchandises|viande|poisson|legume|fruits?|epicerie|cremerie|boucherie|boulangerie|patisserie|primeur|surgele|fromage|volaille|pains?\b)/,
+    re: /\b(food|aliment|alimentaire|nourriture|matiere premiere|matieres premieres|marchandise|marchandises|viande|poisson|legume|fruits?|epicerie|cremerie|boucherie|boulangerie|patisserie|primeur|surgele|fromage|volaille|pains?\b|produits? laitiers?|laitages?|o?eufs?\b|ufs\b|glaces?\b|sorbets?|charcuterie|crustaces|coquillages|huiles?\b|vinaigres?|condiments?|epices?\b|farines?\b|traiteur)/,
     target: "food",
   },
   { re: /\bcotisations? (bancaires?|cartes?)\b/, target: "bank_fees" },
   {
-    re: /\b(rh|salaire|salaires|paie|personnel|urssaf|cotisation|cotisations|charges sociales|interims?|mutuelles?|prevoyance|retraite)\b/,
+    re: /\b(rh|salaire|salaires|paie|personnel|urssaf|cotisation|cotisations|charges sociales|interims?|mutuelles?|prevoyance|retraite|medecine du travail|extras?|formations?|recrutements?|stagiaires?|indemnites? de stage)\b/,
     target: "payroll",
   },
-  { re: /\b(loyer|loyers|bail|charges locatives|copropriete)\b/, target: "rent" },
+  // Un crédit-bail finance du matériel, pas le local : laissé à ranger.
+  { re: /^(?!.*\bcredits? bails?\b).*\b(loyer|loyers|bail|charges locatives|copropriete)\b/, target: "rent" },
   { re: /\b(energies?|electricite|gaz|eau|edf|engie|chauffage)\b/, target: "energy" },
   { re: /\b(assurance|assurances)\b/, target: "insurance" },
   {
@@ -101,7 +114,7 @@ const RULES: { re: RegExp; target: CategoryTarget }[] = [
     target: "telecom_software",
   },
   {
-    re: /\b(maintenances?|entretiens?|reparations?|nettoyages?|menage|petits? materiels?|petits? equipements?|vaisselle|verrerie|emballages?|consommable|consommables|blanchisserie|hygiene)\b/,
+    re: /\b(maintenances?|entretiens?|reparations?|nettoyages?|menage|petits? materiels?|petits? equipements?|vaisselle|verrerie|emballages?|consommable|consommables|blanchisserie|hygiene|linges?|deratisations?|nuisibles|dechets|ordures|extincteurs?)\b/,
     target: "cleaning_maintenance",
   },
   {
@@ -113,14 +126,14 @@ const RULES: { re: RegExp; target: CategoryTarget }[] = [
     target: "platform_commissions",
   },
   {
-    re: /\b(franchise|franchiseur|redevance|redevances|royalties|royalty|droit d entree)\b/,
+    re: /\b(franchise|franchiseur|redevances?(?! (de |d |du )?(terrasses?|voirie|occupation|domaine|audiovisuelle|tv))|royalties|royalty|droit d entree)\b/,
     target: "franchise_royalties",
   },
   { re: /\b(frais bancaires|banque|commission|commissions|tpe|terminal de paiement|agios)\b/, target: "bank_fees" },
   { re: /\b(marketing|publicites?|communications?|pub|reseaux sociaux|imprimerie)\b/, target: "marketing" },
   { re: /\b(impot|impots|taxe|taxes|cfe|cvae)\b/, target: "taxes" },
   {
-    re: /\b(amendes?|penalites?|(?:remboursements?|notes?) de frais|deplacements?|divers|autre|autres)\b/,
+    re: /\b(amendes?|penalites?|(?:remboursements?|notes?) de frais|deplacements?|carburants?|essence|parkings?|peages?|taxis?|frais de ports?|divers|autre|autres)\b/,
     target: "other",
   },
   {
