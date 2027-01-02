@@ -695,6 +695,9 @@ const SETTER_MAX: Record<"titre" | "phrase" | InfoField, number> = {
  * Lu mot à mot, « n'… pas » retirait l'adresse (C04-492).
  */
 function sansOubli(said: string): string {
+  // « Laisse tomber les étoiles » les retire.
+  const tomber = /^laisse[rz]? tomber /i.exec(said);
+  if (tomber) return `enlève ${said.slice(tomber[0].length)}`;
   const oubli = said.match(
     /^(?:surtout |mais )?(?:n['’]\s?|ne )?oubli(?:e|es|ez|er) (?:surtout )?pas (?:de (?!la |l['’])|d['’]\s?)?/i,
   );
@@ -715,7 +718,7 @@ function sansOubli(said: string): string {
 const REPONSES: [RegExp, string][] = [
   // « Ne change pas l'adresse », « garde le fond noir » : « ne… pas » retirait l'adresse, et le fond passait au noir (C04-495).
   [
-    /^(?:surtout )?(?:(?:ne |n')?(?:change|modifie|touche|bouge)[rsz]* (?:surtout )?(?:pas|plus|rien)\b|(?:garde|laisse|conserve)[rz]? (?:l[ea]s? |l'|tout|comme|mon |ma |mes |ce ))/,
+    /^(?:surtout )?(?:(?:ne |n')?(?:change|modifie|touche|bouge)[rsz]* (?:surtout )?(?:pas|plus|rien)\b(?! mal)|(?:garde|laisse|conserve)[rz]? (?:l[ea]s? |l'|tout|comme|mon |ma |mes |ce ))/,
     "D'accord, cela reste comme sur la carte.",
   ],
   [

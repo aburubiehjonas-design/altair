@@ -147,10 +147,13 @@ describe("accountStats / compareAccounts", () => {
     // C04-497 : lien d'une publication, story, ponctuation autour du nom.
     expect(
       parseUsernames(
-        "https://www.instagram.com/p/DhIICr/ instagram.com/stories/resto3/12 (@resto4) resto_5. @reel",
+        "https://www.instagram.com/p/DhIICr/ instagram.com/stories/resto3/12 (@resto4) resto_5. @reel instagram.com/share/x",
         null,
       ),
-    ).toEqual({ ok: ["resto3", "resto4", "resto_5", "reel"], bad: ["https://www.instagram.com/p/DhIICr/"] });
+    ).toEqual({
+      ok: ["resto3", "resto4", "resto_5", "reel"],
+      bad: ["https://www.instagram.com/p/DhIICr/", "instagram.com/share/x"],
+    });
   });
 });
 

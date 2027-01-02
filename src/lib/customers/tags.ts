@@ -10,7 +10,7 @@ export function normalizeTags(input: string | readonly string[] | null | undefin
   const parts = (
     typeof input === "string"
       ? // « #vip #famille » : deux étiquettes. « table #4 » n'en est qu'une.
-        input.split(/^\s*#/.test(input) ? /[,;\n#]/ : /[,;\n]/)
+        input.split(/(?:^|\s)#\p{L}/u.test(input) ? /[,;\n]|(?:^|\s)#(?=\p{L})/u : /[,;\n]/)
       : [...(input ?? [])]
   )
     .map((t) => t.normalize("NFC").replace(/^#/, "").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR"))

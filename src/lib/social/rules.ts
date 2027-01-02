@@ -204,10 +204,14 @@ const LIAISON = /^(?:de|du|des|d['’].*|l['’].*|la|le|les|un|une|et|à|a|au|a
 export function parseHashtags(raw: string | null | undefined): string[] {
   const out: string[] = [];
   const text = (raw ?? "").trim();
-  // « bistrot paris terrasse brunch », ni dièse ni virgule : quatre mots-dièse, pas un seul de trente lettres. « fait maison » et
-  // « cuisine de saison » restent entiers (C04-496).
+  // « bistrot paris terrasse brunch », ni dièse ni virgule : quatre mots-dièse, pas un seul de trente lettres. « fait maison »,
+  // « cuisine de saison » et un nom propre (« Bar Saint Martin ») restent entiers (C04-496).
   const mots = text.split(/\s+/);
-  const liste = mots.length > 2 && !/[#＃,;\n]/.test(text) && !mots.some((m) => LIAISON.test(m));
+  const liste =
+    mots.length > 3 &&
+    !mots.every((m) => /^\p{Lu}/u.test(m)) &&
+    !/[#＃,;\n]/.test(text) &&
+    !mots.some((m) => LIAISON.test(m));
   for (const part of liste ? mots : text.split(/[,;\n]+|(?=[#＃])/)) {
     const t = part
       .replace(/^[#＃]+/, "")

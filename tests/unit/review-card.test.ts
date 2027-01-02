@@ -253,6 +253,8 @@ describe("carte d'avis : ce qui doit rester (C04-495)", () => {
       expect(r.card, t).toEqual(c);
       expect(r.understood, t).toBe(true);
     }
+    expect(say("laisse tomber les étoiles", c).card.stars).toBe(false);
+    expect(say("change pas mal de choses, fond noir", c).card.colors.fond).toBe("#111111");
     expect(say("fond noir mais garde les étoiles", c).card).toMatchObject({ stars: true, colors: { fond: "#111111" } });
   });
   it("« mais » sépare deux consignes, « il ne manque plus que » demande", () => {

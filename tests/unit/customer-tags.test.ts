@@ -12,6 +12,7 @@ describe("étiquettes des fiches clients", () => {
     expect(normalizeTags(["Écoles", "écoles"])).toEqual(["écoles"]);
     expect(normalizeTags(null)).toEqual([]);
     expect(normalizeTags("#VIP #Famille")).toEqual(["vip", "famille"]);
+    expect(normalizeTags("vip #famille")).toEqual(["vip", "famille"]);
     expect(normalizeTags("table #4")).toEqual(["table #4"]);
   });
   it("refuse une étiquette trop longue ou trop d'étiquettes", () => {

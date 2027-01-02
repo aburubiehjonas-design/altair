@@ -208,7 +208,7 @@ export function parseUsernames(raw: string, own: string | null): { ok: string[];
       .replace(/[.)»"”]+$/, "")
       .toLowerCase();
     // Lien d'une publication : « p » devenait le compte comparé (C04-497).
-    if (lien && /^(?:p|reels?|tv|explore|accounts|direct)$/.test(u)) {
+    if (lien && /^(?:p|reels?|tv|explore|share|accounts|direct)$/.test(u)) {
       bad.push(t.trim());
       continue;
     }
