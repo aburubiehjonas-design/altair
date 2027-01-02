@@ -44,6 +44,23 @@ const MALADE_EN_CUISINE: Definition = {
   },
 };
 
+const JE_SUIS_MALADE: Definition = {
+  titre: "Je suis malade, est-ce que je viens ?",
+  texte:
+    "Prévenez votre responsable avant de venir. Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, ne touchez pas aux aliments et n'entrez pas en cuisine : c'est la règle d'hygiène européenne, et vous devez le dire tout de suite. Avec de la fièvre, restez chez vous et voyez un médecin. Pour un simple rhume : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. Si vous respirez mal ou si vous vous sentez partir, appelez le 15.",
+  source: MALADE_EN_CUISINE.source!,
+};
+const MAL_DIT =
+  "(?:(?:gros(?:se)?|petite?|bonne?|sale) )?(?:gastro|grippe|fievre|rhume|diarrhee|vomissements|nausees|toux|covid|angine|bronchite)";
+const PEUT_VENIR =
+  "(?:alors )?(?:est ce que )?(?:je (?:peux|dois|viens|vais|travaille|bosse|cuisine|reste)|puis je|on peut)(?: (?:quand meme|venir|aller|rester|travailler|bosser|cuisiner|servir|au travail|en cuisine|au boulot|chez moi|a la maison|demain|ce soir|ce midi))*";
+/** « Je suis malade, je viens ? » : un salarié sans accès aux absences recevait « pas accès » (C01-637). */
+const MALADE_QUI_DEMANDE = new RegExp(
+  `^(?:je suis (?:malade|enrhumee?|grippee?|fievreu(?:x|se)|barbouillee?)|j ai (?:la |une |un |de la |le |des )?${MAL_DIT}|j ai vomi(?: cette nuit| hier(?: soir)?| ce matin)?|je (?:tousse|vomis)) ${PEUT_VENIR}$|^(?:je suis (?:enrhumee?|grippee?)|j ai (?:la |un |une )(?:gros |petit )?(?:grippe|gastro|rhume))$`,
+);
+export const maladeQuiDemande = (texte: string): Definition | null =>
+  MALADE_QUI_DEMANDE.test(texte) ? JE_SUIS_MALADE : null;
+
 const CHALEUR_EN_CUISINE = {
   titre: "Chaleur en cuisine",
   texte:
@@ -128,6 +145,19 @@ const CLIENTE_ENCEINTE: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  {
+    si: [/^la tenue de cuisine et le vestiaire$/],
+    dit: {
+      titre: "La tenue de cuisine et les affaires personnelles",
+      texte:
+        "En cuisine, la tenue est propre et ne sert qu'au travail : on la met en arrivant et on la retire avant de sortir, même pour une cigarette, puis on se lave les mains en revenant. Manteau, sac et chaussures de ville restent au vestiaire ou dans un placard fermé, jamais en cuisine ni en réserve. Le règlement européen demande une tenue propre et adaptée, et un vestiaire quand l'hygiène l'exige.",
+      source: {
+        label: "Règlement européen 852/2004, annexe II, chapitres I et VIII",
+        url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
+      },
+      certitude: "partielle",
+    },
+  },
   // Une serrure forcée n'est pas une clé coincée : le conseil du vol passe d'abord (CA15-252).
   {
     si: [

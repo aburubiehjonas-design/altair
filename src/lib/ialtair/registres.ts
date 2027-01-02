@@ -35,7 +35,8 @@ export type Registre =
   | "huiles"
   | "heures"
   | "a_nettoyer"
-  | "traces";
+  | "traces"
+  | "groupe";
 
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
@@ -155,7 +156,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     // « Quels sont les écarts les plus fréquents ? », « combien d'écarts par mois ? » : les ventes ou leurs anomalies (C01-454).
     id: "ecarts",
-    dit: /^(?:quels? (?:sont )?(?:les |est l |est le )?|combien d |les |l )(?:types? d )?(?:ecarts?|problemes? d hygiene|non conformites?)(?: (?:haccp|d hygiene))? (?:\w+ ){0,3}(?:(?:les |le )?plus (?:frequente?s?|souvent|courante?s?)|par mois|chaque mois)$/,
+    dit: /^(?:quels? (?:sont )?(?:les |est l |est le )?|combien d |les |l )(?:types? d )?(?:ecarts?|problemes? d hygiene|non conformites?)(?: (?:haccp|d hygiene))? (?:\w+ ){0,3}(?:(?:les |le )?plus (?:frequente?s?|souvent|courante?s?)(?: (?:cette annee|ce mois(?: ci)?|cette semaine|(?:de |d |en )?(?:l annee|l an|le mois|mois|la semaine|semaine) derniere?|en \d{4}|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))?|par mois|chaque mois)$/,
     sauf: mot("caisses?|prix|stocks?|ventes?|factures?|budgets?|heures?"),
   },
   {
@@ -436,7 +437,20 @@ const ECARTS_DE =
 const TRACES =
   /^(?:(?:combien de|les|la|le registre de(?: la)?|l historique de(?: la)?) )?(?:tracabilites?|produits? traces?|photos? d etiquettes?)(?: (?:faites?|prises?|notees?|enregistrees?))?$/;
 
+const PASSE = / (?:hier|cette (?:semaine|annee)|ce mois(?: ci)?|(?:la semaine|le mois|l annee) derniere?)$/;
+/** « Quel restaurant a le plus d'écarts ? » donnait le chiffre d'affaires (C01-642). Une date laisse la question au bilan. */
+const SITES = "(?:restaurants?|restos?|etablissements?|sites?)";
+const HYGIENE =
+  "(?:ecarts?(?: d hygiene| haccp| ouverts?)?|releves?(?: de temperatures?)?|temperatures|(?:l )?hygiene|(?:le )?haccp|non conformites?|controles haccp)";
+const GROUPE = new RegExp(
+  `^(?:dans |sur )?(?:quels?|lequel de mes|lesquels de mes) ${SITES} (?!.*(?:score|note|mieux|meilleur|moins|hier|mois|semaine)(?= |$))(?:\\w+ ){1,8}${HYGIENE}(?: aujourd hui| en ce moment)?$|^compare(?:r|z)? (?:l |le |les )?${HYGIENE} (?:de |des |entre )(?:mes |nos |les |tous mes |mes \\w+ )?${SITES}$|^(?:les |l |le )?${HYGIENE} (?:par|de chaque|dans chaque|de tous mes|de tous les) ${SITES}$`,
+);
+
 function registreNomme(texte: string): Registre | null {
+  if (GROUPE.test(texte)) return "groupe";
+  // « … le mois dernier » : les écarts se comptent sur des jours passés, les relevés en retard non.
+  if (PASSE.test(texte) && /(?<= |^)ecarts?(?= |$)/.test(texte) && GROUPE.test(texte.replace(PASSE, "")))
+    return "groupe";
   if (DATE_LONGUE.test(texte) && /^(?:les|mes|tous les|combien de) controles$/.test(texte.replace(DATE_LONGUE, "")))
     return "bilan";
   if (DATE_FINALE.test(texte) && /^(?:les |mes |nos |combien de |quels )?releves$/.test(texte.replace(DATE_FINALE, "")))
