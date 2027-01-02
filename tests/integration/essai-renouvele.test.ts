@@ -90,7 +90,7 @@ afterAll(async () => {
 const docs = async () => (await availableDocuments(A.ctx, emp)).filter((d) => d.kind.endsWith("_essai"));
 const breakOff = () => generateHrDocument(A.ctx, emp, "fin_essai", contractId, undefined, { endDate: today });
 const certificate = async () => {
-  const { getDocumentProxy, extractText } = await import("unpdf");
+  const { getDocumentProxy, extractText } = await import("../aides/texte-pdf");
   const { bytes } = await generateHrDocument(A.ctx, emp, "attestation", null);
   return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
 };

@@ -29,3 +29,8 @@ updates:
     directory: /deploy
     schedule: { interval: monthly }
     open-pull-requests-limit: 1
+    ignore:
+      # PostgreSQL : une version majeure ne relit pas les données de la précédente, la base de production ne redémarrerait pas.
+      # Elle se prépare à la main (sauvegarde, restauration, essai), jamais par une proposition automatique.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

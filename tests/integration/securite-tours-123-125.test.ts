@@ -1,7 +1,7 @@
 /** Audit 360°, chantier 06, tours 123 à 125 : ligne des locaux, gravité corrigée, feuille de remise. Données fictives. */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PREMISES, PREMISES_NAME } from "@/lib/maintenance/rules";

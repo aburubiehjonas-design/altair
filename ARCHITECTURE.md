@@ -80,8 +80,8 @@ Où chercher le code d'un module. Les règles pures (sans base) sont dans `src/l
 | Décimaux | decimal.js (instance clonée, 40 chiffres) | 10.6.0 |
 | Validation | Zod | 4.6.7 |
 | Mots de passe | argon2id (@node-rs/argon2) | 2.2.2 |
-| Tests | Vitest + Playwright | 5.1.2 / 1.63.0 |
-| Qualité | ESLint (zéro avertissement), knip (code mort), Prettier (format) | 9.39.5 / 6.56.2 / 3.10.3 |
+| Tests | Vitest + Playwright | 5.1.2 / 1.66.1 |
+| Qualité | ESLint (zéro avertissement), knip (code mort), Prettier (format) | 9.39.5 / 6.59.0 / 3.10.3 |
 | Exécution | Node.js 24 (`.nvmrc`, image `node:24-bookworm-slim`), pnpm | 24 / 10.28 |
 
 ## Multi-organisation

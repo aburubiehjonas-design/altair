@@ -15,6 +15,12 @@ import { loadImageSafe } from "@/lib/images/safe-image";
 type CanvasModule = typeof import("@napi-rs/canvas");
 let mod: CanvasModule | null | undefined;
 
+/** Gras et italique se déclarent, comme avec `@font-face` : sans eux, le dernier fichier d'une famille sert à tous ses textes. */
+const face = (path: string) => ({
+  weight: path.includes("Bold") ? "700" : "400",
+  style: path.includes("Italic") ? ("italic" as const) : ("normal" as const),
+});
+
 /**
  * Polices libres présentes sur le serveur (paquets Debian fonts-liberation et fonts-dejavu-core), enregistrées sous les
  * noms demandés par les modèles du Studio : Liberation a les mêmes largeurs que Times et Arial/Helvetica.
@@ -48,14 +54,15 @@ const FONT_FILES: { path: string; family: string[] }[] = [
   { path: "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", family: ["sans-serif"] },
 ];
 
-async function canvasModule(): Promise<CanvasModule | null> {
+/** Module de dessin, polices enregistrées ; null si le serveur ne peut pas dessiner. */
+export async function canvasModule(): Promise<CanvasModule | null> {
   if (mod !== undefined) return mod;
   try {
     const m = await import("@napi-rs/canvas");
     let fonts = 0;
     for (const f of FONT_FILES) {
       if (!existsSync(/* turbopackIgnore: true */ f.path)) continue;
-      for (const name of f.family) if (m.GlobalFonts.registerFromPath(f.path, name)) fonts++;
+      for (const name of f.family) if (m.GlobalFonts.registerFromPath(f.path, name, face(f.path))) fonts++;
     }
     // Sans aucune police, le texte ne s'afficherait pas : on préfère laisser le navigateur dessiner.
     mod = fonts > 0 || m.GlobalFonts.families.length > 0 ? m : null;

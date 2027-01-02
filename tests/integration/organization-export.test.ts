@@ -7,7 +7,7 @@ import { addAccident } from "@/lib/services/administratif/administratif-registre
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { publishDuerp } from "@/lib/services/compliance/compliance-duerp-versions";
 import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp-saisie";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { importEmployeesFile } from "@/lib/services/account/setup-autofill";
 import { createEmployee } from "@/lib/services/team/team";

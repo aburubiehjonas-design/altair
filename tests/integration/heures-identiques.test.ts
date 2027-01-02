@@ -1,6 +1,6 @@
 /** Audit RH du 23/12 (tour 3) : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";

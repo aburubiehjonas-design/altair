@@ -149,7 +149,8 @@ it("grande équipe : la ligne TOTAL écrit le nombre de repos en entier (C02-319
   );
   const total = lu.mots.find((m) => m.texte === "TOTAL")!;
   const ligne = lu.mots.filter((m) => m.page === total.page && Math.abs(m.y - total.y) < 0.6).map((m) => m.texte);
-  expect(ligne).toContain("1500");
+  // Deux totaux voisins peuvent être lus d'un seul tenant (« 1450 1500 ») : seul le nombre entier compte.
+  expect(ligne.join(" ").split(" ")).toContain("1500");
   expect(ligne.join(" ")).not.toContain("..");
 });
 

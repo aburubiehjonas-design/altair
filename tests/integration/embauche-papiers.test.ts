@@ -123,7 +123,7 @@ describe("dossier après une réembauche (C02-227)", () => {
 describe("papiers de départ après une réembauche (C12-208)", () => {
   const fr = (d: number) => frDate(addDays(today, d));
   const text = async ({ bytes }: { bytes: Uint8Array }) => {
-    const { getDocumentProxy, extractText } = await import("unpdf");
+    const { getDocumentProxy, extractText } = await import("../aides/texte-pdf");
     return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text.replace(
       /\s+/g,
       " ",

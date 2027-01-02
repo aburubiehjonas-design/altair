@@ -199,7 +199,7 @@ describe("terme convenu d'un CDD et avenant (C02-198, C02-199)", () => {
   });
   const text = async (kind: "contrat" | "avenant", contractId: string) => {
     const { bytes } = await generateHrDocument(A.ctx, id, kind, contractId);
-    const { getDocumentProxy, extractText } = await import("unpdf");
+    const { getDocumentProxy, extractText } = await import("../aides/texte-pdf");
     return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
   };
 

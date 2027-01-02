@@ -14,7 +14,7 @@ import {
 } from "@/lib/imports/supplier-file";
 import { iconCandidates, isPublicHost, siteDomainFromEmails } from "@/lib/purchasing/supplier-logo-fetch";
 import { orderMailboxes, supplierSchema } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { euros, qty, renderOrderPdf, unitEuros } from "@/lib/purchasing/order-pdf";
 
 describe("Import fournisseurs : lecture", () => {

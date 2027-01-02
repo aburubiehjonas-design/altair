@@ -119,7 +119,7 @@ describe("Documents RH", () => {
 
   it("NIR et titre de travail réservés au droit « données sensibles » dans les contrats", async () => {
     const text = async (bytes: Uint8Array) => {
-      const { getDocumentProxy, extractText } = await import("unpdf");
+      const { getDocumentProxy, extractText } = await import("../aides/texte-pdf");
       return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
     };
     const nirEmp = (
@@ -159,7 +159,7 @@ describe("Documents RH", () => {
     const r = await generateHrDocument(A.ctx, emp, "certificat", a1);
     expect(r.fileName).toMatch(/^certificat-de-travail-/);
     // Mutuelle et prévoyance maintenues pour tous les départs, sauf la faute lourde (L911-8, C02-220).
-    const { getDocumentProxy, extractText } = await import("unpdf");
+    const { getDocumentProxy, extractText } = await import("../aides/texte-pdf");
     const kept = async (endReason: string) => {
       await endContract(A.ctx, a1, { endDate: "2026-10-31", endReason });
       const { bytes } = await generateHrDocument(A.ctx, emp, "certificat", a1);

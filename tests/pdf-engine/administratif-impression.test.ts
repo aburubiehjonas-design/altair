@@ -3,7 +3,7 @@
  * chacun : l'un interdit seulement la modification, l'autre demande un mot de passe pour s'ouvrir.
  */
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { describe, expect, it } from "vitest";
 import type { ZipEntry } from "@/lib/files/zip";
 import { pdfProblem, printCopy } from "@/lib/pdf-engine/print-copy";

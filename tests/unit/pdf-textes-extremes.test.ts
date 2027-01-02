@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
+import { extractText as extractPages } from "unpdf";
 import { pdfText } from "@/lib/documents/pdf-text";
 import { renderPdf } from "@/lib/documents/pdf";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
@@ -252,7 +253,7 @@ describe("tableaux : rien ne se perd entre deux pages", () => {
   ];
   const zones = (n: number) => Array.from({ length: n }, (_, i) => `Zone ${i + 1} conforme`);
   const perPage = async (b: Uint8Array) =>
-    (await extractText(await getDocumentProxy(b), { mergePages: false })).text.map((t) => t.replace(/\s+/g, " "));
+    (await extractPages(await getDocumentProxy(b), { mergePages: false })).text.map((t) => t.replace(/\s+/g, " "));
 
   it("C06-119 : une ligne plus haute qu'une page continue page suivante, en entier", async () => {
     const rows = [

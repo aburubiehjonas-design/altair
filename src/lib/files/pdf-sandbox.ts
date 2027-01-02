@@ -78,9 +78,12 @@ async function readOne(bytes) {
   if (opts.attachments) {
     out.attachments = [];
     const att = await pdf.getAttachments().catch(() => null);
-    for (const a of Object.values(att ?? {})) {
-      if (!a || !a.content || !/\\.xml$/i.test(a.filename ?? "") || a.content.length > opts.maxAttachment) continue;
-      out.attachments.push({ filename: a.filename, content: Buffer.from(a.content).toString("base64") });
+    // La liste ne porte plus le contenu des pièces : il se demande à part, par son nom (unpdf 1.9).
+    for (const [id, a] of att ?? []) {
+      if (!a || !/\\.xml$/i.test(a.filename ?? "")) continue;
+      const content = await pdf.getAttachmentContent(id).catch(() => null);
+      if (!content || content.length > opts.maxAttachment) continue;
+      out.attachments.push({ filename: a.filename, content: Buffer.from(content).toString("base64") });
     }
   }
   if (opts.items) {
@@ -92,12 +95,12 @@ async function readOne(bytes) {
       })));
     }
   }
-  if (opts.merged) out.merged = String((await extractText(pdf, { mergePages: true })).text);
+  if (opts.merged) out.merged = String((await extractText(pdf, { mergePages: true })).text).replace(/\\s+/g, " ");
   if (opts.pages) {
     const t = (await extractText(pdf, { mergePages: false })).text;
     out.pages = Array.isArray(t) ? t.map(String) : [String(t)];
   }
-  await pdf.destroy().catch(() => {});
+  await pdf.loadingTask.destroy().catch(() => {});
   return out;
 }
 for (let off = 0, i = 0; off + 4 <= all.length; i++) {
