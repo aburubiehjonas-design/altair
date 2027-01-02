@@ -701,7 +701,7 @@ function sansOubli(said: string): string {
   const garde =
     oubli ??
     said.match(
-      /^(?:surtout )?(?:(?:ne |n['’]\s?)(?:surtout )?(?:pas )?(?:enl[eè]ve|retire|supprime|cache|efface|vire)(?:r|z|s)? (?:surtout )?(?:pas |jamais )?|(?:garde|gardez|laisse|laissez|conserve)r? |il manque |pense[rz]? (?:aussi )?(?:à |au (?=t|n|s|l|v)))/i,
+      /^(?:surtout )?(?:(?:ne |n['’]\s?)(?:surtout )?(?:pas )?(?:enl[eè]ve|retire|supprime|cache|efface|vire)(?:r|z|s)? (?:surtout )?(?:pas |jamais )?|(?:garde|gardez|laisse|laissez|conserve)r? |il (?:ne )?manque (?:plus |encore |juste )?(?:que |qu['’]\s?)?|pense[rz]? (?:aussi )?(?:à |au (?=t|n|s|l|v)))/i,
     );
   if (!garde) return said;
   const rest = said.slice(garde[0].length);
@@ -713,6 +713,11 @@ function sansOubli(said: string): string {
 
 /** Ce que la carte ne sait pas faire, ou qui se fait ailleurs sur la page : une vraie réponse, jamais un changement au hasard. */
 const REPONSES: [RegExp, string][] = [
+  // « Ne change pas l'adresse », « garde le fond noir » : « ne… pas » retirait l'adresse, et le fond passait au noir (C04-495).
+  [
+    /^(?:surtout )?(?:(?:ne |n')?(?:change|modifie|touche|bouge)[rsz]* (?:surtout )?(?:pas|plus|rien)\b|(?:garde|laisse|conserve)[rz]? (?:l[ea]s? |l'|tout|comme|mon |ma |mes |ce ))/,
+    "D'accord, cela reste comme sur la carte.",
+  ],
   [
     /^(?:non )?(?:annule|annuler|reviens|revenir|retour|remets comme avant|defais)\b/,
     "Touchez « Annuler » sous la réponse concernée. « Recommence » remet la carte de départ.",
@@ -801,7 +806,7 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
   const clauses = deuxCouleurs(raw)
     // « 8,5 x 5,5 cm » : la virgule d'un nombre ne sépare pas deux consignes. « Texte blanc sur fond noir » en fait deux.
     .split(
-      /\s+et\s+|\s*(?:[;\n]|,(?!\d))\s*|\s+puis\s+|\s+sur\s+(?:un\s+)?(?=fond\b)|\s+(?=(?:sans|avec)\s+(?:le |la |les |un )?(?:logo|verso|[ée]toiles?)(?=\s|$))/i,
+      /\s+(?:et|mais)\s+|\s*(?:[;\n]|,(?!\d))\s*|\s+puis\s+|\s+sur\s+(?:un\s+)?(?=fond\b)|\s+(?=(?:sans|avec)\s+(?:le |la |les |un )?(?:logo|verso|[ée]toiles?)(?=\s|$))/i,
     )
     .map((s) => s.trim())
     .filter(Boolean);

@@ -1,5 +1,7 @@
 # Feuille de route
 
+**02/01/2027 (v0.34500.0)** : Marketing, tours 211 à 213 : carte d'avis qui laisse en place ce qu'on lui dit de garder, papiers jamais publiés seuls, mots-dièse et comptes écrits à la main (C04-495 à C04-498).
+
 **30/12/2026 (v0.3557.0)** : Marketing, tours 208 à 210 : carte d'avis qui comprend mieux, photos internes jamais envoyées seules, notes d'équipe jamais écrites aux clients (C04-483 à C04-490).
 
 **30/12/2026 (v0.3549.0)** : HACCP, tours 169 et 170 : garrot, massage cardiaque, entorse, chute, registres demandés comme on parle (C01-621 à C01-630).
