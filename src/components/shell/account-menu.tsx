@@ -56,7 +56,8 @@ export function AccountMenu({
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
         className="grid h-11 w-11 place-items-center rounded-full hover:bg-surface/70"
-        aria-label={`Mon compte : ${name}, ${role} (${initials})`}
+        // Les initiales affichées font partie du nom (commande vocale) ; entre parenthèses, elles ne comptent pas.
+        aria-label={`Mon compte : ${name}, ${role}, ${initials}`}
         title={`${name} · ${role}`}
       >
         <Avatar initials={initials} photo={photo} className="h-8 w-8 font-display text-xs" />
