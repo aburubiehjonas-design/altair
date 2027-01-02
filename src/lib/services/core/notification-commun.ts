@@ -53,6 +53,8 @@ export interface NotificationInput {
   sansDoublon?: boolean;
   /** Parmi les destinataires, ceux qui la gardent dans la cloche seulement (en congé, un collègue présent est prévenu : `leavePlan`). */
   bellOnly?: readonly string[];
+  /** Parmi les destinataires, ceux dont le téléphone vient de sonner pour la même nouvelle : l'alerte s'affiche sans bruit. */
+  sansSon?: ReadonlySet<string>;
   /** Rappel de la semaine d'un restaurant : sa clé, retrouvée même si le restaurant change de nom (notification-rappel.ts). */
   rappel?: string;
 }

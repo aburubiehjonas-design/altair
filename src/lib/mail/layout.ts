@@ -65,6 +65,11 @@ const BUTTONS: readonly (readonly [string, string])[] = [
   ["/controle", "Ouvrir le dossier"],
   ["/mon-planning", "Voir mon planning"],
   ["/mon-planning/absences", "Voir mes absences"],
+  ["/mon-planning/signer", "Voir et signer mon planning"],
+  ["/mon-planning/documents", "Voir mes documents"],
+  ["/mon-planning/heures", "Voir mes heures"],
+  ["/mon-planning/transport", "Envoyer mon titre de transport"],
+  ["/mon-planning/acompte", "Voir mes acomptes"],
   ["/equipe/demandes", "Voir la demande"],
   ["/idees/*", "Voir la demande"],
   ["/plateforme/demandes/*", "Voir la demande"],
@@ -92,6 +97,30 @@ function button(url: string): string {
   );
 }
 
+const JOUR = /^- ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) [^:]{1,20}) : (.+)$/;
+const CHANGE = " (modifié";
+const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/**
+ * Semaine d'un salarié (tour 260) : un jour par bloc, le jour en gras, le changement à part. En lignes serrées qui passaient à la
+ * ligne au milieu d'un horaire, on ne retrouvait ni son mercredi ni ce qui avait bougé. Null : ce paragraphe n'est pas une semaine.
+ */
+function semaine(block: string): string | null {
+  const jours = block.split("\n").map((l) => JOUR.exec(l));
+  if (!jours.every((m) => m !== null)) return null;
+  const entier = (s: string) =>
+    texte(s).replace(/\d{2}:\d{2} – \d{2}:\d{2}/g, '<span style="white-space:nowrap">$&</span>');
+  const rows = jours.map(([, jour, detail]) => {
+    const at = detail!.endsWith(")") ? detail!.indexOf(CHANGE) : -1;
+    const horaires = at < 0 ? detail! : detail!.slice(0, at),
+      change = at < 0 ? "" : detail!.slice(at + 2, -1);
+    return (
+      `<tr><td style="padding:9px 0;border-top:1px solid ${BORDER}"><strong>${texte(majuscule(jour!))}</strong><br>${entier(majuscule(horaires))}` +
+      `${change ? `<br><span style="font-size:13px;font-weight:600;color:${NAVY}">${entier(majuscule(change))}</span>` : ""}</td></tr>`
+    );
+  });
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};border-bottom:1px solid ${BORDER}">${rows.join("")}</table>`;
+}
+
 /** Corps HTML à partir du texte brut : paragraphes séparés par une ligne vide, retours à la ligne gardés. */
 export function textToHtml(text: string): string {
   let foot = false;
@@ -108,6 +137,8 @@ export function textToHtml(text: string): string {
           ? `<p style="margin:14px 0;font-size:12px;color:${MUTED}">${small.split("\n").map(inline).join("<br>")}</p>`
           : "";
       }
+      const week = semaine(block);
+      if (week) return week;
       const lines = block.split("\n");
       const parts: string[] = [];
       let buf: string[] = [];

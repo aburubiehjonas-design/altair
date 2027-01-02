@@ -188,6 +188,38 @@ export async function dejaAlertes(
   return new Set([...recues, ...envois].flatMap((x) => (x.id ? [x.id] : [])));
 }
 
+/** Le temps de publier tout un mois, semaine après semaine. */
+const SERIES_MS = 15 * 60_000;
+/**
+ * Mois publié d'un trait (tour 259) : quatre semaines faisaient quatre sonneries. Comptes dont le téléphone vient de sonner pour une
+ * autre semaine publiée : la suite s'affiche sans bruit. Jamais pour la semaine en cours ou celle qui commence demain.
+ */
+export async function vientDeSonner(
+  dbx: DB | Tx,
+  organizationId: string,
+  monday: string,
+  people: readonly { userId: string | null }[],
+): Promise<Set<string>> {
+  const ids = [...new Set(people.flatMap((e) => (e.userId ? [e.userId] : [])))];
+  if (!ids.length || monday <= addDays(jourParis(), 1)) return new Set();
+  const D = schema.notificationDeliveries;
+  const rows = await dbx
+    .selectDistinct({ id: D.userId })
+    .from(D)
+    .where(
+      and(
+        eq(D.organizationId, organizationId),
+        inArray(D.userId, ids),
+        eq(D.channel, "push"),
+        inArray(D.status, ["en_attente", "envoye"]),
+        eq(D.category, "planning"),
+        like(D.title, "Planning publié%"),
+        gte(D.createdAt, new Date(Date.now() - SERIES_MS)),
+      ),
+    );
+  return new Set(rows.flatMap((x) => (x.id ? [x.id] : [])));
+}
+
 /**
  * Alertes déjà envoyées pour cette semaine et pas encore lues : la nouvelle les remplace. Renvoie les jours à annoncer, avec
  * ceux que le salarié n'avait pas encore vus. Avant, trois modifications laissaient trois alertes « non lues ».
@@ -272,6 +304,8 @@ export async function sendWeekNotice(
     unsigned?: boolean;
     /** Arrêt, maternité… toute la semaine : la cloche suffit (tour 188). */
     away?: boolean;
+    /** Comptes prévenus d'une autre semaine il y a quelques minutes (`vientDeSonner`). */
+    sansSon?: ReadonlySet<string>;
     /** Salariés qui ouvrent Mon planning, lus ensemble par l'appelant ; sinon lu ici. */
     ouvrent?: ReadonlySet<string>;
   },
@@ -315,6 +349,7 @@ export async function sendWeekNotice(
         : [planned, firstShiftLabel(o.lines, today, parisHHMM(new Date()))].filter(Boolean).join(" "),
       href,
       nightOk,
+      sansSon: o.sansSon,
       email: ({ cfg: c }) => mail(`${c.appUrl}${href}`, c.senderName),
     });
     // E-mail coupé par la personne : on n'écrit pas à l'adresse de la fiche à sa place.

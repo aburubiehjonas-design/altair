@@ -84,12 +84,16 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   })),
   {
     // Planning à signer : signé depuis l'envoi, pour la semaine demandée ou pour le mois qui la contient.
+    // Semaine publiée ou modifiée (tour 259) : finie, ses horaires n'ont plus rien à annoncer. Une correction faite après sa fin reste.
     kinds: ["planning"],
-    open: sql`select 1 where ${HREF} not like '/mon-planning/signer?%' or not exists (
+    open: sql`select 1 where case when ${HREF} ~ '^/mon-planning[?]date=[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      then substring(${HREF} from 'date=([0-9-]{10})')::date + 6 >= (now() at time zone 'Europe/Paris')::date
+        or (${N}.created_at at time zone 'Europe/Paris')::date > substring(${HREF} from 'date=([0-9-]{10})')::date + 6
+      else ${HREF} not like '/mon-planning/signer?%' or not exists (
       select 1 from ${schema.planningSignatures} x join ${schema.employees} e on e.id = x.employee_id
       where ${mine(sql`e`)} and x.signed_at >= ${N}.created_at
         and (x.period = 'mois' or ${HREF} like '%periode=' || x.period || '%')
-        and substring(${HREF} from 'debut=([0-9-]{10})') between x.week_start::text and coalesce(x.period_end, x.week_start + 6)::text)`,
+        and substring(${HREF} from 'debut=([0-9-]{10})') between x.week_start::text and coalesce(x.period_end, x.week_start + 6)::text) end`,
   },
   {
     // Le salarié a déposé un titre de transport, ou répondu qu'il n'en a pas, depuis la demande.
@@ -539,12 +543,19 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
             and x.status <> 'annule' and x.created_at >= ${N}.created_at) end`,
   },
   {
-    // Le jour du service est passé, ou il a pointé son arrivée : le rappel ne sert plus.
+    // Le jour du service est passé, ou il a pointé son arrivée : le rappel ne sert plus. De même quand aucun service ne commence
+    // plus à l'heure dite (décalé, donné à un autre, absence posée, planning retiré) : « Demain, à 8 h » restait faux (tour 259).
     kinds: ["rappel_service"],
     open: sql`select 1 where substring(${HREF} from 'date=([0-9-]{10})')::date >= (now() at time zone 'Europe/Paris')::date
       and not exists (select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
         where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'in'
-          and x.status <> 'annule' and x.day::text = substring(${HREF} from 'date=([0-9-]{10})'))`,
+          and x.status <> 'annule' and x.day::text = substring(${HREF} from 'date=([0-9-]{10})'))
+      and exists (select 1 from ${schema.shifts} join ${schema.employees} e on e.id = ${schema.shifts.employeeId}
+        join ${schema.planningWeeks} w on w.establishment_id = ${schema.shifts.establishmentId}
+          and w.week_start = date_trunc('week', ${schema.shifts.date})::date and w.published_at is not null
+        where ${mine(sql`e`)} and ${schema.shifts.date}::text = substring(${HREF} from 'date=([0-9-]{10})') and not ${awayAtStart()}
+          and ${N}.title like '% commence à ' || split_part(${schema.shifts.startTime}, ':', 1)::int || ' h'
+            || case split_part(${schema.shifts.startTime}, ':', 2) when '00' then '' else ' ' || split_part(${schema.shifts.startTime}, ':', 2) end)`,
   },
   {
     // Départ pointé ou ajouté par le responsable depuis, ou service trop ancien pour s'en occuper encore.

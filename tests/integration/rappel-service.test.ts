@@ -1,6 +1,6 @@
 /** Appli Planning, tour 217 : rappel avant service, pour le salarié qui l'a demandé. Données fictives. */
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { SHIFT_PREF } from "@/lib/notify/priority";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -14,6 +14,7 @@ import { setWeekPublished } from "@/lib/services/team/planning-publication";
 import { runShiftReminders } from "@/lib/services/team/rappel-service";
 import { createEmployee } from "@/lib/services/team/team";
 import { reminderDue } from "@/lib/team/rappel-service";
+import { addDays, mondayOf } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -131,6 +132,71 @@ it("rien pour un brouillon, une absence, ou s'il a déjà pointé", async () => 
   });
   expect(await runShiftReminders(at(WED, "10:00"))).toBe(0);
   expect(await told()).toEqual([]);
+});
+
+it("service décalé ou retiré après le rappel : il ne reste pas « non lu » avec une heure fausse (tour 259)", async () => {
+  const demain = addDays(todayParis(), 1),
+    lundi = mondayOf(demain);
+  const soir = at(todayParis(), "19:05");
+  const lu = async () => {
+    await settleSolvedAlerts();
+    return (await told())[0]!.readAt !== null;
+  };
+  await shift(demain, "08:30", "14:00");
+  await setWeekPublished(A.ctx, est, lundi, true);
+  expect(await runShiftReminders(soir)).toBe(1);
+  expect(await lu()).toBe(false);
+  await db.update(schema.shifts).set({ startTime: "11:00" }).where(eq(schema.shifts.employeeId, id));
+  expect(await lu()).toBe(true);
+  // Remis à l'heure dite puis planning retiré : même chose.
+  await db.update(N).set({ readAt: null }).where(eq(N.kind, "rappel_service"));
+  await db.update(schema.shifts).set({ startTime: "08:30" }).where(eq(schema.shifts.employeeId, id));
+  expect(await lu()).toBe(false);
+  await setWeekPublished(A.ctx, est, lundi, false);
+  expect(await lu()).toBe(true);
+});
+
+it("mois publié d'un trait : une seule sonnerie, la suite sans bruit ; une semaine finie n'attend plus (tour 259)", async () => {
+  const D = schema.notificationDeliveries;
+  await db.insert(schema.pushSubscriptions).values({
+    organizationId: A.org.id,
+    userId,
+    endpoint: "https://fcm.googleapis.com/fcm/send/tour259",
+    p256dh: "x",
+    auth: "y",
+    label: "Téléphone",
+  });
+  const lundis = [7, 14, 21].map((n) => addDays(mondayOf(todayParis()), n));
+  for (const l of lundis) {
+    await shift(l, "11:00", "15:00");
+    await setWeekPublished(A.ctx, est, l, true);
+  }
+  const push = await db
+    .select({ title: D.title, payload: D.payload })
+    .from(D)
+    .where(and(eq(D.userId, userId), eq(D.channel, "push"), like(D.title, "Planning publié%")))
+    .orderBy(D.createdAt);
+  expect(push.filter((p) => p.payload).map((p) => !!p.payload!.sansSon)).toEqual([false, true, true]);
+
+  const old = addDays(mondayOf(todayParis()), -14);
+  const bell = (title: string, createdAt: Date) =>
+    db.insert(N).values({
+      organizationId: A.org.id,
+      userId,
+      kind: "planning",
+      title,
+      href: `/mon-planning?date=${old}`,
+      createdAt,
+    });
+  await bell("finie", at(addDays(old, -2), "10:00"));
+  await bell("corrigée après coup", at(addDays(old, 8), "10:00"));
+  await settleSolvedAlerts();
+  const left = await db
+    .select()
+    .from(N)
+    .where(and(eq(N.kind, "planning"), isNull(N.readAt)));
+  expect(left.map((n) => n.title).filter((t) => !t.startsWith("Planning"))).toEqual(["corrigée après coup"]);
+  expect(left.filter((n) => n.title.startsWith("Planning publié"))).toHaveLength(3);
 });
 
 it("quand le dire : bornes du matin, de la nuit et du dernier moment", () => {

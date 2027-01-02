@@ -86,7 +86,10 @@ function RowBody({
   return (
     <>
       {Icon && (
-        <span aria-hidden className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg", SETTINGS_TONE[tone])}>
+        <span
+          aria-hidden
+          className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg @max-[15rem]:hidden", SETTINGS_TONE[tone])}
+        >
           <Icon className="h-4 w-4" />
         </span>
       )}
@@ -111,7 +114,9 @@ function RowBody({
   );
 }
 
-const rowClass = "flex min-h-[52px] items-center gap-3 px-4 py-2 no-underline transition-colors hover:bg-surface-2/70";
+// Très grande police (tour 262) : l'icône s'efface et la marge ne grandit plus, « notifications » se coupait en deux.
+const rowClass =
+  "@container flex min-h-[52px] items-center gap-3 px-[min(1rem,16px)] py-2 no-underline transition-colors hover:bg-surface-2/70";
 
 /** Ligne qui mène à une autre page. */
 export function SettingsLink({

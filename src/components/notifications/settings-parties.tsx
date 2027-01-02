@@ -1,3 +1,4 @@
+import { prefId } from "@/lib/notify/pref-id";
 import Link from "next/link";
 import type { ModuleView } from "@/lib/modules/packs";
 import type { getPreferences } from "@/lib/services/core/notification-preferences";
@@ -80,9 +81,13 @@ function NightChoice({ on, employee, view }: { on: boolean; employee: boolean; v
     <div className="mb-3 flex items-start gap-3" data-pref-night>
       <PrefToggle category={NIGHT_PREF} channel="push" enabled={on} label="La nuit, seulement les urgences" />
       <div className="pt-2.5 text-sm">
-        <p className="font-semibold text-fg" aria-hidden>
+        <label
+          htmlFor={prefId(NIGHT_PREF, "push")}
+          className="-my-2.5 block cursor-pointer py-2.5 font-semibold text-fg"
+          aria-hidden
+        >
           La nuit, seulement les urgences
-        </p>
+        </label>
         <p className="mt-0.5 text-xs leading-snug text-muted">
           De {NIGHT_FROM} h à {NIGHT_TO} h, vos appareils ne sonnent que pour ce qui ne peut pas attendre :{" "}
           {employee
@@ -100,9 +105,13 @@ function ShiftChoice({ on }: { on: boolean }) {
     <div className="mb-3 flex items-start gap-3" data-pref-shift>
       <PrefToggle category={SHIFT_PREF} channel="push" enabled={on} label="Me rappeler mes services" />
       <div className="pt-2.5 text-sm">
-        <p className="font-semibold text-fg" aria-hidden>
+        <label
+          htmlFor={prefId(SHIFT_PREF, "push")}
+          className="-my-2.5 block cursor-pointer py-2.5 font-semibold text-fg"
+          aria-hidden
+        >
           Me rappeler mes services
-        </p>
+        </label>
         <p className="mt-0.5 text-xs leading-snug text-muted">
           Un rappel {REMIND_BEFORE_HOURS} h avant votre premier service de la journée, ou la veille à {REMIND_EVE_HOUR}{" "}
           h s&apos;il commence avant 10 h. Rien les jours de repos ou d&apos;absence.
@@ -122,9 +131,13 @@ function LeaveChoice({ on }: { on: boolean }) {
         label="Pendant mes congés, seulement les urgences"
       />
       <div className="pt-2.5 text-sm">
-        <p className="font-semibold text-fg" aria-hidden>
+        <label
+          htmlFor={prefId(LEAVE_PREF, "push")}
+          className="-my-2.5 block cursor-pointer py-2.5 font-semibold text-fg"
+          aria-hidden
+        >
           Pendant mes congés, seulement les urgences
-        </p>
+        </label>
         <p className="mt-0.5 text-xs leading-snug text-muted">
           En congé ou en arrêt au planning, les alertes de l&apos;équipe restent dans ALTAIR si un collègue présent est
           prévenu. Ce qui vous concerne (planning, paie, documents) arrive toujours.

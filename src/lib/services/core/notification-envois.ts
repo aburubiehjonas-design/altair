@@ -177,7 +177,7 @@ export async function deliverOnePush(
       d.payload.kind,
     ),
     category: d.category,
-    level: pushLevel(d.category, d.payload.kind),
+    level: d.payload.sansSon ? "discret" : pushLevel(d.category, d.payload.kind),
     ...(d.notificationId ? { notice: d.notificationId } : {}),
   };
   const isNative = isNativeEndpoint(s.endpoint);

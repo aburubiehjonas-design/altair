@@ -130,7 +130,7 @@ export async function parEmail(
 
 /** Une ligne par appareil, envoyée après la transaction. */
 export function parTelephone(
-  { cat, kind, title, href, reglages, base, deliveries, res }: Envoi,
+  { n, cat, kind, title, href, reglages, base, deliveries, res }: Envoi,
   { p, noticeId, vars }: Personne,
 ) {
   const { grouped, later, quiet, quietNight, subs } = reglages;
@@ -150,6 +150,7 @@ export function parTelephone(
         href,
         kind,
         ...(quiet(p.id) ? { quiet: true } : {}),
+        ...(n.sansSon?.has(p.id) ? { sansSon: true } : {}),
         ...(wait ? { night: true } : grouped ? { grouped: true } : {}),
       },
       nextAttemptAt: wait ?? grouped,

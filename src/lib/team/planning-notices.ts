@@ -114,9 +114,10 @@ const hoursOnly = (text: string) => {
 export function firstShiftLabel(lines: readonly NoticeLine[], today: string, time = "00:00") {
   for (const l of lines) {
     if (l.date < today) continue;
-    const slots = hoursOnly(l.text)?.split(", ");
-    const next = l.date > today ? slots : slots?.filter((x) => x.slice(0, 5) > time);
-    if (next?.length) return `Premier service : ${daysLabel([l.date])} (${next.join(", ")}).`;
+    // Une demi-journée d'absence n'efface pas le service de l'autre moitié : sauté, le lendemain passait pour le premier (tour 259).
+    const slots = l.text.match(/\d{2}:\d{2} – \d{2}:\d{2}/g) ?? [];
+    const next = l.date > today ? slots : slots.filter((x) => x.slice(0, 5) > time);
+    if (next.length) return `Premier service : ${daysLabel([l.date])} (${next.join(", ")}).`;
   }
   return "";
 }
