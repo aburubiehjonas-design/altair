@@ -7,14 +7,14 @@
  */
 import { changements, type Changement } from "@/lib/compliance/journal-valeurs";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { csvJoin, csvLine } from "@/lib/reports/period";
 import { souffleur } from "@/lib/web/souffleur";
-import { maskPersonalData } from "@/lib/services/core/audit";
+import { FICHES_DU_RESTAURANT, maskPersonalData } from "@/lib/services/core/audit";
 import { ACTIONS_REGLAGES } from "@/lib/compliance/journal-reglages";
 import {
   JOURNAL_MODULES,
@@ -128,14 +128,27 @@ function employeeEntries(ctx: AccessContext, employeeId: string): SQL {
   )!;
 }
 
+/**
+ * Lignes de ces restaurants. Une ligne ne se corrige pas : celles écrites sans restaurant avant C07-309 se retrouvent par leur
+ * fiche, qui porte l'identifiant du restaurant (« integration » : la page Facebook du restaurant).
+ */
+const SANS_LIEU = [...FICHES_DU_RESTAURANT, "integration"];
+function desRestaurants(ids: readonly string[]): SQL {
+  const A = schema.auditLog;
+  if (!ids.length) return sql`false`;
+  return or(
+    inArray(A.establishmentId, [...ids]),
+    and(isNull(A.establishmentId), inArray(A.entityType, SANS_LIEU), inArray(A.entityId, [...ids])),
+  )!;
+}
+
 function conditions(ctx: AccessContext, f: AuditFilters): SQL[] {
   const A = schema.auditLog;
   const c: SQL[] = [eq(A.organizationId, ctx.organizationId)];
-  if (ctx.establishmentIds !== null)
-    c.push(ctx.establishmentIds.length ? inArray(A.establishmentId, [...ctx.establishmentIds]) : sql`false`);
+  if (ctx.establishmentIds !== null) c.push(desRestaurants(ctx.establishmentIds));
   if (f.establishmentId) {
     // Un établissement hors des droits du membre ne renvoie rien (pas d'erreur qui révélerait son existence).
-    c.push(canAccessEstablishment(ctx, f.establishmentId) ? eq(A.establishmentId, f.establishmentId) : sql`false`);
+    c.push(canAccessEstablishment(ctx, f.establishmentId) ? desRestaurants([f.establishmentId]) : sql`false`);
   }
   if (f.from && DAY.test(f.from))
     c.push(gte(A.createdAt, sql`(${f.from}::date)::timestamp AT TIME ZONE 'Europe/Paris'`));
@@ -240,7 +253,17 @@ function select(dbx: DB) {
     .leftJoin(schema.users, eq(schema.users.id, A.userId))
     .leftJoin(
       schema.establishments,
-      and(eq(schema.establishments.id, A.establishmentId), eq(schema.establishments.organizationId, A.organizationId)),
+      and(
+        or(
+          eq(schema.establishments.id, A.establishmentId),
+          and(
+            isNull(A.establishmentId),
+            inArray(A.entityType, SANS_LIEU),
+            eq(sql`${schema.establishments.id}::text`, A.entityId),
+          ),
+        ),
+        eq(schema.establishments.organizationId, A.organizationId),
+      ),
     );
 }
 

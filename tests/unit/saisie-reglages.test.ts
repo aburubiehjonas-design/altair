@@ -47,4 +47,9 @@ describe("Réglages : une saisie commencée attend le retour sur la page", () =>
   it("le cadre s'en sert quand la page est quittée", () => {
     expect(readFileSync("src/components/shell/garde-saisie.tsx", "utf8")).toContain("!gardeReglage(path, lu.ids)");
   });
+
+  it("et quand le téléphone ferme la page pendant qu'on lit son SIRET ailleurs (C07-312)", () => {
+    const cadre = readFileSync("src/components/shell/garde-saisie.tsx", "utf8");
+    expect(cadre).toContain("gardeSiCachee(ici) || gardeReglage(ici, lireFormulaire(c.form).ids)");
+  });
 });

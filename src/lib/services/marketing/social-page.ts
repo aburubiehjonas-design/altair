@@ -133,6 +133,7 @@ export async function saveFacebookPage(
     action: "social.page_update",
     entityType: "integration",
     entityId: establishmentId,
+    establishmentId,
     after: envoi,
   });
   return true;
@@ -192,6 +193,7 @@ export async function syncFacebookHours(
     action: "social.page_hours_sync",
     entityType: "integration",
     entityId: establishmentId,
+    establishmentId,
     after: { hours, source: "fiche Google" },
   });
   return { sent: true };

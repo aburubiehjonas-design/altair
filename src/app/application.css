@@ -8,3 +8,5 @@
 @source not "./decouvrir";
 @source not "../lib/site";
 @source not "../lib/releases/archive.ts";
+/* Mots d'un commentaire, d'un horaire (« 18h-23h ») ou du journal que Tailwind prenait pour des classes. */
+@source not inline("h-15 h-23 order-first [pointeuse:report-auto]");

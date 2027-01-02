@@ -61,6 +61,7 @@ export async function arreterConnexion(
       action: arret.action,
       entityType: "integration",
       entityId: c.establishmentId ?? c.id,
+      establishmentId: c.establishmentId,
       after: { status: "error" },
     });
     return true;

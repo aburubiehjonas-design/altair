@@ -137,6 +137,17 @@ function field(v: unknown, k: string): unknown {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>)[k] : undefined;
 }
 
+/**
+ * Réglages tenus par restaurant, dont la fiche porte l'identifiant du restaurant (C07-309). Sans cette liste, une fermeture ou
+ * le plan de maîtrise sanitaire s'écrivait sans restaurant : introuvable avec le filtre, et caché au responsable d'un seul site.
+ */
+export const FICHES_DU_RESTAURANT: readonly string[] = [
+  "haccp_day_settings",
+  "haccp_pms_profile",
+  "establishment_regulatory_profile",
+  "sales_guide",
+];
+
 /** Établissement concerné : donné, sinon `establishmentId` de « après » puis « avant », sinon l'objet lui-même s'il est un établissement. */
 export function auditEstablishment(entry: {
   establishmentId?: string | null;
@@ -149,7 +160,9 @@ export function auditEstablishment(entry: {
     entry.establishmentId,
     field(entry.after, "establishmentId"),
     field(entry.before, "establishmentId"),
-    entry.entityType === "establishment" ? entry.entityId : undefined,
+    entry.entityType === "establishment" || FICHES_DU_RESTAURANT.includes(entry.entityType)
+      ? entry.entityId
+      : undefined,
   ]) {
     if (typeof c === "string" && UUID.test(c)) return c;
   }
