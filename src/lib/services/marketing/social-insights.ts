@@ -17,7 +17,7 @@ import {
   momentOnRestDay,
   seasonalMoments,
 } from "@/lib/google-posts/rules";
-import { addDaysIso, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
+import { addDaysIso, frLongDay, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
 import {
   bestPostingTimes,
   ideaCaption,
@@ -276,7 +276,7 @@ function momentIdea(
   name: string,
   program: (key: string) => string,
 ): ContentIdea {
-  const on = m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : "";
+  const on = m.day >= today ? ` C'est le ${frLongDay(m.day, today)}.` : "";
   return {
     key: `moment:${m.code}`,
     kind: "moment",
@@ -377,7 +377,7 @@ export async function socialInsights(
         key: `nouveau:${r.id}`,
         kind: "nouveau",
         title: `Présenter la nouveauté « ${r.name} »`,
-        detail: `Fiche technique créée le ${parisDay(r.createdAt).split("-").reverse().join("/")}${photos.has(r.id) ? ", photo prête" : ""}.`,
+        detail: `Fiche technique créée le ${frLongDay(parisDay(r.createdAt), today)}${photos.has(r.id) ? ", photo prête" : ""}.`,
         href: program(`nouveau:${r.id}`),
         caption: ideaCaption({ kind: "nouveau", dish: r.name }, e.name),
         mediaId: photos.get(r.id) ?? null,

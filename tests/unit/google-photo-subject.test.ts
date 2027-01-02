@@ -209,6 +209,7 @@ describe("photo interne ou plat (C04-493)", () => {
   it("un plat n'est jamais pris pour un papier ou un essai", () => {
     for (const t of [
       "Prime rib",
+      "chèque cadeau noël",
       "Rib-eye grillé",
       "Soupe de légumes moches",
       "Captures du jour au homard",
@@ -225,6 +226,11 @@ describe("photo interne ou plat (C04-493)", () => {
       "RIB",
       "rib_2026.jpg",
       "rib banque",
+      "fiche de paie mars",
+      "relevé bancaire",
+      "arrêt maladie",
+      "arret-maladie.jpg",
+      "chèque client",
       "essai 2",
       "capture 12-10",
       "photo moche",

@@ -198,12 +198,20 @@ export function parseUsernames(raw: string, own: string | null): { ok: string[];
   const ok: string[] = [],
     bad: string[] = [];
   for (const t of raw.split(/[\s,;]+/)) {
-    const u = t
-      .trim()
-      .replace(/^(https?:\/\/)?((www|m)\.)?instagram\.com\//i, "")
-      .replace(/^@/, "")
+    const page = t.trim().replace(/^(https?:\/\/)?((www|m)\.)?instagram\.com\//i, "");
+    const lien = page !== t.trim();
+    const u = page
+      .replace(/^(?:stories|_u)\//i, "")
+      .replace(/^[@(«"“]+/, "")
       .replace(/[/?#].*$/, "")
+      // « @resto1. » en fin de phrase : un compte ne finit jamais par un point.
+      .replace(/[.)»"”]+$/, "")
       .toLowerCase();
+    // Lien d'une publication : « p » devenait le compte comparé (C04-497).
+    if (lien && /^(?:p|reels?|tv|explore|share|accounts|direct)$/.test(u)) {
+      bad.push(t.trim());
+      continue;
+    }
     // « resto1 et resto2 » : le mot de liaison n'est pas un compte (« @et » en reste un).
     if (!u || /^(?:et|&|\+)$/i.test(t)) continue;
     if (!/^[a-z0-9._]{1,30}$/.test(u)) bad.push(t.trim());
