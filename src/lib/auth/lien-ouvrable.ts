@@ -130,6 +130,8 @@ export const PAGES_RESERVEES: readonly { page: string; droit: Permission; ou?: P
   { page: "/haccp/tracabilite", droit: "haccp.view" },
   { page: "/haccp/tracabilite/lot", droit: "haccp.view" },
   { page: "/haccp/visite-blanche", droit: "haccp.view" },
+  { page: "/haccp/groupe", droit: "haccp.view" },
+  { page: "/haccp/etiquettes/conservation", droit: "haccp.view" },
   { page: "/menus/correspondances", droit: "recipes.view" },
   { page: "/menus/repas-personnel", droit: "recipes.view" },
   { page: "/referencement", droit: "marketing.view" },
