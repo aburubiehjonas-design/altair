@@ -13,6 +13,7 @@ import {
   auditFilterOptions,
   auditEntryDetail,
 } from "@/lib/services/compliance/audit-journal";
+import { saveClosure } from "@/lib/services/haccp/haccp-now";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -294,5 +295,46 @@ describe("détail technique lu à l'ouverture (PERF-22, v0.642)", () => {
     expect(await auditEntryDetail(B.ctx, row!.id)).toBeNull();
     expect(await auditEntryDetail({ ...A.ctx, establishmentIds: [est1] }, row!.id)).toBeNull();
     expect(await auditEntryDetail(A.ctx, "pas-un-id")).toBeNull();
+  });
+});
+
+describe("réglages tenus par restaurant (C07-309)", () => {
+  const limite = (): AccessContext => ({ ...A.ctx, role: "director", establishmentIds: [est1] });
+  const actions = async (ctx: AccessContext, etablissement?: string) =>
+    (await listAuditLog(ctx, parseAuditFilters(etablissement ? { etablissement } : {}))).rows.map((r) => [
+      r.action,
+      r.establishmentName,
+    ]);
+
+  it("une fermeture porte le nom de son restaurant et se retrouve par le filtre, aussi pour le responsable du site", async () => {
+    await saveClosure(A.ctx, est1, { from: "2027-08-02", to: "2027-08-15", label: "Congés" });
+    const ligne = ["haccp_day_settings.closure_add", "Bistrot Un"];
+    expect((await last("haccp_day_settings.closure_add")).establishmentId).toBe(est1);
+    expect(await actions(A.ctx, est1)).toContainEqual(ligne);
+    expect(await actions(limite())).toContainEqual(ligne);
+    expect(await actions(A.ctx, est2)).not.toContainEqual(ligne);
+  });
+
+  it("ligne ancienne, écrite sans restaurant : retrouvée par sa fiche, sans rien ouvrir d'un autre site", async () => {
+    await db.insert(schema.auditLog).values([
+      {
+        organizationId: A.org.id,
+        userId: A.userId,
+        action: "social.meta_disconnect",
+        entityType: "integration",
+        entityId: est1,
+      },
+      {
+        organizationId: A.org.id,
+        userId: A.userId,
+        action: "haccp.pms_families",
+        entityType: "haccp_pms_profile",
+        entityId: est2,
+      },
+    ]);
+    expect(await actions(A.ctx, est1)).toContainEqual(["social.meta_disconnect", "Bistrot Un"]);
+    const vues = await actions(limite());
+    expect(vues).toContainEqual(["social.meta_disconnect", "Bistrot Un"]);
+    expect(vues.map((x) => x[0])).not.toContain("haccp.pms_families");
   });
 });

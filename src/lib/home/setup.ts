@@ -13,6 +13,8 @@ export type SetupModule = "haccp" | "rh" | "achats";
 
 /** Ce qui est déjà enregistré, lu par module (null : module non coché ou pas le droit de le paramétrer). */
 export type SetupFacts = {
+  /** Jours de repos déjà réglés, même « ouvert tous les jours » ; null ou absent : pas le droit de les régler, étape non montrée. */
+  joursRegles?: boolean | null;
   haccp: {
     equipment: number;
     cleaningTasks: number;
@@ -48,6 +50,8 @@ export type SetupStep = {
   done: boolean;
   /** Une étape facultative ne garde pas la carte ouverte (un restaurant peut se passer de tablette). */
   optional?: boolean;
+  /** Étape conseillée ajoutée après coup : elle ne fait pas revenir la carte dans un restaurant déjà installé. */
+  sansRetour?: boolean;
   /** L'étape attend une autre (ex. le premier relevé attend un frigo) : affichée sans lien. */
   waitsFor?: string;
   minutes: number;
@@ -65,6 +69,19 @@ const ORDER: readonly SetupModule[] = ["haccp", "rh", "achats"];
 export function setupSteps(packs: readonly PackCode[], f: SetupFacts, establishmentId: string): SetupStep[] {
   const q = `?e=${establishmentId}`;
   const out: SetupStep[] = [];
+  // C07-307 : sans jour de repos, le planning, les livraisons, le budget et l'HACCP croient le restaurant ouvert tous les jours.
+  const premier = ORDER.find((m) => packs.includes(m) && f[m]);
+  if (premier && typeof f.joursRegles === "boolean")
+    out.push({
+      key: "jours-ouverture",
+      module: premier,
+      label: "Indiquer vos jours de fermeture",
+      hint: "Planning, commandes et contrôles en tiennent compte. Ouvert 7 jours sur 7 ? Enregistrez simplement.",
+      href: `${packs.includes("haccp") ? "/haccp/heures" : "/administration/jours"}${q}`,
+      done: f.joursRegles,
+      sansRetour: true,
+      minutes: 1,
+    });
   for (const m of ORDER) {
     if (!packs.includes(m)) continue;
     if (m === "haccp" && f.haccp) {
@@ -199,7 +216,7 @@ export function setupSteps(packs: readonly PackCode[], f: SetupFacts, establishm
 
 /** La carte reste affichée tant qu'une étape obligatoire n'est pas faite. */
 export function setupNeeded(steps: readonly SetupStep[]): boolean {
-  return steps.some((s) => !s.done && !s.optional);
+  return steps.some((s) => !s.done && !s.optional && !s.sansRetour);
 }
 
 /** Avancement : étapes faites sur le total (facultatives comprises, pour ne pas fausser le compteur). */

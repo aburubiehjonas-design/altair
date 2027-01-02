@@ -505,9 +505,15 @@ nav.fixed.inset-x-0.bottom-0, div.fixed.inset-x-0.bottom-0, .fixed.inset-0:is(.p
 :where([data-grand-texte]) {
   /* Bandeau sur plusieurs lignes : il défile avec la page au lieu de couvrir l'écran. */
   header.sticky { position: relative; height: auto; min-height: calc(3.5rem + var(--encoche-haut,env(safe-area-inset-top))); flex-wrap: wrap; padding-bottom: 0.25rem; }
+  /* Nom du module : il garde sa place, les boutons passent dessous ; IA.LTAIR le recouvrait (C07-311). */
+  header.sticky > .flex-1 { flex-basis: 9rem; }
+  /* Onglets : la rangée défile, un mot ne se coupe plus en lettres (« Id / en / tit / é »). */
+  main .border-b-2.inline-flex { flex-shrink: 0; }
   /* Filtres et totaux collés aux bords : ils défilent aussi, il ne restait plus de place pour la liste. */
   main .sticky:not(th, td) { position: relative; inset: auto; }
   body, main { overflow-wrap: anywhere; }
+  /* Un tableau défile au lieu de couper ses titres en lettres (C07-311). */
+  main :is(th, td) { overflow-wrap: break-word; }
   input, select, textarea { max-width: 100%; min-width: 0; }
   [role="tablist"] { flex-wrap: wrap; max-width: 100%; }
   main.grid > *, main .grid > * { min-width: 0; }

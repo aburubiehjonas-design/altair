@@ -26,4 +26,10 @@ describe("Phrases d'en-tête des Réglages (audit 360° C07-021)", () => {
     expect(coupe).toBeGreaterThan(0);
     expect(entier).toBeGreaterThan(coupe);
   });
+  it("le nom du module et les onglets restent lisibles en grand texte (C07-311)", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const bloc = css.slice(css.indexOf(":where([data-grand-texte]) {"));
+    expect(bloc).toContain("header.sticky > .flex-1 { flex-basis: 9rem; }");
+    expect(bloc).toContain("main .border-b-2.inline-flex { flex-shrink: 0; }");
+  });
 });
