@@ -51,7 +51,7 @@ function TopicRow({ c, sms, cols }: { c: Topic; sms: boolean; cols: string }) {
                 href={ch.href!}
                 className="inline-flex min-h-11 items-center text-xs text-accent hover:underline"
                 title={`Réglé ${ch.where}`}
-                aria-label={`Réglé ${ch.where}`}
+                aria-label={`Réglé ailleurs : ${ch.where}`}
               >
                 Réglé ailleurs
               </Link>

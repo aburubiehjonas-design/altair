@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { extractText } from "unpdf";
+import { extractText } from "../aides/texte-pdf";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { pool } from "@/lib/db/pool";

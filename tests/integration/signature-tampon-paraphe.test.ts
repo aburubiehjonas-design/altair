@@ -264,7 +264,7 @@ describe("Mon planning › Ma signature (v0.286)", () => {
     expect(r!.signedName).toBe("Léa Martin");
     expect(r!.drawnSignature!.length).toBe(row!.png.length);
     // C12-131 : le certificat dit la preuve réelle, sans inventer un code reçu par e-mail ni un nom saisi.
-    const { extractText, getDocumentProxy } = await import("unpdf");
+    const { extractText, getDocumentProxy } = await import("../aides/texte-pdf");
     const signed = new Uint8Array(openFileData(r!.signedPdf!));
     const { text } = await extractText(await getDocumentProxy(signed), { mergePages: true });
     const certificat = text.slice(text.indexOf("CERTIFICAT DE SIGNATURE"));

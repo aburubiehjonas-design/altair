@@ -70,7 +70,7 @@ afterAll(async () => {
 });
 
 const pdfText = async (bytes: Uint8Array) => {
-  const { getDocumentProxy, extractText } = await import("unpdf");
+  const { getDocumentProxy, extractText } = await import("../aides/texte-pdf");
   return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
 };
 

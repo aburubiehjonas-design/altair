@@ -1,6 +1,6 @@
 /** Bulletins en un seul PDF : ce qui est écrit dans des champs reste sur la page une fois découpée (C02-294). Fichiers fabriqués. */
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { expect, it } from "vitest";
 import { copyablePdf } from "@/lib/pdf-engine/copyable";
 

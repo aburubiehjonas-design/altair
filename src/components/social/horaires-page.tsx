@@ -88,7 +88,7 @@ export function HorairesPage({ jours, disabled }: { jours: Jour[]; disabled?: bo
                 {!disabled && plages.length < 2 && (
                   <button
                     type="button"
-                    aria-label={`${plages.length ? "Ajouter une deuxième plage" : "Ouvrir ce jour"} : ${j.nom}`}
+                    aria-label={`${plages.length ? "2e plage" : "Ouvrir"} : ${j.nom}`}
                     onClick={() => change(j.code, [...plages, { o: "", c: "" }])}
                     className="inline-flex h-11 items-center gap-1 rounded-btn px-2 text-accent hover:bg-surface-2 lg:h-9"
                   >

@@ -1,6 +1,6 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, PDFName, PDFRawStream, PDFDict, StandardFonts, decodePDFRawStream } from "pdf-lib";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { describe, expect, it } from "vitest";
 import { emergencyPdf } from "@/lib/administratif/emergency-pdf";
 import { salesPosterPdf } from "@/lib/administratif/sales-pdf";

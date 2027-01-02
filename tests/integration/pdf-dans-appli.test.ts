@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { extractText } from "unpdf";
+import { extractText } from "../aides/texte-pdf";
 import { planFrom } from "@/lib/recipes/last-plan";
 import { pool } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";

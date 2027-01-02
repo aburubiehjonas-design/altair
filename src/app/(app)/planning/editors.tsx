@@ -595,7 +595,7 @@ export function DayNoteForm({
             ? "min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-accent"
             : "hidden rounded px-1 text-xs text-muted hover:text-fg group-focus-within/note:block"
         }
-        aria-label="Enregistrer la note"
+        aria-label="OK, enregistrer la note"
       >
         OK
       </button>

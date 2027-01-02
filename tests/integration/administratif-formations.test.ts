@@ -1,7 +1,7 @@
 /** Audit 360°, chantier 06, tour 44 : secouristes et formations à la sécurité. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, like } from "drizzle-orm";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { trainingRenewal } from "@/lib/admin/safety";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { DrawnSignatureError, parseDrawnSignature, parseStampImage, pngIntact } from "@/lib/documents/drawn-signature";
 import { sealSignedPdf, type SealInput } from "@/lib/documents/sign";
 import { testPng } from "../fixtures/png";

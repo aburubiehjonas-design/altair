@@ -1,6 +1,6 @@
 /** Audit 360°, chantier 06, tour 112 : travaux, personnes chargées de la sécurité et consignes au registre. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { db, pool } from "@/lib/db/pool";
 import { REGISTER_CHOICES } from "@/lib/admin/safety";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";

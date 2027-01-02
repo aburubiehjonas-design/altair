@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { globalSearch } from "@/lib/services/core/search";
 import { orderEmailText, orderPdf } from "@/lib/services/purchasing/orders-envoi";
 import { orderingCatalog } from "@/lib/services/purchasing/order-catalog";

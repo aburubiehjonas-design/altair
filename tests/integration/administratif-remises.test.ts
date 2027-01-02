@@ -1,7 +1,7 @@
 /** Audit 360°, chantier 06, tour 37 : équipements remis aux salariés et attestations de vigilance. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addMonthsClamped } from "@/lib/finance/recurrence";

@@ -177,7 +177,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       <button
         type="submit"
         className="inline-flex h-11 items-center gap-1.5 rounded-btn px-3 text-xs font-medium text-muted hover:bg-surface hover:text-fg"
-        aria-label="Se déconnecter"
+        aria-label="Déconnexion"
       >
         <LogOut className="h-4 w-4" aria-hidden />
         {/* Très grand texte ou téléphone de moins de 376 px : l'icône seule, sinon le bouton sortait de l'écran. */}

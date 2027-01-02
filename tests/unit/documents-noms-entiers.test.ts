@@ -1,4 +1,4 @@
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { describe, expect, it } from "vitest";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { renderOrderPdf } from "@/lib/purchasing/order-pdf";

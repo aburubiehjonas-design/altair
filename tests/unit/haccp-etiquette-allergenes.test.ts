@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy } from "../aides/texte-pdf";
 import { LABEL_FORMATS, allergensToCheck, type KitchenLabelIngredient } from "@/lib/haccp/kitchen-labels";
 import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";
 import { renderKitchenLabelsPdf } from "@/lib/haccp/label-pdf";

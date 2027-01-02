@@ -29,7 +29,9 @@ export function PrinterPanel({
         type="button"
         onClick={() => ouvrirFenetre(ref.current)}
         data-printer-settings
-        aria-label="Imprimante de cet appareil"
+        aria-label={
+          printer.mode === "brother" ? "Brother directe, imprimante de cet appareil" : "Imprimante de cet appareil"
+        }
         className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
       >
         <Printer className="h-5 w-5" aria-hidden />

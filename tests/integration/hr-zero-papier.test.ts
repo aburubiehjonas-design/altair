@@ -39,7 +39,7 @@ const outbox = (kind: string) =>
     .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind)))
     .orderBy(schema.emailOutbox.createdAt);
 const readText = async (bytes: Uint8Array) => {
-  const { extractText, getDocumentProxy } = await import("unpdf");
+  const { extractText, getDocumentProxy } = await import("../aides/texte-pdf");
   return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
 };
 const pdfText = async (b: Uint8Array) => (await PDFDocument.load(b)).getPageCount();
