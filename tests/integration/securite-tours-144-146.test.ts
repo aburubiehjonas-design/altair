@@ -175,6 +175,10 @@ it.each([
   // C06-349 : un feu dans la salle.
   ["Une bougie est tombée sur la nappe et ça brûle", SALLE],
   ["Le rideau brûle", SALLE],
+  ["La nappe a pris feu", SALLE],
+  ["Le rideau a pris", SALLE],
+  ["Le torchon a pris feu", "Un feu en cuisine"],
+  ["Le rideau brûle en cuisine", "Un feu en cuisine"],
   ["Il me faut combien de nappes ?", `!${SALLE}`],
   ["Une cliente s'est brûlée avec une bougie", `!${SALLE}`],
   // C06-350 : qui déclare l'accident.
