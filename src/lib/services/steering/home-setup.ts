@@ -14,6 +14,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { sourcesReprise } from "@/lib/services/account/reprise-reglages";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
+import { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
 import { getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -72,6 +73,26 @@ export async function catalogPricedCount(ctx: AccessContext, dbx: DB = defaultDb
   return Number(r?.n ?? 0);
 }
 
+/** Jours de repos réglés, ou « tous les jours » / « selon le planning » enregistré exprès : le journal le dit (C07-307). */
+async function joursRegles(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<boolean> {
+  const { closedWeekdays } = await getHaccpDaySettings(ctx, establishmentId, dbx);
+  if (closedWeekdays) return true;
+  const A = schema.auditLog;
+  const [r] = await dbx
+    .select({ id: A.id })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.entityType, "haccp_day_settings"),
+        eq(A.entityId, establishmentId),
+        eq(A.action, "haccp_day_settings.closed_days"),
+      ),
+    )
+    .limit(1);
+  return !!r;
+}
+
 export type HomeSetup = {
   establishmentId: string;
   establishmentName: string;
@@ -92,7 +113,7 @@ export async function homeSetup(
   if (!first) return null;
   const id = first.id;
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
-  const [haccp, rh, achats] = await Promise.all([
+  const [haccp, rh, achats, jours] = await Promise.all([
     packs.includes("haccp") && can("haccp.manage")
       ? safe("haccp", () => haccpStarterFacts(ctx, id, dbx))
       : Promise.resolve(null),
@@ -125,8 +146,9 @@ export async function homeSetup(
           };
         })
       : Promise.resolve(null),
+    can("haccp.manage") ? safe("jours", () => joursRegles(ctx, id, dbx)) : Promise.resolve(null),
   ]);
-  const facts: SetupFacts = { haccp, rh, achats };
+  const facts: SetupFacts = { haccp, rh, achats, joursRegles: jours };
   // C07-227 : un deuxième restaurant peut reprendre les réglages du premier au lieu de tout ressaisir.
   const sources =
     ests.length > 1 && can("structure.manage")

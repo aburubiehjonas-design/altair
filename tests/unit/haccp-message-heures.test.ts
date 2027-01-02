@@ -28,4 +28,17 @@ describe("heure réglée qui ne sert à rien (C07-205)", () => {
     expect(avisHeures(["10:00", "15:00"], [])).toBeNull();
     expect(avisHeures([], [2])).toBeNull();
   });
+
+  it("heure changée en cours de journée : dit qu'elle vaut tout de suite et qu'elle est passée (C07-308)", () => {
+    const a = (avant: string[], nowHHMM: string) => ({ avant, nowHHMM });
+    expect(messageHeures(["09:00", "18:00"], [2], a([], "14:45"))).toMatch(
+      /dès aujourd'hui\. 09.h.00 : c'est déjà passé/,
+    );
+    // Même heure qu'avant, ou heure encore à venir : rien à ajouter.
+    expect(messageHeures(["11:00", "18:00"], [2], a([], "14:45"))).toBe("Enregistré.");
+    expect(messageHeures(["09:00", "18:00"], [], a([], "14:45"))).toBe("Enregistré.");
+    // À 0 h 30 (24:30), la tournée de 23 h de la veille est passée ; celle de 1 h ne l'est pas.
+    expect(messageHeures(["11:00", "23:00"], [2], a([], "24:30"))).toContain("23");
+    expect(messageHeures(["11:00", "01:00"], [2], a([], "24:30"))).toBe("Enregistré.");
+  });
 });

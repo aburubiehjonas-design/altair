@@ -141,7 +141,10 @@ export function GardeSaisie({ owner, prenom, prenomRefuse = false }: GardeSaisie
     let cachee = false;
     const visibilite = () => {
       if (document.visibilityState === "hidden") {
-        cachee = !!touche.current && gardeSiCachee(location.pathname);
+        const c = touche.current;
+        const ici = location.pathname;
+        // Réglages (C07-312) : on quitte la page pour lire son SIRET dans un e-mail, le téléphone la ferme, tout était à refaire.
+        cachee = !!c && (gardeSiCachee(ici) || gardeReglage(ici, lireFormulaire(c.form).ids));
         if (cachee) garder();
       } else if (cachee) {
         cachee = false;

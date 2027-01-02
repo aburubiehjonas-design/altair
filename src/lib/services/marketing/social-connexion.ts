@@ -247,6 +247,7 @@ async function storeMetaPageUneFois(
       action: "social.meta_connect",
       entityType: "integration",
       entityId: establishmentId,
+      establishmentId,
       after: {
         pageId: page.id,
         pageName: page.name,
@@ -488,6 +489,7 @@ async function saveMetaConnectionUneFois(
     action: "social.meta_connect",
     entityType: "integration",
     entityId: establishmentId,
+    establishmentId,
     after: { pageId, pageName, tokenHint: base.tokenHint, ...result },
   });
   oublierCommentaires(establishmentId);
@@ -515,6 +517,7 @@ export async function disconnectMeta(ctx: AccessContext, establishmentId: string
       action: "social.meta_disconnect",
       entityType: "integration",
       entityId: establishmentId,
+      establishmentId,
     });
     if (gone.length) await noticeDisconnected(tx, ctx, "meta", establishmentId);
   });
@@ -615,6 +618,7 @@ export async function activeConnection(
         action: "social.meta_instagram_found",
         entityType: "integration",
         entityId: establishmentId,
+        establishmentId,
         after: { igUsername: found.igUsername },
       });
     }

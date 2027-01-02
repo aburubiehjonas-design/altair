@@ -15,7 +15,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { HaccpError } from "@/lib/haccp/errors";
 import { closureTooFar } from "@/lib/haccp/opening";
-import { serviceDay } from "@/lib/haccp/service-time";
+import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { messageHeures } from "@/lib/haccp/now";
 import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import { congesOublies } from "@/lib/services/haccp/haccp-conges-oublies";
@@ -68,6 +68,7 @@ import { productTempKindLabel } from "@/lib/haccp/rules";
 import { avisDatePassee } from "@/lib/haccp/date-passee";
 import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
 import {
+  getHaccpDaySettings,
   markOpenToday,
   saveClosedWeekdays,
   saveClosure,
@@ -984,6 +985,7 @@ export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Pr
     const alert = str(f, "alertAfterMinutes");
     const establishmentId = str(f, "establishmentId");
     const readingTimes = f.getAll("readingTime").map(String);
+    const { readingTimes: avant } = await getHaccpDaySettings(ctx, establishmentId);
     await saveHaccpDaySettings(ctx, {
       establishmentId,
       readingTimes,
@@ -994,6 +996,7 @@ export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Pr
     return messageHeures(
       readingTimes,
       suivis.map((e) => e.readingsPerDay),
+      { avant, nowHHMM: serviceHHMM(new Date()) },
     );
   });
 }
