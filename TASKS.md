@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.31000.0 (02/01/2027) : audit 360°, chantier 20 AltairPDF, tour 134 : total contrôlé quel que soit son nom, factures étrangères (CA20-319 à CA20-321).
 - [x] v0.3557.0 : Marketing, tours 208 à 210, carte d'avis, photos internes, prénoms et marqueurs (C04-483 à C04-490).
 - [x] v0.3558.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tours 132 et 133 : remises en euros, prix brut et prix net, noms et descriptions dans « Vérifier une facture » (CA20-314 à CA20-318).
 - [x] v0.3544.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.

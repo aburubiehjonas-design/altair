@@ -22,8 +22,11 @@ export function totauxLus(lu: Lu) {
   const htV = lu.ht;
   const dueV = lu.due;
   // Facture qui n'écrit que « Net à payer » : c'est alors son total TTC.
-  const ttcV = lu.ttc ?? dueV?.value ?? null;
-  const ttcLine = !lu.ttc && dueV ? dueV.line : lu.ttcLine;
+  // « Total 120,00 » après le total HT : le TTC, sauf s'il le répète.
+  const grand = htV && lu.grand && lu.grand.line > lu.htLine && !close(lu.grand.value, htV) ? lu.grand : null;
+  const last = dueV ?? grand;
+  const ttcV = lu.ttc ?? last?.value ?? null;
+  const ttcLine = !lu.ttc && last ? last.line : lu.ttcLine;
   const labels = (list: Extra[]) => {
     const at = [...new Set(list.map((x) => x.line))];
     const named = at.slice(0, 4).map((l) => `« ${rows[l - 1]!.trim().replace(/\s+/g, " ").slice(0, 60)} »`);
@@ -289,6 +292,35 @@ export function verifierNetAPayer(lu: Lu, { dueV, ttcV, labels }: Totaux, inTtc:
             : `Net à payer ${fr(dueV.value)}, TTC ${fr(ttcV!)} : rien sur la facture n'explique l'écart`,
     });
   }
+}
+
+/** Sans total HT relié aux lignes : le total écrit doit être leur somme, avec ou sans la TVA. Sinon rien n'est dit juste. */
+export function verifierTotalSeul(lu: Lu, { ttcV, ttcLine, labels }: Totaux, vatSum: D | null) {
+  const { rows, findings, extras, bare } = lu;
+  if (!lu.articles || findings.some((f) => f.kind === "total_ht")) return;
+  const total = ttcV ? { value: ttcV, line: ttcLine } : lu.grand;
+  if (!total) {
+    if (!lu.lines.length || findings.some((f) => f.status !== "ok")) return;
+    const message = "Aucun total lu : seul le calcul des lignes a pu être vérifié";
+    findings.push({ kind: "ttc", status: "a_verifier", line: null, source: "", message });
+    return;
+  }
+  const source = rows[total.line - 1]!.trim();
+  const sums = [lu.articleSum, ...(vatSum ? [lu.articleSum.plus(vatSum)] : [])];
+  const hit = sums.findIndex((s) => close(s.abs(), total.value.abs(), toDecimal("0.02")));
+  const gaps = hit < 0 ? sums.map((s) => explainGap(total.value.minus(s), [...extras, ...bare])) : [];
+  const why = gaps.find((g) => g) ?? null;
+  const taxed = (hit < 0 ? gaps.findIndex((g) => g) : hit) === 1 ? " + TVA" : "";
+  findings.push({
+    kind: "ttc",
+    status: hit >= 0 || why ? "ok" : "a_verifier",
+    line: total.line,
+    source,
+    message:
+      hit >= 0 || why
+        ? `Somme des lignes${taxed}${why ? ` et ${labels(why)}` : ""} = total`
+        : `Somme des lignes ${fr(lu.articleSum)}${vatSum ? `, TVA ${fr(vatSum)}` : ""} : le total ${fr(total.value)} n'est pas expliqué`,
+  });
 }
 
 /** Ce qui n'a pas pu être vérifié est dit : un « ok » laisserait croire le contraire. */

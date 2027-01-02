@@ -8,6 +8,9 @@ import {
   descriptionRows,
   pricedLikeArticle,
   LABEL,
+  OTHER_NET,
+  OTHER_TOTAL,
+  TAX_INCLUDED,
   LESS,
   MORE,
   VAT_ALONE,
@@ -85,6 +88,21 @@ function sansCodeDeTva(nums: ReturnType<typeof numbersOf>): ReturnType<typeof nu
   return code && nums.length >= 4 && cents(-2) && cents(-3) ? nums.slice(0, -1) : nums;
 }
 
+/** « Subtotal 100.00 », « Total à régler 120,00 », « Imponibile 100,00 » : un nom de total seul avec son montant. */
+function lireAutreTotal(lu: Lu, src: string, n: number): boolean {
+  const net = OTHER_NET.test(src);
+  if (!net && !OTHER_TOTAL.test(src)) return false;
+  const nums = numbersOf(src);
+  const only = nums[0];
+  if (nums.length !== 1 || !/[.,]\d{2}$/.test(only!.raw) || RATE.test(src)) return false;
+  if (!net) lu.grand = { value: only!.value, line: n };
+  else if (!lu.ht) {
+    lu.ht = only!.value;
+    lu.htLine = n;
+  }
+  return true;
+}
+
 /** Total, TVA ou net à payer ; vrai si la ligne en était un. */
 function lireTotal(lu: Lu, src: string, n: number): boolean {
   const { vat, vatAlone } = lu;
@@ -103,7 +121,7 @@ function lireTotal(lu: Lu, src: string, n: number): boolean {
     if (v) lu.due = { value: v, line: n };
     return true;
   }
-  if (LABEL.ttc.test(src)) {
+  if (LABEL.ttc.test(src) || TAX_INCLUDED.test(src)) {
     const v = lastAmount(src);
     if (v) {
       lu.ttc = v;
@@ -131,7 +149,7 @@ function lireTotal(lu: Lu, src: string, n: number): boolean {
     else if (amount && VAT_ALONE.test(src)) vatAlone.push(amount);
     return true;
   }
-  return false;
+  return lireAutreTotal(lu, src, n);
 }
 
 /** Frais, remise, acompte ou consigne ; vrai si la ligne est entièrement comprise ainsi. */
@@ -327,6 +345,7 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     vat: [],
     htLine: 0,
     ttcLine: 0,
+    grand: null,
     articles: 0,
     articleSum: toDecimal(0),
     due: null,
@@ -338,7 +357,7 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     vatTable: false,
     notes: descriptionRows(rows),
     rateColumns: null,
-    discounts: !/\btva\b/i.test(text) || /\brem(?:ise|\.|\s*%)|rabais|ristourne|r[ée]duc|promo|\bdisc/i.test(text),
+    discounts: !LABEL.tva.test(text) || /\brem(?:ise|\.|\s*%)|rabais|ristourne|r[ée]duc|promo|\bdisc/i.test(text),
   };
   for (const row of rows) if ((lu.rateColumns = rateColumns(row))) break;
   const taken = new Set<number>();
