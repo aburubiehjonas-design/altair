@@ -311,6 +311,16 @@ async function jamaisAuHasard(e: Echange, c: Cloture, r: Reponse, now: Date): Pr
   // « On n'arrive pas à calmer un client » : jamais le nombre de couverts (CA15-201).
   if (b && !["incompris", "definition", "page"].includes(b.sujet) && gesteSurQuelquun(ecrit))
     return c.fin([{ ...PAS_COMPRIS, texte: DANGER_OU_AUTRE }], c.propose());
+  // « Le serveur est tombé amoureux » : ni une chute, ni les ventes par service.
+  if (
+    b &&
+    !["incompris", "definition"].includes(b.sujet) &&
+    /(?<= |^)tombee?s? (?:amoureu\w+|d accord)(?= |$)/.test(ecrit)
+  )
+    return c.fin(
+      [{ ...PAS_COMPRIS, texte: "Je ne sais pas répondre à cela. Dites-moi ce que vous voulez savoir." }],
+      c.propose(),
+    );
   // « Une cliente suffoque », puis « je la mets comment ? » : l'urgence, jamais les ventes ni le point du jour.
   if (
     danger(e) &&
@@ -337,7 +347,9 @@ async function jamaisAuHasard(e: Echange, c: Cloture, r: Reponse, now: Date): Pr
       : r;
   // Après un chiffre, seuls les sujets pris par défaut sont écartés : « il est là demain ? » reste une vraie réponse.
   const parDefaut = PAR_DEFAUT.has(b.sujet) && b.certitude === "sure" && !sujets.some((x) => x === b.sujet);
-  const egaree = (!sujets.length || parDefaut) && suiteEgaree(ecrit, b);
+  // « Ça m'a fait perdre combien ? » après un jour sans vente redonnait ce même jour : aucune perte n'est calculée.
+  const perte = b.sujet === "ca" && /(?<= |^)(?:perdre|perdu) combien(?= |$)/.test(ecrit);
+  const egaree = (!sujets.length || parDefaut || perte) && suiteEgaree(ecrit, b);
   if (!egaree && !reponseAuHasard(ecrit, b)) return r;
   return (await redireLaRegle(e, now, true)) ?? c.fin([PAS_COMPRIS], c.propose());
 }

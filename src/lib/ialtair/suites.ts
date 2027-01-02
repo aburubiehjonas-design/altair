@@ -8,6 +8,7 @@ import { toDecimal } from "@/lib/finance";
 import { addDaysIso } from "@/lib/reports/period";
 import type { IntentionId } from "./intentions";
 import { seulementPeriode } from "./periode";
+import { dangerDit, petitAccident } from "./urgences";
 
 export type Avant = {
   sujets: readonly IntentionId[];
@@ -266,6 +267,29 @@ const SUITES: readonly Suite[] = [
     ),
     apres: ["matiere"],
     question: () => "comment baisser mon cout matiere",
+  },
+  // « Ventes de samedi », puis « et la semaine dernière au même jour ? » : le samedi d'avant, et non celui d'aujourd'hui (CA15-270).
+  {
+    mots: seule("ca il y a 7 jours"),
+    question: (a) => {
+      const jour = /^(?:le )?(\d\d)\/(\d\d)\/(\d{4})$/.exec(a.quand ?? "");
+      // Hier, une semaine plus tôt.
+      // « Samedi midi » reste un midi (deuxième relecture de la PR 3117).
+      const service = / (midi|soir)(?= |$)/.exec(a.question)?.[0] ?? "";
+      const chiffre = a.sujets[0] === "couverts" ? "couverts" : "ca";
+      if (!jour)
+        return a.quand === "hier" || / hier(?: |$)/.test(a.question) ? `${chiffre} il y a 8 jours${service}` : null;
+      const avant = addDaysIso(`${jour[3]}-${jour[2]}-${jour[1]}`, -7).split("-").reverse().join("/");
+      return `${chiffre} le ${avant}${service}`;
+    },
+  },
+  // Tour 200. « Les gens commandent plus de dessert », « pourquoi ? », puis « je fais quoi pour en vendre ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:fais|fait) (?:quoi|comment) pour en vendre(?: plus)?|comment en vendre(?: plus)?)",
+    ),
+    apres: ["ca", "meilleures_ventes"],
+    question: () => "vendre plus de desserts",
   },
   // Tour 197. « Qui a le plus d'absences ? », « c'est justifié ? », puis « je peux faire quoi ? ».
   {
@@ -1148,7 +1172,9 @@ const SUITES: readonly Suite[] = [
       /^qui .*(?<= )heures?(?= |$)/.test(a.question) ? "comment payer les heures supplementaires" : null,
   },
   {
-    mots: seule("(?:et )?(?:est ce que )?(?:ca |c est |il y en a |j en ai )(?:suffit|suffira|suffisant|assez)(?: .+)?"),
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:ca |c est |il y en a |j en ai )(?:suffit|suffira|suffisant|assez|tient|tiendra|va durer|dure)(?: .+)?",
+    ),
     apres: ["stock"],
     question: (a) => {
       const produit = /(?<= )de ([a-z]{3,}(?: [a-z]{3,})?)$/.exec(a.question)?.[1];
@@ -6145,7 +6171,8 @@ const APRES_UNE_REGLE: readonly {
       "(?:est ce que )?(?:il|elle|je|on) (?:doit |dois )?(?:l |le |la )?(?:aller|emmener?|amener?|envoyer?|envoie|va)(?: \\w+)? (?:a l hopital|aux urgences|chez le medecin|voir un medecin)",
     ),
     dite: /^(?!.*client).*(?<= |^)(?:brul\w*|coupe\w*|bless\w*|tombe\w*|accident|malaise)(?= |$)/,
-    question: "un employe s est brule",
+    // Une simple brûlure garde son guide ; un danger mortel garde sa consigne.
+    question: (_, d) => (/^(?!Une brûlure)/.test(dangerDit(d)?.titre ?? "Une brûlure") ? d : "un employe s est brule"),
   },
   {
     mots: seule(
@@ -6635,7 +6662,8 @@ const APRES_UNE_REGLE: readonly {
       "(?:est ce que )?(?:je |on )?(?:(?:peux|peut|dois) )?(?:le |la )?(?:renvoyer?|renvoie|laisser?|ramener?|raccompagner?|faire) (?:rentrer(?: chez (?:lui|elle))?|partir|repartir|chez (?:lui|elle)|a la maison)",
     ),
     dite: /(?<= |^)(?:ivres?|bourree?s?|saoule?s?|soule?s?|alcoolisee?s?|drogue\w*)(?= |$)/,
-    question: "faire rentrer un salarie pas en etat",
+    question: (_, d) =>
+      dangerDit(d) || petitAccident(d) || /(?<= |^)clients?/.test(d) ? d : "faire rentrer un salarie pas en etat",
   },
   // « La machine à café est en panne », puis « ça va coûter combien ? » : ce qui a été dépensé en entretien.
   {
@@ -10695,7 +10723,7 @@ const APRES_UNE_REGLE: readonly {
   // Tour 196. « Deux salariés se disputent », puis « et si ça va plus loin ? » : jamais une prévision de ventes.
   {
     mots: seule(
-      "(?:et )?(?:si )?(?:ca |ils )(?:va|vont|degenere\w*|en viennent aux mains|se battent|tourne mal)(?: plus loin| mal)?",
+      "(?:et )?(?:si )?(?:ca |ils )(?:(?:va|vont) (?:plus loin|trop loin|mal finir|se battre)|degenere\\w*|(?:en )?viennent aux mains|se battent|tourne mal)",
     ),
     dite: /(?<= |^)(?:disput\w+|conflit|engueul\w+|s entendent (?:pas|plus))(?= |$)/,
     question: "deux salaries se sont battus",
@@ -10820,13 +10848,185 @@ const APRES_UNE_REGLE: readonly {
   // Tour 197. « Je peux le congeler ? », puis « et le vendre comme frais ? » : une tromperie, et non les charges.
   {
     mots: seule(
-      "(?:et )?(?:je peux |on peut )?(?:le |la |les )?(?:vendre|servir|ecrire|mettre) (?:comme |en )?(?:du )?frais",
+      "(?:et )?(?:je peux |on peut )?(?:le |la |les )?(?:vendre|servir|ecrire|mettre) (?:comme |en )?(?:du |des |de la )?(?:produits? )?(?:frais|fraiches?)",
     ),
     dite: /(?<= |^)(?:de|re)?(?:congel\w+|surgel\w+)(?= |$)/,
     question: "je peux servir du surgele",
   },
+  // Tour 199. « Combien de réservations annulées ? », puis « je peux demander un acompte ? » : celui du client.
+  // La question arrive déjà récrite pour un salarié (`SALARIE_DITES`), d'où la seconde forme.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |pourrais? )?(?:demander?|prendre|prends|prend) (?:un acompte|des acomptes|des arrhes)|je veux un acompte sur mon salaire",
+    ),
+    dite: /(?<= |^)(?:reservations?|resas?|annul\w+|groupe|tables?)(?= |$)/,
+    question: "demander un acompte a un groupe",
+  },
+  // Tour 199. « Mon fournisseur a augmenté », puis « ou je change ? ».
+  {
+    mots: seule(
+      "(?:et |ou )?(?:si )?(?:je |on )(?:change|le quitte|en change|en prends un autre|vais voir ailleurs)(?: de fournisseur)?",
+    ),
+    dite: /(?<= |^)(?:fournisseurs?)(?= |$)/,
+    question: "changer de fournisseur",
+  },
+  // Tour 199. « Qui fait le plus d'heures sup ? », puis « je peux les donner en repos ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut )?(?:les |le )?(?:donner?|recuperer|rendre|transformer) (?:en )?(?:repos|recup|recuperation)",
+    ),
+    dite: /(?<= |^)(?:heures? sup\w*|supplementaires?|en fait le plus)(?= |$)/,
+    question: "payer ou recuperer les heures supplementaires",
+  },
+  // Tour 199. « Le congélateur s'est arrêté cette nuit », puis « je garde quoi ? », « et les glaces ? » : jamais la marge.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:garde|jette|sauve|peux garder|peut garder) quoi|(?:les |la |le )(?:glaces?|viandes?|poissons?|legumes|pain|surgeles)(?: (?:je |on )(?:les |la |le )?(?:garde|jette))?)",
+    ),
+    dite: /(?<= |^)(?:congel\w+|frigos?|chambre froide)(?= |$)/,
+    question: "un congelateur en panne que garder",
+  },
+  // Tour 199. « J'ai une réunion avec la banque demain », puis « je prépare quels chiffres ? », « ils vont me demander quoi ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:prepare|montre|apporte|amene|donne) (?:quoi|quels? (?:chiffres?|papiers?|documents?))|(?:ils |il |elle )(?:vont |va )(?:me |nous )?(?:demander|regarder|vouloir) quoi)",
+    ),
+    dite: /(?<= |^)(?:banqu\w+)(?= |$)/,
+    question: "preparer un rendez vous avec la banque",
+  },
+  // Tour 199. « Un ticket annulé bizarre », puis « qui l'a fait ? », « ça arrive souvent ? ».
+  {
+    mots: seule("(?:et )?(?:qui (?:l a|a) fait(?: ca)?|c est qui)"),
+    dite: /(?<= |^)(?:tickets?|annul\w+)(?= |$)/,
+    question: "qui annule le plus de tickets",
+  },
+  {
+    mots: seule("(?:et )?(?:ca |c est )(?:arrive |deja arrive |est arrive )?(?:souvent|combien de fois|frequent)"),
+    dite: /(?<= |^)(?:tickets?|annul\w+)(?= |$)/,
+    question: "annulations de tickets",
+  },
+  // Tour 199. « Mon commis s'est ouvert le doigt », puis « je remplis quoi comme papier ? » : la déclaration, jamais les documents du restaurant.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:remplis|remplit|envoie|fais|fait) (?:quoi comme papiers?|quels? papiers?)|(?:il faut |faut )?quels? papiers?(?: (?:je |on )(?:remplis|remplit|envoie|fais|fait))?)",
+    ),
+    dite: /(?<= |^)(?:accident|bless\w+|ouvert|coupee?|brulee?|tombee?|doigt|main|travailler)(?= |$)/,
+    question: "declarer un accident du travail",
+  },
+  // Tour 199. « 35 couverts le midi », puis « on en est où ? », « comment j'y arrive ? ».
+  {
+    mots: seule("(?:et )?(?:on |j )en est? ou|(?:et )?ou (?:on |j )en est?"),
+    dite: /(?<= |^)(?:clients le midi)(?= |$)/,
+    question: "combien de couverts le midi",
+  },
+  {
+    mots: seule("(?:et )?(?:comment )?(?:j |on )y arrive(?: comment)?"),
+    dite: /(?<= |^)(?:couverts le midi)(?= |$)/,
+    question: "comment avoir plus de clients le midi",
+  },
+  // Tour 200. « Un client veut son argent », puis « je suis obligé ? », « et s'il insiste ? » : jamais un guide de prix.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:est ce que )?(?:je |on )(?:suis|est) (?:vraiment )?obligee?(?: de (?:le )?rembourser)?|(?:si |s )?(?:il|elle|le client) insiste)",
+    ),
+    dite: /(?<= |^)(?:rembours\w+|clients?.*(?:argent|froid|brulee?|cheveu|plat))(?= |$)/,
+    question: "rembourser un client",
+  },
+  // Tour 200. « La hotte fait du bruit », puis « ça peut attendre lundi ? », « qui la répare ? » : jamais des ventes ni l'équipe du jour.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:ca |on )peut attendre(?: (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|la semaine prochaine|un peu))?",
+    ),
+    dite: /(?<= |^)(?:hotte|frigos?|four|machine|lave \w+|friteuse|fuite|panne|appareil|gaz|fumee|feu|bruit|chauffage|clim\w*)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:et )?qui (?:la |le |les |peut (?:la |le |les )?)?(?:repare|reparer|depanne|depanner)(?: ca)?"),
+    dite: /(?<= |^)(?:hotte|frigos?|four|machine|lave \w+|friteuse|fuite|panne|gaz|fumee|feu|bruit|chauffage|clim\w*)(?= |$)/,
+    question: (_, d) => (dangerDit(d) ? d : "qui appeler pour reparer un appareil"),
+  },
+  // Tour 200. « Le stagiaire arrive demain », puis « il lui faut quoi comme papiers ? », « je le paie ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:il |elle |je )?(?:lui |me )?faut (?:quoi comme papiers?|quels papiers?)|(?:il |elle )(?:signe|apporte|ramene) quoi)",
+    ),
+    dite: /(?<= |^)(?:stagiaires?|stage)(?= |$)/,
+    question: "accueillir un stagiaire",
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?(?:je |on )(?:dois |doit )?(?:le |la |les )?(?:paie|paye|payer)(?: combien)?"),
+    dite: /(?<= |^)(?:stagiaires?|stage)(?= |$)/,
+    question: "payer un stagiaire",
+  },
+  // Tour 200. « Un collègue sent l'alcool », puis « je le renvoie chez lui ? », « je le paie pour la journée ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:(?:peux |peut |dois |doit )?(?:le |la )(?:renvoie|renvoyer|vire|virer|fais rentrer|laisse (?:travailler|partir|conduire)|paie|paye|payer)(?: (?:chez (?:lui|elle)|pour la journee|quand meme|sa journee))?|fais quoi)",
+    ),
+    dite: /(?<= |^)(?:ivre|alcool|drogue\w*|bourree?|soul|saoul)(?= |$)/,
+    // « Un client ivre est inconscient », puis « je fais quoi ? » : le massage cardiaque, et non un salarié ivre.
+    question: (_, d) =>
+      dangerDit(d) || petitAccident(d) || /(?<= |^)clients?/.test(d) ? d : "un salarie est ivre au travail",
+  },
+  // Tour 200. « Le contrôle a mis une remarque », puis « j'ai combien de temps ? », « ils reviennent quand ? » : jamais la trésorerie.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:j ai |on a )combien de temps(?: pour (?:corriger|regler|reparer|refaire)(?: ca)?)?|(?:ils |il |elle |l inspecteur )(?:reviennent|revient|repassent|repasse|vont revenir|va revenir) quand|(?:je |on )risque quoi)",
+    ),
+    dite: /(?<= |^)(?:controle d hygiene|controle hygiene|controle sanitaire)(?= |$)/,
+    question: "apres un controle d hygiene",
+  },
+  // Tour 200. « Les gens commandent plus de dessert », puis « je fais quoi pour en vendre ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:fais|fait) (?:quoi|comment) pour en vendre(?: plus)?|comment (?:j |on |je )?en vend(?:s|re)?(?: plus)?)",
+    ),
+    dite: /(?<= |^)(?:desserts?|vins?|entrees?|cafes?|boissons?|cocktails?)(?= |$)/,
+    question: "vendre plus de desserts",
+  },
+  // Tour 200. « J'ai oublié les températures », puis « je mets quoi dans le registre ? », « je risque une amende ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:mets|met|note|ecris|marque) quoi(?: dans le (?:registre|cahier|tableau))?|(?:est ce que )?(?:je |on )risque (?:une amende|quoi|quelque chose))",
+    ),
+    dite: /(?<= |^)(?:(?:oubli\w+|pas fait).*(?:temperatures?|releves?|controles?)|(?:temperatures?|releves?).*oubli\w+|releves? oublies?)(?= |$)/,
+    question: "releve oublie je mets quoi dans le registre",
+  },
+  // Tour 200. « On me propose Uber Eats », puis « ils prennent combien ? ».
+  {
+    mots: seule("(?:et )?(?:ils |elle |il |ca )(?:prennent|prend|gardent) (?:combien|quoi)(?: de commission)?"),
+    dite: /(?<= |^)(?:uber\w*|deliveroo|just eat|plateforme|livraison)(?= |$)/,
+    question: "commission uber eats",
+  },
+  // Tour 200. « Il me reste combien de viande ? », puis « je commande quand ? ».
+  {
+    mots: seule("(?:et )?(?:je |on )(?:commande|recommande|dois commander) quand"),
+    dite: /(?<= |^)(?:(?:reste|stock).*(?:viandes?|poissons?|legumes|pains?|lait|boeuf|poulets?|vins?|bieres?|farine|oeufs|fromages?|cafes?))(?= |$)/,
+    question: "quand commander la viande",
+  },
+  {
+    mots: seule("(?:et )?(?:est ce que )?(?:ca |c est )(?:vaut le coup|vaut la peine|rentable|interessant)"),
+    dite: /(?<= |^)commission uber eats(?= |$)/,
+    question: "on me propose uber eats",
+  },
+  {
+    mots: seule("(?:et )?(?:(?:je |on )(?:fais|fait) quoi(?: pour)?(?: (?:ce midi|ce soir|le service))?)"),
+    dite: /(?<= |^)livraison n est pas arrivee(?= |$)/,
+    question: "ma livraison n est pas arrivee",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:dois )?(?:la )?(?:paie|paye|payer)(?: quand meme)?"),
+    dite: /(?<= |^)livraison n est pas arrivee(?= |$)/,
+    question: "payer une livraison incomplete",
+  },
 ];
+/** « Je fais quoi ? », « et là ? », « c'est grave ? » après un danger : toujours la consigne de ce danger. */
+const QUE_FAIRE = seule(
+  "(?:et |alors |mais )?(?:la |maintenant )?(?:(?:je |on )(?:dois |doit )?(?:fais|fait|faire) (?:quoi|comment)|quoi faire|que faire|qu est ce que (?:je |on )(?:fais|fait))(?: (?:maintenant|la|alors|en attendant))?|(?:et )?(?:la|maintenant)|(?:et )?(?:est ce que )?c est grave",
+);
+
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
+  if (QUE_FAIRE.test(texte) && dangerDit(derniere)) return derniere;
   for (const x of APRES_UNE_REGLE) {
     const m = x.mots.exec(texte);
     if (m && x.dite.test(derniere)) return typeof x.question === "string" ? x.question : x.question(m, derniere);
