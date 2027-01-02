@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { ACCES_REFUSE } from "@/lib/cashpad/client";
+import { CLE_REFUSEE } from "@/lib/pennylane/client";
 import {
+  signalerClesBientotFinies,
   signalerConnexionsCoupees,
   signalerLecturesIncompletes,
   signalerVentesIncompletes,
@@ -243,5 +246,58 @@ describe("connexions coupées", () => {
     expect((await told()).every((x) => x.readAt)).toBe(true);
     const [c] = await db.select().from(C).where(mine("cashpad"));
     expect(c!.publicConfig).toMatchObject({ garde: "oui" });
+  });
+
+  it("C07-304 : clé refusée, dite au troisième refus avec la cause et le geste", async () => {
+    await db
+      .update(schema.organizations)
+      .set({ modulePacks: ["finance"] })
+      .where(eq(schema.organizations.id, A.org.id));
+    await signalerConnexionsCoupees();
+    const down = (provider: string, lastError: string, consecutiveFailures: number) =>
+      db.update(C).set({ status: "error", lastError, consecutiveFailures }).where(mine(provider));
+    await down("cashpad", ACCES_REFUSE, 2);
+    await down("pennylane", "Pennylane ne répond pas : réessayez dans quelques minutes.", 3);
+    expect(await signalerConnexionsCoupees()).toBe(0);
+    await down("cashpad", ACCES_REFUSE, 3);
+    await down("pennylane", CLE_REFUSEE, 3);
+    const before = (await avis()).length;
+    expect(await signalerConnexionsCoupees()).toBe(2);
+    expect(await signalerConnexionsCoupees()).toBe(0);
+    const bodies = (await avis()).slice(before).map((n) => n.body);
+    expect(bodies.filter((b) => /Cashpad refuse l'accès/.test(b!))).toHaveLength(1);
+    expect(bodies.filter((b) => /expirée ou supprimée/.test(b!))).toHaveLength(1);
+    expect(bodies.some((b) => /Six essais/.test(b!))).toBe(false);
+  });
+
+  it("C07-305 : clé Pennylane bientôt finie, dite une fois, réglée quand elle est remplacée", async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    const key = (tokenSavedAt: string, over = {}) =>
+      db
+        .update(C)
+        .set({
+          status: "connected",
+          consecutiveFailures: 0,
+          lastError: null,
+          publicConfig: { garde: "oui", tokenSavedAt, ...over },
+        })
+        .where(mine("pennylane"));
+    const told = () => db.select().from(N).where(eq(N.kind, "cle_a_renouveler"));
+    await key(day(100));
+    expect(await signalerClesBientotFinies()).toBe(0);
+    // Toujours acceptée après treize mois : elle dure plus longtemps, rien à dire.
+    await key(day(420));
+    expect(await signalerClesBientotFinies()).toBe(0);
+    await key(day(345));
+    const r = await Promise.all([signalerClesBientotFinies(), signalerClesBientotFinies()]);
+    expect(r[0]! + r[1]!).toBe(1);
+    expect((await told())[0]).toMatchObject({ userId: A.userId, readAt: null });
+    const [c] = await db.select().from(C).where(mine("pennylane"));
+    expect(c!.publicConfig).toMatchObject({ garde: "oui" });
+    await settleSolvedAlerts();
+    expect((await told())[0]!.readAt).toBeNull();
+    await key(day(0), { finDeCleSignalee: day(345) });
+    await settleSolvedAlerts();
+    expect((await told())[0]!.readAt).not.toBeNull();
   });
 });

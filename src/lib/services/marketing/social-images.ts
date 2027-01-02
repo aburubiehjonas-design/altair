@@ -16,7 +16,7 @@ import { renderVisualPng } from "@/lib/social/render";
 import { writeAudit } from "@/lib/services/core/audit";
 import { publicPhoto } from "@/lib/images/public-photo";
 import { photosCoupees } from "@/lib/services/marketing/photos-coupees";
-import { dishStillServed, namesAnotherPlace } from "@/lib/services/marketing/post-facts";
+import { dishStillServed, photosEcartees } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 import {
@@ -323,7 +323,7 @@ export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: st
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await socialPhotoQueue(ctx.organizationId, e.id, dbx, PHOTO_LIBRARY_MAX);
-  const elsewhere = await namesAnotherPlace(ctx.organizationId, e.id, dbx);
+  const elsewhere = await photosEcartees(ctx.organizationId, e.id, dbx);
   const cut = await photosCoupees(
     ctx.organizationId,
     rows.map((r) => r.id),

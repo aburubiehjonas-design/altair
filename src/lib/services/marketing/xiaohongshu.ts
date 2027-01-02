@@ -3,7 +3,7 @@
  * recopiés. AUCUN appel à Xiaohongshu : publier et commenter depuis un logiciel n'est pas ouvert (vérifié le 22/12/2026) et
  * les comptes tenus par un robot sont fermés. ALTAIR prépare et sonne ; une personne appuie sur Publier.
  */
-import { namesAnotherPlace } from "@/lib/services/marketing/post-facts";
+import { photosEcartees } from "@/lib/services/marketing/post-facts";
 import { PHOTO_LIBRARY_MAX, newestUnusedFirst } from "@/lib/social/photo-order";
 import { eq, and, ne, isNull, isNotNull, asc } from "drizzle-orm";
 import { type DB, db as defaultDb } from "@/lib/db/pool";
@@ -247,7 +247,7 @@ export async function xhsPhotosManquantes(
     .from(F)
     .where(and(eq(F.organizationId, ctx.organizationId), eq(F.establishmentId, e.id), isNotNull(F.accountKey)));
   if (!f || !(f.photos || f.closures || f.menus || f.instagram)) return null;
-  const elsewhere = await namesAnotherPlace(ctx.organizationId, e.id, dbx);
+  const elsewhere = await photosEcartees(ctx.organizationId, e.id, dbx);
   const queue = await photoQueue(ctx.organizationId, e.id, PHOTO_LIBRARY_MAX, dbx);
   if (!queue.some((q) => !elsewhere(q.title))) return "aucune";
   return f.photos && !(await freshPhoto(ctx.organizationId, e.id, dbx)) ? "epuisees" : null;
