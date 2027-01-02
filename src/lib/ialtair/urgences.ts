@@ -1119,6 +1119,16 @@ const URGENCES: readonly RegleDite[] = [
     sauf: mots(`${PAS_UN_INCENDIE}|friteuses?|huile|eteinte?s?|eteindre|maitrise\\w*|jeter|trier`),
     dit: FEU_DE_POUBELLE,
   },
+  // « Le rideau brûle », « la nappe a pris » : la salle, avec l'eau permise, et non la friteuse (C06-349).
+  {
+    si: [
+      mots(
+        "(?:nappes?|rideaux?)(?: (?:\\w+ )?)(?:a|ont|vient de|est en train de|sont en train de) (?:pris|prendre)(?: feu)?$|(?:nappes?|rideaux?) (?:brulent|(?:est|sont) en train de bruler|flambe(?:nt)?|crame(?:nt)?|brule$)",
+      ),
+    ],
+    sauf: mots(`${PAS_UN_INCENDIE}|eteinte?s?|maitrise\\w*|cuisine|huile|friteuses?|hottes?`),
+    dit: FEU_DE_SALLE,
+  },
   {
     si: [
       mots(
