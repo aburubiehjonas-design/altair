@@ -749,7 +749,7 @@ export const MES_QUOTIDIENNES: readonly Answer[] = [
   {
     words: [],
     when: (asked) => / (?:nettoyer|laver|faire) .*(?:toilette|wc|sanitaire)s? /.test(asked),
-    unless: ["quand", "fréquence", "noter", "note", "cocher", "fini"],
+    unless: ["quand", "fréquence", "noter", "note", "cocher", "fini", "laver les mains"],
     text: "Le ménage peut faire partie de votre travail : regardez votre contrat. Demandez des gants et des produits, ils sont fournis. Lavez-vous les mains et changez de tablier avant de revenir en cuisine.",
     guide: "voir-mon-contrat",
   },

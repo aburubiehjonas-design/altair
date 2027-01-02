@@ -4,6 +4,7 @@
  */
 import { asEmployee, GRAVES, MES_GRAVES, PAYS_BY_TRANSFER } from "./questions-graves";
 import { MES_QUOTIDIENNES, QUOTIDIENNES } from "./questions-du-quotidien";
+import { JE_PEUX_GERANT, JE_PEUX_SALARIE } from "./je-peux";
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
 import { buttonAsked, titleHas, type ButtonUse } from "./boutons";
@@ -1120,6 +1121,8 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: [
       "utilise son téléphone",
       "toujours sur son téléphone",
+      "interdire le téléphone",
+      "interdire les téléphones",
       "téléphone pendant le service",
       "sur leur téléphone",
     ],
@@ -1261,7 +1264,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     when: (asked) =>
       / (?:liquide|espece) /.test(asked) &&
       / (?:salarie|salariee|extra|serveur|serveuse|employe|employee|salaire|paie|equipe) /.test(asked),
-    unless: ["pourboire", "pourboires", "acompte"],
+    unless: ["pourboire", "pourboires", "acompte", "sans déclarer", "au noir", "pas déclaré", "non déclaré"],
     text: "C'est permis jusqu'à 1 500 € par mois, si le salarié le demande. Il faut quand même le déclarer, lui donner sa fiche de paie et lui faire signer un reçu. Au-dessus, payez par virement ou par chèque.",
   },
   {
@@ -1294,6 +1297,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: ["enceinte", "grossesse"],
     unless: [
+      "test de grossesse",
       "manger",
       "tartare",
       "fromage",
@@ -1614,7 +1618,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["pourboire"],
-    unless: ["imposable", "impôt", "garder", "mot de passe", "prime"],
+    unless: ["imposable", "impôt", "garder", "mot de passe", "prime", "obligatoire", "imposer"],
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
   },
   {
@@ -1675,6 +1679,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["restes à emporter", "emporter ses restes", "restes d'un client", "doggy bag", "emporter les restes"],
+    unless: ["chez moi", "à la maison"],
     text: "Un client peut demander à emporter ses restes : donnez-lui une boîte réutilisable ou recyclable. C'est obligatoire depuis 2021, sauf pour une formule à volonté.",
   },
   {
@@ -1808,6 +1813,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "fournisseur",
       "contrat",
       "pdf",
+      "le droit de parler",
+      "parler arabe au travail",
+      "parler arabe en cuisine",
     ],
     text: FRENCH_ONLY,
   },
@@ -2367,6 +2375,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: ["mode sombre", "mode nuit", "écran noir et blanc"],
     text: "ALTAIR s'affiche toujours sur fond clair, sans mode sombre.",
   },
+  ...JE_PEUX_GERANT,
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
@@ -2609,7 +2618,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["aller aux toilettes", "pause toilettes", "pause pipi"],
-    unless: ["client", "clients", "bouchée", "bouchées", "nettoyer"],
+    unless: ["client", "clients", "bouchée", "bouchées", "nettoyer", "sang", "coule", "fuite"],
     text: "Vous pouvez y aller : personne ne peut vous l'interdire. Prévenez un collègue pour qu'il surveille votre poste, coupez le feu ou posez le couteau, et lavez-vous les mains au retour. On vous le refuse ? Parlez-en à votre responsable, ou au médecin du travail.",
   },
   {
@@ -2718,6 +2727,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["peur de faire une bêtise", "peur de me tromper", "peur de mal faire", "peur de casser quelque chose"],
+    unless: ["dose", "doses", "produit", "allergène", "allergènes", "allergie"],
     text: "C'est normal au début. Dans ALTAIR, vous ne pouvez rien casser : vous voyez vos horaires et vos papiers, et votre responsable peut corriger le reste. En salle ou en cuisine, demandez avant de faire. Une erreur ? Dites-la tout de suite.",
   },
   {
@@ -2926,7 +2936,24 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["goûter les plats", "goûter la sauce", "goûter le plat", "goûter un plat"],
-    unless: ["allergique", "allergie", "mauvais", "client"],
+    unless: [
+      "allergique",
+      "allergie",
+      "mauvais",
+      "client",
+      "sent",
+      "odeur",
+      "bizarre",
+      "dehors",
+      "resté",
+      "doigt",
+      "doigts",
+      "enceinte",
+      "porc",
+      "vin",
+      "alcool",
+      "ans",
+    ],
     text: "Oui, si votre chef le demande. Prenez une cuillère propre à chaque fois, et ne la remettez jamais dans le plat. Une odeur ou une couleur bizarre ? Ne goûtez pas : mettez le produit à part et dites-le.",
   },
   {
@@ -2993,7 +3020,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "deux emplois",
       "deux patrons",
     ],
-    unless: ["planning", "passer", "changer", "compte"],
+    unless: ["planning", "passer", "changer", "compte", "arrêt", "arrêt maladie", "ans", "mineur", "apprenti"],
     text: "Oui, sauf si votre contrat l'interdit : relisez-le. En tout, vous ne pouvez pas dépasser 48 heures dans une semaine, et il faut 11 heures de repos entre deux journées. Prévenez vos deux responsables. En arrêt maladie, non.",
     guide: "voir-mon-contrat",
   },
@@ -3317,7 +3344,19 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     when: (asked) =>
       / (?:date|dlc|dluo) (?:\w+ ){0,2}(?:passee?|depassee?|perimee?) | (?:perime|perimee|perimes?) /.test(asked) &&
       !toldToForge(asked),
-    unless: ["mot de passe", "contrat", "titre de séjour", "carte", "congé", "lien"],
+    unless: [
+      "mot de passe",
+      "contrat",
+      "titre de séjour",
+      "carte",
+      "congé",
+      "lien",
+      "ai servi",
+      "ai vendu",
+      "a servi",
+      "ai donné",
+      "a donné",
+    ],
     text: "« À consommer jusqu'au » est passé ? Ne le servez pas et ne le cuisinez pas : mettez-le à part et dites-le à votre responsable, il le note et on le jette. « De préférence avant » : c'est lui qui décide. Ne changez jamais l'étiquette.",
   },
   {
@@ -3525,7 +3564,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "poser mes affaires",
       "vestiaire",
     ],
-    unless: ["congé", "absence", "arrêt", "mois", "semaine"],
+    unless: ["congé", "absence", "arrêt", "mois", "semaine", "le droit à un vestiaire", "pas de vestiaire"],
     text: "Arrivez dix minutes avant et demandez votre responsable. Demandez-lui où ranger vos affaires, quelle tenue porter, où sont les gants et la trousse de secours, et à qui parler en cas de souci. Vos horaires sont dans ALTAIR.",
     guide: "voir-mon-planning",
   },
@@ -4235,6 +4274,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "arrêter de travailler ici",
       "préavis",
     ],
+    unless: ["peur", "danger", "dangereux", "risque"],
     // « J'arrête le mois prochain » : la date est déjà retirée de la question.
     when: (asked) => / j arrete (?:tout )?$/.test(asked),
     text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre. Demandez-lui aussi la durée du préavis : elle dépend de votre ancienneté.",
@@ -4349,7 +4389,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["je suis enceinte", "suis enceinte", "ma grossesse", "j'attends un bébé", "j'attends un enfant"],
-    unless: ["manger", "boire"],
+    unless: ["manger", "boire", "goûter"],
     text: "Parlez-en à votre responsable quand vous êtes prête, et envoyez-lui le certificat du médecin. Vous pouvez aller aux examens obligatoires sans perdre de salaire, et la loi vous protège contre le licenciement.",
     guide: "envoyer-un-papier-a-mon-responsable",
   },
@@ -4368,6 +4408,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["payé quand", "quand je suis payé", "date de paie"],
+    unless: ["malade", "arrêt maladie"],
     text: "ALTAIR ne verse pas les salaires. Demandez la date du virement à votre responsable.",
   },
   {
@@ -4391,7 +4432,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["formation", "entretien", "tenue", "uniforme", "prime"],
-    unless: ["ma paie", "ma paye", "mon salaire", "bulletin", "fiche de paie"],
+    unless: ["droit à une tenue", "ma paie", "ma paye", "mon salaire", "bulletin", "fiche de paie"],
     text: "Cela ne se demande pas dans ALTAIR. Parlez-en à votre responsable.",
   },
   {
@@ -4541,6 +4582,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "La borne peut prendre une photo quand vous pointez, si votre restaurant l'a choisi : elle montre que c'est bien vous. Elle est effacée au bout de 31 jours.",
   },
   ...NOT_IN_ALTAIR.filter((a) => !a.gerant),
+  ...JE_PEUX_SALARIE,
 ];
 /**
  * Aide d'un salarié selon son accès : un compte « Mon planning » seul n'ouvre pas le planning de l'équipe. Le guide y menait
