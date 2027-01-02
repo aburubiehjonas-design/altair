@@ -1585,7 +1585,11 @@ export const FILET_URGENCE = "Si quelqu'un est en danger, appelez le 15, le 18 o
 
 const PETITS_ACCIDENTS: readonly RegleDite[] = [
   {
-    si: [mots("os (?:\\w+ ){0,2}(?:sort|sorti|ressort|depasse|visible|apparent)")],
+    si: [
+      mots(
+        "os (?:\\w+ ){0,4}(?:sort|sorti|ressort|depasse|visible|apparent)|(?:voit|vois|apercoit) (?:bien )?(?:l |son |un )os",
+      ),
+    ],
     sauf: mots(
       "gigot|jambon|cotes?|entrecotes?|agneau|veau|boeuf|porc|poulet|volaille|canard|gibier|viandes?|plats?|bouillon|sauce|cuisson",
     ),
@@ -1640,7 +1644,7 @@ const AUSSI_GRAVE: readonly (readonly [RegExp, string])[] = [
 
 /** Un os visible, un membre déformé ou insensible, un choc à la tête : ce n'est plus une simple entorse (C01-645). */
 const PAS_UNE_ENTORSE = mots(
-  "os|casse\\w*|fractur\\w*|deforme\\w*|tete|crane|cou|nuque|saigne\\w*|sang|(?:sent|sens) (?:plus|pas)|insensible|engourdie?s?|bleue?s?|froide?s?|tres mal|hurle|crie",
+  "os|casse\\w*|fractur\\w*|deforme\\w*|tete|crane|cou|nuque|saigne\\w*|sang|(?:sent|sens) (?:plus|pas)|insensible|engourdie?s?|(?:pied|main|doigts?|orteils?) (?:\\w+ ){0,2}(?:bleue?s?|froide?s?)|tres mal|hurle|crie",
 );
 
 /**

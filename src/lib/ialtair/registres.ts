@@ -441,7 +441,7 @@ const PASSE = / (?:hier|cette (?:semaine|annee)|ce mois(?: ci)?|(?:la semaine|le
 /** « Quel restaurant a le plus d'écarts ? » donnait le chiffre d'affaires (C01-642). Une date laisse la question au bilan. */
 const SITES = "(?:restaurants?|restos?|etablissements?|sites?)";
 const HYGIENE =
-  "(?:ecarts?(?: d hygiene| haccp| ouverts?)?|releves?(?: de temperatures?)?|temperatures|(?:l )?hygiene|(?:le )?haccp|non conformites?|controles haccp)";
+  "(?:ecarts?(?: d hygiene| haccp| ouverts?)?|releves?(?: de temperatures?)?(?: en retard| manquants?| oublies)?|temperatures|(?:l )?hygiene|(?:le )?haccp|non conformites?|controles haccp)";
 const GROUPE = new RegExp(
   `^(?:dans |sur )?(?:quels?|lequel de mes|lesquels de mes) ${SITES} (?!.*(?:score|note|mieux|meilleur|moins|hier|mois|semaine)(?= |$))(?:\\w+ ){1,8}${HYGIENE}(?: aujourd hui| en ce moment)?$|^compare(?:r|z)? (?:l |le |les )?${HYGIENE} (?:de |des |entre )(?:mes |nos |les |tous mes |mes \\w+ )?${SITES}$|^(?:les |l |le )?${HYGIENE} (?:par|de chaque|dans chaque|de tous mes|de tous les) ${SITES}$`,
 );

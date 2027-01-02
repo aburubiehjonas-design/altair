@@ -266,6 +266,15 @@ const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
     /^combien de temps (?:on |je |il faut |peut on |on peut )?(?:garder?|conserver?) (?:les |des |mes |nos )?(?:videos?|enregistrements?)(?: (?:de |des |du ).+)?$/,
     () => "combien de temps on garde les images de la camera",
   ],
+  // Tour 175 (C01-648, C01-650)
+  [
+    /^(?:la |une |les )?dlc secondaires?(?: (?:du|de la|de l|des|d un|d une|de) .+)?$/,
+    () => "c est quoi la dlc secondaire",
+  ],
+  [
+    /^(?:le |la |un |une |mon |ma )?(?:bar|cafe|salon de the|snack|boulangerie|glacier|traiteur) (?:doit|est oblige de|a besoin de) (?:faire |avoir |suivre )?(?:le |la |l |un |du |d un )?haccp$/,
+    () => "haccp obligatoire",
+  ],
   // Tour 174 (C01-646) : acheter un garrot n'est pas une urgence, ni une question de charges.
   [
     /^(?:(?:ou |on doit |il faut )?(?:acheter|commander|trouver)|combien coute(?:nt)?|prix d) (?:un |des |le )?garrots?$/,
