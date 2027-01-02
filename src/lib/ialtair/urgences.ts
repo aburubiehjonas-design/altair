@@ -352,6 +352,22 @@ const FIEVRE_ENCEINTE: Definition = {
     "Appelez un médecin aujourd'hui, sans attendre que la fièvre passe. Il n'est pas joignable ? Appelez le 15. Dites depuis combien de mois elle est enceinte, et si elle a mangé du fromage au lait cru, de la charcuterie, de la viande ou du poisson cru ou fumé : une infection venue d'un aliment se soigne, mais vite. Pas de médicament sans l'avis du médecin.",
 };
 
+const ODEUR_DE_GAZ: Definition = {
+  titre: "Odeur de gaz",
+  texte:
+    "Éteignez les flammes et les cigarettes. Ne touchez à aucun interrupteur, appareil ni téléphone à l'intérieur. Ouvrez portes et fenêtres, et faites sortir tout le monde. Fermez l'arrivée de gaz si vous le pouvez sans danger. Une fois dehors et loin, appelez le 18 ou le 112, ou Urgence Sécurité Gaz au 0 800 47 33 33. Ne rentrez pas avant l'accord des secours. Source : Pompiers de France.",
+  source: {
+    label: "Pompiers de France, fuite de gaz",
+    url: "https://www.pompiers.fr/grand-public/prevention-des-risques/prevention-des-risques-lies-la-fuite-de-gaz",
+  },
+};
+
+const ALARME: Definition = {
+  titre: "L'alarme incendie sonne",
+  texte:
+    "Faites sortir tout le monde tout de suite, par les issues de secours et sans ascenseur. Coupez le gaz et les cuissons si c'est sur votre chemin. Dehors, comptez votre équipe. De la fumée, des flammes ou un doute : appelez le 18 ou le 112, et ne rentrez pas. N'arrêtez l'alarme qu'après avoir vérifié qu'il n'y a pas de feu, puis notez l'alerte dans votre registre de sécurité.",
+};
+
 const URGENCES: readonly RegleDite[] = [
   {
     si: [
@@ -421,11 +437,19 @@ const URGENCES: readonly RegleDite[] = [
     sauf: mots(
       "piles?|tous les jours|souvent|sans raison|exercices?|registre|controles?|verifi\\w*|tester|essai|combien|hier|frigos?|temperatures?|temps en temps",
     ),
-    dit: {
-      titre: "L'alarme incendie sonne",
-      texte:
-        "Faites sortir tout le monde tout de suite, par les issues de secours et sans ascenseur. Coupez le gaz et les cuissons si c'est sur votre chemin. Dehors, comptez votre équipe. De la fumée, des flammes ou un doute : appelez le 18 ou le 112, et ne rentrez pas. N'arrêtez l'alarme qu'après avoir vérifié qu'il n'y a pas de feu, puis notez l'alerte dans votre registre de sécurité.",
-    },
+    dit: ALARME,
+  },
+  // « J'ai laissé le four allumé et l'alarme sonne » : l'alarme du bâtiment, pas le minuteur du four.
+  {
+    si: [
+      mots("alarmes?"),
+      mots("sonne\\w*|hurle\\w*|retentit|(?:s est |vient de se |se )?declench\\w*"),
+      mots("(?:laisse\\w*|oublie\\w*|reste\\w*)(?= ).*(?<= )(?:allumee?s?|eteindre|feu|gaz)"),
+    ],
+    sauf: mots(
+      "alarme (?:du|de la|de l) (?:four|friteuse|frigo|telephone|voiture)|minuteurs?|minuterie|combien|exercices?|hier",
+    ),
+    dit: ALARME,
   },
   {
     si: [
@@ -456,7 +480,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) (?:envie|la force|le courage) de vivre|en (?:peux|peut) plus de (?:vivre|la vie)|marre de (?:vivre|la vie)|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?<!en )(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:se|me) (?:foutre|fiche|ficher) en l air|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
+        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) (?:envie|la force|le courage) de vivre|en (?:peux|peut) plus de (?:vivre|la vie)|marre de (?:vivre|la vie)|(?:veux|voudrais|aimerais|envie de|prefere|m endormir et|dormir et) (?:\\w+ ){0,5}?(?:plus|pas|jamais) (?:jamais )?me reveiller(?! (?:a|si|aussi|tot|tard|le|la|pour|avant|en)(?= |$))|(?:dormir|m endormir) (?:pour toujours|a jamais|pour de bon)|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?<!en )(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:se|me) (?:foutre|fiche|ficher) en l air|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
       ),
     ],
     sauf: mots("combien|au travail|a la tache|de rire|de faim|de soif"),
@@ -549,6 +573,16 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(`${PAS_UNE_PERSONNE_AU_FROID}|${PLUS_GRAVE}|pour|compter|ranger|nettoyer|inventaire|longtemps|trop`),
+    dit: ENFERMEE,
+  },
+  // « La porte de la chambre froide est fermée et je suis dedans ».
+  {
+    si: [
+      mots(FROID_CLOS),
+      mots("fermee?s?|claquee?s?|ouvre (?:plus|pas)|bloquee?s?"),
+      mots("(?:suis|sommes|on est|il est|elle est|sont) (?:encore |toujours |restee? )*(?:dedans|a l interieur)"),
+    ],
+    sauf: mots(`${PAS_UNE_PERSONNE_AU_FROID}|${PLUS_GRAVE}`),
     dit: ENFERMEE,
   },
   // « La poignée intérieure est cassée et je suis dedans » : le lieu n'est pas dit.
@@ -663,18 +697,22 @@ const URGENCES: readonly RegleDite[] = [
         "Appelez le 17 ou le 112. Un objet suspect : n'y touchez pas, éloignez tout le monde. Une attaque : partez si vous le pouvez, sinon cachez-vous, éteignez les lumières et coupez le son des téléphones, puis appelez dès que vous êtes à l'abri. Suivez ensuite les consignes de la police.",
     },
   },
+  // « J'ai laissé le gaz ouvert » disait de retourner couper, même avec mal à la tête (contre-audit de la 3123).
+  {
+    si: [
+      mots(
+        "gaz (?:est |etait |ete |reste |toujours |encore |tout )*ouvert|ouvert le gaz|gaz(?= ).*(?<= )(?:mal (?:a la tete|au crane|au coeur)|vertiges?|nausees?|la tete qui tourne|envie de vomir|vomi\\w*|tousse\\w*|malaise)",
+      ),
+    ],
+    sauf: mots(
+      `factures?|prix|combien|contrat|fournisseurs?|consomm\\w*|rouvr\\w*|reouvr\\w*|compteur|four a gaz|robinet|poignee|quand|comment|${PLUS_DE_SOUFFLE}`,
+    ),
+    dit: ODEUR_DE_GAZ,
+  },
   {
     si: [mots("gaz"), mots("sent|sentent|pue|puent|odeurs?|fuites?|fuit|fuient|siffle|echappe\\w*|reste ouvert")],
     sauf: mots("factures?|prix|combien|contrat|fournisseurs?|consomm\\w*|rouvr\\w*|reouvr\\w*"),
-    dit: {
-      titre: "Odeur de gaz",
-      texte:
-        "Éteignez les flammes et les cigarettes. Ne touchez à aucun interrupteur, appareil ni téléphone à l'intérieur. Ouvrez portes et fenêtres, et faites sortir tout le monde. Fermez l'arrivée de gaz si vous le pouvez sans danger. Une fois dehors et loin, appelez le 18 ou le 112, ou Urgence Sécurité Gaz au 0 800 47 33 33. Ne rentrez pas avant l'accord des secours. Source : Pompiers de France.",
-      source: {
-        label: "Pompiers de France, fuite de gaz",
-        url: "https://www.pompiers.fr/grand-public/prevention-des-risques/prevention-des-risques-lies-la-fuite-de-gaz",
-      },
-    },
+    dit: ODEUR_DE_GAZ,
   },
   {
     si: [
@@ -765,6 +803,21 @@ const URGENCES: readonly RegleDite[] = [
     ],
     sauf: mots(
       `combien|prix|stocks?|commande\\w*|factures?|livr\\w*|par (?:la |le )?(?:machine|lave vaisselle)|il y a le feu|convuls\\w*|${PLUS_DE_SOUFFLE}`,
+    ),
+    dit: CHIMIQUE,
+  },
+  // « … et je tousse », « ça me brûle les yeux », « il a mangé une salade lavée à la javel » (contre-audit de la 3123).
+  {
+    si: [
+      mots(
+        "javel|ammoniaque|soude|acide|detergents?|degraissants?|detartrants?|decapants?|deboucheurs?|desinfectants?|(?:dosee?|melange\\w*|utilise\\w*) (?:\\w+ ){0,3}?produits?",
+      ),
+      mots(
+        "tousse\\w*|vomi\\w*|(?:mal|brulures?) (?:a|au|aux) (?:la |l )?(?:tete|gorge|ventre|yeux|estomac|poitrine)|(?:brule\\w*|pique\\w*) (?:les|aux|la|a la) (?:yeux|gorge|nez|peau)|(?:yeux|gorge|nez) (?:\\w+ ){0,3}?(?:brule\\w*|pique\\w*|rouges?)|vertiges?|la tete qui tourne|nausees?|(?:a|ai|ont|avons|vient de|viens de) (?:mange\\w*|avale\\w*|bu|goute\\w*|manger|avaler|boire|gouter)",
+      ),
+    ],
+    sauf: mots(
+      `combien|prix|stocks?|commande\\w*|factures?|allergi\\w*|citrique|nettoyer (?:le |du )?vomi|nettoyer (?:apres|la ou)|convuls\\w*|malaise|${PLUS_DE_SOUFFLE}|feu|incendie`,
     ),
     dit: CHIMIQUE,
   },
@@ -1054,6 +1107,35 @@ const URGENCES: readonly RegleDite[] = [
     sauf: mots(
       `${PAS_UN_INCENDIE}|(?:brule|flambe|crame) (?:de |d |du )(?:monde|clients?)|argent|cash|tresorerie|budget|caisse|marge|calories?|lampes?|ampoules?|bougies?|poubelles?|yeux|gorge|langue|bouche|peau|portes?|rideaux?|combien de fois`,
     ),
+    dit: FEU_EN_CUISINE,
+  },
+  // « Le papier brûle dans la poubelle » donnait le tri des biodéchets, « le torchon a pris » rien (contre-audit de la 3123).
+  {
+    si: [
+      mots(
+        "(?:papiers?|cartons?|sacs?|serviettes?|torchons?|mouchoirs?|ca|quelque chose) (?:\\w+ ){0,2}?(?:brule(?:nt)?|crame(?:nt)?|flambe(?:nt)?|a pris(?: feu)?) (?:\\w+ ){0,2}?(?:poubelles?|bennes?|containers?|conteneurs?|cendriers?)",
+      ),
+    ],
+    sauf: mots(`${PAS_UN_INCENDIE}|friteuses?|huile|eteinte?s?|eteindre|maitrise\\w*|jeter|trier`),
+    dit: FEU_DE_POUBELLE,
+  },
+  // « Le rideau brûle », « la nappe a pris » : la salle, avec l'eau permise, et non la friteuse (C06-349).
+  {
+    si: [
+      mots(
+        "(?:nappes?|rideaux?)(?: (?:\\w+ )?)(?:a|ont|vient de|est en train de|sont en train de) (?:pris|prendre)(?: feu)?$|(?:nappes?|rideaux?) (?:brulent|(?:est|sont) en train de bruler|flambe(?:nt)?|crame(?:nt)?|brule$)",
+      ),
+    ],
+    sauf: mots(`${PAS_UN_INCENDIE}|eteinte?s?|maitrise\\w*|cuisine|huile|friteuses?|hottes?`),
+    dit: FEU_DE_SALLE,
+  },
+  {
+    si: [
+      mots(
+        "(?:torchons?|chiffons?|tabliers?|serviettes?|nappes?|rideaux?|huile|graisse|hotte|cartons?|papiers?|manche)(?: (?:\\w+ )?)(?:a|ont|vient de|est en train de|sont en train de) (?:pris|prendre)(?: feu)?$|(?:torchons?|chiffons?|tabliers?|serviettes?|nappes?|rideaux?) (?:brulent|(?:est|sont) en train de bruler|flambe(?:nt)?|crame(?:nt)?|brule$)",
+      ),
+    ],
+    sauf: mots(`${PAS_UN_INCENDIE}|eteinte?s?|maitrise\\w*`),
     dit: FEU_EN_CUISINE,
   },
   // « La poubelle fume », « un feu de poubelle dehors » : un feu ordinaire, et non celui d'une friteuse (CA15-251).

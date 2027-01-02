@@ -140,7 +140,8 @@ describe("tours 140 et 141", () => {
     [["Ma serveuse allaite, elle a droit à une pause ?"], /salariée qui allaite/],
     [["Combien de tables je dois servir pour gagner 500 € ?"], /gagner 500/],
     [["Le cuisinier a oublié d'éteindre le four hier soir"], /resté allumé/],
-    [["On a laissé le gaz ouvert"], /resté allumé/],
+    // Gaz resté ouvert : on évacue avant tout, on ne retourne pas couper (v0.3559).
+    [["On a laissé le gaz ouvert"], /Odeur de gaz/],
     [["On sent le gaz"], /Odeur de gaz/],
     [["Une table n'a pas réservé et on est plein, je fais quoi ?"], /sans réservation/],
     [["Comment calmer un client énervé ?", "il refuse de partir"], /violente/],
