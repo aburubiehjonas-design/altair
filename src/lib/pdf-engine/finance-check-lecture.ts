@@ -10,6 +10,7 @@ import {
   LABEL,
   OTHER_NET,
   OTHER_TOTAL,
+  SIDE_TOTAL,
   TAX_INCLUDED,
   LESS,
   MORE,
@@ -91,11 +92,11 @@ function sansCodeDeTva(nums: ReturnType<typeof numbersOf>): ReturnType<typeof nu
 /** « Subtotal 100.00 », « Total à régler 120,00 », « Imponibile 100,00 » : un nom de total seul avec son montant. */
 function lireAutreTotal(lu: Lu, src: string, n: number): boolean {
   const net = OTHER_NET.test(src);
-  if (!net && !OTHER_TOTAL.test(src)) return false;
+  if (!net && (!OTHER_TOTAL.test(src) || SIDE_TOTAL.test(src))) return false;
   const nums = numbersOf(src);
   const only = nums[0];
   if (nums.length !== 1 || !/[.,]\d{2}$/.test(only!.raw) || RATE.test(src)) return false;
-  if (!net) lu.grand = { value: only!.value, line: n };
+  if (!net) lu.grands.push({ value: only!.value, line: n });
   else if (!lu.ht) {
     lu.ht = only!.value;
     lu.htLine = n;
@@ -345,7 +346,7 @@ export function lireDocument(text: string, left: TriesLeft): Lu {
     vat: [],
     htLine: 0,
     ttcLine: 0,
-    grand: null,
+    grands: [],
     articles: 0,
     articleSum: toDecimal(0),
     due: null,

@@ -22,6 +22,26 @@ describe("Tour 134 : un total faux n'est jamais dit juste, quel que soit son nom
     expect(verdict(`Facture\n${ROWS}${before}${name}  ${right}`)).toBe("ok");
     expect(verdict(`Facture\n${ROWS}${before}${name}  ${right.replace(/^(.)./, "$19")}`)).not.toBe("ok");
   });
+  it.each([
+    "Total remise",
+    "Total points fidélité",
+    "Total des économies",
+    "Total poids (kg)",
+    "Total consignes",
+    "Total divers",
+  ])("« %s » après le vrai total ne le remplace pas", (name) => {
+    const end = `\n${name}  5,00`;
+    expect(verdict(`Facture\n${ROWS}Total HT  100,00\nTVA 20 %  20,00\nTotal  120,00${end}`)).toBe("ok");
+    expect(verdict(`Facture\n${ROWS}Total HT  100,00\nTVA 20 %  20,00\nTotal  190,00${end}`)).not.toBe("ok");
+    expect(verdict(`Facture\n${ROWS}Total  100,00${end}`)).toBe("ok");
+  });
+  it("un total à régler faux n'est pas caché par un total juste", () => {
+    const top = `Facture\n${ROWS}Total HT  100,00\nTVA 20 %  20,00\n`;
+    for (const name of ["Total à régler", "Somme due", "À régler", "Amount due"]) {
+      expect(verdict(`${top}${name}  190,00\nTotal  120,00`)).not.toBe("ok");
+      expect(verdict(`${top}Total  120,00\n${name}  120,00`)).toBe("ok");
+    }
+  });
   it("sans total lu, seul le calcul des lignes est annoncé", () => {
     const { verdict: v, findings } = checkFinancialText(`Bon de livraison\n${ROWS}`);
     expect(v).toBe("a_verifier");

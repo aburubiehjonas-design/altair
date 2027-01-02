@@ -88,7 +88,12 @@ export const LABEL = {
 export const OTHER_NET =
   /^\W{0,3}(?:base\s+h\.?t|base\s+imponible|(?:totale\s+)?imponibile|sub[- ]?total|net\s+(?:amount|total)|total\s+net|nettobetrag|nettosumme|zwischensumme)\b/i;
 export const OTHER_TOTAL =
-  /^\W{0,3}(?:(?:grand\s+|importe\s+)?totale?|(?:total\s+)?amount\s+due|balance\s+due|montant\s+(?:total|d[ûu]|(?:[àa]\s+)?(?:r[ée]gler|payer))|gesamt(?:betrag|summe)?|(?:rechnungs|brutto|end)(?:betrag|summe)|summe)(?![\p{L}\d])/iu;
+  /^\W{0,3}(?:(?:grand\s+|importe\s+|invoice\s+)?totale?|somme\s+due|[àa]\s+r[ée]gler|(?:total\s+)?amount\s+due|balance\s+due|montant\s+(?:total|d[ûu]|(?:[àa]\s+)?(?:r[ée]gler|payer))|gesamt(?:betrag|summe)?|(?:rechnungs|brutto|end)(?:betrag|summe)|summe)(?![\p{L}\d])/iu;
+/** « Total remise », « Total points fidélité », « Total poids » : une information, pas ce que la facture coûte. */
+export const SIDE_TOTAL =
+  /\b(?:remises?|rabais|ristournes?|[ée]conom\w{1,6}|points?|fid[ée]lit[ée]|poids|colis|articles?|quantit[ée]s?|pi[èe]ces|consignes?|emballages?|acomptes?|avoirs?|vers[ée]s?|pay[ée]s?|discounts?|savings|paid|weight|sconto|peso|descuento|rabatt|gewicht)(?![\p{L}\d])/iu;
+/** Ce qui reste à payer : ce total-là n'est jamais laissé de côté. */
+export const PAYABLE = /r[ée]gler|payer|\bd[ûu]e?(?![\p{L}\d])|pagar/iu;
 /** « Totale IVA inclusa », « Total incl. VAT » : un total TTC, pas un montant de TVA. */
 export const TAX_INCLUDED =
   /\b(?:total|gesamt|summe).{0,20}\b(?:(?:tva|iva|vat|mwst)\s{1,3}(?:incl|compris)|in[ck]l\S{0,7}\s{1,3}(?:tva|iva|vat|mwst))/i;
@@ -438,8 +443,8 @@ export interface Lu {
   vat: { rate: D; amount: D; base: D | null; line: number; source: string }[];
   htLine: number;
   ttcLine: number;
-  /** Dernier total nommé autrement que « HT » ou « TTC ». */
-  grand: { value: D; line: number } | null;
+  /** Totaux nommés autrement que « HT » ou « TTC », dans l'ordre. */
+  grands: { value: D; line: number }[];
   articles: number;
   articleSum: D;
   due: { value: D; line: number } | null;

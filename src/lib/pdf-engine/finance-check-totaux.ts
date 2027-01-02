@@ -1,7 +1,31 @@
 /** Vérification d'un document financier : totaux, TVA et net à payer. */
 import { D, toDecimal } from "@/lib/finance/decimal";
 import { pluriel } from "@/lib/format/pluriel";
-import { close, fr, LABEL, NO_VAT, PAID, type Extra, explainGap, isTotalName, type Lu } from "./finance-check-commun";
+import {
+  close,
+  fr,
+  LABEL,
+  NO_VAT,
+  PAID,
+  PAYABLE,
+  type Extra,
+  explainGap,
+  isTotalName,
+  type Lu,
+} from "./finance-check-commun";
+
+/**
+ * Le total de la facture parmi ceux nommés autrement : le dernier « à régler », sinon celui qui tombe juste, sinon le
+ * dernier. Un total à payer faux n'est donc jamais caché par un autre, juste.
+ */
+function autreTotal(lu: Lu) {
+  const payable = lu.grands.findLast((g) => PAYABLE.test(lu.rows[g.line - 1]!));
+  if (payable) return payable;
+  const sum = (list: D[]) => list.reduce((s, x) => s.plus(x), toDecimal(0));
+  const vat = lu.vat.length ? sum(lu.vat.map((v) => v.amount)) : (lu.tvaTotal ?? sum(lu.vatAlone));
+  const due = lu.ht ? [lu.ht.plus(vat)] : [lu.articleSum.plus(vat), lu.articleSum];
+  return lu.grands.findLast((g) => due.some((d) => close(d, g.value, toDecimal("0.02")))) ?? lu.grands.at(-1) ?? null;
+}
 
 /** Totaux lus, une TVA écrite deux fois ne comptant qu'une fois. */
 export function totauxLus(lu: Lu) {
@@ -23,7 +47,8 @@ export function totauxLus(lu: Lu) {
   const dueV = lu.due;
   // Facture qui n'écrit que « Net à payer » : c'est alors son total TTC.
   // « Total 120,00 » après le total HT : le TTC, sauf s'il le répète.
-  const grand = htV && lu.grand && lu.grand.line > lu.htLine && !close(lu.grand.value, htV) ? lu.grand : null;
+  const other = autreTotal(lu);
+  const grand = htV && other && other.line > lu.htLine && !close(other.value, htV) ? other : null;
   const last = dueV ?? grand;
   const ttcV = lu.ttc ?? last?.value ?? null;
   const ttcLine = !lu.ttc && last ? last.line : lu.ttcLine;
@@ -32,7 +57,7 @@ export function totauxLus(lu: Lu) {
     const named = at.slice(0, 4).map((l) => `« ${rows[l - 1]!.trim().replace(/\s+/g, " ").slice(0, 60)} »`);
     return named.concat(at.length > 4 ? pluriel(at.length - 4, "autre ligne", "autres lignes") : []).join(" et ");
   };
-  return { htV, dueV, ttcV, ttcLine, labels };
+  return { htV, dueV, ttcV, ttcLine, other, labels };
 }
 export type Totaux = ReturnType<typeof totauxLus>;
 
@@ -295,10 +320,10 @@ export function verifierNetAPayer(lu: Lu, { dueV, ttcV, labels }: Totaux, inTtc:
 }
 
 /** Sans total HT relié aux lignes : le total écrit doit être leur somme, avec ou sans la TVA. Sinon rien n'est dit juste. */
-export function verifierTotalSeul(lu: Lu, { ttcV, ttcLine, labels }: Totaux, vatSum: D | null) {
+export function verifierTotalSeul(lu: Lu, { ttcV, ttcLine, other, labels }: Totaux, vatSum: D | null) {
   const { rows, findings, extras, bare } = lu;
   if (!lu.articles || findings.some((f) => f.kind === "total_ht")) return;
-  const total = ttcV ? { value: ttcV, line: ttcLine } : lu.grand;
+  const total = ttcV ? { value: ttcV, line: ttcLine } : other;
   if (!total) {
     if (!lu.lines.length || findings.some((f) => f.status !== "ok")) return;
     const message = "Aucun total lu : seul le calcul des lignes a pu être vérifié";
