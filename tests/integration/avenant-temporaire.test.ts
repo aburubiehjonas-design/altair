@@ -256,4 +256,46 @@ describe("avenant temporaire", () => {
       v.slice(1).forEach((c, i) => expect((v[i]!.endDate ?? "9999") < c.startDate, JSON.stringify(v)).toBe(true));
     }
   });
+
+  it("départ pendant l'avenant temporaire signé : enregistré, le retour est retiré (C02-345)", async () => {
+    const id = await hire("Jade");
+    await addContract(A.ctx, id, { ...up, amendsId: await first(id), temporaryUntil: "2027-03-31" });
+    const [, temp, back] = await versions(id);
+    await sign(id, temp!.id, "signe");
+    const r = await endContract(A.ctx, temp!.id, { endDate: "2027-03-15", endReason: "demission" });
+    expect(r.removed).toEqual(["2027-04-01"]);
+    expect((await versions(id)).map((c) => [c.startDate, c.endDate, c.endReason])).toEqual([
+      ["2026-01-05", "2027-01-31", "avenant"],
+      ["2027-02-01", "2027-03-15", "demission"],
+    ]);
+    const [log] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, back!.id)).limit(5);
+    expect(log).toBeTruthy();
+
+    // Avant même le provisoire, déjà signé : le départ s'enregistre aussi, il était bloqué des deux côtés.
+    const id2 = await hire("Léon");
+    await addContract(A.ctx, id2, { ...up, amendsId: await first(id2), temporaryUntil: "2027-03-31" });
+    await sign(id2, (await versions(id2))[1]!.id, "signe");
+    await endContract(A.ctx, await first(id2), { endDate: "2027-01-15", endReason: "demission" });
+    expect((await versions(id2)).map((c) => [c.startDate, c.endDate])).toEqual([["2026-01-05", "2027-01-15"]]);
+
+    // Après le retour, depuis la version du jour : le départ va au contrat qui court ce jour-là.
+    const id3 = await hire("Mila");
+    await addContract(A.ctx, id3, { ...up, amendsId: await first(id3), temporaryUntil: "2027-03-31" });
+    await endContract(A.ctx, await first(id3), { endDate: "2027-05-15", endReason: "demission" });
+    expect((await versions(id3)).map((c) => c.endDate)).toEqual(["2027-01-31", "2027-03-31", "2027-05-15"]);
+  });
+
+  it("avenant et départ enregistrés au même instant : jamais un contrat qui reprend après le départ (C02-347)", async () => {
+    for (let n = 0; n < 8; n++) {
+      const id = await hire(`Croise${n}`);
+      const root = await first(id);
+      await Promise.allSettled([
+        addContract(A.ctx, id, { ...up, startDate: "2027-05-01", amendsId: root }),
+        endContract(A.ctx, root, { endDate: "2027-04-20", endReason: "demission" }),
+      ]);
+      const v = await versions(id);
+      if (v.some((c) => c.endReason === "demission")) expect(v).toHaveLength(1);
+      else expect(v.map((c) => c.endDate)).toEqual(["2027-04-30", null]);
+    }
+  });
 });

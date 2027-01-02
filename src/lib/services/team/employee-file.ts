@@ -8,7 +8,7 @@ import { anneeInvraisemblable, anneePlausible } from "@/lib/team/date-plausible"
 import { rangerParNom } from "@/lib/format/ordre";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
+import { inArray, and, asc, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { availabilityChanges, changedAvailability, type AvailabilityValue } from "@/lib/team/availability";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -23,7 +23,7 @@ import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finan
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
 import { dayHalves, onDayRate } from "@/lib/team/day-rate";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
-import { assertSameVersions, returnToFollow } from "@/lib/services/team/avenant-temporaire";
+import { assertSameVersions, returnsToFollow } from "@/lib/services/team/avenant-temporaire";
 import {
   CATEGORIES,
   HCR_LEVELS,
@@ -559,7 +559,7 @@ export async function rectifyContract(
   const { reason, ...fields } = d;
   // Le retour d'un avenant temporaire reprend ce contrat : il suit sa rectification.
   const all = await dbx.select().from(C).where(eq(C.employeeId, c.employeeId));
-  const follows = returnToFollow(c, all);
+  const follows = returnsToFollow(c, all);
   return dbx
     .transaction(async (tx) => {
       // Même ordre que la correction et la suppression d'un contrat : salarié, demandes de signature, contrat (C12-365).
@@ -577,11 +577,16 @@ export async function rectifyContract(
         })
         .where(eq(C.id, c.id))
         .returning();
-      if (follows)
+      if (follows.length)
         await tx
           .update(C)
           .set({ ...returnedTerms(row!), updatedAt: new Date() })
-          .where(eq(C.id, follows.id));
+          .where(
+            inArray(
+              C.id,
+              follows.map((x) => x.id),
+            ),
+          );
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,

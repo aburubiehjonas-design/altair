@@ -14,6 +14,7 @@ import {
   semainesAvant,
   servicesAilleurs,
 } from "@/lib/services/team/planning-semaine-lectures";
+import { horsPlanning } from "@/lib/team/hors-planning";
 import { alertesSemaine } from "@/lib/services/team/planning-semaine-alertes";
 import { ligneSalarie } from "@/lib/services/team/planning-semaine-salaries";
 
@@ -118,6 +119,12 @@ export async function fullWeek(ctx: AccessContext, establishmentId: string, anyD
     days,
     rows,
     hidden,
+    /** Pourquoi quelqu'un n'est pas dans cette semaine : pas de contrat, ou un contrat qui commence plus tard. */
+    hors: horsPlanning(
+      emps.filter((e) => e.establishmentId === establishmentId && !rowSet.has(e.id)),
+      lu.contracts,
+      days[6]!,
+    ),
     loanable,
     unassigned,
     teams,

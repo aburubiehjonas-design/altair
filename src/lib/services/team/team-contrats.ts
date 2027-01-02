@@ -18,7 +18,9 @@ import {
   amendmentsTiedTo,
   returnKept,
   returnRow,
-  returnToFollow,
+  returnsToFollow,
+  amendmentToDelete,
+  versionEndedOn,
 } from "@/lib/services/team/avenant-temporaire";
 import {
   type ContractInput,
@@ -367,7 +369,7 @@ export async function correctContract(
     throw new TeamError("La fin du contrat se change par un avenant sur cette version, pas en corrigeant le retour.");
   const tied =
     closes && data.startDate !== c.startDate ? await amendmentsTiedTo(c, contracts, ctx.organizationId, dbx) : [];
-  const follows = returnToFollow(c, contracts);
+  const follows = returnsToFollow(c, contracts);
   const chainIds = new Set([c.id, prev?.id, next?.id].filter(Boolean) as string[]);
   const overlap = contracts
     .filter((x) => !chainIds.has(x.id))
@@ -377,7 +379,7 @@ export async function correctContract(
       `Un autre contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`,
     );
   const from = [c.startDate, data.startDate].sort()[0]!;
-  const to = [c.endDate, endDate, ...(follows ? [follows.endDate] : [])]
+  const to = [c.endDate, endDate, ...follows.map((x) => x.endDate)]
     .map((d) => d ?? "9999-12-31")
     .sort()
     .at(-1)!;
@@ -425,11 +427,16 @@ export async function correctContract(
         .returning();
       for (const id of tied) await cancelPendingSignatures(tx, ctx.organizationId, id);
       if (tied.length) await amendmentsTiedTo(c, contracts, ctx.organizationId, tx);
-      if (follows)
+      if (follows.length)
         await tx
           .update(C)
           .set({ ...returnedTerms(row!), updatedAt: new Date() })
-          .where(eq(C.id, follows.id));
+          .where(
+            inArray(
+              C.id,
+              follows.map((x) => x.id),
+            ),
+          );
       if (prev && data.startDate !== c.startDate)
         await tx
           .update(C)
@@ -811,20 +818,27 @@ export function endReasonsFor(kind: string) {
 export async function endContract(
   ctx: AccessContext,
   contractId: string,
-  input: { endDate: string; endReason: string },
+  /** `moved` : les avenants d'après ont été recopiés chez le nouvel employeur, ils ne sont plus à supprimer à la main. */
+  input: { endDate: string; endReason: string; moved?: boolean },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
   if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
-  const [c] = await dbx
+  const [asked] = await dbx
     .select()
     .from(schema.employeeContracts)
     .where(
       and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)),
     );
-  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
-  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+  const emp = asked ? await loadEmployee(ctx, asked.employeeId, dbx) : null;
+  if (!asked || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const endDate = isoDate.parse(input.endDate);
+  const all = await dbx
+    .select()
+    .from(schema.employeeContracts)
+    .where(eq(schema.employeeContracts.employeeId, asked.employeeId));
+  // Dernier jour après un avenant à venir : c'est lui qui se termine. L'écran ne propose que la version du jour (C02-345).
+  const { target: c, later } = versionEndedOn(asked, all, endDate);
   if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
   if (!endReasonsFor(c.kind).some((r) => r.code === input.endReason))
     throw new TeamError(
@@ -833,21 +847,19 @@ export async function endContract(
   if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
   // Un avenant à venir continuait seul après la fin de son contrat, ou se superposait à lui : salarié jamais sorti des
   // effectifs, ou deux contrats le même jour (C02-037).
-  const others = (
-    await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, c.employeeId))
-  ).filter((x) => x.id !== c.id);
-  const amendment = others.find((x) => x.amendsId === c.id);
+  const others = all.filter((x) => x.id !== c.id);
+  const amendment = input.moved ? null : await amendmentToDelete(later, all, ctx.organizationId, dbx);
   if (amendment)
     throw new TeamError(
-      `Un avenant prend effet le ${amendment.startDate.split("-").reverse().join("/")} : si le salarié part avant, supprimez d'abord cet avenant ; sinon, terminez l'avenant.`,
+      `Un avenant prend effet le ${amendment.startDate.split("-").reverse().join("/")}, après ce dernier jour : supprimez d'abord cet avenant, puis terminez le contrat.`,
     );
-  const clash = others.find((x) => x.startDate > c.startDate && x.startDate <= endDate);
+  const clash = others.find((x) => x.startDate > c.startDate && x.startDate <= endDate && !later.includes(x));
   if (clash)
     throw new TeamError(
       `Un autre contrat commence le ${clash.startDate.split("-").reverse().join("/")} : la fin doit être avant cette date.`,
     );
   // Mois clos : la nouvelle fin ne peut pas retirer ou ajouter des jours payés dans un mois clôturé.
-  const [lo, hi] = [endDate, c.endDate ?? "9999-12-31"].sort() as [string, string];
+  const [lo, hi] = [endDate, (later.at(-1) ?? c).endDate ?? "9999-12-31"].sort() as [string, string];
   if (lo !== hi)
     await assertEmployeePeriodOpen(
       dbx,
@@ -865,15 +877,34 @@ export async function endContract(
       exited: ExitOutcome | null;
       shiftsLeft: { count: number; first: string } | null;
       absencesLeft: { count: number; first: string } | null;
+      /** Dates d'effet des avenants retirés, qui n'auront pas lieu. */
+      removed: string[];
     }> => {
       // Le salarié d'abord, puis son contrat : même ordre qu'un transfert, sinon les deux gestes se bloquent (C12-074).
       await tenirSalarie(tx, ctx.organizationId, c.employeeId);
+      await assertSameVersions(tx, c.employeeId, all, c.id);
+      const removed = later.map((x) => x.startDate);
+      // Le dernier d'abord : chaque avenant tient celui qu'il modifie.
+      for (const x of [...later].reverse()) {
+        await cancelPendingSignatures(tx, ctx.organizationId, x.id);
+        await tx.delete(schema.employeeContracts).where(eq(schema.employeeContracts.id, x.id));
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "contract.delete",
+          entityType: "employee_contract",
+          entityId: x.id,
+          establishmentId: emp.establishmentId,
+          before: x,
+          reason: `Départ le ${endDate.split("-").reverse().join("/")}, avant sa date d'effet`,
+        });
+      }
       const [row] = await tx
         .update(schema.employeeContracts)
         .set({ endDate, endReason: input.endReason, updatedAt: new Date() })
-        .where(eq(schema.employeeContracts.id, contractId))
+        .where(eq(schema.employeeContracts.id, c.id))
         .returning();
-      const later = await tx
+      const next = await tx
         .select({ id: schema.employeeContracts.id })
         .from(schema.employeeContracts)
         .where(
@@ -887,19 +918,20 @@ export async function endContract(
         userId: ctx.userId,
         action: "contract.end",
         entityType: "employee_contract",
-        entityId: contractId,
+        entityId: c.id,
         before: c,
         after: row,
       });
       // Shifts déjà posés après le dernier jour, sans contrat suivant : ils restent au planning, le responsable est prévenu.
-      const shiftsLeft = later.length ? null : await shiftsAfter(tx, ctx.organizationId, c.employeeId, endDate);
+      const shiftsLeft = next.length ? null : await shiftsAfter(tx, ctx.organizationId, c.employeeId, endDate);
       // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
-      if (later.length || endDate >= today())
+      if (next.length || endDate >= today())
         return {
           employeeId: c.employeeId,
           exited: null,
           shiftsLeft,
-          absencesLeft: later.length ? null : await absencesAfter(tx, ctx.organizationId, c.employeeId, endDate),
+          absencesLeft: next.length ? null : await absencesAfter(tx, ctx.organizationId, c.employeeId, endDate),
+          removed,
         };
       await tx
         .update(schema.employees)
@@ -911,6 +943,7 @@ export async function endContract(
         shiftsLeft,
         // Sorti des effectifs : ses absences d'après ne comptent déjà plus nulle part.
         absencesLeft: null,
+        removed,
       };
     },
   );

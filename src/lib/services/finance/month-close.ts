@@ -101,16 +101,19 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     )
     .orderBy(desc(C.version))
     .limit(1);
-  checks.push(
-    ...compareWithPrevious(
-      establishmentId,
-      month,
-      prevMonth,
-      prevSent ? (prevSent.snapshot as VariableRow[]) : null,
-      rows,
-      sensitive,
-    ),
-  );
+  // Premier mois : tout le monde est entré ce mois-ci, il n'y a pas de mois d'avant à comparer (tour 255).
+  const premierMois = !prevSent && !data.contracts.some((c) => c.startDate < data.first);
+  if (!premierMois)
+    checks.push(
+      ...compareWithPrevious(
+        establishmentId,
+        month,
+        prevMonth,
+        prevSent ? (prevSent.snapshot as VariableRow[]) : null,
+        rows,
+        sensitive,
+      ),
+    );
   const { p } = data;
   return { rows, checks, extras: { from: p.from, to: p.to, weeks: p.weeks, hourBank: p.hourBank } };
 }

@@ -1,5 +1,5 @@
 /**
- * Heures faites dans les autres restaurants la même semaine (tour 245) : jamais chiffrées ici, elles avancent seulement le
+ * Heures faites dans les autres restaurants de la société la même semaine (tour 245) : jamais chiffrées ici, elles avancent seulement le
  * compteur du salarié. Sans elles, 30 h ici et 10 h là-bas ne donnaient aucune heure majorée au planning, alors que la paie en
  * compte cinq. Mêmes règles que la masse salariale (`siblingDays`) : validées, sinon pointées, et prévues pour la vue Prévu.
  */
@@ -24,7 +24,18 @@ export async function heuresAilleurs(
 ): Promise<CostShift[]> {
   if (!ids.length) return [];
   const S = schema.shifts,
-    C = schema.clockEvents;
+    C = schema.clockEvents,
+    E = schema.establishments;
+  // Même société seulement, comme la paie : des shifts d'avant un changement de société restent chez l'ancien employeur.
+  const [ici] = await dbx.select({ companyId: E.companyId }).from(E).where(eq(E.id, establishmentId));
+  if (!ici) return [];
+  const freres = (
+    await dbx
+      .select({ id: E.id })
+      .from(E)
+      .where(and(eq(E.organizationId, ctx.organizationId), eq(E.companyId, ici.companyId), ne(E.id, establishmentId)))
+  ).map((e) => e.id);
+  if (!freres.length) return [];
   const sunday = addDays(monday, 6);
   const to = realUntil !== null && realUntil < sunday ? realUntil : sunday;
   const [shifts, events] = await allFor(dbx, [
@@ -36,7 +47,7 @@ export async function heuresAilleurs(
           and(
             eq(S.organizationId, ctx.organizationId),
             inArray(S.employeeId, ids),
-            ne(S.establishmentId, establishmentId),
+            inArray(S.establishmentId, freres),
             expectedShift(),
             gte(S.date, monday),
             lte(S.date, to),
@@ -50,7 +61,7 @@ export async function heuresAilleurs(
             and(
               eq(C.organizationId, ctx.organizationId),
               inArray(C.employeeId, ids),
-              ne(C.establishmentId, establishmentId),
+              inArray(C.establishmentId, freres),
               gte(C.day, monday),
               lte(C.day, to),
               inArray(C.status, ["ok", "a_valider"]),
