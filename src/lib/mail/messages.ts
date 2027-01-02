@@ -165,7 +165,7 @@ export function planningMail(o: {
     subject: o.changed
       ? `Planning modifié${at} : semaine du ${frDate(o.monday)}`
       : `Votre planning${at} de la semaine du ${frDate(o.monday)}`,
-    text: `Bonjour ${o.firstName},\n\n${o.changed ? "Le planning de la semaine a été modifié. Voici vos horaires à jour" : "Le planning de la semaine est publié. Voici vos horaires"}${at} (du ${frDate(o.monday)} au ${frDate(o.sunday)}) :\n\n${days}\n\nTotal : ${o.total}\n\n${o.link ? `Le planning complet est dans votre espace : ${o.link}` : "Pour le voir à tout moment sur votre téléphone, demandez un accès à votre responsable."}${sign(o.sender)}`,
+    text: `Bonjour ${o.firstName},\n\n${o.changed ? "Le planning de la semaine a été modifié. Voici vos horaires à jour" : "Le planning de la semaine est publié. Voici vos horaires"}${at} (du ${frDate(o.monday)} au ${frDate(o.sunday)}) :\n\n${days}\n\n${o.lines.some((l) => /\d{2}:\d{2}/.test(l.text)) ? `Total : ${o.total}\n\n` : ""}${o.link ? `Le planning complet est dans votre espace : ${o.link}` : "Pour le voir à tout moment sur votre téléphone, demandez un accès à votre responsable."}${sign(o.sender)}`,
   };
 }
 

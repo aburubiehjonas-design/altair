@@ -33,11 +33,14 @@ describe("alerte « planning modifié » : les nouveaux horaires se lisent sans 
   });
   it("planning publié : le premier service encore à venir (tour 138)", () => {
     expect(firstShiftLabel(lines, "2026-12-20")).toBe("Premier service : mar. 29/12 (11:00 – 15:00, 18:30 – 23:00).");
-    expect(firstShiftLabel(lines, "2026-12-30")).toBe("Premier service : ven. 01/01 (10:00 – 14:00).");
+    expect(firstShiftLabel(lines, "2026-12-30")).toBe("Premier service : jeu. 31/12 (10:00 – 14:00).");
     expect(firstShiftLabel(lines, "2027-01-02")).toBe("");
+    // Demi-journée d'absence (tour 259) : le service du soir reste le premier, sans dire le motif.
+    const demi = [{ date: "2026-12-28", text: "18:00 – 23:00 (pause 30 min), Congé payé (matin)" }, ...lines.slice(1)];
+    expect(firstShiftLabel(demi, "2026-12-28")).toBe("Premier service : lun. 28/12 (18:00 – 23:00).");
     // Publié en cours de journée (C16-364) : jamais un service déjà commencé.
     expect(firstShiftLabel(lines, "2026-12-29", "14:05")).toMatch(/^Premier service : mar\. 29\/12 \(18:30 – /);
-    expect(firstShiftLabel(lines, "2026-12-29", "20:00")).toBe("Premier service : ven. 01/01 (10:00 – 14:00).");
+    expect(firstShiftLabel(lines, "2026-12-29", "20:00")).toBe("Premier service : jeu. 31/12 (10:00 – 14:00).");
   });
   it("plus de trois jours : les jours seuls", () => {
     expect(changesLabel(["2026-12-28", "2026-12-29", "2026-12-30", "2027-01-01"], lines)).toBe(

@@ -3,6 +3,7 @@ import { effacerCopies } from "@/lib/pwa/effacer-copies";
 import { copiesDuCompte } from "@/lib/pwa/copies-du-compte";
 import { oublierOnglet } from "@/lib/web/cle-saisie";
 import { useEffect, useRef, useState } from "react";
+import { sansSecondes } from "@/lib/format/sans-secondes";
 import { showToast } from "@/components/ui/toast";
 import { usePageGardee } from "@/lib/pwa/use-page-gardee";
 import { onOfflineClick } from "@/lib/pwa/lien-sans-reseau";
@@ -31,7 +32,7 @@ function onOfflineSubmit(e: SubmitEvent) {
 /**
  * Mon planning sans réseau (audit RH R-16) : enregistre le service worker (qui garde les pages de /mon-planning) et
  * signale quand la page affichée est la dernière copie gardée sur le téléphone. `savedAt` : heure à laquelle le serveur a
- * préparé la page, écrite dans la copie (« 23/12 à 18:40 »), pour savoir si le planning lu est récent.
+ * préparé la page, écrite dans la copie (« 23/12 à 18:40:12 »), pour savoir si le planning lu est récent.
  * `proprietaire` : « compte:société », null pendant une assistance ALTAIR (rien n'est gardé sur l'ordinateur de l'équipe).
  */
 export function OfflinePlanning({ savedAt, proprietaire }: { savedAt: string; proprietaire: string | null }) {
@@ -83,7 +84,8 @@ export function OfflinePlanning({ savedAt, proprietaire }: { savedAt: string; pr
       data-offline-banner
       className="mb-4 rounded-xl bg-wait-soft-2 px-4 py-2.5 text-sm font-medium text-wait-ink"
     >
-      {offline ? "Hors connexion" : "Réseau trop faible"} : page enregistrée sur ce téléphone le {savedAt}.
+      {offline ? "Hors connexion" : "Réseau trop faible"} : page enregistrée sur ce téléphone le {sansSecondes(savedAt)}
+      .
     </p>
   );
 }

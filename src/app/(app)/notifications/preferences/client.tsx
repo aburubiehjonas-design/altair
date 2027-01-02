@@ -1,4 +1,5 @@
 "use client";
+import { prefId } from "@/lib/notify/pref-id";
 import { GESTE_COUPURE, envoiSansCoupure, estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import { useEffect, useState, useTransition } from "react";
 import { showToast } from "@/components/ui/toast";
@@ -36,6 +37,7 @@ export function PrefToggle({
     <label className="relative inline-flex min-h-11 min-w-8 cursor-pointer items-center gap-2 text-sm">
       <input
         type="checkbox"
+        id={prefId(category, channel)}
         className="h-5 w-5 shrink-0 accent-[var(--accent)]"
         checked={on}
         disabled={pending}

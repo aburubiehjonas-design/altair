@@ -12,7 +12,7 @@ export default function PlanningLayout({ children }: { children: ReactNode }) {
       <ManifestSync prefix="/planning" />
       {/* Appli rouverte (tour 242) : les gestes d'un collègue arrivent sans rien toucher, sauf pendant une saisie. */}
       <Suspense fallback={null}>
-        <FreshSpace sauf="[data-planning-modal]" />
+        <FreshSpace sauf="[data-planning-modal]" allume />
       </Suspense>
       {children}
     </>

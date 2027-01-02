@@ -19,6 +19,7 @@ import {
   sendWithdrawnNotice,
   saveNotice,
   sendWeekNotice,
+  vientDeSonner,
   stillToTell,
 } from "@/lib/services/team/planning-notices";
 import type { Ignore } from "@/lib/team/copie-semaine";
@@ -512,6 +513,12 @@ async function notifyWeek(
     monday,
     people.map((p) => p.e),
   );
+  const sansSon = await vientDeSonner(
+    tx,
+    organizationId,
+    monday,
+    people.filter((p) => !p.changed).map((p) => p.e),
+  );
   const ouvrent = await employeesWithAccess(
     organizationId,
     people.flatMap((p) => (p.e.userId ? [p.e.id] : [])),
@@ -551,6 +558,7 @@ async function notifyWeek(
       cfg,
       place,
       away: cur.away,
+      sansSon: changed ? undefined : sansSon,
       ouvrent,
     });
   });

@@ -67,7 +67,7 @@ export async function NotificationList({
       <PageHeader
         title="Notifications"
         meta={
-          <Link href={settings} className="text-accent hover:underline">
+          <Link href={settings} className="-my-3 inline-flex min-h-11 items-center text-accent hover:underline">
             Choisir ce que je reçois
           </Link>
         }

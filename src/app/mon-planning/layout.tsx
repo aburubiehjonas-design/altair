@@ -83,7 +83,7 @@ async function EspacePrincipal({
         <KeepFolds />
         <KeepScroll />
         <DayWatch />
-        {self && <FreshSpace copie={savedAt} />}
+        {self && <FreshSpace copie={savedAt} allume />}
       </Suspense>
       {/* Connexion expirée ou réseau coupé pendant un envoi : la saisie revient dans son formulaire (tour 33). */}
       <RefusalNotice name={REFUSAL_COOKIE} value={(await cookies()).get(REFUSAL_COOKIE)?.value ?? null} />
@@ -169,6 +169,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       month: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
+      // Les secondes ne s'affichent pas : relue dans la même minute, la page passait encore pour la copie gardée (tour 263).
+      second: "2-digit",
     })
     .replace(" ", " à ");
   const logout = (
@@ -176,7 +178,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       <InstalledAppField />
       <button
         type="submit"
-        className="inline-flex h-11 items-center gap-1.5 rounded-btn px-3 text-xs font-medium text-muted hover:bg-surface hover:text-fg"
+        className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-btn px-3 text-xs font-medium text-muted hover:bg-surface hover:text-fg"
         aria-label="Se déconnecter"
       >
         <LogOut className="h-4 w-4" aria-hidden />
