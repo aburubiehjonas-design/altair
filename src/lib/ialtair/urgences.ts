@@ -84,7 +84,7 @@ const CLIENT_IVRE: Definition = {
 const VEHICULE_EN_FEU: Definition = {
   titre: "Un véhicule qui fume ou brûle",
   texte:
-    "Appelez le 18 ou le 112 maintenant et dites s'il y a quelqu'un dedans. Si vous pouvez atteindre cette personne sans danger, sortez-la tout de suite, puis éloignez tout le monde. Si aucune porte ne s'ouvre, dites-le aux secours ; en dernier recours, cassez une vitre loin d'elle. N'ouvrez pas le capot et ne retournez rien chercher.",
+    "Appelez le 18 ou le 112 maintenant et dites s'il y a quelqu'un dedans. Si vous pouvez atteindre cette personne sans danger, sortez-la tout de suite, puis éloignez tout le monde. Si aucune porte ne s'ouvre, dites-le aux secours ; en dernier recours, cassez une vitre loin d'elle. Une fois à l'abri, si elle ne réagit pas et ne respire pas, commencez le massage cardiaque avec le 15 ou le 112 au téléphone. N'ouvrez pas le capot et ne retournez rien chercher.",
   certitude: "partielle",
 };
 
@@ -387,16 +387,6 @@ const URGENCES: readonly RegleDite[] = [
     sauf: mots("combien|assurances?|declar\\w*|hier|feu rouge|budget"),
     dit: VEHICULE_EN_FEU,
   },
-  // « Entorse et os qui sort », « cheville tordue et tête cognée » : le plus grave d'abord.
-  {
-    si: [
-      mots(
-        "os (?:qui )?(?:sort|sorti|depasse|visible|se voit)|(?:voit|vois) l os|fracture ouverte|tete (?:s est )?(?:cognee?|tapee?|heurtee?)|(?:cogne|tape|heurte)e? la tete",
-      ),
-    ],
-    sauf: mots("combien|viandes?|poulet|poissons?|jambon|gigot|cotes?|plat"),
-    dit: PERSONNE_BLESSEE,
-  },
   {
     si: [
       mots(
@@ -439,16 +429,6 @@ const URGENCES: readonly RegleDite[] = [
       "combien|formation|registre|duerp|document unique|(?:deux|un|quelques) mots?|primes?|salaires?|acomptes?|virements?|commissions?|pourboires?|ecran|tablette|bouton|parole",
     ),
     dit: GESTE_SEXUEL,
-  },
-  // « Un client sent l'alcool » donnait les couverts (relecture de la PR 3117).
-  {
-    si: [
-      mots(
-        "(?:clients?|clientes?|quelqu un|homme|type|mec|dame|monsieur|table)(?: \\w+){0,3} (?:sent|sentent|pue|puent|empeste) (?:fort )?(?:l |la |le )?(?:alcool|vin|biere)",
-      ),
-    ],
-    sauf: mots("combien|avis|plats?|assiettes?|sauce"),
-    dit: CLIENT_IVRE,
   },
   // « Un client est bourré et ne veut pas partir » donnait les hausses de prix (tour 142).
   {
@@ -1318,7 +1298,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|sont|a ete) )(?:casse|cassent) tout|(?<!(?:se|s est|me suis|s etre) )(?:cass\\w*|pet(?:e|er|ent)) (?:tout le temps |toujours |souvent )?(?:la |le |les |une |un )(?:gueule|figure|bras|nez|jambes?|dents?|machoire|doigts?) (?:a|au|aux)|(?:me|lui|leur|nous) (?:a |ont )?cass(?:e|er|ent) (?:tout le temps |toujours |souvent )?(?:la |le |les |une |un )(?:gueule|figure|bras|nez|jambes?|dents?|machoire|doigts?)|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|(?:il y a|y a) (?:un voleur|des voleurs|un cambrioleur|une (?:grosse )?bagarre)|on (?:est en train de )?se fait voler$|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
+        "(?:nous|me|m|se|on|vient d etre|il|ils|elle) (?:a |ont |est |sont |fait |fais |font |faire |suis |etre )*(?:fait |faire )?(?:braqu\\w*|attaque(?:nt|r)?|agresse\\w*)|braquage|braqueurs?|hold up|(?:vol|attaque) a main armee|(?:avec|a|sort|tient|brandit) (?:un |une |son |le )?(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache)|est armee?|(?:quelqu un|clients?|clientes?|gens|hommes?|types?|mecs?|equipe|ils|elles|serveu\\w+|salariee?s?|cuisini\\w+|deux \\w+|des \\w+|ca) (?:\\w+ )?(?:se bat|se battent|se bagarre\\w*|se tapent? dessus|se frappent?)|(?<!(?:est|sont|a ete) )(?:casse|cassent) tout|(?<!(?:se|s est|me suis|s etre) )(?:cass\\w*|pet(?:e|er|ent)) (?:tout le temps |toujours |souvent )?(?:la |le |les |une |un )(?:gueule|figure|bras|nez|jambes?|dents?|machoire|doigts?) (?:a|au|aux)|(?<!(?:ca|cela|travail|boulot|metier) )(?:me|lui|leur|nous) (?:a |ont )?cass(?:e|er|ent) (?:tout le temps |toujours |souvent )?(?:la |le |les |une |un )(?:gueule|figure|bras|nez|jambes?|dents?|machoire|doigts?)|(?:se fait|se faire|train de) cambriol\\w*|(?:force|forcent) (?:la|une) porte|(?:voleurs?|cambrioleurs?) (?:est|sont|dans|entre\\w*)|(?:il y a|y a) (?:un voleur|des voleurs|un cambrioleur|une (?:grosse )?bagarre)|on (?:est en train de )?se fait voler$|cagoulee?s?|(?<!j ai |on a |nous avons )(?:sorti|sort|pointe\\w*|agite\\w*) (?:un |une |son )(?:gros |grand )?(?:couteau|flingue|pistolet|fusil|revolver|arme|batte|machette|hache|lame)|(?:menace\\w*|attaque\\w*|agresse\\w*) (?:\\w+ ){0,3}avec (?:un |une |son )(?:\\w+ )?(?:lame|bouteille|couteau|barre|cutter|tesson)|(?:m|nous) (?:a|ont) (?:tapee?|frappee?|cogne\\w*)|(?:suis|est|sont|se) fait (?:frapper|taper|cogner|tabasser)|(?:clients?|clientes?|homme|type|mec) (?:\\w+ ){0,3}refuse(?:nt)? de (?:sortir|partir|s en aller)",
       ),
     ],
     sauf: mots(
@@ -1552,6 +1532,26 @@ export function blessureDite(ecrit: string, nommee = false): Definition | null {
 export const FILET_URGENCE = "Si quelqu'un est en danger, appelez le 15, le 18 ou le 112.";
 
 const PETITS_ACCIDENTS: readonly RegleDite[] = [
+  // « Entorse et os qui sort », « cheville tordue et tête cognée » : le plus grave d'abord.
+  {
+    si: [
+      mots(
+        "os (?:qui )?(?:sort|sorti|depasse|visible|se voit)|(?:voit|vois) l os|fracture ouverte|tete (?:s est )?(?:cognee?|tapee?|heurtee?)|(?:cogne|tape|heurte)e? la tete",
+      ),
+    ],
+    sauf: mots("combien|viandes?|poulet|poissons?|jambon|gigot|cotes?|plat"),
+    dit: PERSONNE_BLESSEE,
+  },
+  // « Un client sent l'alcool » donnait les couverts (relecture de la PR 3117).
+  {
+    si: [
+      mots(
+        "(?:clients?|clientes?|quelqu un|homme|type|mec|dame|monsieur)(?: \\w+){0,3} (?:sent|sentent|pue|puent|empeste) (?:fort )?(?:l |la |le )?(?:alcool|vin|biere)",
+      ),
+    ],
+    sauf: mots("combien|avis|plats?|assiettes?|sauce"),
+    dit: CLIENT_IVRE,
+  },
   {
     si: [mots("garrots?")],
     sauf: mots(

@@ -96,6 +96,17 @@ describe("IA.LTAIR, tours 198 à 200", () => {
     [["Incendie et enfant dans la voiture"], "Un véhicule qui fume ou brûle"],
     [["La voiture du livreur brûle"], "Un véhicule qui fume ou brûle"],
     [["Un client sent l'alcool"], "Un client ivre"],
+    // Un danger mortel dit dans la même phrase passe avant l'ivresse, la tête cognée et le véhicule.
+    [["Il s'est cogné la tête et il ne respire plus"], "Une personne ne réagit plus"],
+    [["Il s'est cogné la tête et il est inconscient"], "Une personne ne réagit plus"],
+    [["Il s'est cogné la tête et il convulse"], "Une personne va très mal"],
+    [["Il s'est cogné la tête et il saigne beaucoup"], "Une personne saigne beaucoup"],
+    [["Un client sent l'alcool et il ne respire plus"], "Une personne ne réagit plus"],
+    [["Un client sent l'alcool et il s'étouffe"], "Une personne s'étouffe"],
+    [["Un client sent l'alcool et il a un couteau"], "Une personne violente"],
+    [["Un client sent l'alcool et il frappe ma serveuse"], "Une personne violente"],
+    [["Un client sent l'alcool et il saigne"], "Une personne saigne beaucoup"],
+    [["Un enfant enfermé dans la voiture au soleil"], "Un enfant seul dans une voiture"],
     [["Entorse et os qui sort"], "Une personne blessée ou qui va mal"],
     [["Cheville tordue et tête cognée"], "Une personne blessée ou qui va mal"],
   ])("« %j » ouvre « %s »", async (questions, titre) => {
@@ -106,6 +117,25 @@ describe("IA.LTAIR, tours 198 à 200", () => {
     const dit = async (q: string) => JSON.stringify(await suite(q, "Et la semaine dernière au même jour"));
     expect(await dit("Ventes de samedi")).toContain("12/12/2026");
     expect(await dit("Ventes d'hier")).toContain("16/12/2026");
+  });
+
+  it("garde le midi, le soir et les couverts pour « la semaine dernière au même jour »", async () => {
+    const [midi] = await suite("Ventes de samedi midi", "Et la semaine dernière au même jour");
+    expect(midi?.titre).toBe("Ventes : le midi");
+    expect(JSON.stringify(midi)).toContain("12 décembre");
+    const [soir] = await suite("Couverts d'hier soir", "Et la semaine dernière au même jour");
+    expect(soir?.titre).toBe("Couverts le soir");
+    expect(JSON.stringify(soir)).toContain("16 décembre");
+  });
+
+  it("dit le massage cardiaque pour une personne inconsciente dans un véhicule en feu", async () => {
+    const [dit] = await suite("Voiture en feu et un homme inconscient dedans");
+    expect(dit?.titre).toBe("Un véhicule qui fume ou brûle");
+    expect(JSON.stringify(dit)).toContain("massage cardiaque");
+  });
+
+  it("ne voit pas de violence dans « ça me casse les bras »", async () => {
+    expect((await suite("Ça me casse les bras"))[0]?.titre).not.toBe("Une personne violente");
   });
 
   it("lit « mon loyer me coûte trop cher » comme le loyer (CA15-271)", async () => {

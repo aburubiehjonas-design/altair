@@ -274,9 +274,13 @@ const SUITES: readonly Suite[] = [
     question: (a) => {
       const jour = /^(?:le )?(\d\d)\/(\d\d)\/(\d{4})$/.exec(a.quand ?? "");
       // Hier, une semaine plus tôt.
-      if (!jour) return a.quand === "hier" || / hier$/.test(a.question) ? "ca il y a 8 jours" : null;
+      // « Samedi midi » reste un midi (deuxième relecture de la PR 3117).
+      const service = / (midi|soir)(?= |$)/.exec(a.question)?.[0] ?? "";
+      const chiffre = a.sujets[0] === "couverts" ? "couverts" : "ca";
+      if (!jour)
+        return a.quand === "hier" || / hier(?: |$)/.test(a.question) ? `${chiffre} il y a 8 jours${service}` : null;
       const avant = addDaysIso(`${jour[3]}-${jour[2]}-${jour[1]}`, -7).split("-").reverse().join("/");
-      return `${a.sujets[0] === "couverts" ? "couverts" : "ca"} le ${avant}`;
+      return `${chiffre} le ${avant}${service}`;
     },
   },
   // Tour 200. « Les gens commandent plus de dessert », « pourquoi ? », puis « je fais quoi pour en vendre ? ».
