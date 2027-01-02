@@ -88,7 +88,7 @@ describe("heures pas encore comptées", () => {
   });
   it("six noms au plus, le reste compté", () => {
     const days = ["2026-11-09", "2026-11-02"];
-    for (const key of ["incompleteClock", "absentClocked", "mixedWeeks", "withoutBreak"] as const) {
+    for (const key of ["incompleteClock", "absentClocked", "mixedWeeks", "withoutBreak", "emptyWeeks"] as const) {
       const [six, seven, eight] = [6, 7, 8].map((n) => checks({ [key]: withDays(n, days) })[0]!.detail);
       expect(six, key).toContain("P6 (");
       expect(six, key).not.toContain("autre");

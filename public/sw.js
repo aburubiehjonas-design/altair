@@ -292,12 +292,20 @@ const POINTER = "/mon-planning/pointer";
 const isPointer = (u) => u.pathname === POINTER && !u.search;
 const weekUrl = (monday) => `/mon-planning?date=${monday}`;
 /** Copie du planning pour cette adresse, ou undefined. Une copie faite la semaine passée laisse la place à celle de cette semaine. */
+// Téléphone perdu, vendu ou jamais reconnecté (tour 257) : la copie s'ouvrait encore des mois après, avec les noms des
+// collègues. Elle ne porte que deux semaines : passé 14 jours, il n'y reste rien d'utile, elle est effacée.
+const PLANNING_OLD_MS = 14 * 86400000;
+async function planningMatch(c, key) {
+  const res = await c.match(key);
+  if (!res || !(Date.now() - Date.parse(res.headers.get("Date") || "") > PLANNING_OLD_MS)) return res;
+  await c.delete(key);
+}
 async function planningCopy(c, url) {
-  if (url.pathname === "/mon-planning" && url.search) return c.match(url.pathname + url.search);
-  const main = await c.match("/mon-planning");
+  if (url.pathname === "/mon-planning" && url.search) return planningMatch(c, url.pathname + url.search);
+  const main = await planningMatch(c, "/mon-planning");
   const made = main && Date.parse(main.headers.get("Date") || "");
   if (main && made >= Date.parse(`${parisMonday()}T00:00:00Z`)) return main;
-  return (await c.match(weekUrl(parisMonday()))) || main;
+  return (await planningMatch(c, weekUrl(parisMonday()))) || main;
 }
 /* Aide demandée sans réseau (tour 209) : au sous-sol, une brûlure ou un feu n'attend pas le Wi-Fi. Un appel n'a pas besoin
  * d'Internet : les numéros à toucher et les premiers gestes, les mêmes que dans `src/lib/ialtair/urgences.ts`. */
@@ -386,7 +394,18 @@ async function keepPlanning() {
   const c = await caches.open(MY_CACHE);
   const weeks = [weekUrl(parisMonday()), weekUrl(parisMonday(1))];
   const files = new Set();
+  const noter = (html) => {
+    for (const f of filesOf(html)) files.add(f);
+    for (const m of html.matchAll(/\/brand\/[\w./-]+\.(?:svg|png)/g)) files.add(m[0]);
+  };
   for (const path of ["/mon-planning", ...weeks]) {
+    // Page que la personne vient d'ouvrir, déjà rangée : la redemander aussitôt faisait un planning de trop à préparer, pour
+    // toute l'équipe en même temps quand une semaine est publiée (tour 258).
+    const had = path === "/mon-planning" && (await c.match(path));
+    if (had && Math.abs(Date.now() - Date.parse(had.headers.get("Date") || "")) < 20000) {
+      noter(await had.text());
+      continue;
+    }
     const res = await fetch(path, { credentials: "same-origin", headers: { Accept: "text/html" } });
     const landed = new URL(res.url).pathname;
     if (landed === "/login") return void (await effacerCopies());
@@ -394,8 +413,7 @@ async function keepPlanning() {
     // Réponse recopiée : une réponse venue d'une redirection ne peut pas servir à ouvrir une page.
     const html = await res.text();
     await c.put(path, new Response(html, { status: 200, headers: res.headers }));
-    for (const f of filesOf(html)) files.add(f);
-    for (const m of html.matchAll(/\/brand\/[\w./-]+\.(?:svg|png)/g)) files.add(m[0]);
+    noter(html);
   }
   const punch = await fetch(POINTER, { credentials: "same-origin", headers: { Accept: "text/html" } }).catch(() => null);
   const html = punch && (await keepPointer(c, punch, POINTER));

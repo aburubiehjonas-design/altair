@@ -187,6 +187,34 @@ describe("service worker : planning du salarié sans réseau", () => {
     expect((await p.open("/mon-planning")).text).toContain("Lou /mon-planning");
   });
 
+  it("la page tout juste ouverte n'est pas redemandée au serveur, une plus ancienne si (tour 258)", async () => {
+    const p = phone();
+    await p.open("/mon-planning");
+    p.net.who = "Lou relu";
+    await p.keep();
+    p.net.state = "coupé";
+    expect((await p.open("/mon-planning")).text).not.toContain("relu");
+    expect((await p.open("/mon-planning?date=2026-12-28")).text).toContain("relu");
+    p.net.state = "ok";
+    p.clock.now += 60_000;
+    await p.keep();
+    p.net.state = "coupé";
+    expect((await p.open("/mon-planning")).text).toContain("relu");
+  });
+
+  it("téléphone jamais reconnecté : au bout de 14 jours la copie ne s'ouvre plus et s'efface (tour 257)", async () => {
+    const p = phone();
+    await p.keep();
+    p.net.state = "coupé";
+    p.clock.now += 13 * 86_400_000;
+    expect((await p.open("/mon-planning")).text).toContain("Lou /mon-planning");
+    p.clock.now += 2 * 86_400_000;
+    for (const path of ["/planning", "/mon-planning", "/mon-planning?date=2026-12-21"])
+      expect((await p.open(path)).text).not.toContain("Lou");
+    expect((await p.open("/mon-planning/heures")).text).not.toContain("Voir mon planning gardé");
+    expect([...p.store.keys()].filter((k) => new URL(k).pathname === "/mon-planning")).toHaveLength(1);
+  });
+
   it("session terminée : la copie est effacée", async () => {
     const p = phone();
     await p.keep();

@@ -17,6 +17,8 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
   const { scope, est, today, monday, vue, jour, w, canManage, teamFilter, eq, base, weekHref, c, weekLabel, hourBank } =
     v;
   const memeVue = suiteVue(vue, jour);
+  // Semaine sans personne : rien à publier ni à faire signer.
+  const aPublier = w.rows.length > 0 || w.unassigned.length > 0 || w.status !== "brouillon";
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2" data-planning-toolbar>
@@ -108,6 +110,24 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
                 </button>
               </div>
             </form>
+            {/* Le bouton « Imprimer » n'a pas de place au téléphone : la semaine s'y ouvre d'ici, prête à partager (tour 254). */}
+            <a
+              href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`}
+              target="_blank"
+              rel="noopener"
+              className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2 sm:hidden"
+              data-week-pdf-phone
+            >
+              Semaine en PDF
+            </a>
+            <a
+              href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}&format=xlsx`}
+              download
+              className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2"
+              data-week-xlsx
+            >
+              Semaine en Excel
+            </a>
             {/* RHP-06 (v0.596) : un seul endroit pour envoyer à la comptable. Audit UX v0.625 (A2) : seulement pour qui
                 peut lire la paie. */}
             {v.canPayroll && (
@@ -120,6 +140,15 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
               </Link>
             )}
             {canManage && <DuplicateWeekButton c={c} week={monday} />}
+            {canManage && (
+              <Link
+                href={`/planning/importer?e=${est.id}&semaine=${monday}`}
+                className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2"
+                data-planning-import-link
+              >
+                Importer un planning (Excel)
+              </Link>
+            )}
             {canManage && (
               <Link
                 href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`}
@@ -204,7 +233,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
               <span className="max-sm:sr-only"> alerte{w.alerts.length > 1 ? "s" : ""}</span>
             </a>
           )}
-          {canManage && (
+          {canManage && aPublier && (
             <Link
               href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`}
               className="hidden h-10 items-center sm:inline-flex gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2 print:hidden"
@@ -214,7 +243,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
               Envoyer à signer
             </Link>
           )}
-          {canManage && <WeekActions c={c} week={monday} published={w.status !== "brouillon"} />}
+          {canManage && aPublier && <WeekActions c={c} week={monday} published={w.status !== "brouillon"} />}
         </div>
       </div>
     </>

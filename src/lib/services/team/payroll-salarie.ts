@@ -240,6 +240,26 @@ function majorerSemaine(
   }
 }
 
+/** Semaine finie, sous contrat au moins cinq jours, sans une heure nulle part. La bande d'heures admet des semaines à zéro. */
+function semaineVide(s: {
+  m: MoisDePaie;
+  monday: string;
+  sunday: string;
+  wc: Contrat | null;
+  daily: (number | null)[];
+  parts: Part[];
+  pending: Part[];
+}) {
+  return (
+    s.sunday < s.m.today &&
+    !s.parts.length &&
+    !s.pending.length &&
+    workRegime(s.wc) === "heures" &&
+    !s.m.bankOn(s.monday) &&
+    s.daily.filter((x) => x !== null).length >= 5
+  );
+}
+
 export function ligneDePaie(
   p: Personne,
   m: MoisDePaie,
@@ -276,6 +296,7 @@ export function ligneDePaie(
     absentClocked: [],
     halfAbsentDays: [],
     mixedWeeks: [],
+    emptyWeeks: [],
     pendingAcrossWeeks: [],
     legalOvers: [],
     legalAcross: false,
@@ -302,6 +323,7 @@ export function ligneDePaie(
     for (let i = 0; i < 7; i++) week += compterJournee(m, p, own, addDays(monday, i), row, parts, pending, done);
     row.workedMin += week;
     majorerSemaine(m, p, row, { monday, sunday, wc, contractMin, daily, parts, pending, week });
+    if (semaineVide({ m, monday, sunday, wc, daily, parts, pending })) row.emptyWeeks.push(monday);
     if (mixed !== null && row.split.complementary > comp) row.mixedWeeks.push(monday);
   }
   if (ailleursCache && (row.elsewhereMin > 0 || row.elsewherePendingMin > 0)) {

@@ -128,7 +128,7 @@ export function WeekNotices({ v }: { v: PlanningView }) {
           </Link>
         </div>
       )}
-      {canManage && vue === "semaine" && (templates.length > 0 || favoriteAbsences.length > 0) && (
+      {canManage && vue === "semaine" && w.rows.length > 0 && (templates.length > 0 || favoriteAbsences.length > 0) && (
         <div className="mb-2 hidden flex-wrap items-center gap-1.5 text-xs sm:flex print:hidden" data-template-palette>
           <span className="text-muted">Glisser sur la grille :</span>
           {templates.map((t) => (

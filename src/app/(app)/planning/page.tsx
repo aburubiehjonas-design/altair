@@ -1,9 +1,7 @@
-import { deLieu } from "@/lib/format/lieu";
 import "./grille.css";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { PlanningGrid } from "./grid";
 import { PlanningToast } from "./grille/gestes";
 import { loadPlanningView } from "./view-data";
@@ -18,6 +16,8 @@ import { Ensuite } from "@/components/ui/ensuite";
 import { WeekFooter } from "./week-footer";
 import { DayView } from "./day-view";
 import { HoursView } from "./hours-view";
+import { PersonneAPlanifier, SansContrat } from "./personne-a-planifier";
+import { equipeHorsPlanning } from "@/lib/services/team/planning-hors";
 import { MonthView } from "./month-view";
 import { planningMonthView } from "@/lib/services/team/planning-month";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -74,22 +74,18 @@ export default async function PlanningPage({
       <h1 className="sr-only">Planning</h1>
       <PlanningToolbar v={v} />
       <WeekNotices v={v} />
+      {canManage && <SansContrat liste={w.hors.sansContrat} />}
       {panel}
       <PlanningToast />
 
       {!w.rows.length && !w.unassigned.length ? (
-        <EmptyState
-          title="Personne à planifier"
-          action={
-            canManage ? (
-              <Link href="/equipe/nouveau" className={buttonClass("secondary", "sm")}>
-                Créer une fiche salarié
-              </Link>
-            ) : undefined
-          }
-        >
-          Le planning affiche les salariés {deLieu(est.name)} sous contrat cette semaine.
-        </EmptyState>
+        <PersonneAPlanifier
+          hors={w.hors}
+          nom={est.name}
+          canManage={canManage}
+          periode="cette semaine"
+          versDate={(d) => `/planning?e=${est.id}&semaine=${mondayOf(d)}`}
+        />
       ) : vue === "semaine" ? (
         <WeekTable v={v} />
       ) : vue === "jour" ? (
@@ -135,6 +131,7 @@ async function MonthPage({
     planningMonthView(s.ctx, est.id, month, { team: typeof sp.equipe === "string" ? sp.equipe : null }),
     editing ? loadPlanningView(s, { ...sp, semaine: mondayOf(sp.date as string) }) : null,
   ]);
+  const hors = m.sections.length ? null : await equipeHorsPlanning(s.ctx, est.id, `${month}-31`);
   return (
     <>
       <h1 className="sr-only">Planning du mois</h1>
@@ -145,10 +142,16 @@ async function MonthPage({
         canManage={canManage}
         today={today}
       />
-      {!m.sections.length && (
-        <EmptyState title="Personne à planifier">
-          Le planning affiche les salariés {deLieu(est.name)} sous contrat ce mois-ci.
-        </EmptyState>
+      {hors && (
+        <div className="mt-4">
+          <PersonneAPlanifier
+            hors={hors}
+            nom={est.name}
+            canManage={canManage}
+            periode="ce mois-ci"
+            versDate={(d) => `/planning?e=${est.id}&vue=mois&mois=${d.slice(0, 7)}`}
+          />
+        </div>
       )}
       {v?.panel}
     </>
