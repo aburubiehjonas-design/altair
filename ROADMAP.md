@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.34200.0 (30/12) : Aide, tours 266 et 267 : « je peux… ? », « c'est grave si… ? », « j'ai le droit… ? » (environ 65 réponses, salarié et responsable).
+v0.3559.0 (30/12) : Aide, tours 266 et 267 : « je peux… ? », « c'est grave si… ? », « j'ai le droit… ? » (environ 65 réponses, salarié et responsable).
 
 **30/12/2026 (v0.3549.0)** : HACCP, tours 169 et 170 : garrot, massage cardiaque, entorse, chute, registres demandés comme on parle (C01-621 à C01-630).
 **30/12/2026 (v0.3552.0)** : Marketing, tours 205 à 207 : jours fermés complets et commentaires mieux compris sur Xiaohongshu, listes coupées qui le disent, publication recopiée sans faute (C04-477 à C04-482).

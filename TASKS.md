@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.34200.0 (30/12) : Aide, tours 266 et 267 : « je peux… ? », « c'est grave si… ? », « j'ai le droit… ? » (environ 65 réponses, salarié et responsable).
+- [x] v0.3559.0 (30/12) : Aide, tours 266 et 267 : « je peux… ? », « c'est grave si… ? », « j'ai le droit… ? » (environ 65 réponses, salarié et responsable).
 - [x] v0.3544.0 (30/12/2026) : aide, tours 260 et 261 : une personne enfermée au froid reconnue avec tous les mots, mot de passe demandé, gobelets.
 - [x] v0.3547.0 (30/12/2026) : audit 360°, chantier 20 AltairPDF, tour 131 : unités, remises et virgules perdues dans « Vérifier une facture » (CA20-309 à CA20-313).
 - [x] v0.3548.0 (30/12/2026) : aide, tours 262 et 263 : deux dangers dans la même phrase, nouveautés 0.3528 à 0.3539 expliquées.
