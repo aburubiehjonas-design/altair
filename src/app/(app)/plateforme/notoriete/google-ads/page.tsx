@@ -73,7 +73,7 @@ export default async function NotorieteAdsPage() {
                   href={`/plateforme/notoriete/google-ads/fichier?budget=${b}`}
                   download
                   className={`${buttonClass("secondary", "sm")} h-11 shrink-0 lg:h-9`}
-                  aria-label={`Télécharger les campagnes à ${formatEuros(b)} par jour`}
+                  aria-label={`Fichier des campagnes à ${formatEuros(b)} par jour, à télécharger`}
                 >
                   <Download className="h-4 w-4" aria-hidden />
                   Fichier

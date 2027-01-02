@@ -52,13 +52,8 @@ export default async function VentesPage({
     >
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <StepsList steps={g.steps} establishmentId={est.id} manage={hasPermission(s.ctx, "compliance.manage")} />
-        <a
-          href={poster}
-          target="_blank"
-          rel="noopener"
-          className="group max-lg:hidden"
-          aria-label="Ouvrir l'affiche A4"
-        >
+        <a href={poster} target="_blank" rel="noopener" className="group max-lg:hidden">
+          <span className="sr-only">Ouvrir l&apos;affiche A4 : </span>
           <span className="block aspect-[210/297] overflow-hidden rounded-md border border-border bg-white shadow-xs group-hover:border-border-strong">
             <span className="block bg-navy px-3 py-2.5 text-sm text-white">
               <span className="block font-bold">Nos étapes de vente</span>

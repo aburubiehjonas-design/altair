@@ -124,7 +124,7 @@ function InvoiceLink({ invoice: i, label }: { invoice: Invoice; label?: string }
   return (
     <a
       href={`/administration/abonnement/facture/${i.id}`}
-      aria-label={name}
+      aria-label={label ? `${label} ${i.number}, à télécharger` : name}
       className={
         label
           ? buttonClass("secondary")

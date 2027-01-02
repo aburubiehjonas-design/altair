@@ -238,7 +238,7 @@ export function QuiAppeler({
                     <a
                       href={smsHref(c.phone, message)!}
                       className={linkButton("secondary")}
-                      aria-label={`Préparer un SMS pour ${c.name}`}
+                      aria-label={`Écrire un SMS à ${c.name}`}
                     >
                       <MessageSquare className="h-4 w-4" aria-hidden />
                       Écrire un SMS

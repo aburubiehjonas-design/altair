@@ -33,7 +33,7 @@ function Item({ p }: { p: MonthPost }) {
     <Link
       href={`/reseaux-sociaux/${p.id}`}
       className="flex min-h-11 items-center gap-2 rounded-lg p-1 hover:bg-surface-2 lg:min-h-0"
-      aria-label={`${p.time}, ${what}, ${st.toLowerCase()}`}
+      aria-label={p.removed ? `${p.time}, plus visible, ${what}` : `${p.time}, ${what}, ${st.toLowerCase()}`}
       title={`${what} · ${st}`}
       data-month-post={p.status}
     >

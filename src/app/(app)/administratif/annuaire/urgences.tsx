@@ -29,7 +29,7 @@ export function EnUrgence({ contacts }: { contacts: DirectoryContact[] }) {
             <li key={c.id}>
               <a
                 href={telHref(c.phone!)}
-                aria-label={`Appeler ${c.name} : ${c.phone}`}
+                aria-label={`Appeler ${tradeOf(c.trade).short} ${c.name} ${c.phone}`}
                 className="flex min-h-16 items-center gap-3 rounded-xl border border-border px-3 py-2 hover:border-border-strong hover:bg-surface-2"
               >
                 <span className="min-w-0 flex-1">
