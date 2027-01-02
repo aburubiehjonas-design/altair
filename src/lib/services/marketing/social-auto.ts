@@ -32,13 +32,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import {
-  estInfo,
-  gatherCommonFacts,
-  menuDrinks,
-  namesAnotherPlace,
-  noVisitOn,
-} from "@/lib/services/marketing/post-facts";
+import { estInfo, gatherCommonFacts, menuDrinks, photosEcartees, noVisitOn } from "@/lib/services/marketing/post-facts";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
 import { encoreVisible, socialByHand } from "@/lib/services/marketing/deja-annonce";
@@ -158,7 +152,7 @@ export async function getSocialAuto(
     metaLinked(ctx.organizationId, e.id, dbx),
     automationState(ctx.organizationId, dbx),
     socialPhotoQueue(ctx.organizationId, e.id, dbx, PHOTO_LIBRARY_MAX),
-    namesAnotherPlace(ctx.organizationId, e.id, dbx),
+    photosEcartees(ctx.organizationId, e.id, dbx),
     approvalForced(row, dbx),
   ]);
   const cut = await photosCoupees(
@@ -289,7 +283,7 @@ const approvalForced = async (st: Settings | undefined, dbx: DB) =>
 
 /** Première photo lisible de la file (jamais publiée d'abord), ou null. `skip` : titres à laisser passer. */
 async function nextPhoto(st: Settings, dbx: DB, skip?: (title: string | null) => boolean) {
-  const elsewhere = await namesAnotherPlace(st.organizationId, st.establishmentId, dbx);
+  const elsewhere = await photosEcartees(st.organizationId, st.establishmentId, dbx);
   const all = await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTO_LIBRARY_MAX);
   // Écartées avant la limite : nombreuses en tête de file, elles arrêtaient toute la préparation (C04-470).
   const cut = await photosCoupees(

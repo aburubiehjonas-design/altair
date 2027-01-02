@@ -298,9 +298,6 @@ export async function syncInvoiceCategories(
   return { read, pending: todo.length - read, error: null };
 }
 
-/** Jeton enregistré depuis plus de 335 jours : rappel (Pennylane conseille 12 mois). Audit Finance F-24. */
-export const TOKEN_WARN_DAYS = 335;
-
 /** Fournisseurs dont le nom est lu à chaque synchronisation au plus (le reste à la suivante). */
 export const SUPPLIER_SYNC_MAX = 120;
 

@@ -76,9 +76,10 @@ export const validInstallationId = (s: string) => /^[A-Za-z0-9_-]{1,80}$/.test(s
 export const validEmail = (s: string) => estAdresseMail(s);
 export const validToken = (s: string) => /^[\w.~+/=-]{8,500}$/.test(s);
 
+/** Seuls de nouveaux accès réparent : inutile d'attendre d'autres essais. */
+export const ACCES_REFUSE = "Cashpad refuse ces identifiants : vérifiez l'e-mail et la clé API donnés par Cashpad.";
 function explainStatus(status: number): string {
-  if (status === 401 || status === 403)
-    return "Cashpad refuse ces identifiants : vérifiez l'e-mail et la clé API donnés par Cashpad.";
+  if (status === 401 || status === 403) return ACCES_REFUSE;
   if (status === 404) return "Identifiant d'installation inconnu chez Cashpad : vérifiez-le avec le support Cashpad.";
   if (status === 400) return "Cashpad ne trouve pas cette clôture.";
   if (status === 429) return "Cashpad demande d'attendre un peu : la lecture reprendra toute seule.";

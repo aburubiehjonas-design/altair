@@ -38,13 +38,7 @@ import { mentionsAlcohol, ALCOHOL_HOLD } from "@/lib/marketing/alcohol";
 import { versionActualite } from "@/lib/marketing/version-vue";
 import { tellsPhoto, toldByHand } from "@/lib/social/deja-dit";
 import { newsByHand } from "@/lib/services/marketing/deja-annonce";
-import {
-  estInfo,
-  gatherCommonFacts,
-  menuDrinks,
-  namesAnotherPlace,
-  noVisitOn,
-} from "@/lib/services/marketing/post-facts";
+import { estInfo, gatherCommonFacts, menuDrinks, photosEcartees, noVisitOn } from "@/lib/services/marketing/post-facts";
 import {
   getPostRow,
   GooglePostError,
@@ -181,7 +175,7 @@ async function gatherFacts(
   // Une photo invite à venir : pas un jour de fermeture (C04-211).
   if (st.srcPhotos && !(await noVisitOn(org, est, slotDay, dbx))) {
     // Une photo jamais encore publiée sur Google : son vrai titre devient le sujet ; sans vrai titre (nom de fichier), texte général.
-    const elsewhere = await namesAnotherPlace(org, est, dbx);
+    const elsewhere = await photosEcartees(org, est, dbx);
     // Tri puis limite : 200 photos d'un autre restaurant en tête de file ne cachent plus les nôtres (C21-288).
     const queue = (await wholePhotos(org, est, dbx, true)).filter((x) => !elsewhere(x.title)).slice(0, 200);
     const again = (ph: { title: string | null }) => tellsPhoto(lately, photoSubject(ph.title));
@@ -466,7 +460,7 @@ async function imageFor(
   }
   // Sans visuel du Studio : une photo de la photothèque (celle de l'actualité « photo », sinon la prochaine de la rotation).
   if (!image && st.srcPhotos) {
-    const elsewhere = await namesAnotherPlace(st.organizationId, st.establishmentId, dbx);
+    const elsewhere = await photosEcartees(st.organizationId, st.establishmentId, dbx);
     const queue =
       facts.source === "photo"
         ? [{ id: facts.mediaId }]
