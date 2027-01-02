@@ -8,7 +8,7 @@ import type { Answer } from "./index";
 const VA_MAL =
   / (?:vomi\w*|touss\w*|nausee|vertige|malaise|evanoui\w*|conscience|inconscient\w*|saigne\w*|sang|fievre|diarrhee|etouff\w*|suffoqu\w*|gonfl\w*|respire\w*|convuls\w*|alarme|fumee|flamme|incendie|tete qui tourne|mal (?:a|au|aux) (?:la |l )?(?:tete|crane|ventre|gorge|yeux?|coeur|poitrine|estomac)|(?:brule|pique) (?:le|la|aux) (?:yeux?|gorge|peau|nez)|a pri(?: feu)?(?= $)|a pri feu) /;
 
-const has = (asked: string, ...all: RegExp[]) => !VA_MAL.test(asked) && all.every((re) => re.test(asked));
+export const has = (asked: string, ...all: RegExp[]) => !VA_MAL.test(asked) && all.every((re) => re.test(asked));
 
 /** Mon espace : hygiène, sécurité et droits, dits à celui qui a le produit en main. */
 export const JE_PEUX_SALARIE: readonly Answer[] = [
@@ -216,7 +216,7 @@ export const JE_PEUX_SALARIE: readonly Answer[] = [
     when: (a) =>
       has(
         a,
-        / refuser /,
+        / (?:refuser|refuse|obligatoire|oblige|obligee) /,
         / (?:heure de plu|heure sup\w*|heure en plu|rester plu tard|heure complementaire|finir plu tard) /,
       ),
     words: [],
@@ -519,7 +519,8 @@ export const JE_PEUX_GERANT: readonly Answer[] = [
   {
     when: (a) =>
       has(a, / (?:bruler|brule) /, / (?:carton|dechet|poubelle|papier|cagette|palette) /) &&
-      !/ (?:ca|feu|cuisine|reserve|aide|vite) /.test(a),
+      / (?:peu|peut|droit|autorise|interdit|permi|dehor|cour|jardin|terrain|barbecue) /.test(a) &&
+      !/ (?:ca|feu|cuisine|reserve|aide|vite|four|cuisson) /.test(a),
     words: [],
     gerant: true,
     text: "Non : brûler des déchets dehors est interdit, même dans votre cour. Aplatissez les cartons et mettez-les au tri : c'est obligatoire. Trop de volume ? Demandez à la mairie ou à un collecteur.",

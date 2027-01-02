@@ -1,5 +1,7 @@
 # Feuille de route
 
+v0.34300.0 (02/01/2027) : Aide, tours 268 et 269 : « il faut… ? », « c'est obligatoire… ? », « qu'est-ce que je risque… ? », règles du 1er janvier 2027.
+
 v0.34200.0 (30/12) : Aide, tours 266 et 267 : « je peux… ? », « c'est grave si… ? », « j'ai le droit… ? » (environ 65 réponses, salarié et responsable).
 
 **30/12/2026 (v0.3549.0)** : HACCP, tours 169 et 170 : garrot, massage cardiaque, entorse, chute, registres demandés comme on parle (C01-621 à C01-630).

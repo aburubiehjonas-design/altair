@@ -4,6 +4,7 @@
  */
 import { asEmployee, GRAVES, MES_GRAVES, PAYS_BY_TRANSFER } from "./questions-graves";
 import { MES_QUOTIDIENNES, QUOTIDIENNES } from "./questions-du-quotidien";
+import { IL_FAUT_GERANT, IL_FAUT_SALARIE } from "./il-faut";
 import { JE_PEUX_GERANT, JE_PEUX_SALARIE } from "./je-peux";
 import { aLOreille } from "@/lib/help/oreille";
 import { enToutesLettres } from "@/lib/help/sms";
@@ -545,19 +546,19 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "déclarer la tva quand",
     ],
     unless: ["taux", "prix", "carte"],
-    text: "Le régime simplifié s'arrête le 1er janvier 2027, sans démarche. Jusqu'à 1 million d'euros de ventes par an, la TVA se déclare tous les trois mois ; au-dessus, chaque mois. La dernière déclaration annuelle part au plus tard le 4 mai 2027. Voyez avec votre comptable.",
+    text: "Le régime simplifié n'existe plus depuis le 1er janvier 2027, sans démarche. Jusqu'à 1 million d'euros de ventes par an, la TVA se déclare tous les trois mois ; au-dessus, chaque mois. La dernière déclaration annuelle part au plus tard le 4 mai 2027. Voyez avec votre comptable.",
     guide: "prevoir-la-tva",
     gerant: true,
   },
   {
     words: ["code ape", "code naf", "naf 2025"],
-    text: "Le 1er janvier 2027, chaque restaurant reçoit un nouveau code APE, sans rien demander. ALTAIR le relit tout seul dans l'annuaire public, à partir du SIRET. Il s'écrit sur les fiches de paie : prévenez votre comptable.",
+    text: "Depuis le 1er janvier 2027, chaque restaurant a un nouveau code APE, sans rien demander. ALTAIR le relit tout seul dans l'annuaire public, à partir du SIRET. Il s'écrit sur les fiches de paie : prévenez votre comptable.",
     guide: "changer-la-fiche-du-restaurant",
     gerant: true,
   },
   {
     words: ["smic augmente", "smic en janvier", "nouveau smic", "augmentation du smic"],
-    text: "Le SMIC a augmenté le 1er décembre 2026. Aucune autre hausse n'est prévue pour janvier 2027. ALTAIR suit le montant officiel et le dit sur la fiche d'un salarié payé en dessous du minimum.",
+    text: "Le SMIC a augmenté le 1er décembre 2026. Il n'a pas changé le 1er janvier 2027. ALTAIR suit le montant officiel et le dit sur la fiche d'un salarié payé en dessous du minimum.",
     guide: "payer-au-minimum-legal",
     gerant: true,
   },
@@ -586,7 +587,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [],
     when: (asked) => /\bpourboire\b/.test(asked) && /\b(impot|impose\w*|declar\w*|cotisation|taxe\w*)\b/.test(asked),
-    text: "Jusqu'à fin 2028, les pourboires ne paient ni impôt ni cotisations pour une personne au contact des clients qui gagne moins de 1,6 fois le SMIC. Au-dessus, ils sont imposés. Une question sur la fiche de paie ? Demandez au comptable.",
+    text: "Jusqu'à fin 2029, les pourboires ne paient ni impôt ni cotisations pour une personne au contact des clients qui gagne moins de 1,6 fois le SMIC. Au-dessus, ils sont imposés. Une question sur la fiche de paie ? Demandez au comptable.",
   },
   {
     words: [],
@@ -2376,6 +2377,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR s'affiche toujours sur fond clair, sans mode sombre.",
   },
   ...JE_PEUX_GERANT,
+  ...IL_FAUT_GERANT,
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
@@ -2486,7 +2488,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["smic augmente", "smic en janvier", "nouveau smic", "augmentation du smic"],
-    text: "Le SMIC a augmenté le 1er décembre 2026, et aucune autre hausse n'est prévue pour janvier 2027. Le taux de l'heure est écrit sur votre fiche de paie : comparez-le avec le montant officiel. Il est plus bas ? Montrez-le à votre responsable.",
+    text: "Le SMIC a augmenté le 1er décembre 2026, et n'a pas changé le 1er janvier 2027. Le taux de l'heure est écrit sur votre fiche de paie : comparez-le avec le montant officiel. Il est plus bas ? Montrez-le à votre responsable.",
     guide: "trouver-ma-fiche-de-paie",
   },
   {
@@ -4099,7 +4101,9 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "payer mon repas",
     ],
     when: (asked) =>
-      / (?:allergique|allergie|intolerant|intolerante|vegetarien|vegetarienne) /.test(asked) && / je /.test(asked),
+      / (?:allergique|allergie|intolerant|intolerante|vegetarien|vegetarienne) /.test(asked) &&
+      / je /.test(asked) &&
+      !/ (?:oublie|risque|servi|client|cliente) /.test(asked),
     text: "Le repas se voit avec votre responsable : gratuit ou non, il est compté sur votre fiche de paie. Une allergie ? Dites-le-lui, et au cuisinier, avant de manger, et lisez l'étiquette des produits.",
   },
   {
@@ -4395,6 +4399,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["mutuelle", "visite médicale", "médecine du travail"],
+    unless: ["obligatoire", "obligé", "obligée", "refuser"],
     text: "Demandez à votre responsable. Vos papiers arrivent ensuite dans vos documents.",
   },
   {
@@ -4583,6 +4588,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   ...NOT_IN_ALTAIR.filter((a) => !a.gerant),
   ...JE_PEUX_SALARIE,
+  ...IL_FAUT_SALARIE,
 ];
 /**
  * Aide d'un salarié selon son accès : un compte « Mon planning » seul n'ouvre pas le planning de l'équipe. Le guide y menait
