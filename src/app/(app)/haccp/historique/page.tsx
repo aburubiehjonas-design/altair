@@ -171,9 +171,10 @@ export default async function HaccpHistoryPage({
                   first={20}
                   rows={shown.map((r) => (
                     <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <p className="min-w-0 font-medium text-fg">{r.item}</p>
-                        <p className="num shrink-0 font-semibold text-fg">{insecable(r.value || "—")}</p>
+                      {/* Tour 254 : une valeur longue passe sous le nom, elle ne l'écrase plus à une lettre par ligne. */}
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <p className="min-w-0 grow basis-40 font-medium text-fg">{r.item}</p>
+                        <p className="num max-w-full font-semibold text-fg">{insecable(r.value || "—")}</p>
                       </div>
                       {(r.shownDetail ?? r.detail) && (
                         <p className="text-xs text-muted">{insecable(r.shownDetail ?? r.detail)}</p>
